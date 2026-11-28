@@ -2103,9 +2103,15 @@
     );
     const showMapOptions = tryCatchFunction(async () => {
         const MapOptions = (await import('~/components/map/MapOptions.svelte')).default;
+        // one detent, the height of the view: no peek to drag open before the list scrolls. iOS: the sheet goes under the home indicator
         return showBottomSheet({
             view: MapOptions,
-            skipCollapsedState: true
+            detents: ['content'],
+            // no dim: the map stays readable while an option changes it, a tap on it closes the sheet
+            disableDimBackground: true,
+            dismissOnBackgroundTap: true,
+            ignoreBottomSafeArea: true,
+            trackingScrollView: 'collectionView'
         });
     });
 

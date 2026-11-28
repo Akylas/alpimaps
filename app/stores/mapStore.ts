@@ -104,7 +104,8 @@ const nutiParams = {
         icon: 'mdi-format-size',
         defaultValue: 1,
         min: 0.5,
-        max: 4
+        max: 4,
+        step: 0.1
     },
     contours: {
         title: lc('show_contour_lines'),
@@ -132,7 +133,8 @@ const nutiParams = {
         icon: 'mdi-bullseye',
         description: lc('contour_lines_opacity_desc'),
         settingsOptionsType: 'number',
-        defaultValue: 0.4
+        defaultValue: 0.4,
+        step: 0.05
     },
     buildings: {
         title: lc('buildings_3d'),
@@ -374,7 +376,8 @@ const nutiParams = {
         icon: 'mdi-domain',
         title: lc('building_opacity'),
         settingsOptionsType: 'number',
-        defaultValue: 1
+        defaultValue: 1,
+        step: 0.05
     },
     sac_scale_labels: {
         icon: 'mdi-hiking',
