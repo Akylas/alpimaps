@@ -22,18 +22,19 @@ function overviewFacts(item: object) {
 describe('overview headline', () => {
     const route = { totalDistance: 12000, totalTime: 3600 };
 
-    it('reads distance, duration, then the ascent and the descent', () => {
+    it('reads distance, duration, then the ascent with the descent', () => {
         const facts = overviewFacts({ route, properties: { ascent: 800, descent: 750 } });
-        expect(facts.map((fact) => fact.icon)).toEqual(['mdi-arrow-left-right', 'mdi-timer-outline', 'mdi-arrow-top-right', 'mdi-arrow-bottom-right']);
-        expect(facts.map((fact) => fact.text)).toEqual(['12000u', '3600s', '800m', '750m']);
+        expect(facts.map((fact) => fact.icon)).toEqual(['mdi-arrow-left-right', 'mdi-timer-outline', 'mdi-arrow-top-right']);
+        expect(facts.map((fact) => fact.text)).toEqual(['12000u', '3600s', '800m']);
+        expect(facts[2].note).toBe('↘ 750m');
     });
 
     it('takes them from the profile when there is one', () => {
         const facts = overviewFacts({ route, properties: { ascent: 1, descent: 1 }, profile: { max: 2000, dplus: 900, dmin: -300 } });
-        expect(facts.map((fact) => fact.text)).toEqual(['12000u', '3600s', '900m', '300m']);
+        expect(facts[2]).toMatchObject({ text: '900m', note: '↘ 300m' });
     });
 
-    it('leaves out a descent that is none', () => {
-        expect(overviewFacts({ route, properties: { ascent: 800 } }).map((fact) => fact.icon)).toEqual(['mdi-arrow-left-right', 'mdi-timer-outline', 'mdi-arrow-top-right']);
+    it('has no descent in the note when there is none', () => {
+        expect(overviewFacts({ route, properties: { ascent: 800 } })[2].note).toBeUndefined();
     });
 });

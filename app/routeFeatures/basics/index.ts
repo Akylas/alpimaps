@@ -88,13 +88,10 @@ function overviewHeadline({ item }: RouteCtx): LensHeadline {
     if (time > 0) {
         facts.push({ icon: 'mdi-timer-outline', text: convertDurationSeconds(time) });
     }
-    // the header's tile is gone once the profile card shows these
+    // the header's tile is gone once the profile card shows these: one chip, the row has no room for two
     const { ascent, descent } = elevationOf(item);
-    if (ascent > 0) {
-        facts.push({ icon: 'mdi-arrow-top-right', text: convertElevation(ascent) });
-    }
-    if (descent > 0) {
-        facts.push({ icon: 'mdi-arrow-bottom-right', text: convertElevation(descent) });
+    if (ascent > 0 || descent > 0) {
+        facts.push({ icon: 'mdi-arrow-top-right', text: convertElevation(ascent > 0 ? ascent : 0), note: descent > 0 ? `↘ ${convertElevation(descent)}` : undefined });
     }
     return { facts };
 }
