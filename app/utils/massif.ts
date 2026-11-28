@@ -198,3 +198,8 @@ export function einkColorParameters(enabled: boolean): Record<string, string> {
     }
     return params;
 }
+
+/** The inner style (route, directions, lenses) of a look: black on e-ink, unless `eink_color` asks for color. */
+export function innerStyleFor(variant: string, einkColor: boolean) {
+    return variant === 'eink' && !einkColor ? 'eink' : 'voyager';
+}

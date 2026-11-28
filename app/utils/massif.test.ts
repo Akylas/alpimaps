@@ -12,7 +12,7 @@ vi.mock('@nativescript/core', () => ({
     }
 }));
 
-const { einkColorParameters } = await import('./massif');
+const { einkColorParameters, innerStyleFor } = await import('./massif');
 
 // Massif's own tables: the colored badge fills of the other variants, and the e-ink fills the app recolors
 const TABLES: Record<string, { default: Record<string, string> }> = require('@massif-maps/styles/cartocss-iconfont/project.json').styleparameters;
@@ -71,6 +71,23 @@ describe('einkColorParameters', () => {
         expect(Object.keys(params)).toEqual(Object.keys(einkColorParameters(true)));
         for (const [key, color] of Object.entries(params)) {
             expect(color, key).toBe(defaults[key]);
+        }
+    });
+});
+
+describe('innerStyleFor', () => {
+    it('draws the route and the lenses in black on the e-ink look', () => {
+        expect(innerStyleFor('eink', false)).toBe('eink');
+    });
+
+    it('draws them in color on the e-ink look with eink_color', () => {
+        expect(innerStyleFor('eink', true)).toBe('voyager');
+    });
+
+    it('draws them in color on the other looks, eink_color or not', () => {
+        for (const variant of ['streets', 'outdoor', 'topo', 'hybrid', null]) {
+            expect(innerStyleFor(variant, false)).toBe('voyager');
+            expect(innerStyleFor(variant, true)).toBe('voyager');
         }
     });
 });

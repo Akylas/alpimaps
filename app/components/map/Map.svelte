@@ -94,6 +94,7 @@
         VARIANT_PARAMETER_KEYS,
         einkColorParameters,
         iconFontParameters,
+        innerStyleFor,
         isMassifStyle,
         massifIconFont,
         massifLook,
@@ -1185,6 +1186,7 @@
         }
         if (event.key === 'eink_color') {
             vectorTileDecoder?.call('setStyleParameters', einkColorParameters(event.nutiValue === '1'));
+            syncInnerStyle(currentLayerStyle, mapStyleVariant(currentLayerStyle));
         }
         styleParametersChanged();
     });
@@ -1552,7 +1554,7 @@
                     const variant = mapStyleVariant(layerStyle);
                     Object.assign(nutiPropsToApply, massifParameters(layerStyle, variant));
                     nutiPropsToApply['app_oneway_emphasis'] = nutiProps.getNutiValue('oneway_emphasis');
-                    if (variant === 'eink') {
+                    if (innerStyleFor(variant, einkColorOn()) === 'eink') {
                         mapContext.setInnerStyle('eink', mapStyle);
                     }
                 }
@@ -1632,7 +1634,7 @@
                 params[key] = overrides[key];
             }
         });
-        Object.assign(params, rankingParameters(rankingFor(massifLook(layerStyle, variant))), iconFontParameters(), einkColorParameters(nutiProps.getNutiValue('eink_color') === '1'));
+        Object.assign(params, rankingParameters(rankingFor(massifLook(layerStyle, variant))), iconFontParameters(), einkColorParameters(einkColorOn()));
         if (variant) {
             params['variant'] = variant;
         }
@@ -1646,11 +1648,17 @@
         // same decoder, a few parameters: a re-decode, not a new style
         vectorTileDecoder?.call('setStyleParameters', massifParameters(layerStyle, variant));
         massifVariant.set(variant);
-        const innerStyle = variant === 'eink' ? 'eink' : 'voyager';
+        syncInnerStyle(layerStyle, variant);
+        styleParametersChanged();
+    }
+    function einkColorOn() {
+        return nutiProps.getNutiValue('eink_color') === '1';
+    }
+    function syncInnerStyle(layerStyle: string, variant: string) {
+        const innerStyle = innerStyleFor(variant, einkColorOn());
         if (ApplicationSettings.getString('innerStyle') !== innerStyle) {
             mapContext.setInnerStyle(innerStyle, layerStyle.split('~')[0]);
         }
-        styleParametersChanged();
     }
     /** the map loads its icon font with the decoder: a new one */
     function setMassifIconFont(font: MassifIconFont) {
