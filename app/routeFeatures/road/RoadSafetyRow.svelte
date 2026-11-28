@@ -4,7 +4,6 @@
     import { createEventDispatcher } from '@shared/utils/svelte/ui';
     import { formatDistance } from '~/helpers/formatter';
     import { lc } from '~/helpers/locale';
-    import { isEInk } from '~/helpers/theme';
     import type { IItem } from '~/models/Item';
     import { barGradient } from '~/routeFeatures/lens/barGradient';
     import type { LensSection } from '~/routeFeatures/registry';
@@ -13,6 +12,7 @@
     import { ROAD_SHARE_LABELS, type RoadRowData, type RoadShareId } from '~/routeFeatures/road/rows';
     import { roadSectionsOpen } from '~/routeFeatures/road/settings';
     import SpeedSign from '~/routeFeatures/road/SpeedSign.svelte';
+    import { lensInGreys } from '~/stores/mapStore';
     import { colors, fonts } from '~/variables';
 
     export let item: IItem;
@@ -26,7 +26,7 @@
     let { colorOnSurface, colorOnSurfaceVariant, colorPrimary } = $colors;
     $: ({ colorOnSurface, colorOnSurfaceVariant, colorPrimary } = $colors);
 
-    const swatch = (id: RoadShareId) => (isEInk ? ROAD_SHARE_EINK[id] : ROAD_SHARE_COLORS[id]);
+    const swatch = (id: RoadShareId) => (lensInGreys() ? ROAD_SHARE_EINK[id] : ROAD_SHARE_COLORS[id]);
 </script>
 
 {#if data.type === 'bar'}

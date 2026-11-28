@@ -15,6 +15,7 @@
     import Pill from '~/components/common/Pill.svelte';
     import { formatTime, lc } from '~/helpers/locale';
     import { isEInk } from '~/helpers/theme';
+    import { lensInGreys } from '~/stores/mapStore';
     import type { IItem } from '~/models/Item';
     import { lookingBase, routeAnalysisChanges } from '~/routeFeatures/analysisRunner';
     import { routeCoordinates } from '~/routeFeatures/lens/sections';
@@ -29,6 +30,8 @@
     import { colors, fonts } from '~/variables';
 
     export let item: IItem;
+
+    const greys = lensInGreys();
     /** changes each time the panel is opened: the list keeps the panel's view when it is closed, so it is not made again */
     export let opened = 0;
 
@@ -362,8 +365,8 @@
                 <!-- always the same three spans: a label's children that come and go break the recycled cell -->
                 <label fontSize={15} horizontalAlignment="center" marginTop={4} row={1} visibility={cell.best || cell.marks.length ? 'visible' : 'collapse'}>
                     <span color={colorPrimary} fontFamily={$fonts.mdi} fontSize={15} text={cell.best ? 'mdi-star' : ''} />
-                    <span color={isEInk ? colorOnSurface : (cell.marks[0]?.color ?? colorOnSurfaceVariant)} fontFamily={$fonts.mdi} fontSize={15} text={cell.marks[0]?.icon ?? ''} />
-                    <span color={isEInk ? colorOnSurface : (cell.marks[1]?.color ?? colorOnSurfaceVariant)} fontFamily={$fonts.mdi} fontSize={15} text={cell.marks[1]?.icon ?? ''} />
+                    <span color={greys ? colorOnSurface : (cell.marks[0]?.color ?? colorOnSurfaceVariant)} fontFamily={$fonts.mdi} fontSize={15} text={cell.marks[0]?.icon ?? ''} />
+                    <span color={greys ? colorOnSurface : (cell.marks[1]?.color ?? colorOnSurfaceVariant)} fontFamily={$fonts.mdi} fontSize={15} text={cell.marks[1]?.icon ?? ''} />
                 </label>
                 <!-- what a feature says of the ride in a figure, as a chip with its bar when it has a share: as oss-weather shows the rain of an hour -->
                 <Chip
@@ -434,12 +437,12 @@
                 row={1}
                 verticalAlignment="middle"
                 visibility={!isNaN(sunset) || selected.darkMinutes > 0 || moon ? 'visible' : 'collapse'}>
-                <span color={isEInk ? colorOnSurface : SUNSET_COLOR} fontFamily={$fonts.mdi} fontSize={17} text={isNaN(sunset) ? '' : 'mdi-weather-sunset-down'} />
+                <span color={greys ? colorOnSurface : SUNSET_COLOR} fontFamily={$fonts.mdi} fontSize={17} text={isNaN(sunset) ? '' : 'mdi-weather-sunset-down'} />
                 <span text={isNaN(sunset) ? '' : ' ' + clock(sunset) + '    '} />
-                <span color={isEInk ? colorOnSurface : DARK_COLOR} fontFamily={$fonts.mdi} fontSize={17} text={selected.darkMinutes > 0 ? 'mdi-weather-night' : ''} />
+                <span color={greys ? colorOnSurface : DARK_COLOR} fontFamily={$fonts.mdi} fontSize={17} text={selected.darkMinutes > 0 ? 'mdi-weather-night' : ''} />
                 <span text={selected.darkMinutes > 0 ? ' ' + lc('when_dark', Math.round(selected.darkMinutes)) : ''} />
                 <span text={moon ? '    ' : ''} />
-                <span color={isEInk ? colorOnSurface : MOON_COLOR} fontFamily={$fonts.mdi} fontSize={17} text={moon ? moon.glyph : ''} />
+                <span color={greys ? colorOnSurface : MOON_COLOR} fontFamily={$fonts.mdi} fontSize={17} text={moon ? moon.glyph : ''} />
                 <span text={moon ? ' ' + moon.illumination + ' %' + (moon.moonlitMinutes > 0 ? ' · ' + lc('when_moon_up', moon.moonlitMinutes) : '') : ''} />
             </label>
         </gridlayout>

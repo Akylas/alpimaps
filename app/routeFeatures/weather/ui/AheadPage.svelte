@@ -5,7 +5,7 @@
     import { onDestroy } from 'svelte';
     import NavigationPageHeader from '~/components/navigation/NavigationPageHeader.svelte';
     import { formatTime } from '~/helpers/locale';
-    import { isDarkTheme, isEInk } from '~/helpers/theme';
+    import { isDarkTheme } from '~/helpers/theme';
     import { computeLayers, layerStatuses, routeAnalysisChanges } from '~/routeFeatures/analysisRunner';
     import { routeFeatures } from '~/routeFeatures/registry';
     import { sunPalette } from '~/routeFeatures/sun/palette';
@@ -14,6 +14,7 @@
     import { readWeather, wxGlyph } from '~/routeFeatures/weather/data/read';
     import { weatherFormat } from '~/routeFeatures/weather/ui/format';
     import { networkService } from '~/services/NetworkService';
+    import { lensInGreys } from '~/stores/mapStore';
     import { navigationDetour, navigationItem, navigationPageShown, navigationProgress, navigationScale } from '~/stores/navigationStore';
     import { formatNavigationDuration } from '~/utils/navigation';
     import { tierOf } from '~/utils/routeAnalysis/freshness';
@@ -21,6 +22,8 @@
     import { colors, fonts } from '~/variables';
 
     export let height: number;
+
+    const greys = lensInGreys();
 
     /** meters the rider has to have moved by for the cells to be read again, if the minute has not changed */
     const MOVE_STEP = 200;
@@ -74,7 +77,7 @@
     }
 
     // the theme's colours changing is what makes the light's colours change
-    $: palette = $colors ? sunPalette(isEInk ? 'eink' : isDarkTheme() ? 'dark' : 'light') : null;
+    $: palette = $colors ? sunPalette(greys ? 'eink' : isDarkTheme() ? 'dark' : 'light') : null;
     const title = lc('navigation_ahead_title');
     $: detail = detour
         ? lc('navigation_route_changed')
@@ -106,7 +109,7 @@
 
 {#if layer}
     <gridlayout {height} rows="auto,*,auto" {...$$restProps}>
-        <NavigationPageHeader {detail} detailColor={outdated || detour ? (isEInk ? colorOnSurface : colorError) : colorOnSurfaceVariant} {title} on:tap={update} />
+        <NavigationPageHeader {detail} detailColor={outdated || detour ? (greys ? colorOnSurface : colorError) : colorOnSurfaceVariant} {title} on:tap={update} />
         <gridlayout columns={cells.map(() => '*').join(',')} row={1}>
             {#each cells as cell, index (cell.at)}
                 <stacklayout col={index} horizontalAlignment="center" verticalAlignment="center">

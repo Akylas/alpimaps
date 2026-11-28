@@ -18,6 +18,7 @@ import {
     SETTINGS_SHOW_ELEVATION_PROFILE_WAYPOINTS
 } from '~/utils/constants';
 import { settingsStore } from '~/stores/settingsStore';
+import { isEInk } from '~/helpers/theme';
 import { MASSIF_CLICK_FILTER, massifVariant } from '~/utils/massif';
 
 export const watchingLocation = writable(false);
@@ -696,3 +697,8 @@ export type NutiParamKey = keyof typeof nutiParams;
 export const nutiProps = createStore(nutiParams);
 export const innerNutiProps = createStore(innerNutiParams);
 export const layerProps = createStore(layersParams);
+
+/** An e-ink theme draws the data of the lenses and charts (grades, surfaces, weather) in greys, unless eink_color asks for color. */
+export function lensInGreys() {
+    return isEInk && !get(nutiProps.getStore('eink_color'));
+}
