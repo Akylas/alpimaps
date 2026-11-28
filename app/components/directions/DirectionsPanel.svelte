@@ -1147,6 +1147,8 @@
         nbWayPoints = waypoints.length;
         features = [...restored, ...routes];
         focusedRoute = focused;
+        // an end point insertion re-expanded the panel, the route put back is a computed one
+        routeComputed = routes.length > 0;
         setLayerGeoJSONString();
         if (focused) {
             mapContext.selectItem({ item: focused as Item, isFeatureInteresting: true, showButtons: true });
