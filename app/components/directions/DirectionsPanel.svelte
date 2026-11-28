@@ -24,6 +24,7 @@
     import { type DirectionsMode, type DirectionsPlace, featureDirectionsModes } from '~/mapModules/mapFeatures';
     import { formatter } from '~/mapModules/ItemFormatter';
     import { getMapContext } from '~/mapModules/MapModule';
+    import type { RouteDragHost } from '~/mapModules/RouteDragModule';
     import type { IItem, IItem as Item, RouteInstruction, RouteProfile, RouteStats, DirectionWayPoint as WayPoint } from '~/models/Item';
     import { Route } from '~/models/Item';
     import { packageService } from '~/services/PackageService';
@@ -338,6 +339,36 @@
         return _routeDataSource;
     }
 
+    // while a point of the route is dragged, the route steps back behind the preview that replaces a part of it
+    const DRAG_DIMMED_OPACITY = 0.3;
+    const routeDragHost: RouteDragHost = {
+        getRoute() {
+            if (!visible || loading || activeMode) {
+                return null;
+            }
+            const routes = features.filter((feature) => feature.route);
+            const item = routes.find((route) => route === mapContext.getSelectedItem()) ?? (routes.length === 1 ? routes[0] : null);
+            // a waypoint added or removed since the computing: the route no longer goes through the list
+            if (!item || item.route.waypoints.length !== waypoints.length || waypoints['_array'].some((waypoint, index) => waypoint.properties.id !== item.route.waypoints[index].properties.id)) {
+                return null;
+            }
+            return {
+                id: item.properties.id,
+                positions: getRoutePositions(item),
+                waypoints: waypoints['_array'].map((waypoint) => ({ lat: waypoint.geometry.coordinates[1], lon: waypoint.geometry.coordinates[0] })),
+                profile: item.properties.class,
+                costingOptions: item.route.costing_options,
+                totalDistance: item.route.totalDistance,
+                totalTime: item.route.totalTime,
+                singleRoute: routes.length === 1
+            };
+        },
+        setRouteDimmed(dimmed) {
+            _routeLayer?.opacity(dimmed ? DRAG_DIMMED_OPACITY : 1);
+        },
+        commit: (index, position) => insertWayPointAndRecompute(index, position)
+    };
+
     function updateRouteLayer() {
         cancel();
         const oldLayer = _routeLayer;
@@ -373,6 +404,7 @@
             if (add) {
                 mapContext.addLayer(_routeLayer, 'directions');
             }
+            mapContext.mapModule('routeDrag')?.attach(routeDragHost);
         }
         return _routeLayer;
     }
