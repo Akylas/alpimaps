@@ -963,12 +963,15 @@ class PackageService extends Observable {
     async computeRoute({
         costingOptions,
         points,
+        preview = false,
         profile = 'pedestrian'
     }: {
         points: MapPos[];
         profile?: ValhallaProfile;
         /** valhalla `costing_options`, as stored on a computed route */
         costingOptions?: any;
+        /** only the line is wanted: skips parsing the maneuvers */
+        preview?: boolean;
     }) {
         // typed as the base: a union of the two concrete types has no callable methods in common
         const service = (this.offlineRoutingSearchService() ?? this.onlineRoutingSearchService()) as unknown as MassifObject<'massif::RoutingService'>;
@@ -985,7 +988,7 @@ class PackageService extends Observable {
             // the result is destroyed with the delivery, so everything the caller needs is read out here
             const route = await service.callAsync('calculateRoute', [request.handle], (result) => ({
                 // TEXT: the SDK serialises the whole maneuver list into one string
-                instructionsJSON: JSON.parse(result.get('instructionsJSON') || '[]') as RawInstruction[],
+                instructionsJSON: preview ? [] : (JSON.parse(result.get('instructionsJSON') || '[]') as RawInstruction[]),
                 // `getPoints`, not `getDoubles`: on the RoutingResult itself getDoubles answers
                 // RESULT_UNSUPPORTED_TYPE, which the bridge turns into an empty array
                 flat: result.call('getPoints'),
