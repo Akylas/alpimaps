@@ -10,6 +10,9 @@
 @eink_green: #1f9a45;
 @eink_blue: #1f5fc4;
 @eink_cyan: #86cdf0;
+@eink_magenta: #c8168c;
+@eink_green_tint: #9fe0b1;
+@eink_cyan_tint: #86cdf0;
 @eink_black: #000000;
 
 #water[brunnel != 'tunnel']['param::variant' = 'eink']['param::eink_color' = 1] {
@@ -177,5 +180,52 @@
     line-width: @eink_trail_width;
     line-dasharray: step([zoom], (12, '1,1'), (14, '1.4,2.1'), (16, '2.09,3.14'));
     line-emissive-strength: 1;
+  }
+}
+
+/* The lines of the ferries (the dash is Massif's) and of the ski lifts, a little wider. */
+#transportation[zoom >= 8][class = 'ferry']['param::variant' = 'eink']['param::eink_color' = 1]::eink_color_ferry {
+  line-color: @eink_blue;
+  line-width: exponential(1.5, [view::zoom], (14, 1), (20, 2));
+  line-opacity: linear([view::zoom], (8, 0), (10, 1));
+  line-dasharray: step([zoom], (8, ''), (13, '7.01,2.34'));
+  line-emissive-strength: 1;
+}
+#transportation[zoom >= 12][class = 'aerialway']['param::variant' = 'eink']['param::eink_color' = 1]::eink_color_aerialway {
+  line-color: @eink_magenta;
+  line-width: exponential(1.5, [view::zoom], (12, 0.8), (15, 1.4), (20, 2.4));
+  line-emissive-strength: 1;
+}
+
+/* A light wash over the parks and the pitches: their patterns still say what they are. */
+#landuse[zoom >= 9][layer = null]['param::variant' = 'eink']['param::eink_color' = 1] {
+  [class = 'park']::eink_color_park,
+  [class = 'garden']::eink_color_park,
+  [class = 'stadium']::eink_color_park,
+  [class = 'theme_park']::eink_color_park,
+  [class = 'zoo']::eink_color_park,
+  [class = 'cemetery']::eink_color_park {
+    polygon-fill: @eink_green_tint;
+    polygon-opacity: 0.5;
+    polygon-emissive-strength: 1;
+  }
+  [class = 'pitch']::eink_color_pitch,
+  [class = 'track']::eink_color_pitch,
+  [class = 'playground']::eink_color_pitch {
+    polygon-fill: @eink_cyan_tint;
+    polygon-opacity: 0.5;
+    polygon-emissive-strength: 1;
+  }
+}
+#landcover['param::variant' = 'eink']['param::eink_color' = 1] {
+  [subclass = 'allotments']::eink_color_park,
+  [subclass = 'recreation_ground']::eink_color_park,
+  [subclass = 'village_green']::eink_color_park,
+  [subclass = 'garden']::eink_color_park,
+  [subclass = 'park']::eink_color_park,
+  [subclass = 'golf_course']::eink_color_park {
+    polygon-fill: @eink_green_tint;
+    polygon-opacity: 0.5;
+    polygon-emissive-strength: 1;
   }
 }

@@ -1,11 +1,12 @@
 import { execFileSync } from 'node:child_process';
-import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { patchEinkColor } from '../../scripts/massif-eink-color.mjs';
 
 // The app's own Massif rules (dev_assets/styles/massif/app-rules.mss) compiled the way
-// app.webpack.config.js does: the package's CartoCSS plus the Alpimaps child, through css2xml.
+// app.webpack.config.js does: the package's CartoCSS, patched for color e-ink, plus the Alpimaps child, through css2xml.
 // MASSIF_STYLES_DIR points at another build of @massif-maps/styles (a local dist/npm), e.g. to try
 // a Massif PR before it is published.
 // Not covered: a render. That the casing lines up on screen is a look at the map with `app_fast_roads` = 1.
@@ -47,6 +48,8 @@ beforeAll(() => {
     const flavour = join(PACKAGE, 'cartocss-iconfont');
     expect(existsSync(flavour), `no cartocss-iconfont in ${PACKAGE}`).toBe(true);
     cpSync(flavour, src, { recursive: true, filter: (p) => !/\/(iconfont|fonts)(\/|$)/.test(p) });
+    // as the build does, before the app's own rules
+    writeFileSync(join(src, 'style.mss'), patchEinkColor(readFileSync(join(src, 'style.mss'), 'utf8')));
     cpSync(join(ROOT, 'dev_assets/styles/massif'), src, { recursive: true });
     for (const name of PROJECTS) {
         execFileSync(CSS2XML, ['css2xml', join(src, `${name}.json`), join(work, `${name}.xml`)], { stdio: 'pipe' });
@@ -140,7 +143,12 @@ describe('the color e-ink overlay of eink-color.mss', () => {
         'waterway::eink_color_waterway_intermittent',
         ...ROADS.map(([cls]) => `transportation::eink_color_road_${cls}`),
         ...GRADES.map((grade) => `transportation::eink_color_track_${grade}`),
-        ...TRAILS.map((trail) => `transportation::eink_color_trail_${trail}`)
+        ...TRAILS.map((trail) => `transportation::eink_color_trail_${trail}`),
+        'transportation::eink_color_ferry',
+        'transportation::eink_color_aerialway',
+        'landuse::eink_color_park',
+        'landuse::eink_color_pitch',
+        'landcover::eink_color_park'
     ];
 
     for (const project of PROJECTS) {
@@ -178,6 +186,12 @@ describe('the color e-ink overlay of eink-color.mss', () => {
                 });
             }
 
+            it('ferry: dashed as Massif\'s', () => {
+                const own = attribute(xml[project], styleBlock(xml[project], 'transportation::ferry'), 'stroke-dasharray');
+                expect(own).toBeTruthy();
+                expect(attribute(xml[project], styleBlock(xml[project], 'transportation::eink_color_ferry'), 'stroke-dasharray')).toBe(own);
+            });
+
             for (const trail of TRAILS) {
                 it(`trail ${trail}: dashed as Massif's`, () => {
                     const own = attribute(xml[project], styleBlock(xml[project], `transportation::trail_${trail}`), 'stroke-dasharray');
@@ -187,4 +201,55 @@ describe('the color e-ink overlay of eink-color.mss', () => {
             }
         });
     }
+});
+
+describe('the color e-ink symbols of massif-eink-color.mjs', () => {
+    for (const project of PROJECTS) {
+        describe(project, () => {
+            it('declares the tables of the POI ink, empty until the app fills them', () => {
+                for (const table of ['poi-eink-ink', 'poi-eink-ink-subclass', 'poi-eink-ink-shelter_type']) {
+                    expect(xml[project]).toContain(`<StyleParameter name="${table}" type="object" value="{}" />`);
+                }
+            });
+
+            it('inks the POI glyphs and names by those tables, with eink_color only', () => {
+                const poi = styleBlock(xml[project], 'poi::poi');
+                const inked = [...xml[project].matchAll(/<Define id="\w+" value="([^"]*poi-eink-ink[^"]*)"/g)].map((match) => match[1]);
+                const reads = [poi, ...inked].join('\n');
+                for (const table of ["'param::poi-eink-ink'", "'param::poi-eink-ink-subclass'", "'param::poi-eink-ink-shelter_type'"]) {
+                    expect(reads).toContain(table);
+                }
+                // the gate: without eink_color the glyph is what Massif drew
+                expect(inked.every((value) => value.includes("[{'param::eink_color'}]=1"))).toBe(true);
+                expect(inked.length).toBeGreaterThan(1);
+            });
+
+            it('inks every symbol of the POIs, whichever rule draws it', () => {
+                const symbols = [...styleBlock(xml[project], 'poi::poi').matchAll(/<ShieldSymbolizer[^>]*>/g)].map((match) => match[0]);
+                expect(symbols.length).toBeGreaterThan(100);
+                for (const symbol of symbols) {
+                    for (const property of ['icon-fill', ' fill']) {
+                        const value = attribute(xml[project], symbol, property.trim());
+                        expect(value, `${property} of ${symbol.slice(0, 60)}`).toContain('poi-eink-ink');
+                    }
+                }
+            });
+
+            it('draws the names of peaks and the springs in color with eink_color', () => {
+                expect(xml[project]).toContain('rgb(154,52,18)');
+                expect(styleBlock(xml[project], 'poi::poi_spring')).toContain("[{'param::eink_color'}]=1");
+                expect(styleBlock(xml[project], 'poi::poi_spring_label')).toContain("[{'param::eink_color'}]=1");
+            });
+        });
+    }
+
+    it('has the sprites of the peaks and the saddles the app sets', () => {
+        for (const sprite of ['peak-eink-color.png', 'saddle-eink-color.png']) {
+            expect(existsSync(join(ROOT, 'dev_assets/styles/massif/icons', sprite)), `${sprite} missing`).toBe(true);
+        }
+    });
+
+    it('stops where Massif no longer has what it patches, rather than lose the colors', () => {
+        expect(() => patchEinkColor('#poi[zoom >= 1]::poi {\n  shield-fill: red;\n}')).toThrow(/no shield-icon-fill/);
+    });
 });
