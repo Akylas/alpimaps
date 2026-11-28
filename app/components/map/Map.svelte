@@ -524,7 +524,8 @@
         }
     });
     function onColorsChange() {
-        if (massifMap) {
+        // the primary is black on an e-ink theme: color e-ink keeps the style's own color for the route
+        if (massifMap && !(isEInk && einkColorOn())) {
             mapContext.innerDecoder?.call('setStyleParameters', {
                 main_color: $colors.colorPrimary,
                 main_darker_color: new Color($colors.colorPrimary).darken(10).hex
