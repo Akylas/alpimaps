@@ -170,3 +170,31 @@ export const MASSIF_CLICK_FILTER = '(poi|mountain_peak|transportation_name|route
 export function clickFilterFor(userFilter: string) {
     return userFilter || (isMassifStyle(ApplicationSettings.getString('mapStyle', '')) ? MASSIF_CLICK_FILTER : '');
 }
+
+// Massif colors a POI badge by category in 11 hues. Color e-ink keeps 7, as light tints so the black glyph and ring read on them
+const POI_FILL_TABLES = ['poi-icon-background-fill', 'poi-icon-background-fill-subclass', 'poi-icon-background-fill-shelter_type'];
+const EINK_TINTS: Record<string, string> = {
+    '#36ad1f': '#9fe0b1', // nature
+    '#5474d4': '#9db8ee', // transport
+    '#ff9933': '#ffc266', // food and drink
+    '#9482ed': '#e58cc8', // lodging and services
+    '#20bfdf': '#86cdf0', // sport
+    '#1193d4': '#86cdf0', // water
+    '#fb7474': '#f59a96', // health
+    '#f47bcc': '#ffe766', // culture
+    '#63a6e9': '#ffe766', // shops
+    '#bf8040': '#ffe766' // education
+};
+const POI_FILLS: Record<string, { default: Record<string, string> }> = require('@massif-maps/styles/cartocss-iconfont/project.json').styleparameters;
+
+/** The e-ink badge fills (`poi-icon-background-fill-eink*`): each class tinted like its color in the other variants, or Massif's own white. */
+export function einkColorParameters(enabled: boolean): Record<string, string> {
+    const params: Record<string, string> = {};
+    for (const table of POI_FILL_TABLES) {
+        const einkTable = table.replace('-fill', '-fill-eink');
+        for (const [name, color] of Object.entries(POI_FILLS[table].default)) {
+            params[`${einkTable}.${name}`] = (enabled && EINK_TINTS[color]) || POI_FILLS[einkTable].default[name];
+        }
+    }
+    return params;
+}

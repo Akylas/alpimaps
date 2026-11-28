@@ -1,0 +1,76 @@
+import { describe, expect, it, vi } from 'vitest';
+
+vi.mock('@nativescript/core', () => ({
+    ApplicationSettings: {
+        getString: (_key: string, fallback: string) => fallback,
+        getBoolean: (_key: string, fallback: boolean) => fallback,
+        getNumber: (_key: string, fallback: number) => fallback,
+        setString: vi.fn(),
+        setBoolean: vi.fn(),
+        setNumber: vi.fn(),
+        remove: vi.fn()
+    }
+}));
+
+const { einkColorParameters } = await import('./massif');
+
+// Massif's own tables: the colored badge fills of the other variants, and the e-ink fills the app recolors
+const TABLES: Record<string, { default: Record<string, string> }> = require('@massif-maps/styles/cartocss-iconfont/project.json').styleparameters;
+const EINK_TABLES = ['poi-icon-background-fill-eink', 'poi-icon-background-fill-eink-subclass', 'poi-icon-background-fill-eink-shelter_type'];
+const WHITE = '#ffffff';
+
+function einkDefaults() {
+    return Object.fromEntries(EINK_TABLES.flatMap((table) => Object.entries(TABLES[table].default).map(([name, color]) => [`${table}.${name}`, color])));
+}
+
+describe('einkColorParameters', () => {
+    it('only sets entries of the e-ink badge fill tables, each one Massif has', () => {
+        const defaults = einkDefaults();
+        const keys = Object.keys(einkColorParameters(true));
+        expect(keys.length).toBeGreaterThan(0);
+        for (const key of keys) {
+            expect(defaults[key], `${key} is not an entry of the e-ink fill tables`).toBeDefined();
+        }
+    });
+
+    it('colors every class the other variants color, but the slate ones', () => {
+        const params = einkColorParameters(true);
+        const SLATE = '#7594a3';
+        for (const table of ['poi-icon-background-fill', 'poi-icon-background-fill-subclass', 'poi-icon-background-fill-shelter_type']) {
+            for (const [name, color] of Object.entries(TABLES[table].default)) {
+                const key = table.replace('-fill', '-fill-eink') + '.' + name;
+                if (color === 'transparent') {
+                    expect(params[key], key).toBe('transparent');
+                } else if (color === SLATE) {
+                    expect(params[key], key).toBe(WHITE);
+                } else {
+                    expect(params[key], key).toMatch(/^#[0-9a-f]{6}$/);
+                    expect(params[key], key).not.toBe(WHITE);
+                }
+            }
+        }
+    });
+
+    it('gives classes of one color the same tint, and keeps the glyph readable on it', () => {
+        const params = einkColorParameters(true);
+        expect(params['poi-icon-background-fill-eink.bakery']).toBe(params['poi-icon-background-fill-eink.cafe']);
+        expect(params['poi-icon-background-fill-eink.bakery']).not.toBe(params['poi-icon-background-fill-eink.hospital']);
+        for (const color of Object.values(params)) {
+            if (color !== WHITE && color !== 'transparent') {
+                // the black glyph and ring stay on it: a tint is light, whatever its hue
+                const [red, green, blue] = [1, 3, 5].map((index) => parseInt(color.slice(index, index + 2), 16));
+                expect(0.2126 * red + 0.7152 * green + 0.0722 * blue, color).toBeGreaterThan(150);
+            }
+        }
+    });
+
+    it('is off: the black and white badges Massif ships', () => {
+        const defaults = einkDefaults();
+        const params = einkColorParameters(false);
+        expect(Object.keys(params).length).toBeGreaterThan(0);
+        expect(Object.keys(params)).toEqual(Object.keys(einkColorParameters(true)));
+        for (const [key, color] of Object.entries(params)) {
+            expect(color, key).toBe(defaults[key]);
+        }
+    });
+});

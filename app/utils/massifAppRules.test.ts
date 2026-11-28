@@ -29,15 +29,17 @@ function styleBlocks(doc: string, pattern: RegExp) {
     return [...doc.matchAll(/<Style name="([^"]+)"/g)].filter((m) => pattern.test(m[1])).map((m) => styleBlock(doc, m[1]));
 }
 
-// the compiler hoists a repeated expression into <Define id>, and keeps `a ? a : a` where Massif's table has no variant
-function gapWidth(doc: string, block: string) {
-    let value = /gap-width="([^"]*)"/.exec(block)?.[1];
+// a compiled value: the compiler hoists a repeated expression into <Define id>, and keeps `a ? a : a` where Massif's table has no variant
+function attribute(doc: string, block: string, name: string) {
+    let value = new RegExp(`\\b${name}="([^"]*)"`).exec(block)?.[1];
     const ref = value && /^@@(\w+)$/.exec(value)?.[1];
     if (ref) {
         value = new RegExp(`<Define id="${ref}" value="([^"]*)"`).exec(doc)?.[1];
     }
     return value?.replace(/\(\[\{'param::road_osm_low'\}\]=1 \? ([\d.]+) : \1\)/g, '$1');
 }
+
+const gapWidth = (doc: string, block: string) => attribute(doc, block, 'gap-width');
 
 beforeAll(() => {
     const src = join(work, 'src');
@@ -116,6 +118,72 @@ describe('the bike arrows of app-rules.mss', () => {
         it(`${project}: every arrow icon is in the style folder`, () => {
             for (const [, icon] of arrows) {
                 expect(existsSync(join(ROOT, 'dev_assets/styles/massif/icons', icon)), `${icon} missing`).toBe(true);
+            }
+        });
+    }
+});
+
+describe('the color e-ink overlay of eink-color.mss', () => {
+    const einkGate = ["[{'param::variant'}]='eink'", "[{'param::eink_color'}]=1"];
+    const GRADES = ['grade1', 'grade2', 'grade3', 'grade4', 'grade5', 'unknown'];
+    const TRAILS = ['t1', 't2', 't3', 't4', 't5'];
+    // the road class, and the Massif attachment that fills it
+    const ROADS: [string, string][] = [
+        ['motorway', 'b7'],
+        ['trunk', 'b6'],
+        ['primary', 'b5']
+    ];
+    const ATTACHMENTS = [
+        'water::eink_color_water',
+        'water::eink_color_water_outline',
+        'waterway::eink_color_waterway',
+        'waterway::eink_color_waterway_intermittent',
+        ...ROADS.map(([cls]) => `transportation::eink_color_road_${cls}`),
+        ...GRADES.map((grade) => `transportation::eink_color_track_${grade}`),
+        ...TRAILS.map((trail) => `transportation::eink_color_trail_${trail}`)
+    ];
+
+    for (const project of PROJECTS) {
+        describe(project, () => {
+            it('declares eink_color, off', () => {
+                expect(xml[project]).toContain('<StyleParameter name="eink_color" type="int" value="0" />');
+            });
+
+            for (const name of ATTACHMENTS) {
+                it(`${name}: draws only on the e-ink variant with eink_color on`, () => {
+                    const rule = styleBlock(xml[project], name);
+                    expect(rule, `no ${name} in the compiled ${project}`).not.toBe('');
+                    for (const gate of einkGate) {
+                        expect(rule).toContain(gate);
+                    }
+                });
+            }
+
+            for (const [cls, massif] of ROADS) {
+                it(`${cls}: the color is as wide as the road Massif draws`, () => {
+                    const own = attribute(xml[project], styleBlock(xml[project], `transportation::road_${massif}`), 'stroke-width');
+                    expect(own).toBeTruthy();
+                    expect(attribute(xml[project], styleBlock(xml[project], `transportation::eink_color_road_${cls}`), 'stroke-width')).toBe(own);
+                });
+            }
+
+            for (const grade of GRADES) {
+                it(`track ${grade}: the edges are where Massif's are, and dashed as its grade`, () => {
+                    const own = styleBlock(xml[project], `transportation::track_${grade}_casing`);
+                    const overlay = styleBlock(xml[project], `transportation::eink_color_track_${grade}`);
+                    expect(own, `no Massif casing for ${grade}`).not.toBe('');
+                    expect(attribute(xml[project], overlay, 'stroke-dasharray')).toBe(attribute(xml[project], own, 'stroke-dasharray'));
+                    // Massif's gap is the e-ink one on the e-ink variant, which is the overlay's
+                    expect(attribute(xml[project], own, 'gap-width')).toContain(`='eink' ? ${attribute(xml[project], overlay, 'gap-width')} :`);
+                });
+            }
+
+            for (const trail of TRAILS) {
+                it(`trail ${trail}: dashed as Massif's`, () => {
+                    const own = attribute(xml[project], styleBlock(xml[project], `transportation::trail_${trail}`), 'stroke-dasharray');
+                    expect(own).toBeTruthy();
+                    expect(attribute(xml[project], styleBlock(xml[project], `transportation::eink_color_trail_${trail}`), 'stroke-dasharray')).toBe(own);
+                });
             }
         });
     }

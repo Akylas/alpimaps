@@ -220,7 +220,7 @@
                     .getKeys()
                     .filter((key) => styleHasParameter(get(styleParameterKeys), key))
                     .map((key) => nutiProps.getSettingsOptions(key))
-                    .filter((s) => s.showAsIcon !== true)
+                    .filter((s) => s.showAsIcon !== true && (s.visible?.(get(mapCapabilities)) ?? true))
             );
             newItems.push(
                 ...innerNutiProps

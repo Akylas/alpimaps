@@ -18,7 +18,7 @@ import {
     SETTINGS_SHOW_ELEVATION_PROFILE_WAYPOINTS
 } from '~/utils/constants';
 import { settingsStore } from '~/stores/settingsStore';
-import { MASSIF_CLICK_FILTER } from '~/utils/massif';
+import { MASSIF_CLICK_FILTER, massifVariant } from '~/utils/massif';
 
 export const watchingLocation = writable(false);
 export const queryingLocation = writable(false);
@@ -380,6 +380,15 @@ const nutiParams = {
         title: lc('sac_scale_labels'),
         settingsOptionsType: 'boolean',
         defaultValue: false
+    },
+    // colors the e-ink look (eink-color.mss, and the POI badges through einkColorParameters)
+    eink_color: {
+        icon: 'mdi-palette-swatch',
+        title: lc('eink_color'),
+        description: lc('eink_color_desc'),
+        settingsOptionsType: 'boolean',
+        defaultValue: false,
+        visible: () => get(massifVariant) === 'eink'
     },
     mtb_markings: {
         icon: 'mdi-bike',

@@ -92,6 +92,7 @@
         MASSIF_VARIANTS,
         type MassifIconFont,
         VARIANT_PARAMETER_KEYS,
+        einkColorParameters,
         iconFontParameters,
         isMassifStyle,
         massifIconFont,
@@ -1182,6 +1183,9 @@
         if (event.key === 'travel_mode' || event.key === 'oneway_emphasis') {
             applyOnewayEmphasis();
         }
+        if (event.key === 'eink_color') {
+            vectorTileDecoder?.call('setStyleParameters', einkColorParameters(event.nutiValue === '1'));
+        }
         styleParametersChanged();
     });
     innerNutiProps.on('change', (event: any) => {
@@ -1628,7 +1632,7 @@
                 params[key] = overrides[key];
             }
         });
-        Object.assign(params, rankingParameters(rankingFor(massifLook(layerStyle, variant))), iconFontParameters());
+        Object.assign(params, rankingParameters(rankingFor(massifLook(layerStyle, variant))), iconFontParameters(), einkColorParameters(nutiProps.getNutiValue('eink_color') === '1'));
         if (variant) {
             params['variant'] = variant;
         }

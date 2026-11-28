@@ -997,6 +997,8 @@
     "hillshade_max_zoom": "Zoom maximum de l'ombrage",
     "ranking_alpimaps": "Alpimaps",
     "mtb_markings": "Lignes VTT",
+    "eink_color": "E-ink couleur",
+    "eink_color_desc": "Colore l'eau, les routes principales, les pistes, les sentiers et les pastilles de points d'intérêt du rendu e-ink, pour les écrans e-ink couleur",
     "poi_label_color": "Noms des POI en couleur",
     "icon_font": "Icônes",
     "icon_font_osm": "OSM",
