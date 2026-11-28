@@ -8,6 +8,7 @@
     import { DismissReasons } from '@nativescript-community/ui-snackbar';
     import {
         AccessibilityRole,
+        Application,
         ApplicationSettings,
         Color,
         ContentView,
@@ -590,25 +591,35 @@
     }
     type PanelState = 'hidden' | 'expanded' | 'collapsed';
     let panelState: PanelState = 'hidden';
+    let strip: NativeViewElementNode<GridLayout>;
     // a computed route is what makes the panel collapsible
     let routeComputed = false;
     let summary = { icon: '', fontFamily: '', text: '' };
     $: stripHeight = STRIP_HEIGHT * $fontScaleMaxed;
-    function panelHeight() {
-        return Utils.layout.toDeviceIndependentPixels(topLayout.nativeView.getMeasuredHeight());
+    // iOS lays the panel out under the safe area by itself, Android gets the status bar as its padding
+    function statusInset() {
+        return __IOS__ ? (Application.ios.window?.safeAreaInsets?.top ?? 0) : $windowInset.top;
+    }
+    // the screen position of the panel's bottom, which the measured height only has on Android
+    function panelBottom() {
+        return Utils.layout.toDeviceIndependentPixels(topLayout.nativeView.getMeasuredHeight()) + (__IOS__ ? statusInset() : 0);
     }
     // the panel's target resting state is what the map has to make room for, not where it is mid-animation
     function setPanelState(state: PanelState) {
         panelState = state;
+        // collapsed, the strip grows a blank cap that ends up under the status bar
+        stripCap = state === 'collapsed' ? statusInset() : 0;
         syncPanelInsets();
     }
     function syncPanelInsets() {
-        translationY = panelState === 'hidden' ? 0 : panelState === 'expanded' ? panelHeight() + 10 : $windowInset.top + stripHeight + 10;
+        translationY = panelState === 'hidden' ? 0 : panelState === 'expanded' ? panelBottom() + 10 : statusInset() + stripHeight + 10;
         mapContext.setFocusInset('directions', panelState === 'hidden' ? null : { top: translationY });
     }
-    // the whole panel stays laid out and slides up: only its bottom strip remains in view
+    let stripCap = 0;
+    // the whole panel stays laid out and slides up until only its bottom strip remains in view. The strip
+    // is not measured yet right after a compute made it visible, so what is above it is what is slid away
     function collapsedOffset() {
-        return panelHeight() - ($windowInset.top + stripHeight);
+        return panelBottom() - Utils.layout.toDeviceIndependentPixels(strip.nativeView.getMeasuredHeight());
     }
     async function collapsePanel() {
         try {
@@ -1891,42 +1902,43 @@
             </gridlayout>
         </gridlayout>
         <!-- the grabber of the expanded panel, and all that remains of it once collapsed -->
-        <canvaslabel
+        <gridlayout
+            bind:this={strip}
             accessibilityLabel={lc('directions_expand')}
             accessibilityRole={AccessibilityRole.Button}
-            color={buttonsColor}
-            height={stripHeight}
+            columns="*,auto"
+            height={stripHeight + stripCap}
+            ios:iosIgnoreSafeArea={true}
             isEnabled={!loading}
-            lineBreak="end"
+            rows="auto,*"
             visibility={routeComputed ? 'visible' : 'collapse'}
             on:tap={onStripTap}
             on:swipe={onStripSwipe}>
-            <cspan backgroundColor={isEInk ? 'black' : colorOutline} borderRadius={2} height={4} horizontalAlignment="center" opacity={0.6} paddingTop={1} verticalAlignment="top" width={32} />
-            <cspan
-                fontFamily={summary.fontFamily ?? $fonts.mdi}
-                fontSize={18 * $fontScaleMaxed}
-                paddingLeft={16}
-                paddingTop={6}
-                text={summary.icon}
-                verticalAlignment="middle"
-                visibility={panelState === 'collapsed' ? 'visible' : 'hidden'} />
-            <cspan
+            <absolutelayout backgroundColor={isEInk ? 'black' : colorOutline} borderRadius={2} colSpan={2} height={4} horizontalAlignment="center" marginTop={stripCap + 1} opacity={0.6} width={32} />
+            <label
+                class="ignoreA11yFontScale"
+                color={buttonsColor}
                 fontSize={15 * $fontScaleMaxed}
-                paddingLeft={48}
-                paddingRight={48}
-                paddingTop={6}
-                text={summary.text}
-                verticalAlignment="middle"
-                visibility={panelState === 'collapsed' ? 'visible' : 'hidden'} />
-            <cspan
+                lineBreak="end"
+                marginLeft={16}
+                maxLines={1}
+                row={1}
+                verticalTextAlignment="center"
+                visibility={panelState === 'collapsed' ? 'visible' : 'hidden'}>
+                <span fontFamily={summary.fontFamily ?? $fonts.mdi} fontSize={18 * $fontScaleMaxed} text={summary.icon + '  '} />
+                <span text={summary.text} />
+            </label>
+            <label
+                class="ignoreA11yFontScale"
+                col={1}
+                color={buttonsColor}
                 fontFamily={$fonts.mdi}
                 fontSize={20 * $fontScaleMaxed}
-                horizontalAlignment="right"
-                paddingRight={16}
-                paddingTop={6}
+                marginRight={16}
+                row={1}
                 text="mdi-chevron-down"
-                verticalAlignment="middle"
+                verticalTextAlignment="center"
                 visibility={panelState === 'collapsed' ? 'visible' : 'hidden'} />
-        </canvaslabel>
+        </gridlayout>
     {/if}
 </stacklayout>
