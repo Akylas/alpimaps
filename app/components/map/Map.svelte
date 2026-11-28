@@ -25,6 +25,7 @@
     import BottomSheetInner from '~/components/bottomsheet/BottomSheetInner.svelte';
     import ButtonBar from '~/components/common/ButtonBar.svelte';
     import DirectionsPanel from '~/components/directions/DirectionsPanel.svelte';
+    import RouteDragOverlay from '~/components/directions/RouteDragOverlay.svelte';
     import LocationInfoPanel from '~/components/map/LocationInfoPanel.svelte';
     import MapScrollingWidgets from '~/components/map/MapScrollingWidgets.svelte';
     import Search from '~/components/search/Search.svelte';
@@ -38,6 +39,7 @@
     import { registerJunctionOptionsModule } from '~/mapModules/JunctionOptionsModule';
     import { registerNavigationRouteModule } from '~/mapModules/NavigationRouteModule';
     import { registerRideTraceModule } from '~/mapModules/RideTraceModule';
+    import { registerRouteDragModule } from '~/mapModules/RouteDragModule';
     import type { LayerType } from '~/mapModules/layerStack';
     import { LayerStack } from '~/mapModules/layerStack';
     import {
@@ -491,6 +493,7 @@
         registerNavigationRouteModule();
         registerJunctionOptionsModule();
         registerRideTraceModule();
+        registerRouteDragModule();
         // mapResultsPager registers itself: it is behind an {#if}, so it does not exist yet
 
         onServiceLoaded((handler: GeoHandler) => {
@@ -2190,6 +2193,8 @@
             <!-- the right-click menu points at it: an iOS popover only anchors to a view -->
             <gridlayout bind:this={macMenuAnchor} height={1} horizontalAlignment="left" isUserInteractionEnabled={false} verticalAlignment="top" width={1} />
         {/if}
+
+        <RouteDragOverlay />
 
         <!-- two sheets, never both: item and navigation step lists are incompatible -->
         <!-- transparent: the navigation view is a row of floating cards with the map showing between them -->

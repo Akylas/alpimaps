@@ -19,6 +19,7 @@ import { GeoHandler } from '~/handlers/GeoHandler';
 import { colorTheme, isEInk } from '~/helpers/theme';
 import type CustomLayersModule from '~/mapModules/CustomLayersModule';
 import type ItemsModule from '~/mapModules/ItemsModule';
+import type RouteDragModule from '~/mapModules/RouteDragModule';
 import type UserLocationModule from '~/mapModules/UserLocationModule';
 import type { MapModuleHook, MapModuleHooks, MapModules } from '~/mapModules/registry';
 import { getMapModule, getMapModules, registerMapModule, runOnModules, runOnModulesOnMainThread } from '~/mapModules/registry';
@@ -266,6 +267,7 @@ declare module '~/mapModules/registry' {
         mapScrollingWidgets: MapScrollingWidgets;
         userLocation: UserLocationModule;
         items: ItemsModule;
+        routeDrag: RouteDragModule;
     }
 }
 

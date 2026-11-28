@@ -1,15 +1,16 @@
 import type { MapPos } from '~/utils/geo';
+import type { ValhallaProfile as DragProfile } from '~/utils/routing';
 
 export type DragMode = 'live' | 'bird';
 export type DragEngine = 'offline' | 'online-public' | 'online-custom';
-export type DragProfile = 'pedestrian' | 'bicycle' | 'auto' | 'motorcycle';
 export type DragModeReason = 'ok' | 'eink' | 'alternatives' | 'online' | 'many-points' | 'long-span' | 'slow-estimate';
 
 export const LIVE_MAX_POINTS = 20000;
-export const LIVE_MAX_SPAN_METERS: Record<DragProfile, number> = { pedestrian: 40000, bicycle: 80000, auto: 300000, motorcycle: 300000 };
-export const LIVE_MAX_ESTIMATE_MS = { offline: 700, 'online-custom': 1500 };
+export const LIVE_MAX_SPAN_METERS: Record<DragProfile, number> = { pedestrian: 40000, bicycle: 80000, auto: 300000, car: 300000, bus: 300000, truck: 300000, motorcycle: 300000 };
+/** The public server never goes live: its entry is only there to type the lookup. */
+export const LIVE_MAX_ESTIMATE_MS: Record<DragEngine, number> = { offline: 700, 'online-custom': 1500, 'online-public': 0 };
 /** Seed for a compute of 1 km before any is measured: calibrated with the timings logged under DEV_LOG. */
-const SEED_MS_PER_KM: Record<DragProfile, number> = { pedestrian: 15, bicycle: 10, auto: 3, motorcycle: 3 };
+const SEED_MS_PER_KM: Record<DragProfile, number> = { pedestrian: 15, bicycle: 10, auto: 3, car: 3, bus: 3, truck: 3, motorcycle: 3 };
 /** Valhalla's cost grows faster than the distance. */
 const SPAN_EXPONENT = 1.3;
 export const THROTTLE = { minIntervalMs: 120, cooldownFactor: 0.5, maxCooldownMs: 400, minMoveDp: 10 };
