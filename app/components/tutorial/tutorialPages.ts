@@ -226,7 +226,7 @@ export const tutorialPages: TutorialPage[] = [
         id: 'routes',
         parts: [
             ...mapBackground,
-            card(4, 4, 292, 166, 18),
+            card(4, 4, 292, 182, 18),
             icon(14, 12, 'mdi-arrow-left', 24),
             pill(56, 10, 40, 28, { icon: 'mdi-walk', selected: true }),
             pill(100, 10, 40, 28, { icon: 'mdi-bike' }),
@@ -237,6 +237,7 @@ export const tutorialPages: TutorialPage[] = [
             pill(220, 52, 64, 28, { icon: 'mdi-weight' }),
             pill(10, 124, 200, 34, { labelKey: 'get_route', primary: true }),
             pill(220, 124, 34, 34, { icon: 'mdi-dots-vertical' }),
+            { kind: 'meter', x: 134, y: 172, width: 32, height: 4, value: 1 },
             road(63, 271, 190, -30),
             icon(62, 322, 'mdi-map-marker', 28),
             icon(240, 212, 'mdi-flag-checkered', 28)
@@ -245,6 +246,7 @@ export const tutorialPages: TutorialPage[] = [
             zone('profile', 'longPress', 52, 6, 136, 36),
             zone('route_options', 'longPress', 6, 48, 284, 36),
             zone('recompute', 'longPress', 6, 120, 208, 42),
+            zone('panel_handle', 'swipe', 6, 164, 288, 20),
             zone('route_drag', 'drag', 110, 243, 100, 60),
             zone('waypoint', 'longPress', 100, 312, 120, 64)
         ]

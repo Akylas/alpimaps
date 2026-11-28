@@ -1028,7 +1028,14 @@
         mapResultItems = items || [];
     }
 
-    type ZoomToItemOptions = { item: IItem; zoom?: number; minZoom?: number; duration?; forceZoomOut?: boolean; followInsets?: boolean };
+    interface ZoomToItemOptions {
+        item: IItem;
+        zoom?: number;
+        minZoom?: number;
+        duration?;
+        forceZoomOut?: boolean;
+        followInsets?: boolean;
+    }
     // the sheet and panel resting states are decided a few frames after the fit: refit until they settle
     const FOLLOW_INSETS_WINDOW = 800;
     let pendingFit: ZoomToItemOptions = null;
@@ -2295,7 +2302,7 @@
                     item={$selectedItem}
                     margin={10}
                     verticalAlignment="top"
-                    visibility={hideChromeForNavigation || hideChromeForPeakFinder ? 'collapse' : 'visible'}
+                    visibility={hideChromeForNavigation || hideChromeForPeakFinder || directionsPanelVisible ? 'collapse' : 'visible'}
                     android:marginTop={windowInsetTop + 10} />
                 {#if maneuverViewComponent}
                     <!-- in landscape the expanded sheet runs up into it, so it fades with the sheet like the map buttons -->
