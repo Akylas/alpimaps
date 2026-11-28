@@ -168,15 +168,12 @@ export const tutorialPages: TutorialPage[] = [
             card(4, 150, 292, 276, 20),
             icon(14, 158, 'mdi-routes', 20),
             text(42, 160, 200, 'routes', { key: true, bold: true }),
-            card(12, 192, 84, 34, 10),
+            card(12, 192, 134, 34, 10),
             icon(18, 200, 'mdi-arrow-left-right', 16),
-            text(36, 198, 60, () => formatDistance(27100), { bold: true, size: 11 }),
-            card(102, 192, 84, 34, 10),
-            icon(108, 200, 'mdi-timer-outline', 16),
-            text(126, 198, 60, () => formatDuration(8460), { bold: true, size: 11 }),
-            card(192, 192, 96, 34, 10),
-            icon(198, 200, 'mdi-arrow-top-right', 16),
-            text(216, 198, 70, () => convertElevation(1180), { bold: true, size: 11 }),
+            text(36, 198, 100, () => formatDistance(27100), { bold: true, size: 11 }),
+            card(152, 192, 136, 34, 10),
+            icon(158, 200, 'mdi-timer-outline', 16),
+            text(176, 198, 100, () => formatDuration(8460), { bold: true, size: 11 }),
             pill(12, 236, 84, 28, { icon: 'mdi-routes', labelKey: 'lens_overview' }),
             pill(102, 236, 84, 28, { icon: 'mdi-slope-uphill', labelKey: 'lens_climbs', selected: true }),
             pill(192, 236, 84, 28, { icon: 'mdi-road-variant', labelKey: 'lens_surface' }),
@@ -187,9 +184,9 @@ export const tutorialPages: TutorialPage[] = [
             { kind: 'bars', x: 24, y: 320, width: 252, height: 86, values: [20, 26, 34, 44, 56, 70, 86, 96, 80, 62, 48, 40, 52, 66, 60, 44, 32, 28, 36, 30] }
         ],
         zones: [
-            zone('route_icon', 'tap', 8, 152, 284, 34),
-            zone('time_tile', 'tap', 100, 190, 88, 38),
-            zone('elevation_tile', 'tap', 190, 190, 100, 38),
+            zone('route_icon', 'tap', 8, 152, 196, 34),
+            zone('sheet_collapse', 'drag', 206, 152, 86, 34),
+            zone('time_tile', 'tap', 150, 190, 138, 38),
             zone('lens_menu', 'longPress', 102, 236, 84, 28),
             zone('lens_more', 'tap', 10, 270, 280, 34)
         ]

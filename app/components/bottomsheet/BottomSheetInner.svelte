@@ -17,6 +17,7 @@
     import { NativeViewElementNode } from '@nativescript-community/svelte-native/dom';
     import { Writable, get } from 'svelte/store';
     import BottomSheetInfoView from '~/components/bottomsheet/BottomSheetInfoView.svelte';
+    import { type HeaderCollapse, collapseAt, planCollapse } from '~/components/bottomsheet/bottomSheetCollapse';
     import RouteStatTiles from '~/components/bottomsheet/RouteStatTiles.svelte';
     import { showRoutePage } from '~/routeFeatures/page/index';
     import { beginNavigation } from '~/routeFeatures/ride/start';
@@ -150,6 +151,8 @@
     let chartLoadHighlightData = null;
     let infoView: BottomSheetInfoView;
     let swipemenu: NativeViewElementNode<SwipeMenu>;
+    let content: NativeViewElementNode<View>;
+    let collapse: HeaderCollapse = null;
     // const webViewSrc: string = null;
     // let showListView = false;
     // $: showListView = listViewAvailable && listViewVisible;
@@ -538,6 +541,7 @@
         if (!item) {
             cards = [];
             positionCardShown = false;
+            collapse = null;
             steps = [0];
             return;
         }
@@ -565,9 +569,25 @@
         //     total += delta;
         //     result.push(total);
         // }
-        if (compareArrays(steps, result) === false) {
-            steps = result;
+        // the header fades on the way to the profile: the steps from there leave its room to the map
+        const planned = planCollapse(result, cardStepIndex('profile'), headerHeight(item));
+        collapse = planned.collapse;
+        if (compareArrays(steps, planned.steps) === false) {
+            steps = planned.steps;
         }
+    }
+    /** For the sheet's translation function, with its `translation` (-position): the header fades in place, the content below it moves up into its room. */
+    export function collapseTransforms(translation: number) {
+        const { opacity, shift } = collapseAt(-translation, collapse, isEInk);
+        return {
+            sheetContent: { target: content?.nativeView, translateY: -shift },
+            // the content carries the header along: it stays where it is
+            sheetHeader: { target: swipemenu?.nativeView, opacity, translateY: shift }
+        };
+    }
+    /** The same fade, for the widgets over the map: undefined when the sheet does not fade a header. */
+    export function collapseOpacity(translation: number) {
+        return collapse ? collapseAt(-translation, collapse, isEInk).opacity : undefined;
     }
     // a tile of the header asked for a lens: the sheet rises to the card that shows it
     function showLensCard() {
@@ -974,7 +994,12 @@
 
 <!-- one card per section, each with the sky panel's hairline: a half open sheet ends on a card edge -->
 <gridlayout {...$$restProps} id="bottomSheetInner" isPassThroughParentEnabled={true} width="100%">
-    <gridlayout horizontalAlignment={innerHorizontalAlignment} rows={[headerHeight(item), ACTIONS_HEIGHT, ...cards.map((layout) => layout.height)].join(',')} width={innerWidth} on:tap={() => {}}>
+    <gridlayout
+        bind:this={content}
+        horizontalAlignment={innerHorizontalAlignment}
+        rows={[headerHeight(item), ACTIONS_HEIGHT, ...cards.map((layout) => layout.height)].join(',')}
+        width={innerWidth}
+        on:tap={() => {}}>
         {#if loaded}
             <swipemenu
                 bind:this={swipemenu}
@@ -1007,7 +1032,14 @@
                         <activityindicator slot="above" busy={true} height={20} horizontalAlignment="right" verticalAlignment="top" visibility={updatingItem ? 'visible' : 'hidden'} width={20} />
                     </BottomSheetInfoView>
                     {#if itemIsRoute}
-                        <RouteStatTiles {item} {sheetWidth} row={1} verticalAlignment="top" on:lens={showLensCard} on:when={() => showRoutePage(item, { when: true })} />
+                        <RouteStatTiles
+                            {item}
+                            omit={collapse ? ['ascent'] : []}
+                            row={1}
+                            {sheetWidth}
+                            verticalAlignment="top"
+                            on:lens={showLensCard}
+                            on:when={() => showRoutePage(item, { when: true })} />
                     {/if}
                 </gridlayout>
                 <IconButton
