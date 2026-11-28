@@ -6,17 +6,21 @@ import { departureStale, routeTimeZone } from '~/utils/routeAnalysis/departure';
 import { doneRide } from '~/utils/routeAnalysis/recorded';
 import { type LensFact, type LensHeadline, type LensProfile, type RouteCtx, type RouteLens, type RouteTile, registerRouteFeature } from '~/routeFeatures/registry';
 
+// the profile's totals once there is one, else what the route came with
+function elevationOf(item: RouteCtx['item']) {
+    const profile = item?.profile;
+    const hasProfile = !!profile?.max;
+    return { ascent: hasProfile ? profile.dplus : item?.properties?.ascent, descent: hasProfile ? -profile.dmin : item?.properties?.descent };
+}
+
 function basicsTiles({ item }: RouteCtx): RouteTile[] {
     const route = item?.route;
     if (!route) {
         return [];
     }
     const properties = item.properties;
-    const profile = item.profile;
-    const hasProfile = !!profile?.max;
     const distance = route.totalDistance || (properties?.distance ? properties.distance * 1000 : 0);
-    const ascent = hasProfile ? profile.dplus : properties?.ascent;
-    const descent = hasProfile ? -profile.dmin : properties?.descent;
+    const { ascent, descent } = elevationOf(item);
     const tiles: RouteTile[] = [];
     if (distance > 0) {
         tiles.push({ key: 'distance', icon: 'mdi-arrow-left-right', label: lc('distance'), value: formatDistance(distance) });
@@ -83,6 +87,14 @@ function overviewHeadline({ item }: RouteCtx): LensHeadline {
     }
     if (time > 0) {
         facts.push({ icon: 'mdi-timer-outline', text: convertDurationSeconds(time) });
+    }
+    // the header's tile is gone once the profile card shows these
+    const { ascent, descent } = elevationOf(item);
+    if (ascent > 0) {
+        facts.push({ icon: 'mdi-arrow-top-right', text: convertElevation(ascent) });
+    }
+    if (descent > 0) {
+        facts.push({ icon: 'mdi-arrow-bottom-right', text: convertElevation(descent) });
     }
     return { facts };
 }
