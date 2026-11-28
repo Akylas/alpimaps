@@ -18,6 +18,7 @@ import type MapResultPager from '~/components/search/MapResultPager.svelte';
 import { GeoHandler } from '~/handlers/GeoHandler';
 import { colorTheme, isEInk } from '~/helpers/theme';
 import type CustomLayersModule from '~/mapModules/CustomLayersModule';
+import { getFocusInsets, onFocusInsetsChanged, setFocusInset } from '~/mapModules/focusInsets';
 import type ItemsModule from '~/mapModules/ItemsModule';
 import type RouteDragModule from '~/mapModules/RouteDragModule';
 import type UserLocationModule from '~/mapModules/UserLocationModule';
@@ -201,7 +202,12 @@ export interface MapContext {
     onMapMove(callback: ContextCallback<{ reason: MapMoveReason }>, once?: boolean);
     onMapInteraction(callback: ContextCallback<{ data: MapInteraction }>, once?: boolean);
     onMapStable(callback: ContextCallback<{ reason: MapMoveReason }>, once?: boolean);
+    /** The rectangle fits go to, in pixels: the screen minus the chrome and the registered focus insets. */
     getMapViewPort(): { left: number; width: number; top: number; height: number };
+    /** DIP from each screen edge a source covers. The free map area is what the per-edge max of all sources leaves; `null` removes the source. */
+    setFocusInset: typeof setFocusInset;
+    getFocusInsets: typeof getFocusInsets;
+    onFocusInsetsChanged: typeof onFocusInsetsChanged;
     onMapIdle(callback: ContextCallback, once?: boolean);
     onMapClicked(callback: ContextCallback<MapClickData>, once?: boolean);
     onVectorElementClicked(callback: ContextCallback<ElementClickData>, once?: boolean);
@@ -228,7 +234,8 @@ export interface MapContext {
         preventZoom?: boolean;
         forceZoomOut?: boolean;
     }) => Promise<void>;
-    zoomToItem: (args: { item: IItem; zoom?: number; minZoom?: number; duration?: number; forceZoomOut?: boolean }) => void;
+    /** `followInsets` refits whenever the focus insets change, until the user touches the map, selects something else or they settle. */
+    zoomToItem: (args: { item: IItem; zoom?: number; minZoom?: number; duration?: number; forceZoomOut?: boolean; followInsets?: boolean }) => void;
     unselectItem: (updateBottomSheet?: boolean, forceUnlock?: boolean) => void;
     selectStyle: () => Promise<void>;
     unFocusSearch: () => void;
@@ -254,6 +261,7 @@ export interface MapContext {
     runOnModules<K extends MapModuleHook>(hook: K, ...args: MapModuleHooks[K]): unknown;
     featureClickData: typeof featureClickData;
     elementClickData: typeof elementClickData;
+    /** Pixels, derived from the focus insets. */
     focusOffset: { x: number; y: number };
 }
 
@@ -335,6 +343,9 @@ const mapContext: MapContext = {
     onVectorTileClicked: createGlobalEventListener<FeatureClickData>('onVectorTileClicked'),
     onVectorTileElementClicked: createGlobalEventListener<FeatureClickData>('onVectorTileElementClicked'),
     onItemSheetMoved: createGlobalEventListener<number>('onItemSheetMoved'),
+    setFocusInset,
+    getFocusInsets,
+    onFocusInsetsChanged,
     mapModule: getMapModule,
     runOnModulesOnMainThread,
     runOnModules,
