@@ -591,7 +591,6 @@
     }
     type PanelState = 'hidden' | 'expanded' | 'collapsed';
     let panelState: PanelState = 'hidden';
-    let strip: NativeViewElementNode<GridLayout>;
     // a computed route is what makes the panel collapsible
     let routeComputed = false;
     let summary = { icon: '', fontFamily: '', text: '' };
@@ -616,10 +615,12 @@
         mapContext.setFocusInset('directions', panelState === 'hidden' ? null : { top: translationY });
     }
     let stripCap = 0;
-    // the whole panel stays laid out and slides up until only its bottom strip remains in view. The strip
-    // is not measured yet right after a compute made it visible, so what is above it is what is slid away
+    // the whole panel stays laid out and slides up until only its bottom strip remains in view: what is above
+    // the strip is slid away. Not the strip's own height: right after a compute shows it again, it still has
+    // the one of its last layout (with the cap of a previous collapse), not counted in the panel's height
     function collapsedOffset() {
-        return panelBottom() - Utils.layout.toDeviceIndependentPixels(strip.nativeView.getMeasuredHeight());
+        const panel = topLayout.nativeView;
+        return (__IOS__ ? statusInset() : 0) + Utils.layout.toDeviceIndependentPixels(panel.effectiveBorderTopWidth + panel.effectivePaddingTop + gridLayout.nativeView.getMeasuredHeight());
     }
     async function collapsePanel() {
         try {
@@ -1905,7 +1906,6 @@
         </gridlayout>
         <!-- the grabber of the expanded panel, and all that remains of it once collapsed -->
         <gridlayout
-            bind:this={strip}
             accessibilityLabel={lc('directions_expand')}
             accessibilityRole={AccessibilityRole.Button}
             columns="*,auto"
