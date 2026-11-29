@@ -1643,5 +1643,11 @@
     "gesture_navigate_title": "Start recording",
     "gesture_navigate_desc": "Long-press the start navigation button to start with the ride recorded, whatever the record setting says.",
     "recording": "recording",
-    "navigation_blocked_recording": "A ride is being recorded: stop it to start a navigation."
+    "navigation_blocked_recording": "A ride is being recorded: stop it to start a navigation.",
+    "add_waypoint": "add waypoint",
+    "add_waypoint_before_start": "before the start · +%1$s",
+    "add_waypoint_after_end": "after the end · +%1$s",
+    "add_waypoint_between": "between waypoints %1$s and %2$s · +%3$s",
+    "waypoint_added": "waypoint added",
+    "undo": "undo"
 }

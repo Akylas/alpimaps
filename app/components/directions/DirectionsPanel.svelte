@@ -5,6 +5,7 @@
     import { CollectionView } from '@nativescript-community/ui-collectionview';
     import { HorizontalPosition, VerticalPosition } from '@nativescript-community/ui-popover';
     import { showPopover } from '@nativescript-community/ui-popover/svelte';
+    import { DismissReasons } from '@nativescript-community/ui-snackbar';
     import { ApplicationSettings, Color, ContentView, GridLayout, ObservableArray, StackLayout, TextField, Utils, View } from '@nativescript/core';
     import { debounce } from '@nativescript/core/utils';
     import { showBottomSheet } from '@nativescript-community/ui-bottomsheet/svelte';
@@ -40,10 +41,11 @@
     import { activityFromRoute } from '~/utils/routeAnalysis/activity';
     import { flatSpeedKmh } from '~/utils/routeAnalysis/speeds';
     import type { ValhallaProfile } from '~/utils/routing';
-    import { type MapPos, boundsOfPositions, fromPosition, isLocationOnPath, toPosition } from '~/utils/geo';
+    import { type MapPos, boundsOfPositions, computeDistanceBetween, fromPosition, isLocationOnPath, toPosition } from '~/utils/geo';
+    import { computeInsertionIndex } from '~/mapModules/features/routeWaypoint';
     import { ClickType, type ElementClickData, type FeatureClickData, type MapClickData } from '~/mapModules/MapModule';
     import { SETTINGS_DEFAULT_DIRECTION_PROFILE } from '~/utils/constants';
-    import { showSliderPopover } from '~/utils/ui';
+    import { showSliderPopover, showSnack } from '~/utils/ui';
     import { ellipsiseString, promiseSeq } from '~/utils/utils';
     import { colors, fontScaleMaxed, fonts } from '~/variables';
 
@@ -110,6 +112,8 @@
     }
 
     const COLLECTIONVIEW_HEIGHT = 100;
+    /** m: a point this close to a waypoint is that waypoint */
+    const MIN_WAYPOINT_DISTANCE = 10;
 </script>
 
 <script lang="ts">
@@ -122,6 +126,11 @@
     let waypoints: ObservableArray<WayPoint> = new ObservableArray([]);
     let nbWayPoints = 0;
     let features: ItemFeature[] = [];
+    // the route the sheet shows: the one a new waypoint is placed on when several alternatives are computed
+    let focusedRoute: ItemFeature = null;
+    // a route's polyline is rebuilt from its geometry: once per route, not per call
+    const routePositions = new WeakMap<ItemFeature, MapPos[]>();
+    let undoableInsertion: { waypoints: any[]; routes: ItemFeature[]; focused: ItemFeature } = null;
     let profile = ApplicationSettings.getString(SETTINGS_DEFAULT_DIRECTION_PROFILE, 'pedestrian') as ValhallaProfile;
     // a mode a feature adds (public transport...) is not a Valhalla profile: it has its own options and result
     const modes = featureDirectionsModes();
@@ -386,7 +395,7 @@
         }
     }
 
-    function addInternalWayPoint(position: MapPos, metaData?) {
+    function addInternalWayPoint(position: MapPos, metaData?, index?: number) {
         const id = Date.now() + '';
         const toAdd: ItemFeature = {
             type: 'Feature',
@@ -406,7 +415,11 @@
             waypoints.unshift(toAdd as any);
         } else {
             features.push(toAdd);
-            waypoints.push(toAdd as any);
+            if (index === undefined) {
+                waypoints.push(toAdd as any);
+            } else {
+                waypoints.splice(index, 0, toAdd as any);
+            }
         }
         try {
             updateWayPointLines();
@@ -681,6 +694,11 @@
             // });
             return true;
         }
+        // with the route selected, a tap would only unselect it: the point is what the user is after, to add it as a waypoint
+        if (clickType === ClickType.SINGLE && features.includes(mapContext.getSelectedItem() as ItemFeature)) {
+            mapContext.selectItem({ item: { geometry: { type: 'Point', coordinates: [position.lon, position.lat] }, properties: {} }, isFeatureInteresting: true });
+            return true;
+        }
     }
 
     export function getFeatures() {
@@ -689,6 +707,7 @@
     export function cancel(unselect = true) {
         waypoints = new ObservableArray([]);
         nbWayPoints = 0;
+        undoableInsertion = null;
         clearRouteDatasource();
         modes.forEach((mode) => mode.clear?.());
         if (unselect) {
@@ -920,6 +939,87 @@
         setLayerGeoJSONString();
         activeMode = modes.find((mode) => mode.id === modeId) ?? null;
     }
+    /** Where the selected point would be inserted in the route, null when it cannot be one of its waypoints. Not computed yet: the cheapest straight-line insertion. */
+    export function previewWayPointInsertion(item: IItem) {
+        if (activeMode || loading || waypoints.length < 2 || item?.route || item?.geometry?.type !== 'Point') {
+            return null;
+        }
+        const routeItem = getRouteItem();
+        const [lon, lat] = item.geometry.coordinates;
+        const position = { lat, lon };
+        const points: MapPos[] = waypoints['_array'].map((waypoint) => ({ lat: waypoint.geometry.coordinates[1], lon: waypoint.geometry.coordinates[0] }));
+        if (points.some((point) => computeDistanceBetween(point, position) < MIN_WAYPOINT_DISTANCE)) {
+            return null;
+        }
+        return computeInsertionIndex(position, points, routeItem && getRoutePositions(routeItem));
+    }
+    export function getRoutePositions(routeItem: ItemFeature) {
+        if (!routePositions.has(routeItem)) {
+            routePositions.set(routeItem, packageService.getRouteItemPoses(routeItem));
+        }
+        return routePositions.get(routeItem);
+    }
+    function getRouteItem() {
+        return features.includes(focusedRoute) ? focusedRoute : features.find((feature) => feature.route);
+    }
+    export function insertWayPointAt(index: number, position: MapPos, metaData?) {
+        if (index <= 0) {
+            addInternalStartPoint(position, metaData);
+        } else if (index >= waypoints.length) {
+            addInternalStopPoint(position, metaData);
+        } else {
+            addInternalWayPoint(position, { isStart: false, isStop: false, ...metaData }, index);
+            setLayerGeoJSONString();
+        }
+    }
+    function restoreRoute({ focused, routes, waypoints: previousWaypoints }: typeof undoableInsertion) {
+        waypoints.splice(0, waypoints.length);
+        waypoints.push(...previousWaypoints);
+        nbWayPoints = waypoints.length;
+        features = [...previousWaypoints, ...routes];
+        focusedRoute = focused;
+        setLayerGeoJSONString();
+        if (focused) {
+            mapContext.selectItem({ item: focused as Item, isFeatureInteresting: true, showButtons: true });
+        }
+    }
+    /** Inserts a waypoint into the computed route and computes it again. A failed compute puts the previous route back, a snack offers to undo. */
+    export async function insertWayPointAndRecompute(index: number, position: MapPos, metaData?) {
+        const snapshot = {
+            waypoints: waypoints['_array'].map((waypoint) => ({ ...waypoint, properties: { ...waypoint.properties } })),
+            routes: features.filter((feature) => feature.route),
+            focused: focusedRoute
+        };
+        insertWayPointAt(index, position, metaData);
+        await computeRoutes();
+        // computing failed: the route would be gone, and the point with it
+        if (!features.some((feature) => feature.route)) {
+            restoreRoute(snapshot);
+            return;
+        }
+        undoableInsertion = snapshot;
+        // not awaited: the caller is done once the route is computed, the snack stays 10 s
+        showSnack({ message: lc('waypoint_added'), actionText: lc('undo'), hideDelay: 10000 }).then((result) => {
+            if (result?.reason === DismissReasons.ACTION && undoableInsertion === snapshot) {
+                undoableInsertion = null;
+                restoreRoute(snapshot);
+            }
+        });
+    }
+    /** Adds the item as a waypoint, at the place of the computed route its position is on. A route not computed yet is left as is. */
+    export async function addWayPointToRoute(item: IItem) {
+        const insertion = previewWayPointInsertion(item);
+        if (!insertion || item.geometry.type !== 'Point') {
+            return;
+        }
+        const [lon, lat] = item.geometry.coordinates;
+        const { id, isStart, isStop, showOnMap, ...metaData } = item.properties ?? {};
+        if (getRouteItem()) {
+            await insertWayPointAndRecompute(insertion.index, { lat, lon }, metaData);
+        } else {
+            insertWayPointAt(insertion.index, { lat, lon }, metaData);
+        }
+    }
     async function computeRoutes(forceOnline = false) {
         try {
             loading = true;
@@ -969,6 +1069,7 @@
                 itemToFocus = await computeAndAddRoute();
             }
             setLayerGeoJSONString();
+            focusedRoute = itemToFocus ?? null;
             if (itemToFocus) {
                 mapContext.selectItem({
                     item: itemToFocus as Item,
@@ -1004,6 +1105,7 @@
         }
     }
     function clearCurrentRoutes(shouldUpdateGeoJSONLayer = true) {
+        undoableInsertion = null;
         const lengthBefore = features.length;
         features = features.filter((f) => !f.route);
         if (lengthBefore !== features.length) {

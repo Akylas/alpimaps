@@ -2,7 +2,7 @@ import { ApplicationSettings } from '@nativescript/core';
 import { UNITS, convertDurationSeconds, convertValueToUnit, formatDuration, formatValue } from '~/helpers/formatter';
 import { getRhumbLineBearing } from '~/helpers/geolib';
 import { type AscentSegment, type Item, type Route, type RouteInstruction, type RouteProfile, RoutingAction } from '~/models/Item';
-import { EARTH_RADIUS, type MapPos, TO_DEG, TO_RAD, computeDistanceBetween, distanceToEnd, isLocationOnPath } from '~/utils/geo';
+import { type MapPos, computeDistanceBetween, distanceToEnd, isLocationOnPath, projectOnSegment } from '~/utils/geo';
 import type { ValhallaProfile } from '~/utils/routing';
 
 export const DEFAULT_LOCATION_DISTANCE_FROM_ROUTE = 15;
@@ -326,27 +326,6 @@ export interface RouteProjection {
 export function angleDifference(first: number, second: number) {
     const diff = Math.abs(first - second) % 360;
     return diff > 180 ? 360 - diff : diff;
-}
-
-function projectOnSegment(lat: number, lon: number, aLat: number, aLon: number, bLat: number, bLon: number) {
-    // at these distances a local flat approximation is exact enough and far cheaper than haversine
-    const cosLat = Math.cos(aLat * TO_RAD);
-    const bx = (bLon - aLon) * cosLat;
-    const by = bLat - aLat;
-    const px = (lon - aLon) * cosLat;
-    const py = lat - aLat;
-    const lengthSquared = bx * bx + by * by;
-    const ratio = lengthSquared <= 0 ? 0 : Math.min(Math.max((px * bx + py * by) / lengthSquared, 0), 1);
-    const dx = px - ratio * bx;
-    const dy = py - ratio * by;
-    const degreesToMeters = TO_RAD * EARTH_RADIUS;
-    return {
-        ratio,
-        distance: Math.sqrt(dx * dx + dy * dy) * degreesToMeters,
-        segmentLength: Math.sqrt(lengthSquared) * degreesToMeters,
-        // the local frame is already east/north, so the heading of the segment falls out of it
-        bearing: (Math.atan2(bx, by) * TO_DEG + 360) % 360
-    };
 }
 
 /**
