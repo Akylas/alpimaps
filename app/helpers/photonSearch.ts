@@ -18,6 +18,7 @@ export async function photonSearch(options: { query: string; language?: string; 
     const results = await networkService.request<Photon>({
         url: `https://photon.komoot.io/api?${(onlyTags ?? PHOTON_EXCLUDED_TAGS).map((tag) => 'osm_tag=' + encodeURIComponent(tag)).join('&')}`,
         tag: onlyTags ? 'photon-only' : 'photon',
+        headers: { 'User-Agent': 'AlpiMaps' },
         method: 'GET',
         queryParams: {
             q: options.query,
