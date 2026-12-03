@@ -12,8 +12,8 @@ def truncate(string, length = 20)
 end
 def writeFileIfNotExist(filePath, string)
   if !File.exist?(filePath) 
-    if (Dir.exist?(File.dirname(filePath)) == false)
-      FileUtils.mkdir File.dirname(filePath)
+    if (Dir.exist?(File.basename(filePath)) == false)
+      FileUtils.mkdir File.basename(filePath)
     end
     File.write(filePath, string)
   end
@@ -149,7 +149,7 @@ end
 desc 'Prepare the application.'
 lane :prepare do |params| 
   platform = params[:platform]
-  options = params[:options] || {}
+  options = params[:options]
   deleteFolder(File.join(project_root_path, app_build_path, platform))
   Dir.chdir(project_root_path) do
     if (platform == 'ios' || platform == 'catalyst')
@@ -290,7 +290,7 @@ lane :build_flavor do |params|
             name: "#{app_name}(#{platform}): v#{version} Build #{versionCode}",
             tag_name: tag,
             description: githubchangelog,
-            upload_assets: Dir.glob(File.join(dist_path, platform == 'catalyst' ? "*-macOS.zip" : "*.ipa"))
+            upload_assets: Dir.glob(File.join(dist_path, platform == 'catalyst' ? "*-macOS.zip" : "#{$ios_scheme}.ipa"))
           )
         end
         upload_store(changelog:changelog, version: version, versionCode: versionCode, flavor:flavor, options:options, build_output:build_output)
@@ -334,14 +334,14 @@ lane :get_changelog  do |params|
   # puts "display_links "+  display_links
   puts "ignoredScopes "+  ignoredScopes.join(", ")
   isReleasable = analyze_commits(match: "\"#{tag_prefix}#{platform}/#{flavor}*\"", ignore_scopes: ignoredScopes, debug:false)
-  logs = conventional_changelog(format: changelogFormat, title: "#{platform.capitalize} Beta", display_title:false, display_links:display_links, display_scopes:false, order:["feat", "fix", "refactor", "perf"], ignore_scopes: ignoredScopes, debug:false, commit_url:commit_url ) || ""
+  logs = conventional_changelog(format: changelogFormat, title: "#{platform.capitalize} Beta", display_title:false, display_links:display_links, display_scopes:false, order:["feat", "fix", "perf"], ignore_scopes: ignoredScopes, debug:false, commit_url:commit_url ) || ""
   if (!logs.empty?)
     logs = logs.split(/[\n]/).uniq
-    translateLogs = logs.select {|v| v =~ /Translated .* using Weblate/ }
+    translateLogs = logs.select {|v| v =~ /Translated .* using Weblate|Translations update/ }
     logs = (logs - translateLogs).map {|l| 
       if (!display_links)
-        # remove github issues
-        l = l.gsub(/\s\#\d*/, '')
+        # remove github issues and squash-merge PR numbers
+        l = l.gsub(/\s*\(\#\d+\)|\s\#\d+/, '')
       end
       # remove platform tags
       l = l.gsub(/\*\*\w*:\*\*\s/, '')
@@ -385,7 +385,7 @@ private_lane :fastlane_match do |params|
       type:params[:type], 
       platform: params[:platform],
       additional_cert_types: params[:additional_cert_types],
-      clone_branch_directly:true,
+      # clone_branch_directly:true,
       shallow_clone: true,
       generate_apple_certs: false,
       api_key: params[:api_key]
@@ -413,9 +413,9 @@ platform :ios do
   private_lane :setup_project do
     
   end
-  lane :upload_store  do |params| 
-    build_output = params[:build_output]
+  lane :upload_store  do |params|
     options = params[:options]
+    build_output = params[:build_output]
     api_key = build_output['api_key']
     # if (ENV["GITHUB_ACTIONS"] == 'true')
     #   # get a new key as the build process might be long and the last ke
@@ -430,7 +430,7 @@ platform :ios do
     if (params[:flavor] == "production")
       upload_to_app_store(
         api_key: api_key,
-        precheck_include_in_app_purchases: false,
+        ipa: build_output['ipa'],
         ignore_language_directory_validation: true,
         metadata_path:File.join(metadata_path_realpath, "ios"),
         screenshots_path:File.join(metadata_path_realpath, "ios", "screenshots"),
@@ -438,9 +438,9 @@ platform :ios do
         automatic_release: true,
         reject_if_possible: true,
         submit_for_review: false,
-        skip_metadata:  options[:upload_metadata] != true,
-        skip_screenshots: options[:upload_screenshots] != true,
-        overwrite_screenshots: options[:upload_screenshots] != true,
+        skip_metadata:  !options[:upload_metadata],
+        skip_screenshots: !options[:upload_screenshots],
+        overwrite_screenshots: !options[:upload_screenshots],
         release_notes: {
           'default' => params[:changelog]
         },
@@ -451,6 +451,7 @@ platform :ios do
       )
     else
       upload_to_testflight(
+          ipa: build_output['ipa'],
           changelog:params[:changelog],
           distribute_external: true,
           groups: [params[:flavor]],
@@ -458,17 +459,36 @@ platform :ios do
           # skip_waiting_for_build_processing: true
           notify_external_testers: true
         )
+      if (options[:upload_screenshots])
+        # TestFlight flavors leave the store listing alone: push only the screenshots
+        upload_to_app_store(
+          api_key: api_key,
+          app_version: params[:version],
+          metadata_path:File.join(metadata_path_realpath, "ios"),
+          screenshots_path:File.join(metadata_path_realpath, "ios", "screenshots"),
+          ignore_language_directory_validation: true,
+          skip_binary_upload: true,
+          skip_metadata: true,
+          overwrite_screenshots: true,
+          force: true,
+          submit_for_review: false,
+          # precheck cannot check in-app purchases with an API key and fails the lane
+          run_precheck_before_submit: false
+        )
+      end
     end
-    
+
   end
   desc 'Fetch certificates and provisioning profiles'
   lane :certificates do
-      api_key = app_store_connect_api_key(
-        key_id: ENV['APPLE_KEY_ID'],
-        duration: 1200,
-        issuer_id: ENV['APPLE_ISSUER_ID'],
-        key_content: ENV['APPLE_KEY_CONTENT']
-      )
+      if (ENV["GITHUB_ACTIONS"] == 'true')
+        api_key = app_store_connect_api_key(
+          key_id: ENV['APPLE_KEY_ID'],
+          duration: 1200,
+          issuer_id: ENV['APPLE_ISSUER_ID'],
+          key_content: ENV['APPLE_KEY_CONTENT']
+        )
+      end
       fastlane_match(type: 'development', api_key: api_key)
       fastlane_match(type: 'appstore', api_key: api_key)
   end
@@ -476,12 +496,14 @@ platform :ios do
   desc 'Build the iOS application.'
   lane :build do |params| 
       options = params[:options]
-      api_key = app_store_connect_api_key(
-        key_id: ENV['APPLE_KEY_ID'],
-        duration: 1200,
-        issuer_id: ENV['APPLE_ISSUER_ID'],
-        key_content: ENV['APPLE_KEY_CONTENT']
-      )
+      if (ENV["GITHUB_ACTIONS"] == 'true')
+        api_key = app_store_connect_api_key(
+          key_id: ENV['APPLE_KEY_ID'],
+          duration: 1200,
+          issuer_id: ENV['APPLE_ISSUER_ID'],
+          key_content: ENV['APPLE_KEY_CONTENT']
+        )
+      end
       if (params[:flavor] == "appcenter")
         register_devices(devices_file: "./fastlane/devices.txt")
         fastlane_match(type: 'adhoc', api_key: api_key)
@@ -489,14 +511,27 @@ platform :ios do
         fastlane_match(type: 'appstore', api_key: api_key)
       end
       prepare(platform:'ios', options: options)
+      ipa_path = build_signed_app(output_name: "#{$ios_scheme}-store")
+      if (options[:github] != false && params[:flavor] != "appcenter")
+        # the Github build must not be a store build (no in-app purchase), so it is prepared and built again
+        prepare(platform:'ios', github: true, options: options)
+        build_signed_app(output_name: $ios_scheme)
+      end
+      {"api_key" => api_key, "ipa" => ipa_path}
+  end
+
+  private_lane :build_signed_app do |params|
+      if (ENV["GITHUB_ACTIONS"] == 'true')
       #    # automatic code signing
-      update_code_signing_settings(
-        use_automatic_signing: false,
-        bundle_identifier: app_identifier,
-        code_sign_identity: "iPhone Distribution",
-        profile_name: lane_context[SharedValues::MATCH_PROVISIONING_PROFILE_MAPPING][app_identifier],
-        path: File.join(project_root_path, app_build_path, "ios", "#{$ios_scheme}.xcodeproj")
-      )
+        update_code_signing_settings(
+          team_id: ENV["APPLE_TEAM_ID"],
+          use_automatic_signing: false,
+          bundle_identifier: app_identifier,
+          code_sign_identity: "iPhone Distribution",
+          profile_name: lane_context[SharedValues::MATCH_PROVISIONING_PROFILE_MAPPING][app_identifier],
+          path: File.join(project_root_path, app_build_path, "ios", "#{$ios_scheme}.xcodeproj")
+        )
+      end
       #   build_ios_app(
       #     output_directory:"dist",
       #     scheme: $ios_scheme,
@@ -507,6 +542,7 @@ platform :ios do
         export_xcargs: '-allowProvisioningUpdates',
         xcargs: "-allowProvisioningUpdates",
         output_directory:"dist",
+        output_name: params[:output_name],
         scheme: $ios_scheme,
         workspace: File.join(project_root_path, app_build_path, "ios", "#{$ios_scheme}.xcworkspace"),
         export_method: "app-store",
@@ -514,7 +550,6 @@ platform :ios do
           provisioningProfiles: lane_context[SharedValues::MATCH_PROVISIONING_PROFILE_MAPPING]
         }
       )
-      {"api_key" => api_key}
   end
 
   desc 'Ship iOS build to Testflight.'
@@ -547,14 +582,13 @@ platform :mac do
         api_key: api_key,
         platform: "osx",
         pkg: build_output['pkg'],
-        precheck_include_in_app_purchases: false,
         ignore_language_directory_validation: true,
         metadata_path:File.join(metadata_path_realpath, "ios"),
         force: true,
         automatic_release: true,
         reject_if_possible: true,
         submit_for_review: false,
-        skip_metadata:  options[:upload_metadata] != true,
+        skip_metadata:  !options[:upload_metadata],
         skip_screenshots: true,
         release_notes: {
           'default' => params[:changelog]
@@ -579,55 +613,65 @@ platform :mac do
 
   desc 'Build the Mac Catalyst application: App Store pkg and notarized Developer ID app.'
   lane :build do |params|
-      options = params[:options] || {}
-      api_key = app_store_connect_api_key(
-        key_id: ENV['APPLE_KEY_ID'],
-        duration: 1200,
-        issuer_id: ENV['APPLE_ISSUER_ID'],
-        key_content: ENV['APPLE_KEY_CONTENT']
-      )
-      fastlane_match(type: 'appstore', platform: 'catalyst', additional_cert_types: ['mac_installer_distribution'], api_key: api_key)
-      appstore_profile = ENV["sigh_#{app_identifier}_appstore_catalyst_profile-name"]
+      options = params[:options]
+      if (ENV["GITHUB_ACTIONS"] == 'true' || ENV['APPLE_KEY_ID'])
+        api_key = app_store_connect_api_key(
+          key_id: ENV['APPLE_KEY_ID'],
+          duration: 1200,
+          issuer_id: ENV['APPLE_ISSUER_ID'],
+          key_content: ENV['APPLE_KEY_CONTENT']
+        )
+      end
+      # the App Store pkg only runs through TestFlight/App Store, so it is only built to be published
+      build_pkg = options[:publish] != false
+      pkg_path = nil
+      if build_pkg
+        fastlane_match(type: 'appstore', platform: 'catalyst', additional_cert_types: ['mac_installer_distribution'], api_key: api_key)
+        appstore_profile = ENV["sigh_#{app_identifier}_appstore_catalyst_profile-name"]
+      end
       fastlane_match(type: 'developer_id', platform: 'catalyst', api_key: api_key)
       developer_id_profile = ENV["sigh_#{app_identifier}_developer_id_catalyst_profile-name"]
 
       project_path = File.join(project_root_path, app_build_path, "catalyst", "#{$ios_scheme}.xcodeproj")
       workspace = File.join(project_root_path, app_build_path, "catalyst", "#{$ios_scheme}.xcworkspace")
       archive_path = File.join(project_root_path, app_build_path, "catalyst", "build", "#{$ios_scheme}.xcarchive")
-      # same overrides as `ns build catalyst`: the runtime template only sets SUPPORTS_UIKITFORMAC
-      # and Catalyst needs iOS 13.1+. Hardened runtime is required for notarization.
-      # arm64 only: the NativeScript runtime has no x86_64 Mac Catalyst slice, and the App Store
-      # only accepts arm64-only apps targeting macOS 12+. Deployment targets: App_Resources/Catalyst/build.xcconfig.
-      xcargs = "ARCHS=arm64 SUPPORTS_MACCATALYST=YES DERIVE_MACCATALYST_PRODUCT_BUNDLE_IDENTIFIER=NO ENABLE_HARDENED_RUNTIME=YES"
+      # Catalyst dependencies such as liquid-toasts require iOS 17 APIs. Hardened runtime is
+      # required for notarization. arm64 only: the NativeScript runtime has no x86_64 Mac Catalyst
+      # slice, and the App Store only accepts arm64-only apps targeting macOS 12+ (Catalyst 15.0).
+      xcargs = "ARCHS=arm64 SUPPORTS_MACCATALYST=YES DERIVE_MACCATALYST_PRODUCT_BUNDLE_IDENTIFIER=NO IPHONEOS_DEPLOYMENT_TARGET=17.0 MACCATALYST_DEPLOYMENT_TARGET=15.0 ENABLE_HARDENED_RUNTIME=YES"
 
-      prepare(platform:'catalyst', options: options)
-      update_code_signing_settings(
-        use_automatic_signing: false,
-        sdk: "macosx*",
-        code_sign_identity: "Apple Distribution",
-        profile_name: appstore_profile,
-        path: project_path
-      )
-      # build_ios_app and build_mac_app hide gym's catalyst_platform option, only build_app accepts it
-      pkg_path = build_app(
-        catalyst_platform: "macos",
-        destination: "generic/platform=macOS,variant=Mac Catalyst",
-        xcargs: xcargs,
-        archive_path: archive_path,
-        output_directory: "dist",
-        output_name: $ios_scheme,
-        scheme: $ios_scheme,
-        workspace: workspace,
-        export_method: "app-store",
-        export_options: {
-          provisioningProfiles: { app_identifier => appstore_profile }
-        }
-      )
+      if build_pkg
+        prepare(platform:'catalyst', options: options)
+        update_code_signing_settings(
+          team_id: ENV["APPLE_TEAM_ID"],
+          use_automatic_signing: false,
+          sdk: "macosx*",
+          code_sign_identity: "Apple Distribution",
+          profile_name: appstore_profile,
+          path: project_path
+        )
+        pkg_path = build_app(
+          catalyst_platform: "macos",
+          destination: "generic/platform=macOS,variant=Mac Catalyst",
+          xcargs: xcargs,
+          archive_path: archive_path,
+          output_directory: "dist",
+          output_name: $ios_scheme,
+          scheme: $ios_scheme,
+          workspace: workspace,
+          export_method: "app-store",
+          export_options: {
+            provisioningProfiles: { app_identifier => appstore_profile }
+          }
+        )
+      end
 
-      if (options[:github] != false)
+      # a build that is not published only has the Developer ID app to test
+      if (options[:github] != false || !build_pkg)
         # the Github build must not be a store build (no in-app purchase), so it is prepared and archived again
         prepare(platform:'catalyst', github: true, options: options)
         update_code_signing_settings(
+          team_id: ENV["APPLE_TEAM_ID"],
           use_automatic_signing: false,
           sdk: "macosx*",
           code_sign_identity: "Developer ID Application",
@@ -682,7 +726,8 @@ platform :android do
     changelog = params[:changelog]
 
     if (changelog && changelog.length > 500) 
-      changelog = changelog[0..499]
+      # cut on a line boundary, not mid-word
+      changelog = changelog[0..499].sub(/\n[^\n]*\z/, '')
     end
 
     metadata_dir=File.join(metadata_path_realpath,"android")
@@ -691,16 +736,13 @@ platform :android do
     system 'mkdir', '-p', metadata_dir
     files = []
     metadata_languages.each { |lang| 
-      if (Dir.exist?( File.join(metadata_dir, lang)))
-        changelogFolderPath = File.join(metadata_dir, lang, "changelogs")
-        puts "changelogFolderPath: #{changelogFolderPath}"
-        if (Dir.exist?(changelogFolderPath)) 
-          changelogFilePath = File.join(changelogFolderPath, "#{version}.txt")
-          writeFileIfNotExist(changelogFilePath, changelog)
-          files.push(changelogFilePath)
-        end
+      changelogFolderPath = File.join(metadata_dir, lang, "changelogs")
+      puts "changelogFolderPath: #{changelogFolderPath}"
+      if (Dir.exist?(changelogFolderPath)) 
+        changelogFilePath = File.join(changelogFolderPath, "#{version}.txt")
+        writeFileIfNotExist(changelogFilePath, changelog)
+        files.push(changelogFilePath)
       end
-      
     }
     # Create a new branch and upload a PR for it.
     if (files.length > 0)
