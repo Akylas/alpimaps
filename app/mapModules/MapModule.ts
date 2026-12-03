@@ -233,7 +233,11 @@ export interface MapContext {
         zoomDuration?: number;
         preventZoom?: boolean;
         forceZoomOut?: boolean;
+        /** The sheet rises to this card (a `cardStepIndex` id) */
+        showCard?: string;
     }) => Promise<void>;
+    /** Lowers the item sheet below the card, when it shows it */
+    hideBottomSheetCard: (id: string) => void;
     /** `followInsets` refits whenever the focus insets change, until the user touches the map, selects something else or they settle. */
     zoomToItem: (args: { item: IItem; zoom?: number; minZoom?: number; duration?: number; forceZoomOut?: boolean; followInsets?: boolean }) => void;
     unselectItem: (updateBottomSheet?: boolean, forceUnlock?: boolean) => void;

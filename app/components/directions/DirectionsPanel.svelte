@@ -658,9 +658,19 @@
             collapsePanel();
         }
     }
+    // what the panel and the sheet leave of the map: the fit follows their changes while they settle
+    function fitRoutes() {
+        const routeBounds = features.filter((feature) => feature.route).flatMap((feature) => [feature.properties.zoomBounds.southwest, feature.properties.zoomBounds.northeast]);
+        mapContext.zoomToItem({ item: { properties: { zoomBounds: boundsOfPositions(routeBounds) } }, forceZoomOut: true, followInsets: true });
+    }
     async function expandPanel() {
         try {
             setPanelState('expanded');
+            // the expanded panel takes the room the profile was shown in
+            mapContext.hideBottomSheetCard('profile');
+            if (routeComputed) {
+                fitRoutes();
+            }
             const nView = topLayout.nativeView;
             await nView.animate({ target: nView, translate: { x: 0, y: 0 }, duration: isEInk ? 0 : 200 });
             currentTranslationY = 0;
@@ -1262,10 +1272,11 @@
                 mapContext.selectItem({
                     item: itemToFocus as Item,
                     isFeatureInteresting: true,
-                    showButtons: true
+                    showButtons: true,
+                    // a profile computed with the route: the collapsed panel leaves the room to show it
+                    showCard: itemToFocus.profile ? 'profile' : undefined
                 });
-                const routeBounds = features.filter((feature) => feature.route).flatMap((feature) => [feature.properties.zoomBounds.southwest, feature.properties.zoomBounds.northeast]);
-                mapContext.zoomToItem({ item: { properties: { zoomBounds: boundsOfPositions(routeBounds) } }, forceZoomOut: true, followInsets: true });
+                fitRoutes();
             }
         } catch (error) {
             // cancel();

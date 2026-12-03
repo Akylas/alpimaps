@@ -476,6 +476,7 @@
             zoomToItem,
             showMapResultsPager,
             saveItem,
+            hideBottomSheetCard,
             setBottomSheetStepIndex: (index: number) => {
                 DEV_LOG && console.log('setBottomSheetStepIndex', bottomSheetStepIndex, index, JSON.stringify(steps));
                 bottomSheetStepIndex = index;
@@ -622,6 +623,18 @@
 
     function resetBearing() {
         massifMap?.camera().rotation(0);
+    }
+    // the statement keeping the inset did not re-run after a step set from here (seen on Android, right after the steps
+    // changed): the fits that follow the insets would stay under the sheet, or leave the room it freed
+    function syncItemSheetInset() {
+        setFocusInset('itemSheet', !$isNavigating && steps?.[bottomSheetStepIndex] >= 0 ? { bottom: windowInsetBottom + recordingReserve + steps[bottomSheetStepIndex] } : null);
+    }
+    function hideBottomSheetCard(id: string) {
+        const step = bottomSheetInner?.cardStepIndex(id);
+        if (step > 0 && bottomSheetStepIndex >= step) {
+            bottomSheetStepIndex = step - 1;
+            syncItemSheetInset();
+        }
     }
     // never closer to an edge than the widget band under the status bar and the side margins
     function getMapViewPort() {
@@ -813,11 +826,13 @@
         setMapSelected = false,
         setSelected = true,
         showButtons = false,
+        showCard,
         zoom,
         zoomDuration
     }: {
         item: IItem;
         showButtons?: boolean;
+        showCard?: string;
         isFeatureInteresting?: boolean;
         peek?: boolean;
         setSelected?: boolean;
@@ -853,7 +868,12 @@
                     bottomSheetInner?.loadView().then(async () => {
                         // after the sheet has rebuilt its steps: raised first, the steps clamp drops it back to 0 and closes the sheet
                         await tick();
-                        bottomSheetStepIndex = Math.max(sheetRestingStep || (showButtons ? 2 : 1), bottomSheetStepIndex);
+                        const cardStep = showCard ? bottomSheetInner.cardStepIndex(showCard) : -1;
+                        const restingStep = sheetRestingStep || (showButtons ? 2 : 1);
+                        bottomSheetStepIndex = Math.max(cardStep >= 0 ? cardStep : restingStep, bottomSheetStepIndex);
+                        if (cardStep >= 0) {
+                            syncItemSheetInset();
+                        }
                     });
                 }
                 if (setSelected) {
