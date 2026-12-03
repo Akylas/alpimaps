@@ -131,6 +131,10 @@
     const MIN_WAYPOINT_DISTANCE = 10;
     // what stays of the panel under the status bar once a route is computed
     const STRIP_HEIGHT = 36;
+    /** The grabber of the expanded panel: the handle alone */
+    const GRABBER_HEIGHT = 20;
+    /** Characters of each end of the collapsed summary */
+    const SUMMARY_NAME_LENGTH = 18;
 </script>
 
 <script lang="ts">
@@ -631,7 +635,8 @@
             summary = {
                 icon,
                 fontFamily,
-                text: `${formatter.getItemTitle(waypoints.getItem(0))} → ${formatter.getItemTitle(waypoints.getItem(waypoints.length - 1))}`
+                // each end is cut on its own: a long start name must not hide the destination
+                text: `${ellipsiseString(formatter.getItemTitle(waypoints.getItem(0)), SUMMARY_NAME_LENGTH)} → ${ellipsiseString(formatter.getItemTitle(waypoints.getItem(waypoints.length - 1)), SUMMARY_NAME_LENGTH)}`
             };
             setPanelState('collapsed');
             const offset = collapsedOffset();
@@ -646,7 +651,9 @@
     }
     function onStripSwipe(event: SwipeGestureEventData) {
         if (event.direction === SwipeDirection.up) {
-            collapsePanel();
+            if (routeComputed) {
+                collapsePanel();
+            }
         } else if (event.direction === SwipeDirection.down && panelState === 'collapsed') {
             expandPanel();
         }
@@ -654,7 +661,7 @@
     function onStripTap() {
         if (panelState === 'collapsed') {
             expandPanel();
-        } else {
+        } else if (routeComputed) {
             collapsePanel();
         }
     }
@@ -1920,14 +1927,13 @@
             accessibilityLabel={lc('directions_expand')}
             accessibilityRole={AccessibilityRole.Button}
             columns="*,auto"
-            height={stripHeight + stripCap}
+            height={panelState === 'collapsed' ? stripHeight + stripCap : GRABBER_HEIGHT}
             ios:iosIgnoreSafeArea={true}
             isEnabled={!loading}
             rows="auto,*"
-            visibility={routeComputed ? 'visible' : 'collapse'}
             on:tap={onStripTap}
             on:swipe={onStripSwipe}>
-            <absolutelayout backgroundColor={isEInk ? 'black' : colorOutline} borderRadius={2} colSpan={2} height={4} horizontalAlignment="center" marginTop={stripCap + 1} opacity={0.6} width={32} />
+            <absolutelayout backgroundColor={isEInk ? 'black' : colorOutline} borderRadius={2} colSpan={2} height={4} horizontalAlignment="center" marginTop={panelState === 'collapsed' ? stripCap + 1 : 6} opacity={0.6} width={32} />
             <label
                 class="ignoreA11yFontScale"
                 color={buttonsColor}
