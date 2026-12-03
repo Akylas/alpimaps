@@ -27,6 +27,9 @@ export const projectionModeSpherical = settingsStore('showGlobe', false);
 export const preloading = settingsStore('preloading', true);
 export const rotateEnabled = settingsStore('mapRotateEnabled', true);
 export const pitchEnabled = settingsStore('mapPitchEnabled', true);
+/** 1 = untouched. Boosts what the screen washes out (e-ink color); applied to the whole map frame, whatever the style. */
+export const colorBoostSaturation = settingsStore('colorBoostSaturation', 1);
+export const colorBoostContrast = settingsStore('colorBoostContrast', 1);
 
 export const useOfflineGeocodeAddress = settingsStore('useOfflineGeocodeAddress', false);
 export const useSystemGeocodeAddress = settingsStore('useSystemGeocodeAddress', false);
