@@ -20,6 +20,7 @@ import { svelteNative } from '@nativescript-community/svelte-native';
 import { FrameElement, PageElement, registerElement, registerNativeViewElement } from '@nativescript-community/svelte-native/dom';
 import Map from '~/components/map/Map.svelte';
 import { getBGServiceInstance } from '~/services/BgService';
+import { start as startThemeHelper } from '~/helpers/theme';
 import { networkService } from '~/services/NetworkService';
 import { showError } from '@shared/utils/showError';
 import { startSentry } from '@shared/utils/sentry';
@@ -137,6 +138,10 @@ try {
     // we need to instantiate it to "start" it
     const bgService = getBGServiceInstance();
     Application.on(Application.launchEvent, () => {
+        // on iOS the colors must exist before the root view is created, which happens right after this event
+        if (__IOS__) {
+            startThemeHelper();
+        }
         networkService.start();
         bgService.start();
         startWindowHelper({ startWidth: 1200, startHeight: 800 });

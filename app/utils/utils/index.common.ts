@@ -268,6 +268,10 @@ export async function promiseSeq(tasks, delay = 0) {
 
 export function setCustomCssRootClass(className, oldClassName?) {
     const rootView = Application.getRootView();
+    // no root view yet at launch: the theme helper calls this again once it exists
+    if (!rootView) {
+        return;
+    }
     const rootModalViews = rootView._getRootModalViews();
     DEV_LOG && console.log('setCustomCssRootClass', rootView, className, oldClassName);
     function addCssClass(rootView, cssClass) {

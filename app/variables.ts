@@ -133,7 +133,7 @@ function updateRootCss() {
     }
     rootView?._onCssStateChange();
     const rootModalViews = rootView?._getRootModalViews();
-    rootModalViews.forEach((rootModalView) => rootModalView._onCssStateChange());
+    rootModalViews?.forEach((rootModalView) => rootModalView._onCssStateChange());
 }
 
 if (__ANDROID__) {
@@ -313,7 +313,8 @@ export function updateThemeColors(theme: Themes, colorTheme: ColorThemes = Appli
             rootView = rootView.parent as any;
         }
         const rootViewStyle = rootView?.style;
-        if (!rootViewStyle) {
+        // no root view yet at launch on iOS: the colors still have to be computed, the css variables follow once it exists
+        if (__ANDROID__ && !rootViewStyle) {
             return;
         }
         // rootViewStyle?.setUnscopedCssVariable('--fontScale', fontScale + '');
@@ -411,7 +412,7 @@ export function updateThemeColors(theme: Themes, colorTheme: ColorThemes = Appli
         // DEV_LOG && console.log('changed colors', rootView, JSON.stringify(currentColors));
         rootView?._onCssStateChange();
         const rootModalViews = rootView?._getRootModalViews();
-        rootModalViews.forEach((rootModalView) => rootModalView._onCssStateChange());
+        rootModalViews?.forEach((rootModalView) => rootModalView._onCssStateChange());
     } catch (error) {
         console.error(error, error.stack);
     }
