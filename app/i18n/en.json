@@ -1312,6 +1312,10 @@
     "gesture_layer_options_desc": "In the layers list, tap a layer's settings button for its options; long-press it to hide or show the layer, download an area, clear its cache or remove it.",
     "gesture_waypoint_title": "Add a waypoint",
     "gesture_waypoint_desc": "While planning a route, long-press the map to add a waypoint.",
+    "gesture_route_drag_title": "Drag the route",
+    "gesture_route_drag_desc": "Once the route is computed, press and hold a point of the line until it dims, then drag to add a waypoint where you drop it. Long routes show straight lines and compute on release. Moving right away pans the map.",
+    "route_drag_on_release": "Route computed on release",
+    "route_drag_computing": "Computing route…",
     "gesture_profile_title": "Transport mode settings",
     "gesture_profile_desc": "Long-press a transport mode to adjust its route settings.",
     "gesture_recompute_title": "Recompute the route",
@@ -1654,5 +1658,6 @@
     "add_waypoint_after_end": "after the end · +%1$s",
     "add_waypoint_between": "between waypoints %1$s and %2$s · +%3$s",
     "waypoint_added": "waypoint added",
+    "remove_waypoint": "remove waypoint",
     "undo": "undo"
 }

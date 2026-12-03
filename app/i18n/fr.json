@@ -1074,6 +1074,10 @@
     "gesture_layer_options_desc": "Dans la liste des couches, touchez le bouton réglages d'une couche pour ses options ; un appui long permet de la masquer ou l'afficher, télécharger une zone, vider son cache ou la retirer.",
     "gesture_waypoint_title": "Ajouter une étape",
     "gesture_waypoint_desc": "Pendant la préparation d'un itinéraire, un appui long sur la carte ajoute une étape.",
+    "gesture_route_drag_title": "Faire glisser l'itinéraire",
+    "gesture_route_drag_desc": "Une fois l'itinéraire calculé, maintenez un point du trait jusqu'à ce qu'il s'estompe, puis faites glisser pour ajouter une étape là où vous le déposez. Sur un long itinéraire, des lignes droites s'affichent et le calcul se fait au relâchement. Bouger tout de suite déplace la carte.",
+    "route_drag_on_release": "Itinéraire calculé au relâchement",
+    "route_drag_computing": "Calcul de l'itinéraire…",
     "gesture_profile_title": "Réglages du mode de transport",
     "gesture_profile_desc": "Un appui long sur un mode de transport en règle les paramètres d'itinéraire.",
     "gesture_recompute_title": "Recalculer l'itinéraire",
@@ -1423,5 +1427,6 @@
     "add_waypoint_after_end": "après l'arrivée · +%1$s",
     "add_waypoint_between": "entre les étapes %1$s et %2$s · +%3$s",
     "waypoint_added": "étape ajoutée",
+    "remove_waypoint": "supprimer l'étape",
     "undo": "annuler"
 }

@@ -94,7 +94,8 @@
         plan: () => lc('plan'),
         navigate: () => lc('start'),
         edit: () => lc('edit'),
-        add_waypoint: () => lc('add_waypoint')
+        add_waypoint: () => lc('add_waypoint'),
+        remove_waypoint: () => lc('remove_waypoint')
     };
     function actionLabel(action: { id: string; label?: string; tooltip?: string }) {
         return action.label ?? ACTION_LABELS[action.id]?.() ?? action.tooltip;
@@ -351,6 +352,9 @@
         switch (true) {
             case isEditing:
                 return 'save';
+            // a waypoint of the route being planned: its own sheet action, not the save or navigate of a place
+            case actions.some((action) => action.id === 'remove_waypoint'):
+                return 'remove_waypoint';
             case canNavigate:
                 return 'navigate';
             case actions.some((action) => action.id === 'add_waypoint'):
