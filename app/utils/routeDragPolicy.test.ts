@@ -11,6 +11,7 @@ import {
     birdEstimate,
     chooseDragMode,
     estimateComputeMs,
+    isDefaultServer,
     nextComputeStep,
     updateEwma
 } from './routeDragPolicy';
@@ -142,5 +143,20 @@ describe('birdEstimate', () => {
         const estimate = birdEstimate({ oldLegRouteMeters: 0, oldLegCrowMeters: 0, newCrowMeters: 500, averageSpeedMps: 0 });
         expect(Number.isFinite(estimate.extraMeters)).toBe(true);
         expect(Number.isFinite(estimate.extraSeconds)).toBe(true);
+    });
+});
+
+describe('isDefaultServer', () => {
+    const defaultUrl = 'https://valhalla1.openstreetmap.de';
+    it('is the default url', () => {
+        expect(isDefaultServer(defaultUrl, defaultUrl)).toBe(true);
+    });
+    it('ignores the case, a trailing slash and spaces: the setting is typed by hand', () => {
+        expect(isDefaultServer('https://Valhalla1.openstreetmap.de', defaultUrl)).toBe(true);
+        expect(isDefaultServer(' https://valhalla1.openstreetmap.de/ ', defaultUrl)).toBe(true);
+    });
+    it('is another server otherwise', () => {
+        expect(isDefaultServer('https://valhalla.example.org', defaultUrl)).toBe(false);
+        expect(isDefaultServer('http://valhalla1.openstreetmap.de', defaultUrl)).toBe(false);
     });
 });

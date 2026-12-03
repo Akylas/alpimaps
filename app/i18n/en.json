@@ -1313,7 +1313,7 @@
     "gesture_waypoint_title": "Add a waypoint",
     "gesture_waypoint_desc": "While planning a route, long-press the map to add a waypoint.",
     "gesture_route_drag_title": "Drag the route",
-    "gesture_route_drag_desc": "Once the route is computed, drag a point of the line to add a waypoint where you drop it. Long routes show straight lines and compute on release.",
+    "gesture_route_drag_desc": "Once the route is computed, press and hold a point of the line until it dims, then drag to add a waypoint where you drop it. Long routes show straight lines and compute on release. Moving right away pans the map.",
     "route_drag_on_release": "Route computed on release",
     "route_drag_computing": "Computing route…",
     "gesture_profile_title": "Transport mode settings",

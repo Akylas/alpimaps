@@ -1075,7 +1075,7 @@
     "gesture_waypoint_title": "Ajouter une étape",
     "gesture_waypoint_desc": "Pendant la préparation d'un itinéraire, un appui long sur la carte ajoute une étape.",
     "gesture_route_drag_title": "Faire glisser l'itinéraire",
-    "gesture_route_drag_desc": "Une fois l'itinéraire calculé, faites glisser un point du trait pour ajouter une étape là où vous le déposez. Sur un long itinéraire, des lignes droites s'affichent et le calcul se fait au relâchement.",
+    "gesture_route_drag_desc": "Une fois l'itinéraire calculé, maintenez un point du trait jusqu'à ce qu'il s'estompe, puis faites glisser pour ajouter une étape là où vous le déposez. Sur un long itinéraire, des lignes droites s'affichent et le calcul se fait au relâchement. Bouger tout de suite déplace la carte.",
     "route_drag_on_release": "Itinéraire calculé au relâchement",
     "route_drag_computing": "Calcul de l'itinéraire…",
     "gesture_profile_title": "Réglages du mode de transport",

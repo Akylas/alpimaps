@@ -30,6 +30,12 @@ export interface DragModeInput {
     eInk: boolean;
 }
 
+/** The server setting is typed by hand: `https://Valhalla1.openstreetmap.de/` is the public server too. */
+export function isDefaultServer(url: string, defaultUrl: string): boolean {
+    const normalize = (value: string) => value.trim().toLowerCase().replace(/\/+$/, '');
+    return normalize(url) === normalize(defaultUrl);
+}
+
 export function estimateComputeMs(spanMeters: number, profile: DragProfile, lastCompute?: DragModeInput['lastCompute']): number {
     if (lastCompute) {
         return lastCompute.spanMeters > 0 ? lastCompute.ms * Math.pow(spanMeters / lastCompute.spanMeters, SPAN_EXPONENT) : lastCompute.ms;

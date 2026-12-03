@@ -1,6 +1,6 @@
 import type { MassifLayer, MassifMap, MassifSource } from '@nativescript-community/ui-massifmaps/api';
 import { showError } from '@shared/utils/showError';
-import { ApplicationSettings, type GestureEventDataWithState, GestureStateTypes, Utils } from '@nativescript/core';
+import { ApplicationSettings, type GestureEventDataWithState, GestureStateTypes, type TouchGestureEventData, Utils } from '@nativescript/core';
 import type { Feature } from 'geojson';
 import { writable } from 'svelte/store';
 import { formatDistance, formatDuration } from '~/helpers/formatter';
@@ -11,7 +11,18 @@ import { registerMapModule } from '~/mapModules/registry';
 import { packageService } from '~/services/PackageService';
 import { DEFAULT_VALHALLA_ONLINE_URL, SETTINGS_VALHALLA_ONLINE_URL } from '~/utils/constants';
 import { type MapPos, computeDistanceBetween, fromPosition, toPosition } from '~/utils/geo';
-import { type ComputeState, type DragEngine, type DragMode, LIVE_MAX_ESTIMATE_MS, MIN_INTERVAL_MS, birdEstimate, chooseDragMode, nextComputeStep, updateEwma } from '~/utils/routeDragPolicy';
+import {
+    type ComputeState,
+    type DragEngine,
+    type DragMode,
+    LIVE_MAX_ESTIMATE_MS,
+    MIN_INTERVAL_MS,
+    birdEstimate,
+    chooseDragMode,
+    isDefaultServer,
+    nextComputeStep,
+    updateEwma
+} from '~/utils/routeDragPolicy';
 import { hitTestRoute, insertionIndexAt, waypointPolylineIndices } from '~/mapModules/features/routeWaypoint';
 import type { ValhallaProfile } from '~/utils/routing';
 
@@ -23,6 +34,10 @@ const MIN_DRAG_DP = 12;
 const MIN_NEIGHBOUR_METERS = 15;
 /** dp. Hit tolerance around the line: a finger is less exact than the click radius */
 const MIN_HIT_DP = 20;
+/** dp. Android. The finger moved more than this since it came down */
+const MOVE_SLOP_DP = 6;
+/** ms. A touch on the line must rest this long before it drags: moving sooner pans the map. Under the SDK's long click (500 ms) */
+const HOLD_MS = 300;
 /** ms. Gate calls closer than this belong to the same touch */
 const SAME_TOUCH_MS = 250;
 /** Live previews slower than this share of the limit twice in a row fall back to bird lines */
@@ -99,6 +114,11 @@ interface Session {
     timer?: ReturnType<typeof setTimeout>;
     slowComputes: number;
     failedComputes: number;
+    /** The straight lines to the neighbours are on the preview layer */
+    birdDrawn: boolean;
+    /** dp. Where the finger is */
+    lastX: number;
+    lastY: number;
 }
 
 function lineFeature(id: string | number, positions: MapPos[], properties: object = {}): Feature {
@@ -127,10 +147,15 @@ export default class RouteDragModule extends MapModule {
     private session: Session;
     private candidate: Candidate;
     private lastGate = { at: 0, candidate: null as Candidate };
+    /** The map is held still: its user input is off */
+    private mapHeld = false;
+    /** Android. Where the finger came down */
+    private touchStart: { x: number; y: number };
     private lastCompute: { ms: number; spanMeters: number };
     private attached = false;
-    /** iOS. What the map view listens to before ours is added: the SDK's own touch handling, which a pan of ours does not stop */
-    private nativeRecognizers: UIGestureRecognizer[] = [];
+    /** The touch rested on the line long enough: the next move drags it */
+    private armed = false;
+    private holdTimer: ReturnType<typeof setTimeout>;
 
     /** Idempotent: called once the map is there, by whoever owns the route. */
     attach(host: RouteDragHost) {
@@ -140,26 +165,118 @@ export default class RouteDragModule extends MapModule {
             return;
         }
         this.attached = true;
+        // the Android pan handler of the map view never gets the touch: there the touch events drive the drag
         if (__IOS__) {
-            this.nativeRecognizers = Utils.ios.collections.nsArrayToJSArray(view.nativeViewProtected?.gestureRecognizers) ?? [];
+            view.panGestureOptions = { minDist: 6, shouldStartGesture: (extra: GateExtraData) => this.shouldStart(extra) };
+            view.on('pan', (event: GestureEventDataWithState) => this.onPan(event));
         }
-        view.panGestureOptions = { minDist: 6, shouldStartGesture: (extra: GateExtraData) => this.shouldStart(extra) };
-        view.on('pan', (event: GestureEventDataWithState) => this.onPan(event));
+        view.on('touch', (event: TouchGestureEventData) => this.onTouch(event));
     }
 
     onMapDestroyed() {
         super.onMapDestroyed();
         this.session = null;
         this.attached = false;
-        this.nativeRecognizers = [];
+        this.armed = false;
+        this.mapHeld = false;
+        clearTimeout(this.holdTimer);
     }
 
-    // the SDK pans on the same touch as ours, since a recognizer that wins does not cancel it: cancel it by hand
-    private cancelNativePan() {
-        this.nativeRecognizers.forEach((recognizer) => {
-            recognizer.enabled = false;
-            recognizer.enabled = true;
-        });
+    // iOS: the pan handler drives the drag, a touch that lifts before it moved steps the route back forward. Android: the touch drives the drag
+    private onTouch(event: TouchGestureEventData) {
+        if (__ANDROID__) {
+            this.onAndroidTouch(event);
+        } else if (event.action === 'up') {
+            this.disarm();
+        }
+    }
+
+    private onAndroidTouch(event: TouchGestureEventData) {
+        const x = event.getX();
+        const y = event.getY();
+        if (event.getPointerCount() > 1) {
+            clearTimeout(this.holdTimer);
+            this.candidate = null;
+            this.disarm();
+            this.endSession();
+            return;
+        }
+        switch (event.action) {
+            case 'down':
+                this.touchStart = { x, y };
+                this.lastGate.at = 0;
+                this.shouldStart({ positions: [x, y], numberOfPointers: 1 });
+                break;
+            case 'move':
+                if (!this.candidate || !this.touchStart) {
+                    break;
+                }
+                if (this.session) {
+                    this.move(x, y);
+                } else if (Math.hypot(x - this.touchStart.x, y - this.touchStart.y) > MOVE_SLOP_DP) {
+                    if (this.armed) {
+                        this.startSession(this.candidate, x, y);
+                    } else {
+                        // moved before the hold: a pan of the map, the SDK has it
+                        clearTimeout(this.holdTimer);
+                        this.candidate = null;
+                    }
+                }
+                break;
+            case 'up':
+                if (this.session) {
+                    this.release(x, y);
+                } else {
+                    this.disarm();
+                }
+                break;
+            case 'cancel':
+                this.disarm();
+                this.endSession();
+                break;
+        }
+    }
+
+    // the SDK takes the touch for a pan whatever a recognizer of ours does with it: its user input is switched off instead
+    private holdMap() {
+        if (this.map && !this.mapHeld) {
+            this.map.set('userInput', false);
+            this.mapHeld = true;
+        }
+    }
+
+    private releaseMap() {
+        if (this.mapHeld) {
+            this.map?.set('userInput', true);
+            this.mapHeld = false;
+        }
+    }
+
+    private disarm() {
+        clearTimeout(this.holdTimer);
+        if (this.armed && !this.session) {
+            this.host?.setRouteDimmed(false);
+            routeDragState.set(null);
+            this.releaseMap();
+        }
+        this.armed = false;
+    }
+
+    private arm(x: number, y: number) {
+        if (!this.candidate || this.session) {
+            return;
+        }
+        this.armed = true;
+        this.holdMap();
+        // the route steps back and the grab point shows: the next move drags it
+        this.host.setRouteDimmed(true);
+        routeDragState.set({ x, y });
+    }
+
+    // the SDK's screen positions are pixels, the gesture's are dp: on a Mac the window is scaled, so the view knows the ratio and the screen does not
+    private pixelsPerDp() {
+        const scale = __IOS__ ? mapContext.getMapView()?.nativeViewProtected?.contentScaleFactor : 0;
+        return scale || Utils.layout.getDisplayDensity();
     }
 
     // the preview layer was built with the old decoder
@@ -171,7 +288,7 @@ export default class RouteDragModule extends MapModule {
         if (packageService.offlineRoutingSearchService()) {
             return 'offline';
         }
-        return ApplicationSettings.getString(SETTINGS_VALHALLA_ONLINE_URL, DEFAULT_VALHALLA_ONLINE_URL) === DEFAULT_VALHALLA_ONLINE_URL ? 'online-public' : 'online-custom';
+        return isDefaultServer(ApplicationSettings.getString(SETTINGS_VALHALLA_ONLINE_URL, DEFAULT_VALHALLA_ONLINE_URL), DEFAULT_VALHALLA_ONLINE_URL) ? 'online-public' : 'online-custom';
     }
 
     private shouldStart(extra: GateExtraData) {
@@ -182,8 +299,13 @@ export default class RouteDragModule extends MapModule {
             this.candidate = this.lastGate.candidate;
             return !!this.candidate;
         }
+        this.disarm();
         this.lastGate = { at: now, candidate: this.findCandidate(extra) };
         this.candidate = this.lastGate.candidate;
+        if (this.candidate) {
+            const [x, y] = extra.positions;
+            this.holdTimer = setTimeout(() => this.arm(x, y), HOLD_MS);
+        }
         return !!this.candidate;
     }
 
@@ -193,7 +315,7 @@ export default class RouteDragModule extends MapModule {
         if (!route || route.waypoints.length < 2) {
             return null;
         }
-        const density = Utils.layout.getDisplayDensity();
+        const density = this.pixelsPerDp();
         const camera = map.camera();
         const [x, y] = extra.positions;
         const touched = fromPosition(camera.screenToMap(x * density, y * density));
@@ -213,9 +335,21 @@ export default class RouteDragModule extends MapModule {
         }
         const { numberOfPointers, x, y } = event.extraData;
         switch (event.state) {
+            case GestureStateTypes.began:
+                // the touch rested long enough and the finger moved: the drag starts where the pan does, not one event later
+                if (!this.session && this.candidate && this.armed) {
+                    this.startSession(this.candidate, x, y);
+                }
+                break;
             case GestureStateTypes.changed:
                 if (!this.session && this.candidate) {
-                    this.startSession(this.candidate, x, y);
+                    if (this.armed) {
+                        this.startSession(this.candidate, x, y);
+                    } else {
+                        // moved before the hold: a pan of the map, the SDK has it
+                        clearTimeout(this.holdTimer);
+                        this.candidate = null;
+                    }
                 }
                 if (this.session) {
                     if (numberOfPointers > 1) {
@@ -229,6 +363,7 @@ export default class RouteDragModule extends MapModule {
                 this.release(x, y);
                 break;
             case GestureStateTypes.cancelled:
+                this.disarm();
                 this.endSession();
                 break;
         }
@@ -236,6 +371,7 @@ export default class RouteDragModule extends MapModule {
 
     private startSession({ route, segment }: Candidate, x: number, y: number) {
         const map = this.map;
+        this.armed = false;
         const waypointIndices = waypointPolylineIndices(route.waypoints, route.positions);
         const index = insertionIndexAt(waypointIndices, segment);
         const previous = route.waypoints[index - 1];
@@ -252,7 +388,7 @@ export default class RouteDragModule extends MapModule {
             eInk: isEInk
         });
         DEV_LOG && console.log('routeDrag start', mode, reason, 'estimate', Math.round(estimateMs), 'ms, leg', Math.round(legMeters), 'm, index', index);
-        const density = Utils.layout.getDisplayDensity();
+        const density = this.pixelsPerDp();
         const target = fromPosition(map.camera().screenToMap(x * density, y * density));
         const features =
             mode === 'live'
@@ -287,23 +423,34 @@ export default class RouteDragModule extends MapModule {
             compute: { inFlight: false, pending: null, lastStart: null, ewmaMs: estimateMs, lastFinishedAt: 0, minIntervalMs: MIN_INTERVAL_MS[engine] },
             slowMs: LIVE_MAX_ESTIMATE_MS[engine] * SLOW_FACTOR,
             slowComputes: 0,
-            failedComputes: 0
+            failedComputes: 0,
+            birdDrawn: mode === 'bird',
+            lastX: x,
+            lastY: y
         };
         // the leg starts as the old one: the first update is the first move
         routeDragState.set({ x, y });
-        this.cancelNativePan();
     }
 
     private move(x: number, y: number) {
         const session = this.session;
-        const density = Utils.layout.getDisplayDensity();
+        const density = this.pixelsPerDp();
         session.target = fromPosition(this.map.camera().screenToMap(x * density, y * density));
+        session.lastX = x;
+        session.lastY = y;
+        // the lines are there at once, the route replaces them once it is computed: a slow server or a phone is not waited for
+        this.drawBird(session, x, y);
         if (session.mode === 'live') {
             session.compute.pending = { x, y, position: session.target };
             this.pump(session);
-            routeDragState.update((state) => ({ ...state, x, y }));
-        } else {
-            this.drawBird(session, x, y);
+        }
+    }
+
+    private hideBird(session: Session) {
+        if (session.birdDrawn && session.mode === 'live') {
+            session.source.removeFeature(1, 'drag-previous');
+            session.source.removeFeature(1, 'drag-next');
+            session.birdDrawn = false;
         }
     }
 
@@ -317,13 +464,21 @@ export default class RouteDragModule extends MapModule {
             newCrowMeters: toTarget + fromTarget,
             averageSpeedMps: route.totalTime > 0 ? route.totalDistance / route.totalTime : 0
         });
-        session.source.updateFeature(1, lineFeature('drag-previous', [previous, target], { class: 'waypointline', text: formatDistance(toTarget) }));
-        session.source.updateFeature(1, lineFeature('drag-next', [target, next], { class: 'waypointline', text: formatDistance(fromTarget) }));
+        const previousLine = lineFeature('drag-previous', [previous, target], { class: 'waypointline', text: formatDistance(toTarget) });
+        const nextLine = lineFeature('drag-next', [target, next], { class: 'waypointline', text: formatDistance(fromTarget) });
+        if (session.birdDrawn) {
+            session.source.updateFeature(1, previousLine);
+            session.source.updateFeature(1, nextLine);
+        } else {
+            session.source.addFeature(1, previousLine);
+            session.source.addFeature(1, nextLine);
+            session.birdDrawn = true;
+        }
         routeDragState.set({
             x,
             y,
             title: `≈ ${signed(formatDistance(Math.abs(extraMeters)), extraMeters)} · ≈ ${signed(formatDuration(Math.abs(extraSeconds)), extraSeconds)}`,
-            subtitle: lc('route_drag_on_release')
+            subtitle: session.mode === 'bird' ? lc('route_drag_on_release') : undefined
         });
     }
 
@@ -366,10 +521,14 @@ export default class RouteDragModule extends MapModule {
         session.source.updateFeature(1, lineFeature(route.id, positions));
         const extraMeters = totalDistance - session.legMeters;
         const extraSeconds = totalTime - (route.totalDistance > 0 ? (session.legMeters * route.totalTime) / route.totalDistance : 0);
-        routeDragState.update((state) => ({
-            ...state,
-            title: `${signed(formatDistance(Math.abs(extraMeters)), extraMeters)} · ${signed(formatDuration(Math.abs(extraSeconds)), extraSeconds)}`
-        }));
+        // nothing newer waits: the route is what is under the finger, the straight lines are not needed
+        if (!session.compute.pending) {
+            this.hideBird(session);
+            routeDragState.update((state) => ({
+                ...state,
+                title: `${signed(formatDistance(Math.abs(extraMeters)), extraMeters)} · ${signed(formatDuration(Math.abs(extraSeconds)), extraSeconds)}`
+            }));
+        }
         this.onComputeDone(session, ms);
     }
 
@@ -383,8 +542,7 @@ export default class RouteDragModule extends MapModule {
         if (session.slowComputes >= MAX_SLOW_COMPUTES || session.failedComputes >= MAX_FAILED_COMPUTES) {
             DEV_LOG && console.log('routeDrag falls back to bird lines');
             session.mode = 'bird';
-            session.source.addFeature(1, lineFeature('drag-previous', [session.previous, session.target], { class: 'waypointline' }));
-            session.source.addFeature(1, lineFeature('drag-next', [session.target, session.next], { class: 'waypointline' }));
+            this.drawBird(session, session.lastX, session.lastY);
             return;
         }
         this.pump(session);
@@ -394,9 +552,10 @@ export default class RouteDragModule extends MapModule {
         const session = this.session;
         this.candidate = null;
         if (!session) {
+            this.disarm();
             return;
         }
-        const density = Utils.layout.getDisplayDensity();
+        const density = this.pixelsPerDp();
         const { height, left, top, width } = mapContext.getMapViewPort();
         const insideViewPort = x * density >= left && x * density <= left + width && y * density >= top && y * density <= top + height;
         const movedDp = Math.hypot(x - session.startX, y - session.startY);
@@ -426,6 +585,7 @@ export default class RouteDragModule extends MapModule {
         }
         this.session = null;
         clearTimeout(ended.timer);
+        this.releaseMap();
         this.host.setRouteDimmed(false);
         routeDragState.set(null);
         mapContext.removeLayer(ended.layer, 'directions');
