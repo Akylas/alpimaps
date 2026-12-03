@@ -7,9 +7,9 @@ import { AndroidActivityResultEventData } from '@nativescript/core/application';
 import { Dayjs } from 'dayjs';
 import { clock_24 } from '~/helpers/locale';
 import { getDataFolder, getSavedMBTilesDir, permResultCheck, setSavedMBTilesDir } from './index.common';
+import { SDK_VERSION } from '@nativescript/core/utils';
 
-export const sdkVersion = parseInt(Device.sdkVersion, 10);
-export const ANDROID_30 = __ANDROID__ && sdkVersion >= 30;
+export const ANDROID_30 = __ANDROID__ && SDK_VERSION;
 
 export function checkManagePermission() {
     return !ANDROID_30 || android.os.Environment.isExternalStorageManager();
@@ -91,7 +91,7 @@ export async function getDefaultMBTilesDir() {
 
 export function enableShowWhenLockedAndTurnScreenOn() {
     const activity = Application.android.startActivity as android.app.Activity;
-    if (sdkVersion >= 27) {
+    if (SDK_VERSION >= 27) {
         activity.setShowWhenLocked(true);
         // this.setTurnScreenOn(true);
     } else {
@@ -102,7 +102,7 @@ export function enableShowWhenLockedAndTurnScreenOn() {
 }
 export function disableShowWhenLockedAndTurnScreenOn() {
     const activity = Application.android.startActivity as android.app.Activity;
-    if (sdkVersion >= 27) {
+    if (SDK_VERSION >= 27) {
         activity.setShowWhenLocked(false);
         // this.setTurnScreenOn(false);
     } else {
@@ -264,7 +264,7 @@ export function stopRefreshAlarm() {
 }
 
 export async function askForScheduleAlarmPermission() {
-    if (sdkVersion < 31) {
+    if (SDK_VERSION < 31) {
         return true;
     }
     const context = Utils.android.getApplicationContext();
