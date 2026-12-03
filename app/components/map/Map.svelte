@@ -624,16 +624,10 @@
     function resetBearing() {
         massifMap?.camera().rotation(0);
     }
-    // the statement keeping the inset did not re-run after a step set from here (seen on Android, right after the steps
-    // changed): the fits that follow the insets would stay under the sheet, or leave the room it freed
-    function syncItemSheetInset() {
-        setFocusInset('itemSheet', !$isNavigating && steps?.[bottomSheetStepIndex] >= 0 ? { bottom: windowInsetBottom + recordingReserve + steps[bottomSheetStepIndex] } : null);
-    }
     function hideBottomSheetCard(id: string) {
         const step = bottomSheetInner?.cardStepIndex(id);
         if (step > 0 && bottomSheetStepIndex >= step) {
             bottomSheetStepIndex = step - 1;
-            syncItemSheetInset();
         }
     }
     // never closer to an edge than the widget band under the status bar and the side margins
@@ -871,9 +865,6 @@
                         const cardStep = showCard ? bottomSheetInner.cardStepIndex(showCard) : -1;
                         const restingStep = sheetRestingStep || (showButtons ? 2 : 1);
                         bottomSheetStepIndex = Math.max(cardStep >= 0 ? cardStep : restingStep, bottomSheetStepIndex);
-                        if (cardStep >= 0) {
-                            syncItemSheetInset();
-                        }
                     });
                 }
                 if (setSelected) {
@@ -1257,13 +1248,22 @@
         massifMap?.set('focusPointOffset', [mapContext.focusOffset.x, mapContext.focusOffset.y]);
     }
     $: massifMap && applyFocusOffset();
+    // a reactive statement sets the insets, so this runs inside a Svelte update: a native call there lets the pending promise
+    // callbacks run in the middle of it, and an assignment they make is lost to the statements already run. Hence the timer
+    let focusInsetsTimer: ReturnType<typeof setTimeout>;
     const unsubscribeFocusInsets = onFocusInsetsChanged(() => {
-        applyFocusOffset();
-        if (pendingFit) {
-            zoomToItem(pendingFit);
-        }
+        clearTimeout(focusInsetsTimer);
+        focusInsetsTimer = setTimeout(() => {
+            applyFocusOffset();
+            if (pendingFit) {
+                zoomToItem(pendingFit);
+            }
+        }, 0);
     });
-    onDestroy(unsubscribeFocusInsets);
+    onDestroy(() => {
+        clearTimeout(focusInsetsTimer);
+        unsubscribeFocusInsets();
+    });
 
     // $: shouldShowNavigationBarOverlay = $navigationBarHeight !== 0 && !!selectedItem;
 
