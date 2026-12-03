@@ -14,6 +14,8 @@ const SEED_MS_PER_KM: Record<DragProfile, number> = { pedestrian: 15, bicycle: 1
 /** Valhalla's cost grows faster than the distance. */
 const SPAN_EXPONENT = 1.3;
 export const THROTTLE = { minIntervalMs: 120, cooldownFactor: 0.5, maxCooldownMs: 400, minMoveDp: 10 };
+/** ms between two live computes: a server that is not the device is asked less often. The public one never goes live. */
+export const MIN_INTERVAL_MS: Record<DragEngine, number> = { offline: THROTTLE.minIntervalMs, 'online-custom': 450, 'online-public': 450 };
 const MAX_WINDING = 2.5;
 
 export interface DragModeInput {
@@ -72,6 +74,8 @@ export interface ComputeState {
     /** smoothed duration of the last computes */
     ewmaMs: number;
     lastFinishedAt: number;
+    /** ms between two starts, `THROTTLE.minIntervalMs` when absent */
+    minIntervalMs?: number;
 }
 export type NextStep = { action: 'idle' } | { action: 'wait'; ms: number } | { action: 'start' };
 
@@ -79,7 +83,7 @@ export type NextStep = { action: 'idle' } | { action: 'wait'; ms: number } | { a
  * Single flight, latest wins: while a compute runs nothing starts, its completion asks again.
  * A slow compute gets a longer pause so the UI thread keeps room for parsing the result.
  */
-export function nextComputeStep({ ewmaMs, inFlight, lastFinishedAt, lastStart, pending }: ComputeState, now: number): NextStep {
+export function nextComputeStep({ ewmaMs, inFlight, lastFinishedAt, lastStart, minIntervalMs = THROTTLE.minIntervalMs, pending }: ComputeState, now: number): NextStep {
     if (inFlight || !pending) {
         return { action: 'idle' };
     }
@@ -87,7 +91,7 @@ export function nextComputeStep({ ewmaMs, inFlight, lastFinishedAt, lastStart, p
         return { action: 'idle' };
     }
     const cooldown = Math.min(ewmaMs * THROTTLE.cooldownFactor, THROTTLE.maxCooldownMs);
-    const startAt = Math.max(lastStart ? lastStart.at + THROTTLE.minIntervalMs : 0, lastFinishedAt + cooldown);
+    const startAt = Math.max(lastStart ? lastStart.at + minIntervalMs : 0, lastFinishedAt + cooldown);
     return startAt > now ? { action: 'wait', ms: startAt - now } : { action: 'start' };
 }
 

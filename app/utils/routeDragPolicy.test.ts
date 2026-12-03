@@ -6,6 +6,7 @@ import {
     LIVE_MAX_ESTIMATE_MS,
     LIVE_MAX_POINTS,
     LIVE_MAX_SPAN_METERS,
+    MIN_INTERVAL_MS,
     THROTTLE,
     birdEstimate,
     chooseDragMode,
@@ -102,6 +103,14 @@ describe('nextComputeStep', () => {
     it('waits for the minimum interval after the last start', () => {
         const state = { ...idleState, lastStart: { at: now - 20, x: 0, y: 0 } };
         expect(nextComputeStep(state, now)).toEqual({ action: 'wait', ms: THROTTLE.minIntervalMs - 20 });
+    });
+    it('waits the interval of the state when it has one: a server that is not ours is asked less often', () => {
+        const state = { ...idleState, minIntervalMs: MIN_INTERVAL_MS['online-custom'], lastStart: { at: now - 200, x: 0, y: 0 } };
+        expect(nextComputeStep(state, now)).toEqual({ action: 'wait', ms: MIN_INTERVAL_MS['online-custom'] - 200 });
+    });
+    it('keeps the offline engine at the default interval', () => {
+        expect(MIN_INTERVAL_MS.offline).toBe(THROTTLE.minIntervalMs);
+        expect(MIN_INTERVAL_MS['online-custom']).toBeGreaterThan(MIN_INTERVAL_MS.offline);
     });
     it('waits a share of the compute time after the last finish, capped', () => {
         const slow = { ...idleState, ewmaMs: 2000, lastStart: { at: now - 1000, x: 0, y: 0 }, lastFinishedAt: now - 10 };

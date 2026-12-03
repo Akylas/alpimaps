@@ -11,7 +11,7 @@ import { registerMapModule } from '~/mapModules/registry';
 import { packageService } from '~/services/PackageService';
 import { DEFAULT_VALHALLA_ONLINE_URL, SETTINGS_VALHALLA_ONLINE_URL } from '~/utils/constants';
 import { type MapPos, computeDistanceBetween, fromPosition, toPosition } from '~/utils/geo';
-import { type ComputeState, type DragEngine, type DragMode, LIVE_MAX_ESTIMATE_MS, birdEstimate, chooseDragMode, nextComputeStep, updateEwma } from '~/utils/routeDragPolicy';
+import { type ComputeState, type DragEngine, type DragMode, LIVE_MAX_ESTIMATE_MS, MIN_INTERVAL_MS, birdEstimate, chooseDragMode, nextComputeStep, updateEwma } from '~/utils/routeDragPolicy';
 import { hitTestRoute, insertionIndexAt, waypointPolylineIndices } from '~/mapModules/features/routeWaypoint';
 import type { ValhallaProfile } from '~/utils/routing';
 
@@ -129,6 +129,8 @@ export default class RouteDragModule extends MapModule {
     private lastGate = { at: 0, candidate: null as Candidate };
     private lastCompute: { ms: number; spanMeters: number };
     private attached = false;
+    /** iOS. What the map view listens to before ours is added: the SDK's own touch handling, which a pan of ours does not stop */
+    private nativeRecognizers: UIGestureRecognizer[] = [];
 
     /** Idempotent: called once the map is there, by whoever owns the route. */
     attach(host: RouteDragHost) {
@@ -138,6 +140,9 @@ export default class RouteDragModule extends MapModule {
             return;
         }
         this.attached = true;
+        if (__IOS__) {
+            this.nativeRecognizers = Utils.ios.collections.nsArrayToJSArray(view.nativeViewProtected?.gestureRecognizers) ?? [];
+        }
         view.panGestureOptions = { minDist: 6, shouldStartGesture: (extra: GateExtraData) => this.shouldStart(extra) };
         view.on('pan', (event: GestureEventDataWithState) => this.onPan(event));
     }
@@ -146,6 +151,15 @@ export default class RouteDragModule extends MapModule {
         super.onMapDestroyed();
         this.session = null;
         this.attached = false;
+        this.nativeRecognizers = [];
+    }
+
+    // the SDK pans on the same touch as ours, since a recognizer that wins does not cancel it: cancel it by hand
+    private cancelNativePan() {
+        this.nativeRecognizers.forEach((recognizer) => {
+            recognizer.enabled = false;
+            recognizer.enabled = true;
+        });
     }
 
     // the preview layer was built with the old decoder
@@ -270,13 +284,14 @@ export default class RouteDragModule extends MapModule {
             target,
             source,
             layer,
-            compute: { inFlight: false, pending: null, lastStart: null, ewmaMs: estimateMs, lastFinishedAt: 0 },
+            compute: { inFlight: false, pending: null, lastStart: null, ewmaMs: estimateMs, lastFinishedAt: 0, minIntervalMs: MIN_INTERVAL_MS[engine] },
             slowMs: LIVE_MAX_ESTIMATE_MS[engine] * SLOW_FACTOR,
             slowComputes: 0,
             failedComputes: 0
         };
         // the leg starts as the old one: the first update is the first move
         routeDragState.set({ x, y });
+        this.cancelNativePan();
     }
 
     private move(x: number, y: number) {
