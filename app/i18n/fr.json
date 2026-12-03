@@ -1427,5 +1427,6 @@
     "add_waypoint_after_end": "après l'arrivée · +%1$s",
     "add_waypoint_between": "entre les étapes %1$s et %2$s · +%3$s",
     "waypoint_added": "étape ajoutée",
+    "remove_waypoint": "supprimer l'étape",
     "undo": "annuler"
 }

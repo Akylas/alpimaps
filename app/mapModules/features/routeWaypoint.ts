@@ -207,7 +207,11 @@ registerMapFeature({
     id: 'routeWaypoint',
     itemActions: (item) => {
         const directionsPanel = getMapContext().mapModules.directionsPanel;
+        if (directionsPanel?.isRouteWayPoint(item)) {
+            return [{ id: 'remove_waypoint', text: 'mdi-map-marker-remove', tooltip: lc('remove_waypoint'), onTap: () => directionsPanel.removeRouteWayPoint(item) }];
+        }
         const insertion = directionsPanel?.previewWayPointInsertion(item);
         return insertion ? [{ id: 'add_waypoint', text: 'mdi-map-marker-plus', tooltip: insertionHint(insertion), order: 8, onTap: () => directionsPanel.addWayPointToRoute(item) }] : [];
-    }
+    },
+    leadingActions: (item) => (getMapContext().mapModules.directionsPanel?.isRouteWayPoint(item) ? ['remove_waypoint'] : [])
 });

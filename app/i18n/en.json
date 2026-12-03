@@ -1658,5 +1658,6 @@
     "add_waypoint_after_end": "after the end · +%1$s",
     "add_waypoint_between": "between waypoints %1$s and %2$s · +%3$s",
     "waypoint_added": "waypoint added",
+    "remove_waypoint": "remove waypoint",
     "undo": "undo"
 }

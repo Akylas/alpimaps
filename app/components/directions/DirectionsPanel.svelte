@@ -985,6 +985,17 @@
         }
         return computeInsertionIndex(position, points, routeItem && getRoutePositions(routeItem));
     }
+    /** The item is a waypoint of the route being planned. */
+    export function isRouteWayPoint(item: IItem) {
+        return !!item?.properties?.id && waypoints['_array'].some((waypoint) => waypoint.properties.id === item.properties.id);
+    }
+    export function removeRouteWayPoint(item: IItem) {
+        const waypoint = waypoints['_array'].find((candidate) => candidate.properties.id === item?.properties?.id);
+        if (waypoint) {
+            mapContext.unselectItem();
+            clearWayPoint(waypoint);
+        }
+    }
     export function getRoutePositions(routeItem: ItemFeature) {
         if (!routePositions.has(routeItem)) {
             routePositions.set(routeItem, packageService.getRouteItemPoses(routeItem));
