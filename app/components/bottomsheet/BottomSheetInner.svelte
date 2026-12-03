@@ -577,7 +577,7 @@
         }
     }
     /** The step that ends on the card, -1 when it is not shown. Steps start at 0, the header and the actions. */
-    function cardStepIndex(id: string) {
+    export function cardStepIndex(id: string) {
         let index = 2;
         for (const layout of cards) {
             if (layout.height > 0) {

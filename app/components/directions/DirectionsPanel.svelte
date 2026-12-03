@@ -6,7 +6,21 @@
     import { HorizontalPosition, VerticalPosition } from '@nativescript-community/ui-popover';
     import { showPopover } from '@nativescript-community/ui-popover/svelte';
     import { DismissReasons } from '@nativescript-community/ui-snackbar';
-    import { ApplicationSettings, Color, ContentView, GridLayout, ObservableArray, StackLayout, TextField, Utils, View } from '@nativescript/core';
+    import {
+        AccessibilityRole,
+        Application,
+        ApplicationSettings,
+        Color,
+        ContentView,
+        GridLayout,
+        ObservableArray,
+        StackLayout,
+        SwipeDirection,
+        type SwipeGestureEventData,
+        TextField,
+        Utils,
+        View
+    } from '@nativescript/core';
     import { debounce } from '@nativescript/core/utils';
     import { showBottomSheet } from '@nativescript-community/ui-bottomsheet/svelte';
     import { showError } from '@shared/utils/showError';
@@ -48,7 +62,7 @@
     import { SETTINGS_DEFAULT_DIRECTION_PROFILE } from '~/utils/constants';
     import { showSliderPopover, showSnack } from '~/utils/ui';
     import { ellipsiseString, promiseSeq } from '~/utils/utils';
-    import { colors, fontScaleMaxed, fonts } from '~/variables';
+    import { colors, fontScaleMaxed, fonts, windowInset } from '~/variables';
 
     interface ItemFeature extends Feature {
         route?: Route;
@@ -115,11 +129,17 @@
     const COLLECTIONVIEW_HEIGHT = 100;
     /** m: a point this close to a waypoint is that waypoint */
     const MIN_WAYPOINT_DISTANCE = 10;
+    // what stays of the panel under the status bar once a route is computed
+    const STRIP_HEIGHT = 36;
+    /** The grabber of the expanded panel: the handle alone */
+    const GRABBER_HEIGHT = 20;
+    /** Characters of each end of the collapsed summary */
+    const SUMMARY_NAME_LENGTH = 18;
 </script>
 
 <script lang="ts">
-    let { colorAccentContainer, colorBackground, colorError, colorHairline, colorOnPrimary, colorOnSurface, colorOnSurfaceVariant, colorPrimary, colorSurfaceFill } = $colors;
-    $: ({ colorAccentContainer, colorBackground, colorError, colorHairline, colorOnPrimary, colorOnSurface, colorOnSurfaceVariant, colorPrimary, colorSurfaceFill } = $colors);
+    let { colorAccentContainer, colorBackground, colorError, colorHairline, colorOnPrimary, colorOnSurface, colorOnSurfaceVariant, colorOutline, colorPrimary, colorSurfaceFill } = $colors;
+    $: ({ colorAccentContainer, colorBackground, colorError, colorHairline, colorOnPrimary, colorOnSurface, colorOnSurfaceVariant, colorOutline, colorPrimary, colorSurfaceFill } = $colors);
     const mapContext = getMapContext();
     const dispatch = createEventDispatcher();
     let _routeDataSource: MassifSource<'massif::GeoJSONVectorTileDataSource'>;
@@ -553,6 +573,9 @@
                 setLayerGeoJSONString();
             }
             await loadView();
+            // an edit makes the computed route stale
+            routeComputed = false;
+            setPanelState('expanded');
             const nView = topLayout.nativeView;
             const height = nView.getMeasuredHeight();
             const superParams = {
@@ -566,9 +589,110 @@
             const params = translationFunction ? translationFunction(height, 0, 1, superParams) : superParams;
             await nView.animate(params);
             currentTranslationY = 0;
-            translationY = Utils.layout.toDeviceIndependentPixels(nView.getMeasuredHeight()) + 10;
         } catch (error) {
             showError(error);
+        }
+    }
+    type PanelState = 'hidden' | 'expanded' | 'collapsed';
+    let panelState: PanelState = 'hidden';
+    // a computed route is what makes the panel collapsible
+    let routeComputed = false;
+    let summary = { icon: '', fontFamily: '', text: '' };
+    $: stripHeight = STRIP_HEIGHT * $fontScaleMaxed;
+    // iOS lays the panel out under the safe area by itself, Android gets the status bar as its padding
+    function statusInset() {
+        return __IOS__ ? (Application.ios.window?.safeAreaInsets?.top ?? 0) : $windowInset.top;
+    }
+    // the screen position of the panel's bottom, which the measured height only has on Android
+    function panelBottom() {
+        return Utils.layout.toDeviceIndependentPixels(topLayout.nativeView.getMeasuredHeight()) + (__IOS__ ? statusInset() : 0);
+    }
+    // the panel's target resting state is what the map has to make room for, not where it is mid-animation
+    function setPanelState(state: PanelState) {
+        panelState = state;
+        // collapsed, the strip grows a blank cap that ends up under the status bar
+        stripCap = state === 'collapsed' ? statusInset() : 0;
+        syncPanelInsets();
+    }
+    function syncPanelInsets() {
+        translationY = panelState === 'hidden' ? 0 : panelState === 'expanded' ? panelBottom() + 10 : statusInset() + stripHeight + 10;
+        mapContext.setFocusInset('directions', panelState === 'hidden' ? null : { top: translationY });
+    }
+    let stripCap = 0;
+    // the whole panel stays laid out and slides up until only its bottom strip remains in view: what is above
+    // the strip is slid away. Not the strip's own height: right after a compute shows it again, it still has
+    // the one of its last layout (with the cap of a previous collapse), not counted in the panel's height
+    function collapsedOffset() {
+        const panel = topLayout.nativeView;
+        return (__IOS__ ? statusInset() : 0) + Utils.layout.toDeviceIndependentPixels(panel.effectiveBorderTopWidth + panel.effectivePaddingTop + gridLayout.nativeView.getMeasuredHeight());
+    }
+    async function collapsePanel() {
+        try {
+            if (panelState !== 'expanded') {
+                return;
+            }
+            const { fontFamily, icon } = activeMode ? { icon: activeMode.icon, fontFamily: undefined } : profiles.find((profileBtn) => profileBtn.id === profile);
+            summary = {
+                icon,
+                fontFamily,
+                // each end is cut on its own: a long start name must not hide the destination
+                text: `${ellipsiseString(formatter.getItemTitle(waypoints.getItem(0)), SUMMARY_NAME_LENGTH)} → ${ellipsiseString(formatter.getItemTitle(waypoints.getItem(waypoints.length - 1)), SUMMARY_NAME_LENGTH)}`
+            };
+            setPanelState('collapsed');
+            const offset = collapsedOffset();
+            if (!isEInk) {
+                const nView = topLayout.nativeView;
+                await nView.animate({ target: nView, translate: { x: 0, y: -offset }, duration: 200 });
+            }
+            currentTranslationY = -offset;
+        } catch (error) {
+            showError(error);
+        }
+    }
+    function onStripSwipe(event: SwipeGestureEventData) {
+        if (event.direction === SwipeDirection.up) {
+            if (routeComputed) {
+                collapsePanel();
+            }
+        } else if (event.direction === SwipeDirection.down && panelState === 'collapsed') {
+            expandPanel();
+        }
+    }
+    function onStripTap() {
+        if (panelState === 'collapsed') {
+            expandPanel();
+        } else if (routeComputed) {
+            collapsePanel();
+        }
+    }
+    // what the panel and the sheet leave of the map: the fit follows their changes while they settle
+    function fitRoutes() {
+        const routeBounds = features.filter((feature) => feature.route).flatMap((feature) => [feature.properties.zoomBounds.southwest, feature.properties.zoomBounds.northeast]);
+        mapContext.zoomToItem({ item: { properties: { zoomBounds: boundsOfPositions(routeBounds) } }, forceZoomOut: true, followInsets: true });
+    }
+    async function expandPanel() {
+        try {
+            setPanelState('expanded');
+            // the expanded panel takes the room the profile was shown in
+            mapContext.hideBottomSheetCard('profile');
+            if (routeComputed) {
+                fitRoutes();
+            }
+            const nView = topLayout.nativeView;
+            await nView.animate({ target: nView, translate: { x: 0, y: 0 }, duration: isEInk ? 0 : 200 });
+            currentTranslationY = 0;
+        } catch (error) {
+            showError(error);
+        }
+    }
+    // a relayout (waypoint list, rotation, font scale) moves the panel's bottom
+    function onLayoutChanged() {
+        if (panelState === 'hidden') {
+            return;
+        }
+        syncPanelInsets();
+        if (panelState === 'collapsed') {
+            currentTranslationY = -collapsedOffset();
         }
     }
     let expanded = false;
@@ -631,11 +755,12 @@
         };
         const params = translationFunction ? translationFunction(height, -height, 0, superParams) : superParams;
         currentTranslationY = -height;
-        translationY = 0;
+        routeComputed = false;
+        setPanelState('hidden');
         return nView.animate(params);
     }
     export let visible = false;
-    $: visible = translationY > 0;
+    $: visible = panelState !== 'hidden';
     export async function addStartPoint(position: MapPos, metaData?) {
         addInternalStartPoint(position, metaData);
     }
@@ -1040,6 +1165,8 @@
         nbWayPoints = waypoints.length;
         features = [...restored, ...routes];
         focusedRoute = focused;
+        // an end point insertion re-expanded the panel, the route put back is a computed one
+        routeComputed = routes.length > 0;
         setLayerGeoJSONString();
         if (focused) {
             mapContext.selectItem({ item: focused as Item, isFeatureInteresting: true, showButtons: true });
@@ -1146,11 +1273,17 @@
             focusedRoute = itemToFocus ?? null;
             if (itemToFocus) {
                 pushHistory();
+                routeComputed = true;
+                // the strip's inset is registered before the sheet raises: the fit follows both
+                collapsePanel();
                 mapContext.selectItem({
                     item: itemToFocus as Item,
                     isFeatureInteresting: true,
-                    showButtons: true
+                    showButtons: true,
+                    // a profile computed with the route: the collapsed panel leaves the room to show it
+                    showCard: itemToFocus.profile ? 'profile' : undefined
                 });
+                fitRoutes();
             }
         } catch (error) {
             // cancel();
@@ -1549,9 +1682,16 @@
     }));
 </script>
 
-<stacklayout bind:this={topLayout} {...$$restProps} style="z-index:1000;" class="directionsPanel" translateY={currentTranslationY} ios:iosIgnoreSafeArea={false}>
+<stacklayout bind:this={topLayout} {...$$restProps} style="z-index:1000;" class="directionsPanel" translateY={currentTranslationY} ios:iosIgnoreSafeArea={false} on:layoutChanged={onLayoutChanged}>
     {#if loaded}
-        <gridlayout bind:this={gridLayout} columns={`*,${48 * $fontScaleMaxed}`} padding="0 4 8 4" rows="56,auto,auto,auto" on:tap={() => {}}>
+        <gridlayout
+            bind:this={gridLayout}
+            accessibilityHidden={panelState !== 'expanded'}
+            columns={`*,${48 * $fontScaleMaxed}`}
+            isUserInteractionEnabled={panelState === 'expanded'}
+            padding="0 4 8 4"
+            rows="56,auto,auto,auto"
+            on:tap={() => {}}>
             <IconButton color={buttonsColor} horizontalAlignment="left" text="mdi-arrow-left" verticalAlignment="middle" on:tap={() => cancel()} />
             <!-- the selected profile names itself; the others stay icons to fit one row -->
             <stacklayout colSpan={2} horizontalAlignment="center" orientation="horizontal" verticalAlignment="middle">
@@ -1781,6 +1921,43 @@
                     </stacklayout>
                 </scrollview>
             </gridlayout>
+        </gridlayout>
+        <!-- the grabber of the expanded panel, and all that remains of it once collapsed -->
+        <gridlayout
+            accessibilityLabel={lc('directions_expand')}
+            accessibilityRole={AccessibilityRole.Button}
+            columns="*,auto"
+            height={panelState === 'collapsed' ? stripHeight + stripCap : GRABBER_HEIGHT}
+            ios:iosIgnoreSafeArea={true}
+            isEnabled={!loading}
+            rows="auto,*"
+            on:tap={onStripTap}
+            on:swipe={onStripSwipe}>
+            <absolutelayout backgroundColor={isEInk ? 'black' : colorOutline} borderRadius={2} colSpan={2} height={4} horizontalAlignment="center" marginTop={panelState === 'collapsed' ? stripCap + 1 : 6} opacity={0.6} width={32} />
+            <label
+                class="ignoreA11yFontScale"
+                color={buttonsColor}
+                fontSize={15 * $fontScaleMaxed}
+                lineBreak="end"
+                marginLeft={16}
+                maxLines={1}
+                row={1}
+                verticalTextAlignment="center"
+                visibility={panelState === 'collapsed' ? 'visible' : 'hidden'}>
+                <span fontFamily={summary.fontFamily ?? $fonts.mdi} fontSize={18 * $fontScaleMaxed} text={summary.icon + '  '} />
+                <span text={summary.text} />
+            </label>
+            <label
+                class="ignoreA11yFontScale"
+                col={1}
+                color={buttonsColor}
+                fontFamily={$fonts.mdi}
+                fontSize={20 * $fontScaleMaxed}
+                marginRight={16}
+                row={1}
+                text="mdi-chevron-down"
+                verticalTextAlignment="center"
+                visibility={panelState === 'collapsed' ? 'visible' : 'hidden'} />
         </gridlayout>
     {/if}
 </stacklayout>
