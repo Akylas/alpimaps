@@ -22,12 +22,13 @@
 </script>
 
 <gridlayout class={clazz} horizontalAlignment="left" rippleColor={primary ? colorOnPrimary : colorPrimary} {...$$restProps} on:tap on:longPress>
-    <stacklayout horizontalAlignment="center" orientation="horizontal" verticalAlignment="middle">
+    <!-- the labels fill the pill and center their text: a label sized to its content can be laid out before the pill has its height and stay off-center -->
+    <stacklayout horizontalAlignment="center" orientation="horizontal">
         {#if icon}
-            <label color={contentColor} fontFamily={iconFontFamily || $fonts.mdi} fontSize={18} text={icon} verticalAlignment="middle" />
+            <label color={contentColor} fontFamily={iconFontFamily || $fonts.mdi} fontSize={18} text={icon} verticalTextAlignment="middle" />
         {/if}
         {#if label}
-            <label color={contentColor} fontSize={14} fontWeight={primary || selected ? 'bold' : 'normal'} maxLines={1} paddingLeft={icon ? 6 : 0} text={label} verticalAlignment="middle" />
+            <label color={contentColor} fontSize={14} fontWeight={primary || selected ? 'bold' : 'normal'} maxLines={1} paddingLeft={icon ? 6 : 0} text={label} verticalTextAlignment="middle" />
         {/if}
     </stacklayout>
 </gridlayout>
