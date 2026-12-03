@@ -14,6 +14,8 @@
     import { getMapContext } from '~/mapModules/MapModule';
     import { onServiceLoaded } from '~/services/BgService.common';
     import {
+        colorBoostContrast,
+        colorBoostSaturation,
         innerNutiProps,
         layerProps,
         nutiProps,
@@ -31,6 +33,27 @@
     import Pill from '../common/Pill.svelte';
     import ListItemAutoSize from '../common/ListItemAutoSize.svelte';
     import PanelHeader from '../common/PanelHeader.svelte';
+    const COLOR_BOOST_STEP = 0.05;
+    function colorBoostItem(key: string, store: Writable<number>, icon: string, min: number, max: number) {
+        return {
+            id: 'setting',
+            type: 'slider',
+            key,
+            store,
+            icon,
+            title: lc(key),
+            description: lc(`${key}_desc`),
+            min,
+            max,
+            step: COLOR_BOOST_STEP,
+            defaultValue: 1,
+            rightValue: () => get(store).toFixed(2),
+            currentValue: () => get(store),
+            formatter: (value: number) => value,
+            valueFormatter: (value: number) => value.toFixed(2),
+            transformValue: (value: number) => Number((Math.round(value / COLOR_BOOST_STEP) * COLOR_BOOST_STEP).toFixed(2))
+        };
+    }
     export interface MapOptionType {
         title: string;
         color?: Color | string;
@@ -208,6 +231,7 @@
         } catch (error) {
             showError(error);
         }
+        newItems.push(colorBoostItem('color_boost_saturation', colorBoostSaturation, 'mdi-palette', 0, 3), colorBoostItem('color_boost_contrast', colorBoostContrast, 'mdi-contrast-box', 0.5, 2));
         // }
         items = new ObservableArray(newItems);
     }
