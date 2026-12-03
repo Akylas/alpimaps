@@ -1,5 +1,5 @@
 {
-    "extends":"./tools/tsconfig",
+    "extends": "./tools/tsconfig",
     "compilerOptions": {
         "baseUrl": ".",
         "paths": {
@@ -11,6 +11,5 @@
             "@nativescript/core/*": ["node_modules/@akylas/nativescript/*"]
         }
     },
-    "include": ["app/**/*", "tools/app/**/*", "typings/*.d.ts"],
-    "exclude": ["node_modules", "app/components/three"]
+    "include": ["app/**/*", "tools/app/**/*", "typings/*.d.ts"]
 }

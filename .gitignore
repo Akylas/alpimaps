@@ -53,7 +53,6 @@ tmp/
 *.zip
 dist
 /webpack.stats.json
-/events.json
 /.sentryclirc
 
 
@@ -90,13 +89,14 @@ app/**/*.LICENSE.txt
 dev_assets/styles/osmxml_cleaned/*.xml
 dev_assets/styles/inner_cleaned/*.xml
 dev_assets/styles/mobile-sdk-styles
+dev_assets/styles/base/fonts/osm.ttf
+dev_assets/styles/inner_cleaned/fonts/materialdesignicons-webfont.ttf
 dev_assets/styles/**/*.xml
 dev_assets/styles/test*
-# the `buildstyle` step's Massif build, zipped into app/assets/styles/massif.zip
-dev_assets/styles/massif_cleaned
 /css2xml_*
-# fontforge output of the `buildstyle` step
-/dev_assets/fonts/
+/dev_assets/styles/inner/fonts/osm.ttf
+/dev_assets/styles/osm/fonts/osm.ttf
+/dev_assets/styles/inner/fonts/materialdesignicons-webfont.ttf
 
 #documents
 opencv/**/*
@@ -105,4 +105,3 @@ tesseract/**/*
 !tesseract/**/README.md
 /webpdfviewer/**/*.css
 /app/assets/**/*.html
-/app/assets/peakfinder/index.html
