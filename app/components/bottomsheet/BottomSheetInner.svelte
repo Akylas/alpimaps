@@ -93,7 +93,8 @@
         information: () => lc('information'),
         plan: () => lc('plan'),
         navigate: () => lc('start'),
-        edit: () => lc('edit')
+        edit: () => lc('edit'),
+        add_waypoint: () => lc('add_waypoint')
     };
     function actionLabel(action: { id: string; label?: string; tooltip?: string }) {
         return action.label ?? ACTION_LABELS[action.id]?.() ?? action.tooltip;
@@ -344,8 +345,24 @@
         // the order is in itemActionOrder.ts
         featureLeadingActions(item)
     );
-    // what the filled button does for this item: save while editing, start a route, add a new place, else edit
-    $: mainActionId = itemIsEditingItem ? 'save' : itemCanBeNavigated ? 'navigate' : itemCanBeAdded ? 'save' : itemCanBeEdited ? 'edit' : (featureActions.find((action) => action.main)?.id ?? null);
+    // what the filled button does for this item: save while editing, start a route, add a point to the route being planned, add a new place, else edit
+    $: mainActionId = getMainActionId(itemIsEditingItem, itemCanBeNavigated, itemCanBeAdded, itemCanBeEdited, featureActions);
+    function getMainActionId(isEditing: boolean, canNavigate: boolean, canAdd: boolean, canEdit: boolean, actions: { id: string; main?: boolean }[]) {
+        switch (true) {
+            case isEditing:
+                return 'save';
+            case canNavigate:
+                return 'navigate';
+            case actions.some((action) => action.id === 'add_waypoint'):
+                return 'add_waypoint';
+            case canAdd:
+                return 'save';
+            case canEdit:
+                return 'edit';
+            default:
+                return actions.find((action) => action.main)?.id ?? null;
+        }
+    }
     $: labelScale = Math.min($fontScaleMaxed, 1.3);
     $: ({ labelled: labelledActions, overflow: overflowActions, round: roundActions } = layoutActions(itemActions, mainActionId, sheetWidth, labelScale));
     $: roundButtons = overflowActions.length ? [...roundActions, { id: OVERFLOW_ID, text: 'mdi-dots-horizontal', tooltip: lc('more') }] : roundActions;

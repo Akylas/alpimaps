@@ -58,9 +58,11 @@
     import { isLensFeature } from '~/routeFeatures/lens/sections';
     // registers the built-in map features; imported for side effect
     import '~/mapModules/features/admin';
+    import '~/mapModules/features/colorBoost';
     import '~/mapModules/features/immersive';
     import '~/mapModules/features/styleToggles';
     import '~/mapModules/features/legend';
+    import '~/mapModules/features/routeWaypoint';
     import '~/routeFeatures';
     import { offerGesturesTutorial } from '~/mapModules/features/gestures';
     import MapLegend from './MapLegend.svelte';

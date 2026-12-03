@@ -418,6 +418,10 @@
     "map_data_path": "chemin de données de la carte",
     "map_font_scale": "échelle de police de la carte",
     "map_font_scale_desc": "échelle de police appliquée aux étiquettes et icônes de style de carte",
+    "color_boost_saturation": "boost des couleurs : saturation",
+    "color_boost_saturation_desc": "intensité des couleurs de la carte, pour compenser les écrans délavés comme l'e-ink couleur. 1 laisse le style inchangé",
+    "color_boost_contrast": "boost des couleurs : contraste",
+    "color_boost_contrast_desc": "contraste des couleurs de la carte. 1 laisse le style inchangé",
     "map_language": "langue de la carte",
     "map_mode": "mode carte",
     "map_outline": "contour de la carte",
@@ -1412,5 +1416,11 @@
     "gesture_navigate_title": "Lancer l'enregistrement",
     "gesture_navigate_desc": "Un appui long sur le bouton de démarrage de la navigation la lance en enregistrant la sortie, quel que soit le réglage d'enregistrement.",
     "recording": "enregistrement",
-    "navigation_blocked_recording": "Une sortie est en cours d'enregistrement : arrêtez-la pour lancer une navigation."
+    "navigation_blocked_recording": "Une sortie est en cours d'enregistrement : arrêtez-la pour lancer une navigation.",
+    "add_waypoint": "ajouter une étape",
+    "add_waypoint_before_start": "avant le départ · +%1$s",
+    "add_waypoint_after_end": "après l'arrivée · +%1$s",
+    "add_waypoint_between": "entre les étapes %1$s et %2$s · +%3$s",
+    "waypoint_added": "étape ajoutée",
+    "undo": "annuler"
 }

@@ -581,6 +581,10 @@
     "map_data_settings": "offline data, tile server and map interaction",
     "map_font_scale": "map font scale",
     "map_font_scale_desc": "font scale applied to the map style labels and icons",
+    "color_boost_saturation": "color boost: saturation",
+    "color_boost_saturation_desc": "how vivid the map colors are, to counter washed out screens such as e-ink color. 1 leaves the style as is",
+    "color_boost_contrast": "color boost: contrast",
+    "color_boost_contrast_desc": "contrast of the map colors. 1 leaves the style as is",
     "map_language": "map language",
     "map_mode": "map mode",
     "map_outline": "map outline",
@@ -1643,5 +1647,11 @@
     "gesture_navigate_title": "Start recording",
     "gesture_navigate_desc": "Long-press the start navigation button to start with the ride recorded, whatever the record setting says.",
     "recording": "recording",
-    "navigation_blocked_recording": "A ride is being recorded: stop it to start a navigation."
+    "navigation_blocked_recording": "A ride is being recorded: stop it to start a navigation.",
+    "add_waypoint": "add waypoint",
+    "add_waypoint_before_start": "before the start · +%1$s",
+    "add_waypoint_after_end": "after the end · +%1$s",
+    "add_waypoint_between": "between waypoints %1$s and %2$s · +%3$s",
+    "waypoint_added": "waypoint added",
+    "undo": "undo"
 }
