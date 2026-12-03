@@ -131,7 +131,17 @@
     let focusedRoute: ItemFeature = null;
     // a route's polyline is rebuilt from its geometry: once per route, not per call
     const routePositions = new WeakMap<ItemFeature, MapPos[]>();
-    let undoableInsertion: { waypoints: any[]; routes: ItemFeature[]; focused: ItemFeature } = null;
+    interface RouteSnapshot {
+        waypoints: any[];
+        routes: ItemFeature[];
+        focused: ItemFeature;
+    }
+    const MAX_HISTORY = 20;
+    /** The routes computed so far with the waypoints they go through, `historyIndex` is the one shown */
+    let history: RouteSnapshot[] = [];
+    let historyIndex = -1;
+    $: canUndo = historyIndex > 0;
+    $: canRedo = historyIndex < history.length - 1;
     let profile = ApplicationSettings.getString(SETTINGS_DEFAULT_DIRECTION_PROFILE, 'pedestrian') as ValhallaProfile;
     // a mode a feature adds (public transport...) is not a Valhalla profile: it has its own options and result
     const modes = featureDirectionsModes();
@@ -739,7 +749,8 @@
     export function cancel(unselect = true) {
         waypoints = new ObservableArray([]);
         nbWayPoints = 0;
-        undoableInsertion = null;
+        history = [];
+        historyIndex = -1;
         clearRouteDatasource();
         modes.forEach((mode) => mode.clear?.());
         if (unselect) {
@@ -1015,24 +1026,45 @@
             setLayerGeoJSONString();
         }
     }
-    function restoreRoute({ focused, routes, waypoints: previousWaypoints }: typeof undoableInsertion) {
+    function copyWayPoints(source: any[]) {
+        return source.map((waypoint) => ({ ...waypoint, properties: { ...waypoint.properties } }));
+    }
+    function takeSnapshot(): RouteSnapshot {
+        return { waypoints: copyWayPoints(waypoints['_array']), routes: features.filter((feature) => feature.route), focused: focusedRoute };
+    }
+    function restoreRoute({ focused, routes, waypoints: previousWaypoints }: RouteSnapshot) {
+        // copies: the waypoints are edited in place, which must not reach the history
+        const restored = copyWayPoints(previousWaypoints);
         waypoints.splice(0, waypoints.length);
-        waypoints.push(...previousWaypoints);
+        waypoints.push(...restored);
         nbWayPoints = waypoints.length;
-        features = [...previousWaypoints, ...routes];
+        features = [...restored, ...routes];
         focusedRoute = focused;
         setLayerGeoJSONString();
         if (focused) {
             mapContext.selectItem({ item: focused as Item, isFeatureInteresting: true, showButtons: true });
         }
     }
+    /** A route was computed and is shown: it is what an undo comes back to. A drag only gets here on release, with the route it computes. */
+    function pushHistory() {
+        history = [...history.slice(0, historyIndex + 1), takeSnapshot()].slice(-MAX_HISTORY);
+        historyIndex = history.length - 1;
+    }
+    export function undoRoute() {
+        if (canUndo && !loading) {
+            historyIndex--;
+            restoreRoute(history[historyIndex]);
+        }
+    }
+    export function redoRoute() {
+        if (canRedo && !loading) {
+            historyIndex++;
+            restoreRoute(history[historyIndex]);
+        }
+    }
     /** Inserts a waypoint into the computed route and computes it again. A failed compute puts the previous route back, a snack offers to undo. */
     export async function insertWayPointAndRecompute(index: number, position: MapPos, metaData?) {
-        const snapshot = {
-            waypoints: waypoints['_array'].map((waypoint) => ({ ...waypoint, properties: { ...waypoint.properties } })),
-            routes: features.filter((feature) => feature.route),
-            focused: focusedRoute
-        };
+        const snapshot = takeSnapshot();
         insertWayPointAt(index, position, metaData);
         await computeRoutes();
         // computing failed: the route would be gone, and the point with it
@@ -1040,12 +1072,11 @@
             restoreRoute(snapshot);
             return;
         }
-        undoableInsertion = snapshot;
-        // not awaited: the caller is done once the route is computed, the snack stays 10 s
-        showSnack({ message: lc('waypoint_added'), actionText: lc('undo'), hideDelay: 10000 }).then((result) => {
-            if (result?.reason === DismissReasons.ACTION && undoableInsertion === snapshot) {
-                undoableInsertion = null;
-                restoreRoute(snapshot);
+        const added = historyIndex;
+        // not awaited: the caller is done once the route is computed, the snack stays 4 s
+        showSnack({ message: lc('waypoint_added'), actionText: lc('undo'), hideDelay: 4000 }).then((result) => {
+            if (result?.reason === DismissReasons.ACTION && historyIndex === added) {
+                undoRoute();
             }
         });
     }
@@ -1114,6 +1145,7 @@
             setLayerGeoJSONString();
             focusedRoute = itemToFocus ?? null;
             if (itemToFocus) {
+                pushHistory();
                 mapContext.selectItem({
                     item: itemToFocus as Item,
                     isFeatureInteresting: true,
@@ -1148,7 +1180,6 @@
         }
     }
     function clearCurrentRoutes(shouldUpdateGeoJSONLayer = true) {
-        undoableInsertion = null;
         const lengthBefore = features.length;
         features = features.filter((f) => !f.route);
         if (lengthBefore !== features.length) {
@@ -1539,13 +1570,17 @@
                     <Pill icon={mode.icon} selected={activeMode === mode} on:tap={() => (activeMode = mode)} />
                 {/each}
             </stacklayout>
-            <gridlayout colSpan={2} columns="*,auto,auto" margin="4 5 0 8" row={3}>
+            <gridlayout colSpan={2} columns="*,auto,auto,auto,auto" margin="4 5 0 8" row={3}>
                 {#if !activeMode}
-                    <Pill col={1} icon="mdi-dots-vertical" marginLeft={6} on:tap={showMoreOptions} />
-                {:else if $modeHistoryItems?.length > 0}
-                    <Pill col={1} icon="mdi-history" marginLeft={6} on:tap={() => activeMode.history.show()} />
+                    <Pill col={1} icon="mdi-undo" isEnabled={canUndo && !loading} marginLeft={6} opacity={canUndo ? 1 : 0.4} on:tap={undoRoute} />
+                    <Pill col={2} icon="mdi-redo" isEnabled={canRedo && !loading} marginLeft={6} opacity={canRedo ? 1 : 0.4} on:tap={redoRoute} />
                 {/if}
-                <Pill col={2} icon={expanded ? 'mdi-chevron-up' : 'mdi-chevron-down'} on:tap={onExpandedChevron} />
+                {#if !activeMode}
+                    <Pill col={3} icon="mdi-dots-vertical" marginLeft={6} on:tap={showMoreOptions} />
+                {:else if $modeHistoryItems?.length > 0}
+                    <Pill col={3} icon="mdi-history" marginLeft={6} on:tap={() => activeMode.history.show()} />
+                {/if}
+                <Pill col={4} icon={expanded ? 'mdi-chevron-up' : 'mdi-chevron-down'} on:tap={onExpandedChevron} />
                 <Pill
                     horizontalAlignment="stretch"
                     isEnabled={nbWayPoints > 1 && !loading}
