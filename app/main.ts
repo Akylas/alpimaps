@@ -148,6 +148,26 @@ try {
 
     sharedInit();
 
+    // an error thrown while creating the root view is swallowed by the native launch callback: the app stays blank without a log
+    const run = Application.run.bind(Application);
+    Application.run = (entry) => {
+        if (typeof entry === 'object' && entry.create) {
+            const { create } = entry;
+            return run({
+                ...entry,
+                create: () => {
+                    try {
+                        return create();
+                    } catch (error) {
+                        console.error('root view creation failed', error, error.stack);
+                        throw error;
+                    }
+                }
+            });
+        }
+        return run(entry);
+    };
+
     svelteNative(Map, {});
 } catch (error) {
     console.error(error, error.stack);
