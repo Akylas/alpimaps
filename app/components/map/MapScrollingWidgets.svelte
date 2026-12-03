@@ -294,9 +294,10 @@
             visibility={!$isNavigating && selectedItemHasPosition ? 'visible' : 'hidden'}
             on:tap={startDirections} />
         <!-- one capsule: the mode half above the location half, which fills with the accent while watching -->
-        <mdcardview bind:this={capsule} id="location" class="buttontext floating-btn" visibility={locationButtonVisible ? 'visible' : 'collapse'}>
+        <!-- the iOS card ignores `shape: round` (16 dp corners by default): the capsule is as wide as a round button -->
+        <mdcardview bind:this={capsule} id="location" class="buttontext floating-btn" borderRadius={27} visibility={locationButtonVisible ? 'visible' : 'collapse'}>
             <gridlayout rows="*,54">
-                <gridlayout id="travelMode" on:tap={onTravelModeTap}>
+                <gridlayout id="travelMode" on:longPress={() => showSnack({ message: lc('travel_mode_desc'), maxLines: 5 })} on:tap={onTravelModeTap}>
                     <gridlayout bind:this={modeContent}>
                         <label
                             color={colorOnSurface}
