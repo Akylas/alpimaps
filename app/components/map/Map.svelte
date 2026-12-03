@@ -1049,6 +1049,8 @@
     }
     // the sheet and panel resting states are decided a few frames after the fit: refit until they settle
     const FOLLOW_INSETS_WINDOW = 800;
+    /** dp. A fit keeps this far from the free area's edges: the start and end flags of a route stay in view */
+    const FIT_PADDING = 40;
     let pendingFit: ZoomToItemOptions = null;
     let pendingFitTimer;
     function endPendingFit() {
@@ -1064,9 +1066,10 @@
         }
         const viewPort = getMapViewPort();
         // DEV_LOG && console.log('zoomToItem', viewPort, item.properties?.zoomBounds, item.properties?.extent, !!item.route);
+        const padding = Utils.layout.toDevicePixels(FIT_PADDING);
         const screen = {
-            min: { x: viewPort.left, y: viewPort.top },
-            max: { x: viewPort.left + viewPort.width, y: viewPort.top + viewPort.height }
+            min: { x: viewPort.left + padding, y: viewPort.top + padding },
+            max: { x: viewPort.left + viewPort.width - padding, y: viewPort.top + viewPort.height - padding }
         };
         const camera = massifMap.camera();
         if (item.properties?.zoomBounds) {
