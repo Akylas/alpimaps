@@ -60,13 +60,14 @@ export const colors = writable({
     colorSurfaceTint: '',
     popupMenuBackground: ''
 });
+// the views built before the root view (iOS) can't read the css variables yet: same values as app.common.scss
 export const fonts = writable({
-    mdi: '',
-    app: ''
+    mdi: __ANDROID__ ? 'materialdesignicons-webfont' : 'Material Design Icons',
+    app: 'alpimaps'
 });
 export const windowInset = writable({ top: 0, left: 0, right: 0, bottom: 0, keyboard: 0 });
-export const actionBarButtonHeight = writable(0);
-export const actionBarHeight = writable(0);
+export const actionBarButtonHeight = writable(__IOS__ ? 50 : 0);
+export const actionBarHeight = writable(__IOS__ ? 60 : 0);
 export let screenHeightDips = Screen.mainScreen.heightDIPs;
 export let screenWidthDips = Screen.mainScreen.widthDIPs;
 export const windowSize = writable({ width: screenWidthDips, height: screenHeightDips });
