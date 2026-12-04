@@ -229,3 +229,87 @@
     polygon-emissive-strength: 1;
   }
 }
+
+/* The pattern sprites in color: Massif's sprites, drawn in their color (scripts/massif-eink-color-sprites.mjs, a tint
+   would multiply their dark grey), on the same features and from the same zooms. They are drawn over Massif's own,
+   which stays under them and darkens their edge a little. */
+#landcover['param::variant' = 'eink']['param::eink_color' = 1] {
+  [zoom >= 'param::forest_pattern_zoom'][zoom >= 7][class = 'wood']::eink_color_wood_pattern {
+    polygon-pattern-file: url('icons/pattern-wood-eink-color.png');
+    polygon-pattern-emissive-strength: 1;
+  }
+  [zoom >= 'param::scrub_pattern_zoom'][zoom >= 10][subclass = 'scrub']::eink_color_scrub_pattern,
+  [zoom >= 'param::scrub_pattern_zoom'][zoom >= 10][subclass = 'heath']::eink_color_scrub_pattern {
+    polygon-pattern-file: url('icons/pattern-scrub-eink-color.png');
+    polygon-pattern-emissive-strength: 1;
+  }
+  [zoom >= 14][class = 'grass'][subclass != 'scrub'][subclass != 'heath'][subclass != 'park'][subclass != 'garden'][subclass != 'village_green'][subclass != 'recreation_ground'][subclass != 'allotments'][subclass != 'golf_course']::eink_color_grass_pattern {
+    polygon-pattern-file: url('icons/pattern-grass-eink-color.png');
+    polygon-pattern-emissive-strength: 1;
+  }
+  [zoom >= 14][subclass = 'park']::eink_color_park_pattern,
+  [zoom >= 14][subclass = 'garden']::eink_color_park_pattern,
+  [zoom >= 14][subclass = 'village_green']::eink_color_park_pattern,
+  [zoom >= 14][subclass = 'recreation_ground']::eink_color_park_pattern,
+  [zoom >= 14][subclass = 'allotments']::eink_color_park_pattern {
+    polygon-pattern-file: url('icons/pattern-park-eink-color.png');
+    polygon-pattern-emissive-strength: 1;
+  }
+  [zoom >= 14][subclass = 'golf_course']::eink_color_golf_pattern {
+    polygon-pattern-file: url('icons/pattern-golf-eink-color.png');
+    polygon-pattern-emissive-strength: 1;
+  }
+  [zoom >= 12][subclass = 'vineyard']::eink_color_vineyard_pattern {
+    polygon-pattern-file: url('icons/pattern-vineyard-eink-color.png');
+    polygon-pattern-emissive-strength: 1;
+  }
+  [zoom >= 12][subclass = 'orchard']::eink_color_orchard_pattern,
+  [zoom >= 12][subclass = 'plant_nursery']::eink_color_orchard_pattern {
+    polygon-pattern-file: url('icons/pattern-orchard-eink-color.png');
+    polygon-pattern-emissive-strength: 1;
+  }
+  [zoom >= 12][class = 'farmland'][subclass != 'vineyard'][subclass != 'orchard'][subclass != 'plant_nursery']::eink_color_farmland_pattern {
+    polygon-pattern-file: url('icons/pattern-farmland-eink-color.png');
+    polygon-pattern-emissive-strength: 1;
+  }
+  [zoom >= 10][class = 'sand']::eink_color_sand_pattern {
+    polygon-pattern-file: url('icons/pattern-sand-eink-color.png');
+    polygon-pattern-emissive-strength: 1;
+  }
+  [zoom >= 'param::rock_pattern_zoom'][zoom >= 7][class = 'rock']::eink_color_rock_pattern {
+    polygon-pattern-file: url('icons/pattern-rock-eink-color.png');
+    polygon-pattern-emissive-strength: 1;
+  }
+  [zoom >= 'param::wetland_pattern_zoom'][zoom >= 7][class = 'wetland']::eink_color_wetland_pattern {
+    polygon-pattern-file: url('icons/pattern-wetland-eink-color.png');
+    polygon-pattern-emissive-strength: 1;
+  }
+  [zoom >= 10][class = 'ice']::eink_color_glacier_pattern {
+    polygon-pattern-file: url('icons/pattern-glacier-eink-color.png');
+    polygon-pattern-emissive-strength: 1;
+  }
+}
+#landuse[layer = null]['param::variant' = 'eink']['param::eink_color' = 1] {
+  [zoom >= 14][class = 'park']::eink_color_park_pattern,
+  [zoom >= 14][class = 'garden']::eink_color_park_pattern,
+  [zoom >= 14][class = 'stadium']::eink_color_park_pattern,
+  [zoom >= 14][class = 'theme_park']::eink_color_park_pattern,
+  [zoom >= 14][class = 'zoo']::eink_color_park_pattern {
+    polygon-pattern-file: url('icons/pattern-park-eink-color.png');
+    polygon-pattern-emissive-strength: 1;
+  }
+  [zoom >= 14][class = 'cemetery']::eink_color_cemetery_pattern {
+    polygon-pattern-file: url('icons/pattern-cemetery-eink-color.png');
+    polygon-pattern-emissive-strength: 1;
+  }
+  [zoom >= 14][class = 'pitch']::eink_color_pitch_pattern,
+  [zoom >= 14][class = 'track']::eink_color_pitch_pattern,
+  [zoom >= 14][class = 'playground']::eink_color_pitch_pattern {
+    polygon-pattern-file: url('icons/pattern-pitch-eink-color.png');
+    polygon-pattern-emissive-strength: 1;
+  }
+}
+#water[brunnel != 'tunnel']['param::variant' = 'eink']['param::eink_color' = 1]::eink_color_water_pattern {
+  polygon-pattern-file: url('icons/pattern-water-eink-color.png');
+  polygon-pattern-emissive-strength: 1;
+}

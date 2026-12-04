@@ -4,6 +4,7 @@ import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { patchEinkColor } from '../../scripts/massif-eink-color.mjs';
+import { SPRITES, decodePng } from '../../scripts/massif-eink-color-sprites.mjs';
 
 // The app's own Massif rules (dev_assets/styles/massif/app-rules.mss) compiled the way
 // app.webpack.config.js does: the package's CartoCSS, patched for color e-ink, plus the Alpimaps child, through css2xml.
@@ -201,6 +202,73 @@ describe('the color e-ink overlay of eink-color.mss', () => {
             }
         });
     }
+});
+
+describe('the color e-ink patterns of eink-color.mss', () => {
+    // [overlay, Massif's own, the sprite of the overlay, Massif's sprite of it]
+    const PATTERNS: [string, string, string, string][] = [
+        ['landcover::eink_color_wood_pattern', 'landcover::landcover_wood_pattern', 'wood', 'wood'],
+        ['landcover::eink_color_scrub_pattern', 'landcover::landcover_scrub_sub_pattern', 'scrub', 'scrub'],
+        ['landcover::eink_color_grass_pattern', 'landcover::landcover_grass_pattern', 'grass', 'grass'],
+        ['landcover::eink_color_park_pattern', 'landcover::landcover_park_sub_pattern', 'park', 'park'],
+        ['landcover::eink_color_golf_pattern', 'landcover::landcover_pitch_sub_pattern', 'golf', 'pitch'],
+        ['landcover::eink_color_vineyard_pattern', 'landcover::landcover_vineyard_pattern', 'vineyard', 'vineyard'],
+        ['landcover::eink_color_orchard_pattern', 'landcover::landcover_orchard_pattern', 'orchard', 'orchard'],
+        ['landcover::eink_color_farmland_pattern', 'landcover::landcover_farmland_pattern', 'farmland', 'farmland'],
+        ['landcover::eink_color_sand_pattern', 'landcover::landcover_sand_pattern', 'sand', 'sand'],
+        ['landcover::eink_color_rock_pattern', 'landcover::landcover_rock_pattern', 'rock', 'rock'],
+        ['landcover::eink_color_wetland_pattern', 'landcover::landcover_wetland_pattern', 'wetland', 'wetland'],
+        ['landcover::eink_color_glacier_pattern', 'landcover::landcover_glacier_pattern', 'glacier', 'glacier'],
+        ['landuse::eink_color_park_pattern', 'landuse::landuse_park_pattern', 'park', 'park'],
+        ['landuse::eink_color_cemetery_pattern', 'landuse::landuse_cemetery_pattern', 'cemetery', 'cemetery'],
+        ['landuse::eink_color_pitch_pattern', 'landuse::landuse_pitch_pattern', 'pitch', 'pitch'],
+        ['water::eink_color_water_pattern', 'water::water_pattern', 'water', 'water']
+    ];
+    // what a filter selects, without the gates of the look and without the order its terms were written in
+    const selection = (block: string) => {
+        const filter = /<Filter>([^<]*)<\/Filter>/.exec(block)?.[1] ?? '';
+        return filter
+            .split(' and ')
+            .filter((term) => !/param::(variant|eink_color)'\}\]=/.test(term))
+            .map((term) => term.replace(/^\(|\)$/g, '').split(' or ').sort().join(' or '))
+            .sort();
+    };
+    const scales = (block: string) => [/<MinScaleDenominator>([^<]*)</.exec(block)?.[1], /<MaxScaleDenominator>([^<]*)</.exec(block)?.[1]];
+
+    for (const project of PROJECTS) {
+        describe(project, () => {
+            for (const [name, own, sprite, massifSprite] of PATTERNS) {
+                it(`${name}: the ${sprite} sprite in color, on the same features as Massif's, with eink_color only`, () => {
+                    const rule = styleBlock(xml[project], name);
+                    const massif = styleBlock(xml[project], own);
+                    expect(rule, `no ${name} in the compiled ${project}`).not.toBe('');
+                    expect(massif, `no ${own} in the compiled ${project}`).not.toBe('');
+                    for (const gate of ["[{'param::variant'}]='eink'", "[{'param::eink_color'}]=1"]) {
+                        expect(rule).toContain(gate);
+                    }
+                    expect(rule).toContain(`file="{'icons/pattern-${sprite}-eink-color.png'}"`);
+                    expect(massif).toContain(`file="{'icons/pattern-${massifSprite}.png'}"`);
+                    expect(selection(rule)).toEqual(selection(massif));
+                    expect(scales(rule)).toEqual(scales(massif));
+                });
+            }
+        });
+    }
+
+    describe('the sprites', () => {
+        const massifIcons = join(PACKAGE, 'cartocss-iconfont/icons');
+        for (const [name, source, hex] of SPRITES) {
+            it(`pattern-${name}-eink-color.png: Massif's ${source} sprite, in ${hex}, with its alpha`, () => {
+                const own = decodePng(readFileSync(join(massifIcons, `pattern-${source}.png`)));
+                const colored = decodePng(readFileSync(join(ROOT, `dev_assets/styles/massif/icons/pattern-${name}-eink-color.png`)));
+                expect([colored.width, colored.height]).toEqual([own.width, own.height]);
+                for (let index = 0; index < own.pixels.length; index += 4) {
+                    expect(colored.pixels[index + 3]).toBe(own.pixels[index + 3]);
+                    expect([...colored.pixels.subarray(index, index + 3)]).toEqual([1, 3, 5].map((start) => parseInt(hex.slice(start, start + 2), 16)));
+                }
+            });
+        }
+    });
 });
 
 describe('the color e-ink symbols of massif-eink-color.mjs', () => {
