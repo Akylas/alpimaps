@@ -32,7 +32,7 @@ function styleBlocks(doc: string, pattern: RegExp) {
 
 // a compiled value: the compiler hoists a repeated expression into <Define id>, and keeps `a ? a : a` where Massif's table has no variant
 function attribute(doc: string, block: string, name: string) {
-    let value = new RegExp(`\\b${name}="([^"]*)"`).exec(block)?.[1];
+    let value = new RegExp(`(?<![\\w-])${name}="([^"]*)"`).exec(block)?.[1];
     const ref = value && /^@@(\w+)$/.exec(value)?.[1];
     if (ref) {
         value = new RegExp(`<Define id="${ref}" value="([^"]*)"`).exec(doc)?.[1];
@@ -251,5 +251,27 @@ describe('the color e-ink symbols of massif-eink-color.mjs', () => {
 
     it('stops where Massif no longer has what it patches, rather than lose the colors', () => {
         expect(() => patchEinkColor('#poi[zoom >= 1]::poi {\n  shield-fill: red;\n}')).toThrow(/no shield-icon-fill/);
+    });
+
+    const gated = (value: string | undefined) => {
+        expect(value).toContain("[{'param::eink_color'}]=1");
+        return value ?? '';
+    };
+
+    for (const project of PROJECTS) {
+        describe(`${project}: cliffs`, () => {
+            for (const name of ['cliff', 'cliff_teeth']) {
+                it(`${name}: rust with eink_color, Massif's black without`, () => {
+                    const stroke = gated(attribute(xml[project], styleBlock(xml[project], `mountain_peak::${name}`), 'stroke'));
+                    expect(stroke).toContain('rgb(154,52,18)');
+                    expect(stroke).toContain("[{'param::variant'}]='eink'");
+                });
+            }
+        });
+    }
+
+    it('stops where Massif no longer has the cliffs, rather than lose the colors', () => {
+        const massif = readFileSync(join(PACKAGE, 'cartocss-iconfont/style.mss'), 'utf8');
+        expect(() => patchEinkColor(massif.replaceAll('::cliff_teeth {', '::crag_teeth {'))).toThrow(/no line-color of cliff_teeth/);
     });
 });
