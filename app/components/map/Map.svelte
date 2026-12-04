@@ -1809,6 +1809,11 @@
     let scrollingWidgetsOpacity = 1;
     let mapTranslation = 0;
     function getWidgetsOpacity(translation) {
+        // a sheet that fades its header takes the widgets along, on the same fade
+        const sheetOpacity = $isNavigating ? undefined : bottomSheetInner?.collapseOpacity(translation);
+        if (sheetOpacity !== undefined) {
+            return sheetOpacity;
+        }
         if (translation >= -300) {
             return 1;
         } else {
@@ -1838,6 +1843,7 @@
             bottomSheet: {
                 translateY: translation
             },
+            ...bottomSheetInner?.collapseTransforms(translation),
             searchView: {
                 target: searchView.getNativeView(),
                 opacity: scrollingWidgetsOpacity
