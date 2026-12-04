@@ -253,13 +253,27 @@ describe('the color e-ink symbols of massif-eink-color.mjs', () => {
         expect(() => patchEinkColor('#poi[zoom >= 1]::poi {\n  shield-fill: red;\n}')).toThrow(/no shield-icon-fill/);
     });
 
+    // [Massif attachment, plate colors, text color or null for Massif's black]
+    const RED = 'rgb(214,36,31)';
+    const ORANGE = 'rgb(240,138,0)';
+    const YELLOW = 'rgb(255,212,0)';
+    const GREEN = 'rgb(31,154,69)';
+    const BLUE = 'rgb(31,95,196)';
+    const WHITE = 'rgb(255,255,255)';
     const gated = (value: string | undefined) => {
         expect(value).toContain("[{'param::eink_color'}]=1");
         return value ?? '';
     };
+    const SHIELDS: [string, string[], string | null][] = [
+        ['road_exit_shield_mono', [RED, ORANGE, YELLOW], WHITE],
+        ['road_shield_e_road_mono', [GREEN], WHITE],
+        ['road_shield_plate_major_mono', [RED, ORANGE], WHITE],
+        ['road_shield_plate_primary_mono', [YELLOW], null]
+    ];
+    const PLATES = ['t1', 't2', 't3', 't4', 't5', 't6'].flatMap((trail, index) => ['', '_bridleway'].map((kind): [string, string] => [`trail_${trail}_label${kind}`, index < 3 ? RED : BLUE]));
 
     for (const project of PROJECTS) {
-        describe(`${project}: cliffs`, () => {
+        describe(`${project}: cliffs and shields`, () => {
             for (const name of ['cliff', 'cliff_teeth']) {
                 it(`${name}: rust with eink_color, Massif's black without`, () => {
                     const stroke = gated(attribute(xml[project], styleBlock(xml[project], `mountain_peak::${name}`), 'stroke'));
@@ -267,11 +281,39 @@ describe('the color e-ink symbols of massif-eink-color.mjs', () => {
                     expect(stroke).toContain("[{'param::variant'}]='eink'");
                 });
             }
+
+            for (const [name, plates, text] of SHIELDS) {
+                it(`${name}: a plate by the road's color, the outline black`, () => {
+                    const block = styleBlock(xml[project], `transportation_name::${name}`);
+                    expect(block, `no ${name} in the compiled ${project}`).not.toBe('');
+                    const plate = gated(attribute(xml[project], block, 'background-fill'));
+                    for (const color of plates) {
+                        expect(plate).toContain(color);
+                    }
+                    const ink = attribute(xml[project], block, 'fill');
+                    // black on yellow stays Massif's own
+                    expect(text ? gated(ink) : ink).toContain(text ?? 'rgb(0,0,0)');
+                    expect(attribute(xml[project], block, 'background-border-fill')).toBe("{'rgb(0,0,0)'}");
+                });
+            }
+
+            for (const [name, color] of PLATES) {
+                it(`${name}: a plate by the trail's color, on the e-ink variant with eink_color only`, () => {
+                    const block = styleBlock(xml[project], `transportation::${name}`);
+                    expect(block, `no ${name} in the compiled ${project}`).not.toBe('');
+                    const plate = gated(attribute(xml[project], block, 'background-fill'));
+                    expect(plate).toContain(color);
+                    expect(plate).toContain("[{'param::variant'}]='eink'");
+                    expect(gated(attribute(xml[project], block, 'fill'))).toContain(WHITE);
+                    expect(attribute(xml[project], block, 'background-border-fill')).toBe("{'rgb(0,0,0)'}");
+                });
+            }
         });
     }
 
-    it('stops where Massif no longer has the cliffs, rather than lose the colors', () => {
+    it('stops where Massif no longer has the cliffs or a plate, rather than lose the colors', () => {
         const massif = readFileSync(join(PACKAGE, 'cartocss-iconfont/style.mss'), 'utf8');
         expect(() => patchEinkColor(massif.replaceAll('::cliff_teeth {', '::crag_teeth {'))).toThrow(/no line-color of cliff_teeth/);
+        expect(() => patchEinkColor(massif.replaceAll('::trail_t3_label_bridleway {', '::trail_t3_bridle {'))).toThrow(/no text-background-fill of .*trail_t3_label_bridleway/);
     });
 });

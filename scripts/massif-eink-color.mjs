@@ -3,7 +3,9 @@
 // eink-color.mss can change it (a property overridden on a Massif attachment repaints the features its filter
 // leaves out). This reads it from tables and from the `eink_color` parameter instead, in the copy of Massif's
 // style.mss the app builds from: POI glyphs and names by `poi-eink-ink*` (set by einkInkParameters in
-// app/utils/massif.ts), springs, the names of peaks, and the cliffs. Peak and saddle sprites are tables Massif has.
+// app/utils/massif.ts), springs, the names of peaks, the cliffs, and the plates of the road shields and of the
+// trail grades. Peak and saddle sprites are tables Massif has. The plates take the color of their road or trail
+// in eink-color.mss (red, orange, yellow, green, blue, to keep in step).
 // `node scripts/massif-eink-color.mjs <style.mss>`. Throws where Massif's style no longer has what it patches:
 // the colors would go missing silently.
 import { readFileSync, writeFileSync } from 'node:fs';
@@ -12,11 +14,20 @@ import { pathToFileURL } from 'node:url';
 const COLOR = '([param::eink_color] = 1)';
 const INK = `(${COLOR} ? ((get([param::poi-eink-ink-subclass], [subclass])) ?? ((get([param::poi-eink-ink-shelter_type], [shelter_type])) ?? ((get([param::poi-eink-ink], [class])) ?? @background))) : @background)`;
 const RUST = '#9a3412';
+const [RED, ORANGE, YELLOW, GREEN, BLUE, WHITE] = ['#d6241f', '#f08a00', '#ffd400', '#1f9a45', '#1f5fc4', '#ffffff'];
 const WATER = '#1f5fc4';
 const WATER_INK = '#0b4f73';
 const color = (hex) => `(${COLOR} ? ${hex} : @background)`;
 const EINK_DAY = "(0.3, @background)";
 const EINK_LABEL = "(0.3, @label)";
+const PLATE = '@text_background_fill';
+const INK_ON_PLATE = '@trail_background_border_fill';
+// the plate of a road shield by its road's class, and its text: white on red, black on the rest, as Massif's
+const ROAD_PLATE = `(${COLOR} ? (([class] = 'motorway') ? ${RED} : (([class] = 'trunk') ? ${ORANGE} : (([class] = 'primary') ? ${YELLOW} : ${PLATE}))) : ${PLATE})`;
+const ROAD_TEXT = `(${COLOR} ? (([class] = 'motorway') ? ${WHITE} : ${INK_ON_PLATE}) : ${INK_ON_PLATE})`;
+// the trail plates are drawn in every look, so the e-ink one is part of the gate
+const trailPlate = (hex) => `(${COLOR} ? (([param::variant] = 'eink') ? ${hex} : ${PLATE}) : ${PLATE})`;
+const trailAttachments = (grades) => grades.flatMap((grade) => [`trail_t${grade}_label`, `trail_t${grade}_label_bridleway`]);
 
 // [attachments, property, what the e-ink branch has, what it becomes]
 const PATCHES = [
@@ -25,7 +36,15 @@ const PATCHES = [
     [['poi_spring'], 'marker-fill', `linear([view::brightness], (0.25, @glacier_low), ${EINK_DAY})`, `linear([view::brightness], (0.25, @glacier_low), (0.3, ${color(WATER)}))`],
     [['poi_spring_label'], 'text-fill', `linear([view::brightness], (0.25, @glacier_low), ${EINK_DAY})`, `linear([view::brightness], (0.25, @glacier_low), (0.3, ${color(WATER_INK)}))`],
     [['peak_outdoor', 'peak_outdoor_minor'], 'shield-fill', `linear([view::brightness], (0.25, @text_fill_2), ${EINK_LABEL})`, `linear([view::brightness], (0.25, @text_fill_2), (0.3, (${COLOR} ? ${RUST} : @label)))`],
-    [['cliff', 'cliff_teeth'], 'line-color', '(0.3, @line_stroke_7)', `(0.3, (${COLOR} ? ${RUST} : @line_stroke_7))`]
+    [['cliff', 'cliff_teeth'], 'line-color', '(0.3, @line_stroke_7)', `(0.3, (${COLOR} ? ${RUST} : @line_stroke_7))`],
+    [['road_exit_shield_mono', 'road_shield_plate_major_mono', 'road_shield_plate_primary_mono'], 'text-background-fill', PLATE, ROAD_PLATE],
+    [['road_exit_shield_mono', 'road_shield_plate_major_mono'], 'text-fill', INK_ON_PLATE, ROAD_TEXT],
+    [['road_shield_e_road_mono'], 'text-background-fill', PLATE, `(${COLOR} ? ${GREEN} : ${PLATE})`],
+    [['road_shield_e_road_mono'], 'text-fill', INK_ON_PLATE, `(${COLOR} ? ${WHITE} : ${INK_ON_PLATE})`],
+    [trailAttachments([1, 2, 3]), 'text-background-fill', PLATE, trailPlate(RED)],
+    [trailAttachments([1, 2, 3]), 'text-fill', '(0.3, @road_label)', `(0.3, (${COLOR} ? ${WHITE} : @road_label))`],
+    [trailAttachments([4, 5, 6]), 'text-background-fill', PLATE, trailPlate(BLUE)],
+    [trailAttachments([4, 5, 6]), 'text-fill', '(0.3, @rail_emphasis)', `(0.3, (${COLOR} ? ${WHITE} : @rail_emphasis))`]
 ];
 
 /** `css` is Massif's style.mss: one `#layer[filters]::attachment {` (or `%mixin {`) line, its properties, and a `}` line per rule. */
