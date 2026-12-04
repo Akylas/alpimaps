@@ -4,7 +4,7 @@
     import ElevationChart from '~/components/chart/ElevationChart.svelte';
     import NavigationPageHeader from '~/components/navigation/NavigationPageHeader.svelte';
     import { convertElevation, formatDistance } from '~/helpers/formatter';
-    import { isEInk } from '~/helpers/theme';
+    import { lensInGreys } from '~/stores/mapStore';
     import { dockLens, nextDockLens, progressFollower } from '~/routeFeatures/lens/dockLens';
     import { PROFILE_AHEAD_SPAN, profileAhead } from '~/routeFeatures/profile/ahead';
     import { type ProfileMark, liveRouteFeatures, routeAttention } from '~/routeFeatures/registry';
@@ -15,6 +15,7 @@
     /** meters the stretch has to move by before the chart is cut again: it is cut to the stretch, a fix does not move it */
     const RANGE_STEP = 100;
 
+    const greys = lensInGreys();
     let elevationChart: ElevationChart;
 
     $: profile = $navigationItem?.profile;
@@ -76,7 +77,7 @@
             bind:this={elevationChart}
             {fade}
             {fill}
-            filled={!isEInk}
+            filled={!greys}
             item={$navigationItem}
             {marks}
             mini={true}

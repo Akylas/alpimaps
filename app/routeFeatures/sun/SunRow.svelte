@@ -5,13 +5,13 @@
     import Chip from '~/components/common/Chip.svelte';
     import { formatDistance } from '~/helpers/formatter';
     import { formatTime, lc } from '~/helpers/locale';
-    import { isEInk } from '~/helpers/theme';
     import type { IItem } from '~/models/Item';
     import { barGradient } from '~/routeFeatures/lens/barGradient';
     import { currentLensPalette } from '~/routeFeatures/lens/lensStyle';
     import { type SunChip, eventChip } from '~/routeFeatures/sun/chips';
     import { SUN_PALETTE_KEYS, type SunClass } from '~/routeFeatures/sun/read';
     import { startRouteSunMode } from '~/routeFeatures/sun/sunMode';
+    import { lensInGreys } from '~/stores/mapStore';
     import { showSnack } from '~/utils/ui';
     import type { SunRowData } from '~/routeFeatures/sun/rows';
     import type { SunSide } from '~/utils/astronomy/sun';
@@ -24,7 +24,7 @@
     $: ({ colorOnSurface, colorOnSurfaceVariant, colorPrimary } = $colors);
 
     const SIDES: SunSide[] = ['left', 'ahead', 'right', 'behind'];
-    const palette = currentLensPalette(isEInk ? 'eink' : 'light');
+    const palette = currentLensPalette(lensInGreys() ? 'eink' : 'light');
     const swatch = (sunClass: SunClass) => palette[SUN_PALETTE_KEYS[sunClass]];
 
     $: chips = data.type === 'chips' ? chipsOf(data) : [];

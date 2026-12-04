@@ -19,6 +19,7 @@
     import { convertDurationSeconds, convertElevation, formatDistance } from '~/helpers/formatter';
     import { getBounds } from '~/helpers/geolib';
     import { isEInk, onThemeChanged } from '~/helpers/theme';
+    import { lensInGreys } from '~/stores/mapStore';
     import { getMapContext } from '~/mapModules/MapModule';
     import type { AscentSegment, IItem as Item } from '~/models/Item';
     import type { ProfileBracket, ProfileFillStop, ProfileMark, ProfileOverlay } from '~/routeFeatures/registry';
@@ -61,6 +62,7 @@
     }
     const dispatch = createEventDispatcher<$$Events>();
     const mapContext = getMapContext();
+    const greys = lensInGreys();
 
     const cursorPaint = new Paint();
     cursorPaint.setStrokeWidth(1.5);
@@ -165,7 +167,7 @@
         overlayTextPaint.setTextSize(9 * $fontScale);
         const metrics = overlayTextPaint.getFontMetrics();
         const textHeight = metrics.descent - metrics.ascent;
-        overlay?.draw(canvas, { contentBottom, contentLeft, contentRight, contentTop, pixelX, pixelY, xTicks: chartView.xAxis.mEntries.slice(0, chartView.xAxis.mEntryCount), fontScale: $fontScale, isEInk, ink: colorOnSurface, background: colorBackground, iconFontFamily: $fonts.mdi });
+        overlay?.draw(canvas, { contentBottom, contentLeft, contentRight, contentTop, pixelX, pixelY, xTicks: chartView.xAxis.mEntries.slice(0, chartView.xAxis.mEntryCount), fontScale: $fontScale, isEInk: greys, ink: colorOnSurface, background: colorBackground, iconFontFamily: $fonts.mdi });
         for (const { from, label, to, top } of brackets) {
             const start = Math.max(contentLeft, pixelX(from));
             const end = Math.min(contentRight, pixelX(to));
@@ -193,7 +195,7 @@
             if (end < contentLeft || start > contentRight) {
                 continue;
             }
-            overlayFillPaint.color = isEInk ? '#000000' : color;
+            overlayFillPaint.color = greys ? '#000000' : color;
             const top = contentBottom + laneTop(lanes.indexOf(kind));
             canvas.drawRoundRect(start, top, Math.max(end, start + MARK_MIN_WIDTH), top + MARK_HEIGHT, MARK_HEIGHT / 2, MARK_HEIGHT / 2, overlayFillPaint);
         }
@@ -1068,7 +1070,7 @@
                         c.drawText(formatDistance(h.entry['d']), x + 6, 23, highlightPaint);
                     },
                     drawFill(c: Canvas, set: LineDataSet, spline: Path, trans: Transformer, min: number, max: number, superMethod: () => void) {
-                        if (isEInk && !mini) {
+                        if (greys && !mini) {
                             drawEInkFill(c, set, spline, trans, min, max, superMethod);
                         } else {
                             superMethod();
@@ -1112,7 +1114,7 @@
             // at a glance on a card the height of a line of text
             const lineWidth = mini ? 2 : 1;
             // the curve is the ink of an e-ink screen: the light blue is a colour there
-            const lineColor = isEInk ? colorOnSurface : '#60B3FC';
+            const lineColor = greys ? colorOnSurface : '#60B3FC';
             function updateSetColors() {
                 const chosen: ProfileFillStop[] = fill ?? (showProfileGrades ? profile.colors : null);
                 // one stop is a route all of one kind: the colouring takes two to run between, so it is given its end
@@ -1135,7 +1137,7 @@
                     // the grade buckets only mean something if they can be told apart, and the chart's
                     // default fill alpha washes them out. Eink keeps that default: there the fill is a
                     // grey wedge behind the curve, and darkening it buries the line in it
-                    set.fillAlpha = isEInk ? DEFAULT_FILL_ALPHA : Math.round(GRADE_FILL_ALPHA * (fade ? FADED_FILL_SHARE : 1));
+                    set.fillAlpha = greys ? DEFAULT_FILL_ALPHA : Math.round(GRADE_FILL_ALPHA * (fade ? FADED_FILL_SHARE : 1));
                 } else {
                     set.lineWidth = lineWidth;
                     set.resetColors();

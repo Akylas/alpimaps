@@ -3,7 +3,7 @@
     // features have for it (the sun and the moon, as oss-weather says them), a tap on one saying what it is. A line under them for what is worth a few words
     import { createEventDispatcher } from '@shared/utils/svelte/ui';
     import { formatTime, lc } from '~/helpers/locale';
-    import { isEInk } from '~/helpers/theme';
+    import { lensInGreys } from '~/stores/mapStore';
     import type { IItem } from '~/models/Item';
     import { routeAnalysisChanges } from '~/routeFeatures/analysisRunner';
     import { dayFormat, tripTimes } from '~/routeFeatures/page/trip';
@@ -13,6 +13,8 @@
     import { colors, fonts } from '~/variables';
 
     export let item: IItem;
+
+    const greys = lensInGreys();
 
     // no payload: the listener gets `undefined`
     interface $$Events {
@@ -52,7 +54,7 @@
         <stacklayout col={3} horizontalAlignment="right" verticalAlignment="middle">
             {#each figures.chips.slice(0, MAX_CHIPS) as chip (chip.key)}
                 <stacklayout horizontalAlignment="right" marginLeft={10} orientation="horizontal" on:tap={() => chip.help && showSnack({ message: chip.help })}>
-                    <label color={isEInk ? colorOnSurface : (chip.color ?? colorOnSurfaceVariant)} fontFamily={$fonts.mdi} fontSize={16} text={chip.icon} verticalAlignment="middle" />
+                    <label color={greys ? colorOnSurface : (chip.color ?? colorOnSurfaceVariant)} fontFamily={$fonts.mdi} fontSize={16} text={chip.icon} verticalAlignment="middle" />
                     <label color={colorOnSurface} fontSize={13} marginLeft={3} text={chip.text} verticalAlignment="middle" />
                 </stacklayout>
             {/each}

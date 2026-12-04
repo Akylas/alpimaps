@@ -5,12 +5,12 @@
     import NavigationCard from '~/components/navigation/NavigationCard.svelte';
     import { formatDistance } from '~/helpers/formatter';
     import { lc } from '~/helpers/locale';
-    import { isEInk } from '~/helpers/theme';
     import { riskAhead } from '~/routeFeatures/road/ahead';
     import { readRoad, roadWords } from '~/routeFeatures/road/read';
     import SpeedSign from '~/routeFeatures/road/SpeedSign.svelte';
     import { roadBanner, roadBannerLead, roadBannerMinLength } from '~/routeFeatures/road/settings';
     import { routeFeatureChanges } from '~/routeFeatures/registry';
+    import { lensInGreys } from '~/stores/mapStore';
     import { navigationDetour, navigationItem, navigationProgress, navigationScale } from '~/stores/navigationStore';
     import { colors, fonts } from '~/variables';
 
@@ -18,6 +18,7 @@
     $: ({ colorError, colorOnSurface, colorOnSurfaceVariant } = $colors);
 
     const SIGN_SIZE = 38;
+    const greys = lensInGreys();
 
     // the `>= 0` only makes the statement depend on the settings changing what is read
     $: read = $routeFeatureChanges >= 0 ? readRoad($navigationItem) : null;
@@ -39,7 +40,7 @@
 {#if shown}
     {@const title = shown.state === 'on' ? lc('road_banner_on') : lc('road_banner_ahead', formatDistance(shown.distance))}
     {@const detail = [roadWords.speed(shown.speed), lc(shown.level === 3 ? 'road_level_high' : 'road_level_medium'), shown.state === 'on' ? lc('road_banner_left', formatDistance(shown.remaining)) : null].filter(Boolean).join(' · ')}
-    <NavigationCard borderColor={isEInk ? '#000000' : colorError} borderWidth={2} columns="auto,*,auto" height={Math.round(58 * scale)} padding="0 6 0 10" {...$$restProps}>
+    <NavigationCard borderColor={greys ? '#000000' : colorError} borderWidth={2} columns="auto,*,auto" height={Math.round(58 * scale)} padding="0 6 0 10" {...$$restProps}>
         <SpeedSign fontSize={12 * scale} ringColor={colorError} size={Math.round(SIGN_SIZE * scale)} text={roadWords.speedNumber(shown.speed)} />
         <stacklayout col={1} margin="0 8" verticalAlignment="middle">
             <label color={colorOnSurface} fontSize={15 * scale} fontWeight="bold" lineBreak="end" maxLines={1} text={title} />
