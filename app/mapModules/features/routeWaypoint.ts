@@ -2,8 +2,9 @@ import { formatDistance } from '~/helpers/formatter';
 import { lc } from '~/helpers/locale';
 import { getMapContext } from '~/mapModules/MapModule';
 import { registerMapFeature } from '~/mapModules/mapFeatures';
-import { type MapPos, computeDistanceBetween, projectOnSegment } from '~/utils/geo';
+import { EARTH_RADIUS, type MapPos, TO_RAD, computeDistanceBetween, projectOnSegment } from '~/utils/geo';
 
+const METERS_PER_DEGREE = TO_RAD * EARTH_RADIUS;
 const DEFAULT_AMBIGUITY = 30;
 const DEFAULT_LOOP_TOLERANCE = 50;
 /** m. Two passes this close are the same place: the earliest one wins */
@@ -165,6 +166,30 @@ export function insertionIndexAt(waypointIndices: number[], polylineIndex: numbe
     return Math.min(Math.max(low, 1), waypointIndices.length - 1);
 }
 
+/** The point of the polyline nearest to `point`, within `toleranceMeters`. */
+export function hitTestRoute(route: MapPos[], point: MapPos, toleranceMeters: number) {
+    const latMargin = toleranceMeters / METERS_PER_DEGREE;
+    const lonMargin = latMargin / Math.cos(point.lat * TO_RAD);
+    let hit: { segment: number; ratio: number; position: MapPos; distance: number } = null;
+    for (let segment = 0; segment < route.length - 1; segment++) {
+        const from = route[segment];
+        const to = route[segment + 1];
+        if (
+            point.lat < Math.min(from.lat, to.lat) - latMargin ||
+            point.lat > Math.max(from.lat, to.lat) + latMargin ||
+            point.lon < Math.min(from.lon, to.lon) - lonMargin ||
+            point.lon > Math.max(from.lon, to.lon) + lonMargin
+        ) {
+            continue;
+        }
+        const { distance, ratio } = projectOnSegment(point.lat, point.lon, from.lat, from.lon, to.lat, to.lon);
+        if (distance <= toleranceMeters && (!hit || distance < hit.distance)) {
+            hit = { segment, ratio, position: { lat: from.lat + (to.lat - from.lat) * ratio, lon: from.lon + (to.lon - from.lon) * ratio }, distance };
+        }
+    }
+    return hit;
+}
+
 function insertionHint({ detour, kind, prev }: InsertionResult) {
     const extra = formatDistance(detour);
     switch (kind) {
@@ -182,7 +207,11 @@ registerMapFeature({
     id: 'routeWaypoint',
     itemActions: (item) => {
         const directionsPanel = getMapContext().mapModules.directionsPanel;
+        if (directionsPanel?.isRouteWayPoint(item)) {
+            return [{ id: 'remove_waypoint', text: 'mdi-map-marker-remove', tooltip: lc('remove_waypoint'), onTap: () => directionsPanel.removeRouteWayPoint(item) }];
+        }
         const insertion = directionsPanel?.previewWayPointInsertion(item);
         return insertion ? [{ id: 'add_waypoint', text: 'mdi-map-marker-plus', tooltip: insertionHint(insertion), order: 8, onTap: () => directionsPanel.addWayPointToRoute(item) }] : [];
-    }
+    },
+    leadingActions: (item) => (getMapContext().mapModules.directionsPanel?.isRouteWayPoint(item) ? ['remove_waypoint'] : [])
 });

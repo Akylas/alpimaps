@@ -25,6 +25,7 @@
     import BottomSheetInner from '~/components/bottomsheet/BottomSheetInner.svelte';
     import ButtonBar from '~/components/common/ButtonBar.svelte';
     import DirectionsPanel from '~/components/directions/DirectionsPanel.svelte';
+    import RouteDragOverlay from '~/components/directions/RouteDragOverlay.svelte';
     import LocationInfoPanel from '~/components/map/LocationInfoPanel.svelte';
     import MapScrollingWidgets from '~/components/map/MapScrollingWidgets.svelte';
     import Search from '~/components/search/Search.svelte';
@@ -38,6 +39,7 @@
     import { registerJunctionOptionsModule } from '~/mapModules/JunctionOptionsModule';
     import { registerNavigationRouteModule } from '~/mapModules/NavigationRouteModule';
     import { registerRideTraceModule } from '~/mapModules/RideTraceModule';
+    import { registerRouteDragModule } from '~/mapModules/RouteDragModule';
     import type { LayerType } from '~/mapModules/layerStack';
     import { LayerStack } from '~/mapModules/layerStack';
     import {
@@ -107,6 +109,7 @@
     import { hideLoading, onBackButton, showLoading, showPopoverMenu, showSnack } from '~/utils/ui';
     import { clearTimeout, getDataFolder, getSavedMBTilesDir, setTimeout } from '~/utils/utils';
     import { colors, windowInset, windowSize } from '../../variables';
+    import { focusOffsetOf, getFocusInsets, onFocusInsetsChanged, setFocusInset, viewportOf } from '~/mapModules/focusInsets';
     import MapResultPager from '../search/MapResultPager.svelte';
     import type { StyleFamily, StyleVariant } from './StylePicker.svelte';
 
@@ -473,6 +476,7 @@
             zoomToItem,
             showMapResultsPager,
             saveItem,
+            hideBottomSheetCard,
             setBottomSheetStepIndex: (index: number) => {
                 DEV_LOG && console.log('setBottomSheetStepIndex', bottomSheetStepIndex, index, JSON.stringify(steps));
                 bottomSheetStepIndex = index;
@@ -491,6 +495,7 @@
         registerNavigationRouteModule();
         registerJunctionOptionsModule();
         registerRideTraceModule();
+        registerRouteDragModule();
         // mapResultsPager registers itself: it is behind an {#if}, so it does not exist yet
 
         onServiceLoaded((handler: GeoHandler) => {
@@ -619,21 +624,27 @@
     function resetBearing() {
         massifMap?.camera().rotation(0);
     }
+    function hideBottomSheetCard(id: string) {
+        const step = bottomSheetInner?.cardStepIndex(id);
+        if (step > 0 && bottomSheetStepIndex >= step) {
+            bottomSheetStepIndex = step - 1;
+        }
+    }
+    // never closer to an edge than the widget band under the status bar and the side margins
     function getMapViewPort() {
         const { height, width } = massifMap.size();
-        const left = Utils.layout.toDevicePixels(40);
-        const top = Utils.layout.toDevicePixels(windowInsetTop + 90 + topTranslationY);
-        const bottom = Utils.layout.toDevicePixels(windowInsetBottom + recordingReserve - mapTranslation + 0);
-        const min = Math.min(width - 2 * left, height - top - bottom);
-        const deltaX = (width - min) / 2;
-        const result = {
-            left,
-            top,
-            width: width - 2 * left,
-            height: height - top - bottom
+        const viewPort = viewportOf({ width: Utils.layout.toDeviceIndependentPixels(width), height: Utils.layout.toDeviceIndependentPixels(height) }, getFocusInsets(), {
+            top: windowInsetTop + 90,
+            bottom: 0,
+            left: 40,
+            right: 40
+        });
+        return {
+            left: Utils.layout.toDevicePixels(viewPort.left),
+            top: Utils.layout.toDevicePixels(viewPort.top),
+            width: Utils.layout.toDevicePixels(viewPort.width),
+            height: Utils.layout.toDevicePixels(viewPort.height)
         };
-        // DEV_LOG && console.log('getMapViewPort', width, height, mapTranslation, topTranslationY, result);
-        return result;
     }
     const saveSettings = debounce(function () {
         if (!massifMap) {
@@ -732,6 +743,7 @@
             if (!mapMoved) {
                 unFocusSearch();
             }
+            endPendingFit();
             mapContext.runOnModules('onMapInteraction', {
                 data: {
                     panAction: e.panAction,
@@ -808,11 +820,13 @@
         setMapSelected = false,
         setSelected = true,
         showButtons = false,
+        showCard,
         zoom,
         zoomDuration
     }: {
         item: IItem;
         showButtons?: boolean;
+        showCard?: string;
         isFeatureInteresting?: boolean;
         peek?: boolean;
         setSelected?: boolean;
@@ -829,6 +843,7 @@
             if ($peakFinderActive) {
                 return;
             }
+            endPendingFit();
             if (isFeatureInteresting && setSelected && $itemLock && $selectedItem) {
                 return;
             }
@@ -847,7 +862,9 @@
                     bottomSheetInner?.loadView().then(async () => {
                         // after the sheet has rebuilt its steps: raised first, the steps clamp drops it back to 0 and closes the sheet
                         await tick();
-                        bottomSheetStepIndex = Math.max(sheetRestingStep || (showButtons ? 2 : 1), bottomSheetStepIndex);
+                        const cardStep = showCard ? bottomSheetInner.cardStepIndex(showCard) : -1;
+                        const restingStep = sheetRestingStep || (showButtons ? 2 : 1);
+                        bottomSheetStepIndex = Math.max(cardStep >= 0 ? cardStep : restingStep, bottomSheetStepIndex);
                     });
                 }
                 if (setSelected) {
@@ -1022,12 +1039,37 @@
         mapResultItems = items || [];
     }
 
-    export function zoomToItem({ duration = 200, forceZoomOut = false, item, minZoom, zoom }: { item: IItem; zoom?: number; minZoom?: number; duration?; forceZoomOut?: boolean }) {
+    interface ZoomToItemOptions {
+        item: IItem;
+        zoom?: number;
+        minZoom?: number;
+        duration?;
+        forceZoomOut?: boolean;
+        followInsets?: boolean;
+    }
+    // the sheet and panel resting states are decided a few frames after the fit: refit until they settle
+    const FOLLOW_INSETS_WINDOW = 800;
+    /** dp. A fit keeps this far from the free area's edges: the start and end flags of a route stay in view */
+    const FIT_PADDING = 40;
+    let pendingFit: ZoomToItemOptions = null;
+    let pendingFitTimer;
+    function endPendingFit() {
+        clearTimeout(pendingFitTimer);
+        pendingFit = null;
+    }
+    export function zoomToItem(options: ZoomToItemOptions) {
+        const { duration = 200, followInsets = false, forceZoomOut = false, item, minZoom, zoom } = options;
+        endPendingFit();
+        if (followInsets) {
+            pendingFit = options;
+            pendingFitTimer = setTimeout(endPendingFit, FOLLOW_INSETS_WINDOW);
+        }
         const viewPort = getMapViewPort();
         // DEV_LOG && console.log('zoomToItem', viewPort, item.properties?.zoomBounds, item.properties?.extent, !!item.route);
+        const padding = Utils.layout.toDevicePixels(FIT_PADDING);
         const screen = {
-            min: { x: viewPort.left, y: viewPort.top },
-            max: { x: viewPort.left + viewPort.width, y: viewPort.top + viewPort.height }
+            min: { x: viewPort.left + padding, y: viewPort.top + padding },
+            max: { x: viewPort.left + viewPort.width - padding, y: viewPort.top + viewPort.height - padding }
         };
         const camera = massifMap.camera();
         if (item.properties?.zoomBounds) {
@@ -1194,18 +1236,37 @@
         }
     }
     $: !$isNavigating && bottomSheetStepIndex === 0 && unselectItem(true, true);
-    $: activeSheetHeight = $isNavigating ? navigationSteps[navigationStepIndex] : steps?.[bottomSheetStepIndex];
-    $: {
-        if (activeSheetHeight >= 0) {
-            // the middle of the map left visible: above the sheet, or right of the landscape column (a
-            // positive x moves the focus left)
-            mapContext.focusOffset = landscapeNavigation
-                ? { x: -Utils.layout.toDevicePixels(navigationColumnLeft + navigationColumnWidth) / 2, y: 0 }
-                : { x: 0, y: Utils.layout.toDevicePixels(activeSheetHeight + recordingReserve) / 2 };
-            // a ScreenPos crosses as `[x, y]`, not as the {x, y} the rest of the app passes around
-            massifMap?.set('focusPointOffset', [mapContext.focusOffset.x, mapContext.focusOffset.y]);
-        }
+    // what covers the map, as resting values: fits and the focus point both read the free area they leave
+    $: setFocusInset('safeArea', { top: windowInsetTop, bottom: windowInsetBottom, left: windowInsetLeft, right: windowInsetRight });
+    $: setFocusInset('recordingBar', recordingReserve ? { bottom: windowInsetBottom + recordingReserve } : null);
+    $: setFocusInset('itemSheet', !$isNavigating && steps?.[bottomSheetStepIndex] >= 0 ? { bottom: windowInsetBottom + recordingReserve + steps[bottomSheetStepIndex] } : null);
+    $: setFocusInset(
+        'navigationSheet',
+        !$isNavigating ? null : landscapeNavigation ? { left: navigationColumnLeft + navigationColumnWidth } : { bottom: windowInsetBottom + recordingReserve + navigationSteps[navigationStepIndex] }
+    );
+    function applyFocusOffset() {
+        const offset = focusOffsetOf(getFocusInsets());
+        mapContext.focusOffset = { x: Utils.layout.toDevicePixels(offset.x), y: Utils.layout.toDevicePixels(offset.y) };
+        // a ScreenPos crosses as `[x, y]`, not as the {x, y} the rest of the app passes around
+        massifMap?.set('focusPointOffset', [mapContext.focusOffset.x, mapContext.focusOffset.y]);
     }
+    $: massifMap && applyFocusOffset();
+    // a reactive statement sets the insets, so this runs inside a Svelte update: a native call there lets the pending promise
+    // callbacks run in the middle of it, and an assignment they make is lost to the statements already run. Hence the timer
+    let focusInsetsTimer: ReturnType<typeof setTimeout>;
+    const unsubscribeFocusInsets = onFocusInsetsChanged(() => {
+        clearTimeout(focusInsetsTimer);
+        focusInsetsTimer = setTimeout(() => {
+            applyFocusOffset();
+            if (pendingFit) {
+                zoomToItem(pendingFit);
+            }
+        }, 0);
+    });
+    onDestroy(() => {
+        clearTimeout(focusInsetsTimer);
+        unsubscribeFocusInsets();
+    });
 
     // $: shouldShowNavigationBarOverlay = $navigationBarHeight !== 0 && !!selectedItem;
 
@@ -1748,6 +1809,11 @@
     let scrollingWidgetsOpacity = 1;
     let mapTranslation = 0;
     function getWidgetsOpacity(translation) {
+        // a sheet that fades its header takes the widgets along, on the same fade
+        const sheetOpacity = $isNavigating ? undefined : bottomSheetInner?.collapseOpacity(translation);
+        if (sheetOpacity !== undefined) {
+            return sheetOpacity;
+        }
         if (translation >= -300) {
             return 1;
         } else {
@@ -1777,6 +1843,7 @@
             bottomSheet: {
                 translateY: translation
             },
+            ...bottomSheetInner?.collapseTransforms(translation),
             searchView: {
                 target: searchView.getNativeView(),
                 opacity: scrollingWidgetsOpacity
@@ -2191,6 +2258,8 @@
             <gridlayout bind:this={macMenuAnchor} height={1} horizontalAlignment="left" isUserInteractionEnabled={false} verticalAlignment="top" width={1} />
         {/if}
 
+        <RouteDragOverlay />
+
         <!-- two sheets, never both: item and navigation step lists are incompatible -->
         <!-- transparent: the navigation view is a row of floating cards with the map showing between them -->
         <bottomsheet
@@ -2262,7 +2331,7 @@
                     item={$selectedItem}
                     margin={10}
                     verticalAlignment="top"
-                    visibility={hideChromeForNavigation || hideChromeForPeakFinder ? 'collapse' : 'visible'}
+                    visibility={hideChromeForNavigation || hideChromeForPeakFinder || directionsPanelVisible ? 'collapse' : 'visible'}
                     android:marginTop={windowInsetTop + 10} />
                 {#if maneuverViewComponent}
                     <!-- in landscape the expanded sheet runs up into it, so it fades with the sheet like the map buttons -->

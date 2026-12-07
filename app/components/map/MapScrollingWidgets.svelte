@@ -321,6 +321,7 @@
                                 text="A"
                                 textAlignment="center"
                                 verticalAlignment="bottom"
+                                verticalTextAlignment="middle"
                                 width={16} />
                         {/if}
                     </gridlayout>

@@ -6,7 +6,21 @@
     import { HorizontalPosition, VerticalPosition } from '@nativescript-community/ui-popover';
     import { showPopover } from '@nativescript-community/ui-popover/svelte';
     import { DismissReasons } from '@nativescript-community/ui-snackbar';
-    import { ApplicationSettings, Color, ContentView, GridLayout, ObservableArray, StackLayout, TextField, Utils, View } from '@nativescript/core';
+    import {
+        AccessibilityRole,
+        Application,
+        ApplicationSettings,
+        Color,
+        ContentView,
+        GridLayout,
+        ObservableArray,
+        StackLayout,
+        SwipeDirection,
+        type SwipeGestureEventData,
+        TextField,
+        Utils,
+        View
+    } from '@nativescript/core';
     import { debounce } from '@nativescript/core/utils';
     import { showBottomSheet } from '@nativescript-community/ui-bottomsheet/svelte';
     import { showError } from '@shared/utils/showError';
@@ -24,6 +38,7 @@
     import { type DirectionsMode, type DirectionsPlace, featureDirectionsModes } from '~/mapModules/mapFeatures';
     import { formatter } from '~/mapModules/ItemFormatter';
     import { getMapContext } from '~/mapModules/MapModule';
+    import type { RouteDragHost } from '~/mapModules/RouteDragModule';
     import type { IItem, IItem as Item, RouteInstruction, RouteProfile, RouteStats, DirectionWayPoint as WayPoint } from '~/models/Item';
     import { Route } from '~/models/Item';
     import { packageService } from '~/services/PackageService';
@@ -47,7 +62,7 @@
     import { SETTINGS_DEFAULT_DIRECTION_PROFILE } from '~/utils/constants';
     import { showSliderPopover, showSnack } from '~/utils/ui';
     import { ellipsiseString, promiseSeq } from '~/utils/utils';
-    import { colors, fontScaleMaxed, fonts } from '~/variables';
+    import { colors, fontScaleMaxed, fonts, windowInset } from '~/variables';
 
     interface ItemFeature extends Feature {
         route?: Route;
@@ -114,11 +129,17 @@
     const COLLECTIONVIEW_HEIGHT = 100;
     /** m: a point this close to a waypoint is that waypoint */
     const MIN_WAYPOINT_DISTANCE = 10;
+    // what stays of the panel under the status bar once a route is computed
+    const STRIP_HEIGHT = 36;
+    /** The grabber of the expanded panel: the handle alone */
+    const GRABBER_HEIGHT = 20;
+    /** Characters of each end of the collapsed summary */
+    const SUMMARY_NAME_LENGTH = 18;
 </script>
 
 <script lang="ts">
-    let { colorAccentContainer, colorBackground, colorError, colorHairline, colorOnPrimary, colorOnSurface, colorOnSurfaceVariant, colorPrimary, colorSurfaceFill } = $colors;
-    $: ({ colorAccentContainer, colorBackground, colorError, colorHairline, colorOnPrimary, colorOnSurface, colorOnSurfaceVariant, colorPrimary, colorSurfaceFill } = $colors);
+    let { colorAccentContainer, colorBackground, colorError, colorHairline, colorOnPrimary, colorOnSurface, colorOnSurfaceVariant, colorOutline, colorPrimary, colorSurfaceFill } = $colors;
+    $: ({ colorAccentContainer, colorBackground, colorError, colorHairline, colorOnPrimary, colorOnSurface, colorOnSurfaceVariant, colorOutline, colorPrimary, colorSurfaceFill } = $colors);
     const mapContext = getMapContext();
     const dispatch = createEventDispatcher();
     let _routeDataSource: MassifSource<'massif::GeoJSONVectorTileDataSource'>;
@@ -130,7 +151,17 @@
     let focusedRoute: ItemFeature = null;
     // a route's polyline is rebuilt from its geometry: once per route, not per call
     const routePositions = new WeakMap<ItemFeature, MapPos[]>();
-    let undoableInsertion: { waypoints: any[]; routes: ItemFeature[]; focused: ItemFeature } = null;
+    interface RouteSnapshot {
+        waypoints: any[];
+        routes: ItemFeature[];
+        focused: ItemFeature;
+    }
+    const MAX_HISTORY = 20;
+    /** The routes computed so far with the waypoints they go through, `historyIndex` is the one shown */
+    let history: RouteSnapshot[] = [];
+    let historyIndex = -1;
+    $: canUndo = historyIndex > 0;
+    $: canRedo = historyIndex < history.length - 1;
     let profile = ApplicationSettings.getString(SETTINGS_DEFAULT_DIRECTION_PROFILE, 'pedestrian') as ValhallaProfile;
     // a mode a feature adds (public transport...) is not a Valhalla profile: it has its own options and result
     const modes = featureDirectionsModes();
@@ -338,6 +369,36 @@
         return _routeDataSource;
     }
 
+    // while a point of the route is dragged, the route steps back behind the preview that replaces a part of it
+    const DRAG_DIMMED_OPACITY = 0.3;
+    const routeDragHost: RouteDragHost = {
+        getRoute() {
+            if (!visible || loading || activeMode) {
+                return null;
+            }
+            const routes = features.filter((feature) => feature.route);
+            const item = routes.find((route) => route === mapContext.getSelectedItem()) ?? (routes.length === 1 ? routes[0] : null);
+            // a waypoint added or removed since the computing: the route no longer goes through the list
+            if (!item || item.route.waypoints.length !== waypoints.length || waypoints['_array'].some((waypoint, index) => waypoint.properties.id !== item.route.waypoints[index].properties.id)) {
+                return null;
+            }
+            return {
+                id: item.properties.id,
+                positions: getRoutePositions(item),
+                waypoints: waypoints['_array'].map((waypoint) => ({ lat: waypoint.geometry.coordinates[1], lon: waypoint.geometry.coordinates[0] })),
+                profile: item.properties.class,
+                costingOptions: item.route.costing_options,
+                totalDistance: item.route.totalDistance,
+                totalTime: item.route.totalTime,
+                singleRoute: routes.length === 1
+            };
+        },
+        setRouteDimmed(dimmed) {
+            _routeLayer?.opacity(dimmed ? DRAG_DIMMED_OPACITY : 1);
+        },
+        commit: (index, position) => insertWayPointAndRecompute(index, position)
+    };
+
     function updateRouteLayer() {
         cancel();
         const oldLayer = _routeLayer;
@@ -373,6 +434,7 @@
             if (add) {
                 mapContext.addLayer(_routeLayer, 'directions');
             }
+            mapContext.mapModule('routeDrag')?.attach(routeDragHost);
         }
         return _routeLayer;
     }
@@ -511,6 +573,9 @@
                 setLayerGeoJSONString();
             }
             await loadView();
+            // an edit makes the computed route stale
+            routeComputed = false;
+            setPanelState('expanded');
             const nView = topLayout.nativeView;
             const height = nView.getMeasuredHeight();
             const superParams = {
@@ -524,9 +589,110 @@
             const params = translationFunction ? translationFunction(height, 0, 1, superParams) : superParams;
             await nView.animate(params);
             currentTranslationY = 0;
-            translationY = Utils.layout.toDeviceIndependentPixels(nView.getMeasuredHeight()) + 10;
         } catch (error) {
             showError(error);
+        }
+    }
+    type PanelState = 'hidden' | 'expanded' | 'collapsed';
+    let panelState: PanelState = 'hidden';
+    // a computed route is what makes the panel collapsible
+    let routeComputed = false;
+    let summary = { icon: '', fontFamily: '', text: '' };
+    $: stripHeight = STRIP_HEIGHT * $fontScaleMaxed;
+    // iOS lays the panel out under the safe area by itself, Android gets the status bar as its padding
+    function statusInset() {
+        return __IOS__ ? (Application.ios.window?.safeAreaInsets?.top ?? 0) : $windowInset.top;
+    }
+    // the screen position of the panel's bottom, which the measured height only has on Android
+    function panelBottom() {
+        return Utils.layout.toDeviceIndependentPixels(topLayout.nativeView.getMeasuredHeight()) + (__IOS__ ? statusInset() : 0);
+    }
+    // the panel's target resting state is what the map has to make room for, not where it is mid-animation
+    function setPanelState(state: PanelState) {
+        panelState = state;
+        // collapsed, the strip grows a blank cap that ends up under the status bar
+        stripCap = state === 'collapsed' ? statusInset() : 0;
+        syncPanelInsets();
+    }
+    function syncPanelInsets() {
+        translationY = panelState === 'hidden' ? 0 : panelState === 'expanded' ? panelBottom() + 10 : statusInset() + stripHeight + 10;
+        mapContext.setFocusInset('directions', panelState === 'hidden' ? null : { top: translationY });
+    }
+    let stripCap = 0;
+    // the whole panel stays laid out and slides up until only its bottom strip remains in view: what is above
+    // the strip is slid away. Not the strip's own height: right after a compute shows it again, it still has
+    // the one of its last layout (with the cap of a previous collapse), not counted in the panel's height
+    function collapsedOffset() {
+        const panel = topLayout.nativeView;
+        return (__IOS__ ? statusInset() : 0) + Utils.layout.toDeviceIndependentPixels(panel.effectiveBorderTopWidth + panel.effectivePaddingTop + gridLayout.nativeView.getMeasuredHeight());
+    }
+    async function collapsePanel() {
+        try {
+            if (panelState !== 'expanded') {
+                return;
+            }
+            const { fontFamily, icon } = activeMode ? { icon: activeMode.icon, fontFamily: undefined } : profiles.find((profileBtn) => profileBtn.id === profile);
+            summary = {
+                icon,
+                fontFamily,
+                // each end is cut on its own: a long start name must not hide the destination
+                text: `${ellipsiseString(formatter.getItemTitle(waypoints.getItem(0)), SUMMARY_NAME_LENGTH)} → ${ellipsiseString(formatter.getItemTitle(waypoints.getItem(waypoints.length - 1)), SUMMARY_NAME_LENGTH)}`
+            };
+            setPanelState('collapsed');
+            const offset = collapsedOffset();
+            if (!isEInk) {
+                const nView = topLayout.nativeView;
+                await nView.animate({ target: nView, translate: { x: 0, y: -offset }, duration: 200 });
+            }
+            currentTranslationY = -offset;
+        } catch (error) {
+            showError(error);
+        }
+    }
+    function onStripSwipe(event: SwipeGestureEventData) {
+        if (event.direction === SwipeDirection.up) {
+            if (routeComputed) {
+                collapsePanel();
+            }
+        } else if (event.direction === SwipeDirection.down && panelState === 'collapsed') {
+            expandPanel();
+        }
+    }
+    function onStripTap() {
+        if (panelState === 'collapsed') {
+            expandPanel();
+        } else if (routeComputed) {
+            collapsePanel();
+        }
+    }
+    // what the panel and the sheet leave of the map: the fit follows their changes while they settle
+    function fitRoutes() {
+        const routeBounds = features.filter((feature) => feature.route).flatMap((feature) => [feature.properties.zoomBounds.southwest, feature.properties.zoomBounds.northeast]);
+        mapContext.zoomToItem({ item: { properties: { zoomBounds: boundsOfPositions(routeBounds) } }, forceZoomOut: true, followInsets: true });
+    }
+    async function expandPanel() {
+        try {
+            setPanelState('expanded');
+            // the expanded panel takes the room the profile was shown in
+            mapContext.hideBottomSheetCard('profile');
+            if (routeComputed) {
+                fitRoutes();
+            }
+            const nView = topLayout.nativeView;
+            await nView.animate({ target: nView, translate: { x: 0, y: 0 }, duration: isEInk ? 0 : 200 });
+            currentTranslationY = 0;
+        } catch (error) {
+            showError(error);
+        }
+    }
+    // a relayout (waypoint list, rotation, font scale) moves the panel's bottom
+    function onLayoutChanged() {
+        if (panelState === 'hidden') {
+            return;
+        }
+        syncPanelInsets();
+        if (panelState === 'collapsed') {
+            currentTranslationY = -collapsedOffset();
         }
     }
     let expanded = false;
@@ -589,11 +755,12 @@
         };
         const params = translationFunction ? translationFunction(height, -height, 0, superParams) : superParams;
         currentTranslationY = -height;
-        translationY = 0;
+        routeComputed = false;
+        setPanelState('hidden');
         return nView.animate(params);
     }
     export let visible = false;
-    $: visible = translationY > 0;
+    $: visible = panelState !== 'hidden';
     export async function addStartPoint(position: MapPos, metaData?) {
         addInternalStartPoint(position, metaData);
     }
@@ -707,7 +874,8 @@
     export function cancel(unselect = true) {
         waypoints = new ObservableArray([]);
         nbWayPoints = 0;
-        undoableInsertion = null;
+        history = [];
+        historyIndex = -1;
         clearRouteDatasource();
         modes.forEach((mode) => mode.clear?.());
         if (unselect) {
@@ -953,6 +1121,17 @@
         }
         return computeInsertionIndex(position, points, routeItem && getRoutePositions(routeItem));
     }
+    /** The item is a waypoint of the route being planned. */
+    export function isRouteWayPoint(item: IItem) {
+        return !!item?.properties?.id && waypoints['_array'].some((waypoint) => waypoint.properties.id === item.properties.id);
+    }
+    export function removeRouteWayPoint(item: IItem) {
+        const waypoint = waypoints['_array'].find((candidate) => candidate.properties.id === item?.properties?.id);
+        if (waypoint) {
+            mapContext.unselectItem();
+            clearWayPoint(waypoint);
+        }
+    }
     export function getRoutePositions(routeItem: ItemFeature) {
         if (!routePositions.has(routeItem)) {
             routePositions.set(routeItem, packageService.getRouteItemPoses(routeItem));
@@ -972,24 +1151,47 @@
             setLayerGeoJSONString();
         }
     }
-    function restoreRoute({ focused, routes, waypoints: previousWaypoints }: typeof undoableInsertion) {
+    function copyWayPoints(source: any[]) {
+        return source.map((waypoint) => ({ ...waypoint, properties: { ...waypoint.properties } }));
+    }
+    function takeSnapshot(): RouteSnapshot {
+        return { waypoints: copyWayPoints(waypoints['_array']), routes: features.filter((feature) => feature.route), focused: focusedRoute };
+    }
+    function restoreRoute({ focused, routes, waypoints: previousWaypoints }: RouteSnapshot) {
+        // copies: the waypoints are edited in place, which must not reach the history
+        const restored = copyWayPoints(previousWaypoints);
         waypoints.splice(0, waypoints.length);
-        waypoints.push(...previousWaypoints);
+        waypoints.push(...restored);
         nbWayPoints = waypoints.length;
-        features = [...previousWaypoints, ...routes];
+        features = [...restored, ...routes];
         focusedRoute = focused;
+        // an end point insertion re-expanded the panel, the route put back is a computed one
+        routeComputed = routes.length > 0;
         setLayerGeoJSONString();
         if (focused) {
             mapContext.selectItem({ item: focused as Item, isFeatureInteresting: true, showButtons: true });
         }
     }
+    /** A route was computed and is shown: it is what an undo comes back to. A drag only gets here on release, with the route it computes. */
+    function pushHistory() {
+        history = [...history.slice(0, historyIndex + 1), takeSnapshot()].slice(-MAX_HISTORY);
+        historyIndex = history.length - 1;
+    }
+    export function undoRoute() {
+        if (canUndo && !loading) {
+            historyIndex--;
+            restoreRoute(history[historyIndex]);
+        }
+    }
+    export function redoRoute() {
+        if (canRedo && !loading) {
+            historyIndex++;
+            restoreRoute(history[historyIndex]);
+        }
+    }
     /** Inserts a waypoint into the computed route and computes it again. A failed compute puts the previous route back, a snack offers to undo. */
     export async function insertWayPointAndRecompute(index: number, position: MapPos, metaData?) {
-        const snapshot = {
-            waypoints: waypoints['_array'].map((waypoint) => ({ ...waypoint, properties: { ...waypoint.properties } })),
-            routes: features.filter((feature) => feature.route),
-            focused: focusedRoute
-        };
+        const snapshot = takeSnapshot();
         insertWayPointAt(index, position, metaData);
         await computeRoutes();
         // computing failed: the route would be gone, and the point with it
@@ -997,12 +1199,11 @@
             restoreRoute(snapshot);
             return;
         }
-        undoableInsertion = snapshot;
-        // not awaited: the caller is done once the route is computed, the snack stays 10 s
-        showSnack({ message: lc('waypoint_added'), actionText: lc('undo'), hideDelay: 10000 }).then((result) => {
-            if (result?.reason === DismissReasons.ACTION && undoableInsertion === snapshot) {
-                undoableInsertion = null;
-                restoreRoute(snapshot);
+        const added = historyIndex;
+        // not awaited: the caller is done once the route is computed, the snack stays 4 s
+        showSnack({ message: lc('waypoint_added'), actionText: lc('undo'), hideDelay: 4000 }).then((result) => {
+            if (result?.reason === DismissReasons.ACTION && historyIndex === added) {
+                undoRoute();
             }
         });
     }
@@ -1071,11 +1272,18 @@
             setLayerGeoJSONString();
             focusedRoute = itemToFocus ?? null;
             if (itemToFocus) {
+                pushHistory();
+                routeComputed = true;
+                // the strip's inset is registered before the sheet raises: the fit follows both
+                collapsePanel();
                 mapContext.selectItem({
                     item: itemToFocus as Item,
                     isFeatureInteresting: true,
-                    showButtons: true
+                    showButtons: true,
+                    // a profile computed with the route: the collapsed panel leaves the room to show it
+                    showCard: itemToFocus.profile ? 'profile' : undefined
                 });
+                fitRoutes();
             }
         } catch (error) {
             // cancel();
@@ -1105,7 +1313,6 @@
         }
     }
     function clearCurrentRoutes(shouldUpdateGeoJSONLayer = true) {
-        undoableInsertion = null;
         const lengthBefore = features.length;
         features = features.filter((f) => !f.route);
         if (lengthBefore !== features.length) {
@@ -1475,9 +1682,16 @@
     }));
 </script>
 
-<stacklayout bind:this={topLayout} {...$$restProps} style="z-index:1000;" class="directionsPanel" translateY={currentTranslationY} ios:iosIgnoreSafeArea={false}>
+<stacklayout bind:this={topLayout} {...$$restProps} style="z-index:1000;" class="directionsPanel" translateY={currentTranslationY} ios:iosIgnoreSafeArea={false} on:layoutChanged={onLayoutChanged}>
     {#if loaded}
-        <gridlayout bind:this={gridLayout} columns={`*,${48 * $fontScaleMaxed}`} padding="0 4 8 4" rows="56,auto,auto,auto" on:tap={() => {}}>
+        <gridlayout
+            bind:this={gridLayout}
+            accessibilityHidden={panelState !== 'expanded'}
+            columns={`*,${48 * $fontScaleMaxed}`}
+            isUserInteractionEnabled={panelState === 'expanded'}
+            padding="0 4 8 4"
+            rows="56,auto,auto,auto"
+            on:tap={() => {}}>
             <IconButton color={buttonsColor} horizontalAlignment="left" text="mdi-arrow-left" verticalAlignment="middle" on:tap={() => cancel()} />
             <!-- the selected profile names itself; the others stay icons to fit one row -->
             <stacklayout colSpan={2} horizontalAlignment="center" orientation="horizontal" verticalAlignment="middle">
@@ -1496,13 +1710,17 @@
                     <Pill icon={mode.icon} selected={activeMode === mode} on:tap={() => (activeMode = mode)} />
                 {/each}
             </stacklayout>
-            <gridlayout colSpan={2} columns="*,auto,auto" margin="4 5 0 8" row={3}>
+            <gridlayout colSpan={2} columns="*,auto,auto,auto,auto" margin="4 5 0 8" row={3}>
                 {#if !activeMode}
-                    <Pill col={1} icon="mdi-dots-vertical" marginLeft={6} on:tap={showMoreOptions} />
-                {:else if $modeHistoryItems?.length > 0}
-                    <Pill col={1} icon="mdi-history" marginLeft={6} on:tap={() => activeMode.history.show()} />
+                    <Pill col={1} icon="mdi-undo" isEnabled={canUndo && !loading} marginLeft={6} opacity={canUndo ? 1 : 0.4} on:tap={undoRoute} />
+                    <Pill col={2} icon="mdi-redo" isEnabled={canRedo && !loading} marginLeft={6} opacity={canRedo ? 1 : 0.4} on:tap={redoRoute} />
                 {/if}
-                <Pill col={2} icon={expanded ? 'mdi-chevron-up' : 'mdi-chevron-down'} on:tap={onExpandedChevron} />
+                {#if !activeMode}
+                    <Pill col={3} icon="mdi-dots-vertical" marginLeft={6} on:tap={showMoreOptions} />
+                {:else if $modeHistoryItems?.length > 0}
+                    <Pill col={3} icon="mdi-history" marginLeft={6} on:tap={() => activeMode.history.show()} />
+                {/if}
+                <Pill col={4} icon={expanded ? 'mdi-chevron-up' : 'mdi-chevron-down'} on:tap={onExpandedChevron} />
                 <Pill
                     horizontalAlignment="stretch"
                     isEnabled={nbWayPoints > 1 && !loading}
@@ -1703,6 +1921,43 @@
                     </stacklayout>
                 </scrollview>
             </gridlayout>
+        </gridlayout>
+        <!-- the grabber of the expanded panel, and all that remains of it once collapsed -->
+        <gridlayout
+            accessibilityLabel={lc('directions_expand')}
+            accessibilityRole={AccessibilityRole.Button}
+            columns="*,auto"
+            height={panelState === 'collapsed' ? stripHeight + stripCap : GRABBER_HEIGHT}
+            ios:iosIgnoreSafeArea={true}
+            isEnabled={!loading}
+            rows="auto,*"
+            on:tap={onStripTap}
+            on:swipe={onStripSwipe}>
+            <absolutelayout backgroundColor={isEInk ? 'black' : colorOutline} borderRadius={2} colSpan={2} height={4} horizontalAlignment="center" marginTop={panelState === 'collapsed' ? stripCap + 1 : 6} opacity={0.6} width={32} />
+            <label
+                class="ignoreA11yFontScale"
+                color={buttonsColor}
+                fontSize={15 * $fontScaleMaxed}
+                lineBreak="end"
+                marginLeft={16}
+                maxLines={1}
+                row={1}
+                verticalTextAlignment="center"
+                visibility={panelState === 'collapsed' ? 'visible' : 'hidden'}>
+                <span fontFamily={summary.fontFamily ?? $fonts.mdi} fontSize={18 * $fontScaleMaxed} text={summary.icon + '  '} />
+                <span text={summary.text} />
+            </label>
+            <label
+                class="ignoreA11yFontScale"
+                col={1}
+                color={buttonsColor}
+                fontFamily={$fonts.mdi}
+                fontSize={20 * $fontScaleMaxed}
+                marginRight={16}
+                row={1}
+                text="mdi-chevron-down"
+                verticalTextAlignment="center"
+                visibility={panelState === 'collapsed' ? 'visible' : 'hidden'} />
         </gridlayout>
     {/if}
 </stacklayout>

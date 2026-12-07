@@ -21,6 +21,8 @@
     export let item: Item;
     /** the sheet's width: a narrow one has no room for the icon of the first tiles */
     export let sheetWidth: number;
+    /** the tiles, by key, shown elsewhere */
+    export let omit: string[] = [];
 
     // no payload: the listener gets `undefined`
     interface $$Events {
@@ -64,7 +66,7 @@
     const clockTimer = setInterval(() => (now = Date.now()), 60000);
     onDestroy(() => clearInterval(clockTimer));
     // `>= 0` is always true: it reruns this when the analysis changed in place, the arrival under the time follows
-    $: tiles = $routeAnalysisChanges >= 0 && now > 0 ? routeTiles($routeFeatures, { item }) : [];
+    $: tiles = $routeAnalysisChanges >= 0 && now > 0 ? routeTiles($routeFeatures, { item }).filter((tile) => !omit.includes(tile.key)) : [];
     $: narrow = sheetWidth < NARROW_WIDTH;
 
     // the red outline alone does not say why: the snackbar does, and offers leaving now; a long press plans another time

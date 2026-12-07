@@ -168,15 +168,12 @@ export const tutorialPages: TutorialPage[] = [
             card(4, 150, 292, 276, 20),
             icon(14, 158, 'mdi-routes', 20),
             text(42, 160, 200, 'routes', { key: true, bold: true }),
-            card(12, 192, 84, 34, 10),
+            card(12, 192, 134, 34, 10),
             icon(18, 200, 'mdi-arrow-left-right', 16),
-            text(36, 198, 60, () => formatDistance(27100), { bold: true, size: 11 }),
-            card(102, 192, 84, 34, 10),
-            icon(108, 200, 'mdi-timer-outline', 16),
-            text(126, 198, 60, () => formatDuration(8460), { bold: true, size: 11 }),
-            card(192, 192, 96, 34, 10),
-            icon(198, 200, 'mdi-arrow-top-right', 16),
-            text(216, 198, 70, () => convertElevation(1180), { bold: true, size: 11 }),
+            text(36, 198, 100, () => formatDistance(27100), { bold: true, size: 11 }),
+            card(152, 192, 136, 34, 10),
+            icon(158, 200, 'mdi-timer-outline', 16),
+            text(176, 198, 100, () => formatDuration(8460), { bold: true, size: 11 }),
             pill(12, 236, 84, 28, { icon: 'mdi-routes', labelKey: 'lens_overview' }),
             pill(102, 236, 84, 28, { icon: 'mdi-slope-uphill', labelKey: 'lens_climbs', selected: true }),
             pill(192, 236, 84, 28, { icon: 'mdi-road-variant', labelKey: 'lens_surface' }),
@@ -186,7 +183,13 @@ export const tutorialPages: TutorialPage[] = [
             card(12, 308, 276, 110),
             { kind: 'bars', x: 24, y: 320, width: 252, height: 86, values: [20, 26, 34, 44, 56, 70, 86, 96, 80, 62, 48, 40, 52, 66, 60, 44, 32, 28, 36, 30] }
         ],
-        zones: [zone('route_icon', 'tap', 8, 152, 284, 34), zone('time_tile', 'tap', 100, 190, 88, 38), zone('elevation_tile', 'tap', 190, 190, 100, 38), zone('lens_menu', 'longPress', 102, 236, 84, 28), zone('lens_more', 'tap', 10, 270, 280, 34)]
+        zones: [
+            zone('route_icon', 'tap', 8, 152, 196, 34),
+            zone('sheet_collapse', 'drag', 206, 152, 86, 34),
+            zone('time_tile', 'tap', 150, 190, 138, 38),
+            zone('lens_menu', 'longPress', 102, 236, 84, 28),
+            zone('lens_more', 'tap', 10, 270, 280, 34)
+        ]
     },
     {
         id: 'route_page',
@@ -220,7 +223,7 @@ export const tutorialPages: TutorialPage[] = [
         id: 'routes',
         parts: [
             ...mapBackground,
-            card(4, 4, 292, 166, 18),
+            card(4, 4, 292, 182, 18),
             icon(14, 12, 'mdi-arrow-left', 24),
             pill(56, 10, 40, 28, { icon: 'mdi-walk', selected: true }),
             pill(100, 10, 40, 28, { icon: 'mdi-bike' }),
@@ -231,6 +234,8 @@ export const tutorialPages: TutorialPage[] = [
             pill(220, 52, 64, 28, { icon: 'mdi-weight' }),
             pill(10, 124, 200, 34, { labelKey: 'get_route', primary: true }),
             pill(220, 124, 34, 34, { icon: 'mdi-dots-vertical' }),
+            { kind: 'meter', x: 134, y: 172, width: 32, height: 4, value: 1 },
+            road(63, 271, 190, -30),
             icon(62, 322, 'mdi-map-marker', 28),
             icon(240, 212, 'mdi-flag-checkered', 28)
         ],
@@ -238,7 +243,9 @@ export const tutorialPages: TutorialPage[] = [
             zone('profile', 'longPress', 52, 6, 136, 36),
             zone('route_options', 'longPress', 6, 48, 284, 36),
             zone('recompute', 'longPress', 6, 120, 208, 42),
-            zone('waypoint', 'longPress', 100, 250, 120, 80)
+            zone('panel_handle', 'swipe', 6, 164, 288, 20),
+            zone('route_drag', 'drag', 110, 243, 100, 60),
+            zone('waypoint', 'longPress', 100, 312, 120, 64)
         ]
     },
     {
@@ -273,7 +280,12 @@ export const tutorialPages: TutorialPage[] = [
             { kind: 'meter', x: 146, y: 414, width: 6, height: 4, value: 0 },
             { kind: 'meter', x: 158, y: 414, width: 6, height: 4, value: 0 }
         ],
-        zones: [zone('nav_summary', 'tap', 8, 322, 222, 48), zone('nav_pages', 'swipe', 8, 374, 284, 48), zone('nav_lens', 'tap', 20, 390, 262, 22), zone('end_navigation', 'longPress', 238, 322, 52, 48)]
+        zones: [
+            zone('nav_summary', 'tap', 8, 322, 222, 48),
+            zone('nav_pages', 'swipe', 8, 374, 284, 48),
+            zone('nav_lens', 'tap', 20, 390, 262, 22),
+            zone('end_navigation', 'longPress', 238, 322, 52, 48)
+        ]
     },
     {
         id: 'lists',

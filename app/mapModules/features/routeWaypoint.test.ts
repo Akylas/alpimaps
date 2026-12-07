@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import { computeDistanceBetween } from '~/utils/geo';
-import { computeInsertionIndex, insertionIndexAt, waypointPolylineIndices } from './routeWaypoint';
+import { computeInsertionIndex, hitTestRoute, insertionIndexAt, waypointPolylineIndices } from './routeWaypoint';
 
 vi.mock('~/helpers/formatter', () => ({ formatDistance: String }));
 vi.mock('~/helpers/locale', () => ({ lc: String }));
@@ -191,5 +191,24 @@ describe('computeInsertionIndex without a route', () => {
     });
     it('appends on a tie', () => {
         expect(computeInsertionIndex(waypoints[4], waypoints).index).toBe(5);
+    });
+});
+
+describe('hitTestRoute', () => {
+    it('finds the segment, ratio and position of a touch near the line', () => {
+        const hit = hitTestRoute(road, eastOf(pos((road[40].lat + road[41].lat) / 2, 5), 5), 10);
+        expect(hit?.segment).toBe(40);
+        expect(hit?.ratio).toBeCloseTo(0.5, 3);
+        expect(hit?.distance).toBeGreaterThan(3);
+        expect(hit?.distance).toBeLessThan(7);
+        expect(hit?.position.lon).toBeCloseTo(5, 6);
+    });
+    it('returns null beyond the tolerance', () => {
+        expect(hitTestRoute(road, nearRoad(40, 50), 10)).toBeNull();
+    });
+    it('returns the nearest of two passes', () => {
+        const route = [pos(45, 5), pos(45.001, 5), pos(45.001, 5.0003), pos(45, 5.0003)];
+        const hit = hitTestRoute(route, pos(45.0005, 5.00018), 20);
+        expect(hit?.segment).toBe(2);
     });
 });
