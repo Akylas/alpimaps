@@ -67,9 +67,11 @@
   }
 }
 
-/* The edges of a track, Massif's gap and dashes (one per grade) and wider, for the color to show. */
-@eink_track_gap: exponential(1.5, [view::zoom], (12, 1.6), (15, 3.52), (18, 8), (22, 32));
-@eink_track_width: exponential(1.5, [view::zoom], (12, 2), (15, 2.8), (18, 3.8), (22, 5.6));
+/* The edges of a track: a tight gap (Massif's e-ink one doubles the other looks', and its white halo hid the map
+   around every track; scripts/massif-eink-color.mjs narrows both), Massif's dashes (one per grade), edges a little
+   wider than its own for the color to show. */
+@eink_track_gap: exponential(1.5, [view::zoom], (12, 0.8), (15, 1.6), (18, 3.6), (22, 14));
+@eink_track_width: exponential(1.5, [view::zoom], (12, 1.3), (15, 2.1), (18, 3.1), (22, 5));
 #transportation[zoom >= 'param::track_min_zoom'][class = 'track'][brunnel != 'tunnel']['param::variant' = 'eink']['param::eink_color' = 1] {
   [tracktype = 0]::eink_color_track_grade1,
   [tracktype = 'grade1']::eink_color_track_grade1 {

@@ -6,6 +6,9 @@
 // app/utils/massif.ts), springs, the names of peaks, the cliffs, and the plates of the road shields and of the
 // trail grades. Peak and saddle sprites are tables Massif has. The plates take the color of their road or trail
 // in eink-color.mss (red, orange, yellow, green, blue, to keep in step).
+// Not about color, so for the e-ink look with or without eink_color: the tracks. Massif doubles their gap for
+// e-ink and draws a white halo around them that erased the map beside each: both are narrowed (gap 1.6 instead
+// of 3.52 and halo 6.4 instead of 9.36 at zoom 15).
 // `node scripts/massif-eink-color.mjs <style.mss>`. Throws where Massif's style no longer has what it patches:
 // the colors would go missing silently.
 import { readFileSync, writeFileSync } from 'node:fs';
@@ -29,6 +32,11 @@ const ROAD_TEXT = `(${COLOR} ? (([class] = 'motorway') ? ${WHITE} : ${INK_ON_PLA
 const trailPlate = (hex) => `(${COLOR} ? (([param::variant] = 'eink') ? ${hex} : ${PLATE}) : ${PLATE})`;
 const trailAttachments = (grades) => grades.flatMap((grade) => [`trail_t${grade}_label`, `trail_t${grade}_label_bridleway`]);
 
+// a track at zoom 12, 15, 18 and 22: its white center and the gap between its edges, and the halo around it
+const TRACK_GAP = '(12, 1.6), (15, 3.5200000000000005), (18, 8), (22, 32)';
+const TRACK_HALO = '(12, 5.84), (15, 9.36), (18, 15.760000000000002), (22, 43.6)';
+const TRACK_EDGES = [1, 2, 3, 4, 5].map((grade) => `track_grade${grade}_casing`).concat('track_unknown_casing');
+
 // [attachments, property, what the e-ink branch has, what it becomes]
 const PATCHES = [
     [['poi'], 'shield-icon-fill', "([param::variant] = 'eink') ? @background :", `([param::variant] = 'eink') ? ${INK} :`],
@@ -44,7 +52,10 @@ const PATCHES = [
     [trailAttachments([1, 2, 3]), 'text-background-fill', PLATE, trailPlate(RED)],
     [trailAttachments([1, 2, 3]), 'text-fill', '(0.3, @road_label)', `(0.3, (${COLOR} ? ${WHITE} : @road_label))`],
     [trailAttachments([4, 5, 6]), 'text-background-fill', PLATE, trailPlate(BLUE)],
-    [trailAttachments([4, 5, 6]), 'text-fill', '(0.3, @rail_emphasis)', `(0.3, (${COLOR} ? ${WHITE} : @rail_emphasis))`]
+    [trailAttachments([4, 5, 6]), 'text-fill', '(0.3, @rail_emphasis)', `(0.3, (${COLOR} ? ${WHITE} : @rail_emphasis))`],
+    [TRACK_EDGES, 'line-gap-width', TRACK_GAP, '(12, 0.8), (15, 1.6), (18, 3.6), (22, 14)'],
+    [['track_fill'], 'line-width', TRACK_GAP, '(12, 0.8), (15, 1.6), (18, 3.6), (22, 14)'],
+    [['track_halo'], 'line-width', TRACK_HALO, '(12, 4), (15, 6.4), (18, 10.6), (22, 25)']
 ];
 
 /** `css` is Massif's style.mss: one `#layer[filters]::attachment {` (or `%mixin {`) line, its properties, and a `}` line per rule. */

@@ -279,6 +279,50 @@ describe('the color e-ink patterns of eink-color.mss', () => {
     });
 });
 
+describe('the tracks of the e-ink look', () => {
+    // [zoom, value] of an exponential(...) once compiled
+    const stops = (value: string | undefined) => {
+        const numbers = (value?.split("[{'view::zoom'}],")[1] ?? '').replace(/\)+$/, '').split(',').map(Number);
+        return numbers.filter((_, index) => index % 2).map((width, index) => [numbers[index * 2], width]);
+    };
+    const einkBranch = (value: string | undefined) => /\? (exponential\([^)]*\)\)?) :/.exec(value ?? '')?.[1];
+
+    for (const project of PROJECTS) {
+        describe(project, () => {
+            // the grade does not matter: all share the gap and the width
+            const casing = () => styleBlock(xml[project], 'transportation::track_grade1_casing');
+            const overlay = () => styleBlock(xml[project], 'transportation::eink_color_track_grade1');
+
+            it('the white center and the gap between the edges are the other looks\'', () => {
+                const gap = stops(einkBranch(attribute(xml[project], casing(), 'gap-width')));
+                expect(gap).toEqual([[12, 0.8], [15, 1.6], [18, 3.6], [22, 14]]);
+                expect(stops(einkBranch(attribute(xml[project], styleBlock(xml[project], 'transportation::track_fill'), 'stroke-width')))).toEqual(gap);
+            });
+
+            it('the halo clears what the edges of Massif and of the color draw, and little more', () => {
+                const halo = stops(attribute(xml[project], styleBlock(xml[project], 'transportation::track_halo'), 'stroke-width'));
+                const gap = stops(einkBranch(attribute(xml[project], casing(), 'gap-width')));
+                const plain = stops(einkBranch(attribute(xml[project], casing(), 'stroke-width')));
+                const color = stops(attribute(xml[project], overlay(), 'stroke-width'));
+                expect(halo.length).toBe(4);
+                halo.forEach(([zoom, width], index) => {
+                    for (const edge of [plain, color]) {
+                        const outside = gap[index][1] + 2 * edge[index][1];
+                        expect(width, `at ${zoom}`).toBeGreaterThanOrEqual(outside);
+                        expect(width, `at ${zoom}`).toBeLessThanOrEqual(outside + 1.5);
+                    }
+                });
+            });
+        });
+    }
+
+    it('stops where Massif no longer has the halo or the gap of a track, rather than keep the wide ones', () => {
+        const massif = readFileSync(join(PACKAGE, 'cartocss-iconfont/style.mss'), 'utf8');
+        expect(() => patchEinkColor(massif.replaceAll('::track_halo {', '::track_shade {'))).toThrow(/no line-width of track_halo/);
+        expect(() => patchEinkColor(massif.replaceAll('::track_unknown_casing {', '::track_unknown_edge {'))).toThrow(/no line-gap-width of track_unknown_casing/);
+    });
+});
+
 describe('the color e-ink symbols of massif-eink-color.mjs', () => {
     for (const project of PROJECTS) {
         describe(project, () => {
