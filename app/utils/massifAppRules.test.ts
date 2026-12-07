@@ -322,7 +322,7 @@ describe('the tracks of the e-ink look', () => {
 
             it('the white center and the gap between the edges are the other looks\'', () => {
                 const gap = stops(einkBranch(attribute(xml[project], casing(), 'gap-width')));
-                expect(gap).toEqual([[12, 0.8], [15, 1.6], [18, 3.6], [22, 14]]);
+                expect(gap).toEqual([[12, 0.6], [15, 1.2], [18, 3], [22, 12]]);
                 expect(stops(einkBranch(attribute(xml[project], styleBlock(xml[project], 'transportation::track_fill'), 'stroke-width')))).toEqual(gap);
             });
 
@@ -343,9 +343,38 @@ describe('the tracks of the e-ink look', () => {
         });
     }
 
+    for (const project of PROJECTS) {
+        it(`${project}: the colored edges of a track are not narrower than Massif's, whose black they would show`, () => {
+            const plain = stops(einkBranch(attribute(xml[project], styleBlock(xml[project], 'transportation::track_grade1_casing'), 'stroke-width')));
+            const color = stops(attribute(xml[project], styleBlock(xml[project], 'transportation::eink_color_track_grade1'), 'stroke-width'));
+            expect(plain).toEqual([[12, 0.9], [15, 1.5], [18, 2.4], [22, 4.2]]);
+            color.forEach(([zoom, width], index) => expect(width, `at ${zoom}`).toBeGreaterThanOrEqual(plain[index][1]));
+        });
+
+        describe(`${project}: the trails of the color look`, () => {
+            const NARROW = "exponential(1.3,[{'view::zoom'}],12,0.9,15,1.5,18,2.6)";
+            const trails = ['t1', 't2', 't3', 't4', 't5'];
+
+            for (const trail of trails) {
+                it(`${trail}: as wide as Massif's, with eink_color, so that its black does not show`, () => {
+                    const own = attribute(xml[project], styleBlock(xml[project], `transportation::trail_${trail}`), 'stroke-width');
+                    expect(attribute(xml[project], styleBlock(xml[project], `transportation::eink_color_trail_${trail}`), 'stroke-width')).toBe(NARROW);
+                    expect(own).toContain(`[{'param::eink_color'}]=1 ? ${NARROW} :`);
+                });
+            }
+
+            it('the halo is a little wider than the line, with eink_color only', () => {
+                const halo = attribute(xml[project], styleBlock(xml[project], 'transportation::trail_halo'), 'stroke-width');
+                expect(halo).toContain("[{'param::eink_color'}]=1 ? exponential(1.3,[{'view::zoom'}],12,2.1,15,2.7,18,3.8) : exponential(1.3,[{'view::zoom'}],12,2.96,15,4.24,18,6.16)");
+            });
+        });
+    }
+
     it('stops where Massif no longer has the halo or the gap of a track, rather than keep the wide ones', () => {
         const massif = readFileSync(join(PACKAGE, 'cartocss-iconfont/style.mss'), 'utf8');
         expect(() => patchEinkColor(massif.replaceAll('::track_halo {', '::track_shade {'))).toThrow(/no line-width of track_halo/);
+        expect(() => patchEinkColor(massif.replaceAll('::trail_halo {', '::trail_shade {'))).toThrow(/no line-width of trail_halo/);
+        expect(() => patchEinkColor(massif.replaceAll('::trail_t4 {', '::trail_t4x {'))).toThrow(/no line-width of trail_t4/);
         expect(() => patchEinkColor(massif.replaceAll('::track_unknown_casing {', '::track_unknown_edge {'))).toThrow(/no line-gap-width of track_unknown_casing/);
     });
 });

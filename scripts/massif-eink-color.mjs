@@ -35,6 +35,11 @@ const trailAttachments = (grades) => grades.flatMap((grade) => [`trail_t${grade}
 // a track at zoom 12, 15, 18 and 22: its white center and the gap between its edges, and the halo around it
 const TRACK_GAP = '(12, 1.6), (15, 3.5200000000000005), (18, 8), (22, 32)';
 const TRACK_HALO = '(12, 5.84), (15, 9.36), (18, 15.760000000000002), (22, 43.6)';
+const TRACK_EDGE = '(12, 1.1199999999999999), (15, 1.92), (18, 2.8800000000000003), (22, 4.800000000000001)';
+// a trail at zoom 12, 15 and 18, and the halo around it: slimmer with eink_color, which draws the trail again over Massif's
+const TRAIL_WIDTH = 'exponential(1.3, [view::zoom], (12, 0.96), (15, 2.2399999999999998), (18, 4.16))';
+const TRAIL_HALO = 'exponential(1.3, [view::zoom], (12, 2.96), (15, 4.24), (18, 6.16))';
+const slimmer = (from, stops) => `(${COLOR} ? exponential(1.3, [view::zoom], ${stops}) : ${from})`;
 const TRACK_EDGES = [1, 2, 3, 4, 5].map((grade) => `track_grade${grade}_casing`).concat('track_unknown_casing');
 
 // [attachments, property, what the e-ink branch has, what it becomes]
@@ -53,9 +58,12 @@ const PATCHES = [
     [trailAttachments([1, 2, 3]), 'text-fill', '(0.3, @road_label)', `(0.3, (${COLOR} ? ${WHITE} : @road_label))`],
     [trailAttachments([4, 5, 6]), 'text-background-fill', PLATE, trailPlate(BLUE)],
     [trailAttachments([4, 5, 6]), 'text-fill', '(0.3, @rail_emphasis)', `(0.3, (${COLOR} ? ${WHITE} : @rail_emphasis))`],
-    [TRACK_EDGES, 'line-gap-width', TRACK_GAP, '(12, 0.8), (15, 1.6), (18, 3.6), (22, 14)'],
-    [['track_fill'], 'line-width', TRACK_GAP, '(12, 0.8), (15, 1.6), (18, 3.6), (22, 14)'],
-    [['track_halo'], 'line-width', TRACK_HALO, '(12, 4), (15, 6.4), (18, 10.6), (22, 25)']
+    [TRACK_EDGES, 'line-gap-width', TRACK_GAP, '(12, 0.6), (15, 1.2), (18, 3), (22, 12)'],
+    [TRACK_EDGES, 'line-width', TRACK_EDGE, '(12, 0.9), (15, 1.5), (18, 2.4), (22, 4.2)'],
+    [['track_fill'], 'line-width', TRACK_GAP, '(12, 0.6), (15, 1.2), (18, 3), (22, 12)'],
+    [['track_halo'], 'line-width', TRACK_HALO, '(12, 3.6), (15, 5.4), (18, 9.2), (22, 21.8)'],
+    [['trail_t1', 'trail_t2', 'trail_t3', 'trail_t4', 'trail_t5'], 'line-width', TRAIL_WIDTH, slimmer(TRAIL_WIDTH, '(12, 0.9), (15, 1.5), (18, 2.6)')],
+    [['trail_halo'], 'line-width', TRAIL_HALO, slimmer(TRAIL_HALO, '(12, 2.1), (15, 2.7), (18, 3.8)')]
 ];
 
 /** `css` is Massif's style.mss: one `#layer[filters]::attachment {` (or `%mixin {`) line, its properties, and a `}` line per rule. */

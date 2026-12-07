@@ -68,10 +68,10 @@
 }
 
 /* The edges of a track: a tight gap (Massif's e-ink one doubles the other looks', and its white halo hid the map
-   around every track; scripts/massif-eink-color.mjs narrows both), Massif's dashes (one per grade), edges a little
-   wider than its own for the color to show. */
-@eink_track_gap: exponential(1.5, [view::zoom], (12, 0.8), (15, 1.6), (18, 3.6), (22, 14));
-@eink_track_width: exponential(1.5, [view::zoom], (12, 1.3), (15, 2.1), (18, 3.1), (22, 5));
+   around every track; scripts/massif-eink-color.mjs narrows both and Massif's edges), Massif's dashes (one per grade),
+   edges a little wider than its own for the color to show. */
+@eink_track_gap: exponential(1.5, [view::zoom], (12, 0.6), (15, 1.2), (18, 3), (22, 12));
+@eink_track_width: exponential(1.5, [view::zoom], (12, 1.1), (15, 1.7), (18, 2.6), (22, 4.4));
 #transportation[zoom >= 'param::track_min_zoom'][class = 'track'][brunnel != 'tunnel']['param::variant' = 'eink']['param::eink_color' = 1] {
   [tracktype = 0]::eink_color_track_grade1,
   [tracktype = 'grade1']::eink_color_track_grade1 {
@@ -128,8 +128,9 @@
   }
 }
 
-/* The trails, Massif's dashes (T2 and T4 share one, T3, T5 and T6 another) and a little wider. The plates stay black. */
-@eink_trail_width: exponential(1.3, [view::zoom], (12, 1.4), (15, 2.4), (18, 4.2));
+/* The trails, Massif's dashes (T2 and T4 share one, T3, T5 and T6 another) at the width the script gives Massif's own with
+   eink_color, so that its black does not show under them. The plates stay black. */
+@eink_trail_width: exponential(1.3, [view::zoom], (12, 0.9), (15, 1.5), (18, 2.6));
 #transportation[zoom >= 'param::path_min_zoom'][brunnel != 'tunnel']['param::trails' = 1]['param::variant' = 'eink']['param::eink_color' = 1] {
   [subclass = 'path'][sac_scale != 'mountain_hiking'][sac_scale != 1][sac_scale != 'demanding_mountain_hiking'][sac_scale != 2][sac_scale != 'alpine_hiking'][sac_scale != 3][sac_scale != 'demanding_alpine_hiking'][sac_scale != 4][sac_scale != 'difficult_alpine_hiking'][sac_scale != 5]::eink_color_trail_t1,
   [subclass = 'bridleway'][sac_scale != 'mountain_hiking'][sac_scale != 1][sac_scale != 'demanding_mountain_hiking'][sac_scale != 2][sac_scale != 'alpine_hiking'][sac_scale != 3][sac_scale != 'demanding_alpine_hiking'][sac_scale != 4][sac_scale != 'difficult_alpine_hiking'][sac_scale != 5]::eink_color_trail_t1 {
