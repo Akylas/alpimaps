@@ -31,12 +31,12 @@
   [intermittent != 1]::eink_color_waterway {
     line-cap: 'round';
     line-join: 'round';
-    line-color: @eink_blue;
+    line-color: @eink_cyan;
     line-width: exponential(1.3, [view::zoom], (8, (([class] = 'river' || [class] = 'canal') ? 1 : 0)), (12, (([class] = 'river' || [class] = 'canal') ? 2 : 1)), (16, (([class] = 'river' || [class] = 'canal') ? 3.5 : 2)), (20, (([class] = 'river' || [class] = 'canal') ? 8 : 4)));
     line-emissive-strength: 1;
   }
   [zoom >= 12][intermittent = 1]::eink_color_waterway_intermittent {
-    line-color: @eink_blue;
+    line-color: @eink_cyan;
     line-width: exponential(1.3, [view::zoom], (12, (([class] = 'river' || [class] = 'canal') ? 2 : 1)), (16, (([class] = 'river' || [class] = 'canal') ? 3.5 : 2)), (20, (([class] = 'river' || [class] = 'canal') ? 8 : 4)));
     line-dasharray: step([zoom], (12, '1,1.58'), (15, '1.78,3.56'), (18, '3.15,6.3'));
     line-emissive-strength: 1;

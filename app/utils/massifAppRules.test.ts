@@ -187,6 +187,14 @@ describe('the color e-ink overlay of eink-color.mss', () => {
                 });
             }
 
+            it('waterways: the color of the water they run in', () => {
+                const water = attribute(xml[project], styleBlock(xml[project], 'water::eink_color_water'), 'fill');
+                expect(water).toBeTruthy();
+                for (const name of ['eink_color_waterway', 'eink_color_waterway_intermittent']) {
+                    expect(attribute(xml[project], styleBlock(xml[project], `waterway::${name}`), 'stroke')).toBe(water);
+                }
+            });
+
             it('ferry: dashed as Massif\'s', () => {
                 const own = attribute(xml[project], styleBlock(xml[project], 'transportation::ferry'), 'stroke-dasharray');
                 expect(own).toBeTruthy();
