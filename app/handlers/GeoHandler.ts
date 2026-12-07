@@ -48,6 +48,8 @@ export const maximumAge = 3000;
 export const timeout = 20000;
 /** ms. 0 = as fast as it comes */
 export const minimumUpdateTime = 0;
+/** ms a gps fix keeps the fused/network ones out: they only fill in before the first fix and after a loss */
+const GPS_FIX_PRIORITY_MS = 5000;
 export type GeoLocation = GenericGeoLocation<LatLonKeys>;
 
 /** meters: past this the fix is too vague to feed the session accumulators */
@@ -125,6 +127,9 @@ const TAG = '[GeoHandler]';
 
 export class GeoHandler extends Handler {
     watchId;
+    /** android: a second, fast but coarse watch (fused, else network) that fills in while the gps has no fix */
+    private quickWatchId;
+    private lastGpsFixTime = 0;
     // a fresh watch replays the last known fix: not news, else a screen refresh loops on it.
     // Consumed by whoever reads the first fix after a restart.
     watchJustRestarted = false;
@@ -428,6 +433,11 @@ export class GeoHandler extends Handler {
             DEV_LOG && console.log('[GeoHandler] simulating: dropped a fix of', loc?.provider, loc?.lat, loc?.lon);
             return;
         }
+        if (loc?.provider === 'gps') {
+            this.lastGpsFixTime = Date.now();
+        } else if (this.quickWatchId && loc?.provider !== SIMULATED_PROVIDER && Date.now() - this.lastGpsFixTime < GPS_FIX_PRIORITY_MS) {
+            return;
+        }
         if (loc) {
             this.currentWatcher && this.currentWatcher(null, loc);
             // a navigation feeds its own session, once it has measured the fix against its route
@@ -462,7 +472,8 @@ export class GeoHandler extends Handler {
             this.stopWatch();
         }
         const options: GeolocationOptions = {
-            // provider: 'gps',
+            // Criteria picks `fused`, which can be a coarse microG one that never turns the GNSS on
+            provider: __ANDROID__ && getAndroidLocationManager().isProviderEnabled(android.location.LocationManager.GPS_PROVIDER) ? 'gps' : undefined,
             updateDistance: ApplicationSettings.getNumber('gps_update_distance', updateDistance),
             minimumUpdateTime: ApplicationSettings.getNumber('gps_update_minTime', minimumUpdateTime),
             desiredAccuracy: ApplicationSettings.getNumber('gps_desired_accuracy', desiredAccuracy),
@@ -496,6 +507,27 @@ export class GeoHandler extends Handler {
         }
         this.watchId = watchId;
         this.watchJustRestarted = true;
+        if (__ANDROID__ && options.provider === 'gps') {
+            await this.startQuickWatch(options, generation);
+        }
+    }
+    /** a failure here must not reach onLocationError, which stops the whole watch */
+    private async startQuickWatch(options: GeolocationOptions, generation: number) {
+        try {
+            const quickWatchId = await geolocation.watchLocation(this.onLocation, (err) => DEV_LOG && console.log('quick watch error', err), {
+                ...options,
+                // `fused` only exists from android 12
+                provider: SDK_VERSION >= 31 ? 'fused' : 'network',
+                nmeaAltitude: false
+            });
+            if (generation !== this.watchGeneration) {
+                geolocation.clearWatch(quickWatchId);
+                return;
+            }
+            this.quickWatchId = quickWatchId;
+        } catch (error) {
+            DEV_LOG && console.log('startQuickWatch failed, gps only', error);
+        }
     }
     IOS_ACCURACIES = __IOS__
         ? {
@@ -583,6 +615,11 @@ export class GeoHandler extends Handler {
         // bumped even with no watchId: several callers do not await startWatch, so one may still be in
         // flight and this is what tells it to throw its watch away rather than install it
         this.watchGeneration++;
+        if (this.quickWatchId) {
+            geolocation.clearWatch(this.quickWatchId);
+            this.quickWatchId = null;
+        }
+        this.lastGpsFixTime = 0;
         if (this.watchId) {
             // navigation restarts the watch on cadence changes: keep the foreground service, android 14
             // won't restart a location one from the background
