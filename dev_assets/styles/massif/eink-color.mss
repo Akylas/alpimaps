@@ -199,6 +199,49 @@
   line-emissive-strength: 1;
 }
 
+/* The ski pistes of the Cairn tiles (class piste, from zoom 14; Massif draws none), thin: by difficulty as on the
+   slopes, the nordic ones dashed in orange. A downhill piste without difficulty is left out. */
+@eink_piste_width: linear([view::zoom], (14, 1.2), (18, 2.6));
+#transportation[zoom >= 14][class = 'piste']['param::variant' = 'eink']['param::eink_color' = 1] {
+  [type = 'downhill'][difficulty = 'novice']::eink_color_piste_novice {
+    line-color: @eink_green;
+    line-width: @eink_piste_width;
+    line-cap: 'round';
+    line-join: 'round';
+    line-emissive-strength: 1;
+  }
+  [type = 'downhill'][difficulty = 'easy']::eink_color_piste_easy {
+    line-color: @eink_blue;
+    line-width: @eink_piste_width;
+    line-cap: 'round';
+    line-join: 'round';
+    line-emissive-strength: 1;
+  }
+  [type = 'downhill'][difficulty = 'intermediate']::eink_color_piste_intermediate {
+    line-color: @eink_red;
+    line-width: @eink_piste_width;
+    line-cap: 'round';
+    line-join: 'round';
+    line-emissive-strength: 1;
+  }
+  [type = 'downhill'][difficulty = 'advanced']::eink_color_piste_advanced,
+  [type = 'downhill'][difficulty = 'expert']::eink_color_piste_advanced {
+    line-color: @eink_black;
+    line-width: @eink_piste_width;
+    line-cap: 'round';
+    line-join: 'round';
+    line-emissive-strength: 1;
+  }
+  [type = 'nordic']::eink_color_piste_nordic {
+    line-color: @eink_orange;
+    line-width: @eink_piste_width;
+    line-cap: 'round';
+    line-join: 'round';
+    line-emissive-strength: 1;
+    line-dasharray: '5,3';
+  }
+}
+
 /* A light wash over the parks and the pitches: their patterns still say what they are. */
 #landuse[zoom >= 9][layer = null]['param::variant' = 'eink']['param::eink_color' = 1] {
   [class = 'park']::eink_color_park,

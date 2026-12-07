@@ -137,6 +137,20 @@ describe('the color e-ink overlay of eink-color.mss', () => {
         ['trunk', 'b6'],
         ['primary', 'b5']
     ];
+    // the ski pistes of the Cairn tiles (`class` piste, with its `difficulty` or `type` nordic), by their color
+    const PISTES: [string, string][] = [
+        ['novice', 'rgb(31,154,69)'],
+        ['easy', 'rgb(31,95,196)'],
+        ['intermediate', 'rgb(214,36,31)'],
+        ['advanced', 'rgb(0,0,0)'],
+        ['nordic', 'rgb(240,138,0)']
+    ];
+    // the value at `zoom` of a linear(...) once compiled: its stop there
+    const stopsAt = (value: string | undefined, zoom: number) => {
+        const numbers = (value?.split("[{'view::zoom'}],")[1] ?? '').replace(/\)+$/, '').split(',').map(Number);
+        const at = numbers.indexOf(zoom);
+        return at < 0 ? Infinity : numbers[at + 1];
+    };
     const ATTACHMENTS = [
         'water::eink_color_water',
         'water::eink_color_water_outline',
@@ -147,6 +161,7 @@ describe('the color e-ink overlay of eink-color.mss', () => {
         ...TRAILS.map((trail) => `transportation::eink_color_trail_${trail}`),
         'transportation::eink_color_ferry',
         'transportation::eink_color_aerialway',
+        ...PISTES.map(([name]) => `transportation::eink_color_piste_${name}`),
         'landuse::eink_color_park',
         'landuse::eink_color_pitch',
         'landcover::eink_color_park'
@@ -184,6 +199,18 @@ describe('the color e-ink overlay of eink-color.mss', () => {
                     expect(attribute(xml[project], overlay, 'stroke-dasharray')).toBe(attribute(xml[project], own, 'stroke-dasharray'));
                     // Massif's gap is the e-ink one on the e-ink variant, which is the overlay's
                     expect(attribute(xml[project], own, 'gap-width')).toContain(`='eink' ? ${attribute(xml[project], overlay, 'gap-width')} :`);
+                });
+            }
+
+            for (const [name, color] of PISTES) {
+                it(`piste ${name}: ${color}, from the zoom Cairn has pistes`, () => {
+                    const rule = styleBlock(xml[project], `transportation::eink_color_piste_${name}`);
+                    expect(attribute(xml[project], rule, 'stroke')).toBe(`{'${color}'}`);
+                    // thin: under 3 at zoom 18, so as not to hide what the map draws beneath
+                    expect(stopsAt(attribute(xml[project], rule, 'stroke-width'), 18), 'width of the line').toBeLessThanOrEqual(3);
+                    expect(rule).toContain("[{'class'}]='piste'");
+                    expect(rule).toContain(name === 'nordic' ? "[{'type'}]='nordic'" : name === 'advanced' ? "[{'difficulty'}]='expert'" : `[{'difficulty'}]='${name}'`);
+                    expect(/<MinScaleDenominator>([^<]*)</.exec(rule)?.[1]).toBe(/<MinScaleDenominator>([^<]*)</.exec(styleBlock(xml[project], 'transportation::eink_color_aerialway'))?.[1]);
                 });
             }
 
