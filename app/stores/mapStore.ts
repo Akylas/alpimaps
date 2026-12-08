@@ -283,6 +283,14 @@ const nutiParams = {
         settingsOptionsType: 'boolean',
         defaultValue: true
     },
+    // the pistes of the Alpimaps tiles (app-pistes.mss, eink-color.mss): other tiles have none
+    show_pistes: {
+        icon: 'mdi-ski',
+        title: lc('show_pistes'),
+        description: lc('show_pistes_desc'),
+        settingsOptionsType: 'boolean',
+        defaultValue: false
+    },
     city_min_zoom: {
         icon: 'mdi-plus-minus-variant',
         title: lc('city_min_zoom'),

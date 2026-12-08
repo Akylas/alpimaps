@@ -28,6 +28,17 @@ describe('placement', () => {
     });
 });
 
+describe('the ski pistes option', () => {
+    it('is placed with the outdoor options of the features tab', () => {
+        expect(MAP_OPTION_PLACEMENT).toContainEqual({ key: 'show_pistes', tab: 'features', group: 'map_options_outdoor' });
+    });
+    it('is a row of its own: its description says only some tiles have pistes', () => {
+        const items = tabItems('features', available(switchOption('show_caravan_site'), switchOption('show_pistes', { description: 'only the Alpimaps tiles' })), nobodyOn, false);
+        expect(items.map((item) => item.type)).toEqual(['sectionheader', 'tiles', 'row']);
+        expect(items[2]).toMatchObject({ option: { key: 'show_pistes' } });
+    });
+});
+
 describe('visibleTabs', () => {
     it('drops a tab with no available option', () => {
         const tabs = visibleTabs(available(switchOption('contours'), switchOption('road_shields')));

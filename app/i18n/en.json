@@ -963,6 +963,8 @@
     "show_accuracy_marker": "show accuracy marker",
     "show_admin_regions": "show admin regions",
     "show_caravan_site": "show caravan sites",
+    "show_pistes": "show ski pistes",
+    "show_pistes_desc": "Draws the ski pistes by difficulty, and the nordic ones. Only the Alpimaps tiles have them",
     "show_contour_lines": "show contour lines",
     "show_elevation_profile_ascents": "show elevation profile ascents",
     "show_elevation_profile_grade_colors": "show elevation profile grade colors",

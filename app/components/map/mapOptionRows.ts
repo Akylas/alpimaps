@@ -59,7 +59,7 @@ export const MAP_OPTION_PLACEMENT: MapOptionPlacement[] = [
     ...place('labels', 'map_options_shields', ['road_shields', 'route_shields', 'items_show_km_shields', 'road_shield_min_dist', 'road_shield_spacing', 'oneway_emphasis']),
     ...place('features', 'map_options_boundaries', ['show_boundaries', 'sub_boundaries', 'polygons_border']),
     ...place('features', 'map_options_transport', ['show_tram', 'show_underground', 'emphasis_rails', 'road_osm_low']),
-    ...place('features', 'map_options_outdoor', ['highlight_drinking_water', 'campsite_allow_overlap', 'show_caravan_site']),
+    ...place('features', 'map_options_outdoor', ['highlight_drinking_water', 'campsite_allow_overlap', 'show_caravan_site', 'show_pistes']),
     ...place('3d', 'map_options_relief', ['lighting', 'models_3d', 'building_ao', 'building_opacity', 'label_occlusion']),
     ...place('display', 'map_options_eink', ['eink_color']),
     ...place('display', 'map_options_color', ['color_boost_saturation', 'color_boost_contrast']),

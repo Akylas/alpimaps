@@ -729,6 +729,8 @@
     "show": "montrer",
     "show_admin_regions": "afficher les régions d'administration",
     "show_caravan_site": "afficher les emplacements pour caravanes",
+    "show_pistes": "afficher les pistes de ski",
+    "show_pistes_desc": "Dessine les pistes de ski par difficulté, et les pistes de fond. Seules les tuiles Alpimaps les ont",
     "show_contour_lines": "afficher les lignes de contour",
     "show_elevation_profile_ascents": "afficher le profil d'élévation des ascensions",
     "show_elevation_profile_grade_colors": "afficher les couleurs de pente du profil d'élévation",

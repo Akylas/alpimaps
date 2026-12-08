@@ -169,6 +169,10 @@ describe('the color e-ink overlay of eink-color.mss', () => {
 
     for (const project of PROJECTS) {
         describe(project, () => {
+            it('declares show_pistes, off', () => {
+                expect(xml[project]).toContain('<StyleParameter name="show_pistes" type="int" value="0" />');
+            });
+
             it('declares eink_color, off', () => {
                 expect(xml[project]).toContain('<StyleParameter name="eink_color" type="int" value="0" />');
             });
@@ -209,6 +213,7 @@ describe('the color e-ink overlay of eink-color.mss', () => {
                     // thin: under 3 at zoom 18, so as not to hide what the map draws beneath
                     expect(stopsAt(attribute(xml[project], rule, 'stroke-width'), 18), 'width of the line').toBeLessThanOrEqual(3);
                     expect(rule).toContain("[{'class'}]='piste'");
+                    expect(rule).toContain("[{'param::show_pistes'}]=1");
                     expect(rule).toContain(name === 'nordic' ? "[{'type'}]='nordic'" : name === 'advanced' ? "[{'difficulty'}]='expert'" : `[{'difficulty'}]='${name}'`);
                     expect(/<MinScaleDenominator>([^<]*)</.exec(rule)?.[1]).toBe(/<MinScaleDenominator>([^<]*)</.exec(styleBlock(xml[project], 'transportation::eink_color_aerialway'))?.[1]);
                 });
