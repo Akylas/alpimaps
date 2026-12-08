@@ -377,6 +377,7 @@ const nutiParams = {
     building_ao: {
         icon: 'mdi-domain',
         title: lc('building_ao'),
+        description: lc('building_ao_desc'),
         settingsOptionsType: 'boolean',
         defaultValue: true
     },
@@ -390,6 +391,7 @@ const nutiParams = {
     sac_scale_labels: {
         icon: 'mdi-hiking',
         title: lc('sac_scale_labels'),
+        description: lc('sac_scale_labels_desc'),
         settingsOptionsType: 'boolean',
         defaultValue: false
     },

@@ -76,7 +76,11 @@ export interface MapOptionBase {
 
 export const TILES_PER_ROW = 3;
 
-/** A plain on/off with a short title: a tile. Anything with a description or a style default gets a row. */
+/**
+ * A tile is a plain show/hide that means what its title says on any tile source and costs nothing.
+ * Anything else gets a row: a value, a style default, or a switch that depends on the tiles, costs
+ * performance or is not obvious from its title. That one has a description, which is what makes it a row.
+ */
 export function isTile(option: MapOptionBase) {
     return option.kind === 'switch' && !option.description && !option.styleOwned;
 }
