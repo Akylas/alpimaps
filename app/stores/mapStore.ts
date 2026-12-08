@@ -407,6 +407,7 @@ const nutiParams = {
     mtb_markings: {
         icon: 'mdi-bike',
         title: lc('mtb_markings'),
+        description: lc('mtb_markings_desc'),
         settingsOptionsType: 'boolean',
         showAsIcon: true,
         defaultValue: false

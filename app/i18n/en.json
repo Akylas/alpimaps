@@ -1275,6 +1275,7 @@
     "hillshade_max_zoom": "Hillshade maximum zoom",
     "ranking_alpimaps": "Alpimaps",
     "mtb_markings": "MTB lines",
+    "mtb_markings_desc": "Marks the trails by mountain bike difficulty: easy, medium and hard",
     "poi_label_color": "Colored POI names",
     "icon_font": "Icons",
     "icon_font_osm": "OSM",

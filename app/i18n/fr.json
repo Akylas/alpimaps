@@ -1035,6 +1035,7 @@
     "hillshade_max_zoom": "Zoom maximum de l'ombrage",
     "ranking_alpimaps": "Alpimaps",
     "mtb_markings": "Lignes VTT",
+    "mtb_markings_desc": "Marque les sentiers selon leur difficulté en VTT : facile, moyen et difficile",
     "eink_color": "E-ink couleur",
     "eink_color_desc": "Colore l'eau, les routes principales, les pistes, les sentiers et les pastilles de points d'intérêt du rendu e-ink, pour les écrans e-ink couleur",
     "poi_label_color": "Noms des POI en couleur",
