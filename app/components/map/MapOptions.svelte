@@ -255,8 +255,13 @@
                 items.splice(start, deleteCount, ...insert);
             }
         } else {
+            const tabChanged = itemsTab !== undefined;
             itemsTab = selectedTab;
             items = new ObservableArray(newItems);
+            if (tabChanged) {
+                // the list keeps the scroll of the previous tab
+                tick().then(() => collectionView?.nativeView?.scrollToIndex(0, false));
+            }
         }
     }
 
