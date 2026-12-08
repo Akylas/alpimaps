@@ -2,12 +2,14 @@
     import type { CollectionView } from '@nativescript-community/ui-collectionview';
     import { Template } from '@nativescript-community/svelte-native/components';
     import type { NativeViewElementNode } from '@nativescript-community/svelte-native/dom';
-    import { ObservableArray } from '@nativescript/core';
+    import { type EventData, type GridLayout, ObservableArray, Utils } from '@nativescript/core';
+    import { cancelAnimationFrame, requestAnimationFrame } from '@nativescript/core/animation-frame';
     import { type Readable, type Writable, derived, get } from 'svelte/store';
     import CardRow from '~/components/common/CardRow.svelte';
     import StoreValue from '~/components/common/StoreValue.svelte';
     import SegmentBar from '~/components/common/SegmentBar.svelte';
-    import TabBar from '~/components/common/TabBar.svelte';
+    import TabBar, { TAB_BAR_HEIGHT } from '~/components/common/TabBar.svelte';
+    import { quickReturn, scrollStep } from '~/components/common/quickReturn';
     import TileToggle from '~/components/common/TileToggle.svelte';
     import ZoomStepper from '~/components/common/ZoomStepper.svelte';
     import { MAP_OPTION_PLACEMENT, type MapOptionBase, type MapOptionItem, type MapOptionTabId, ZOOM_GROUP, itemsChange, tabItems, visibleTabs } from '~/components/map/mapOptionRows';
@@ -223,12 +225,12 @@
 </script>
 
 <script lang="ts">
-    import { tick } from 'svelte';
+    import { onMount, tick } from 'svelte';
 
     // the sheet goes under the home indicator: its view stops above it, so the list takes the inset back
     const bottomInset = __IOS__ ? (UIApplication.sharedApplication.keyWindow?.safeAreaInsets.bottom ?? 0) : 0;
-    let { colorOnSurface } = $colors;
-    $: ({ colorOnSurface } = $colors);
+    let { colorBackground, colorOnSurface, colorSurface } = $colors;
+    $: ({ colorBackground, colorOnSurface, colorSurface } = $colors);
     let tabs = visibleTabs(resolveOption);
     let selectedTab: MapOptionTabId = tabs[0]?.id;
     let zoomOpen = false;
@@ -237,6 +239,72 @@
     let items = new ObservableArray<MapOptionItem<Option>>();
     let itemsTab: MapOptionTabId;
     let collectionView: NativeViewElementNode<CollectionView>;
+
+    // the tab bar follows the scroll of the list, over it: it leaves the list's layout alone, the list keeps room for it at the top
+    const BAR_SNAP_DURATION = 120;
+    const bar = quickReturn(TAB_BAR_HEIGHT);
+    let barHolder: NativeViewElementNode<GridLayout>;
+    let barTranslation = 0;
+    let snapFrame: number;
+    let lastOffset: number;
+
+    function moveBar(translation: number) {
+        barTranslation = translation;
+        const view = barHolder?.nativeView;
+        if (view) {
+            view.translateY = translation;
+            // the part of the bar that would show over the grabber
+            view.visibility = translation <= -TAB_BAR_HEIGHT ? 'hidden' : 'visible';
+        }
+    }
+
+    function cancelSnap() {
+        if (snapFrame) {
+            cancelAnimationFrame(snapFrame);
+            snapFrame = 0;
+            bar.hold(barTranslation);
+        }
+    }
+
+    function onListScroll(event: EventData & { scrollOffset: number; scrollSize: number; dy: number }) {
+        cancelSnap();
+        let delta: number;
+        let atTop: boolean;
+        if (__ANDROID__) {
+            // the offset the list tells is an estimate that jumps with the rows of different heights: the pixels it scrolled are exact
+            delta = event.dy / Utils.layout.getDisplayDensity();
+            atTop = !collectionView?.nativeView?.nativeViewProtected?.canScrollVertically(-1);
+        } else {
+            const step = scrollStep(lastOffset, event.scrollOffset, event.scrollSize);
+            lastOffset = step.position;
+            delta = step.delta;
+            atTop = step.position === 0;
+        }
+        moveBar(bar.update(delta, atTop));
+    }
+
+    // a bar left half way goes to the nearest of shown and gone, unless a new scroll takes it over
+    function onListScrollEnd() {
+        const from = barTranslation;
+        const target = bar.settle();
+        if (target === from) {
+            return;
+        }
+        const start = Date.now();
+        const step = () => {
+            const progress = Math.min((Date.now() - start) / BAR_SNAP_DURATION, 1);
+            moveBar(from + (target - from) * progress);
+            snapFrame = progress < 1 ? requestAnimationFrame(step) : 0;
+        };
+        snapFrame = requestAnimationFrame(step);
+    }
+
+    // not in the element's typings
+    onMount(() => {
+        const list = collectionView?.nativeView;
+        list?.on('scrollEnd', onListScrollEnd);
+        return () => list?.off('scrollEnd', onListScrollEnd);
+    });
 
     // the layout changes with the style, a parent option or the tab, not with a value: a slider drag leaves the list alone
     // eslint-disable-next-line no-unused-expressions
@@ -259,8 +327,13 @@
             itemsTab = selectedTab;
             items = new ObservableArray(newItems);
             if (tabChanged) {
-                // the list keeps the scroll of the previous tab
-                tick().then(() => collectionView?.nativeView?.scrollToIndex(0, false));
+                // the list keeps the scroll of the previous tab; iOS puts the first row at the top edge, under the room of the bar
+                const list = collectionView?.nativeView;
+                list?.once('dataPopulated', () => (__IOS__ ? list.nativeViewProtected.setContentOffsetAnimated({ x: 0, y: 0 }, false) : list.scrollToIndex(0, false)));
+                cancelSnap();
+                bar.reset();
+                lastOffset = undefined;
+                moveBar(0);
             }
         }
     }
@@ -280,11 +353,16 @@
     }
 </script>
 
-<gesturerootview class="bottomsheet" height={Math.round(screenHeightDips * 0.4)} rows="auto,*">
-    {#if tabs.length > 1}
-        <TabBar onSelect={(id) => (selectedTab = tabs.find((tab) => tab.id === id)?.id)} selected={selectedTab} tabs={tabs.map((tab) => ({ ...tab, title: lc(tab.title) }))} />
-    {/if}
-    <collectionview bind:this={collectionView} id="collectionView" {itemTemplateSelector} {items} marginBottom={-bottomInset} paddingBottom={10 + (__ANDROID__ ? $windowInset.bottom : 0)} row={1}>
+<gesturerootview class="bottomsheet" height={Math.round(screenHeightDips * 0.4)}>
+    <collectionview
+        bind:this={collectionView}
+        id="collectionView"
+        {itemTemplateSelector}
+        {items}
+        marginBottom={-bottomInset}
+        paddingBottom={10 + (__ANDROID__ ? $windowInset.bottom : 0)}
+        paddingTop={tabs.length > 1 ? TAB_BAR_HEIGHT : 0}
+        on:scroll={onListScroll}>
         <Template key="sectionheader" let:item>
             <label class="sectionHeader" text={lc(item.title).toLocaleUpperCase()} />
         </Template>
@@ -349,4 +427,9 @@
             </CardRow>
         </Template>
     </collectionview>
+    {#if tabs.length > 1}
+        <gridlayout bind:this={barHolder} backgroundColor={__IOS__ ? colorBackground : colorSurface} height={TAB_BAR_HEIGHT} verticalAlignment="top">
+            <TabBar onSelect={(id) => (selectedTab = tabs.find((tab) => tab.id === id)?.id)} selected={selectedTab} tabs={tabs.map((tab) => ({ ...tab, title: lc(tab.title) }))} />
+        </gridlayout>
+    {/if}
 </gesturerootview>
