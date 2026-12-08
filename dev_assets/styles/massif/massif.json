@@ -2,6 +2,7 @@
   "extends": "./project.json",
   "styles": [
     "variables.mss",
+    "app-pistes.mss",
     "style.mss",
     "models.mss",
     "app-rules.mss",
