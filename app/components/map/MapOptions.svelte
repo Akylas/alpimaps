@@ -2,12 +2,13 @@
     import type { CollectionView } from '@nativescript-community/ui-collectionview';
     import { Template } from '@nativescript-community/svelte-native/components';
     import type { NativeViewElementNode } from '@nativescript-community/svelte-native/dom';
-    import { ObservableArray } from '@nativescript/core';
+    import { type GridLayout, ObservableArray } from '@nativescript/core';
     import { type Readable, type Writable, derived, get } from 'svelte/store';
     import CardRow from '~/components/common/CardRow.svelte';
     import StoreValue from '~/components/common/StoreValue.svelte';
     import SegmentBar from '~/components/common/SegmentBar.svelte';
-    import TabBar from '~/components/common/TabBar.svelte';
+    import TabBar, { TAB_BAR_HEIGHT } from '~/components/common/TabBar.svelte';
+    import { quickReturn } from '~/components/common/quickReturn';
     import TileToggle from '~/components/common/TileToggle.svelte';
     import ZoomStepper from '~/components/common/ZoomStepper.svelte';
     import { MAP_OPTION_PLACEMENT, type MapOptionBase, type MapOptionItem, type MapOptionTabId, ZOOM_GROUP, itemsChange, tabItems, visibleTabs } from '~/components/map/mapOptionRows';
@@ -227,8 +228,8 @@
 
     // the sheet goes under the home indicator: its view stops above it, so the list takes the inset back
     const bottomInset = __IOS__ ? (UIApplication.sharedApplication.keyWindow?.safeAreaInsets.bottom ?? 0) : 0;
-    let { colorOnSurface } = $colors;
-    $: ({ colorOnSurface } = $colors);
+    let { colorBackground, colorOnSurface, colorSurface } = $colors;
+    $: ({ colorBackground, colorOnSurface, colorSurface } = $colors);
     let tabs = visibleTabs(resolveOption);
     let selectedTab: MapOptionTabId = tabs[0]?.id;
     let zoomOpen = false;
@@ -237,6 +238,8 @@
     let items = new ObservableArray<MapOptionItem<Option>>();
     let itemsTab: MapOptionTabId;
     let collectionView: NativeViewElementNode<CollectionView>;
+
+    let barHolder: NativeViewElementNode<GridLayout>;
 
     // the layout changes with the style, a parent option or the tab, not with a value: a slider drag leaves the list alone
     // eslint-disable-next-line no-unused-expressions
@@ -255,8 +258,14 @@
                 items.splice(start, deleteCount, ...insert);
             }
         } else {
+            const tabChanged = itemsTab !== undefined;
             itemsTab = selectedTab;
             items = new ObservableArray(newItems);
+            if (tabChanged) {
+                // the list keeps the scroll of the previous tab; iOS puts the first row at the top edge, under the room of the bar
+                const list = collectionView?.nativeView;
+                list?.once('dataPopulated', () => (__IOS__ ? list.nativeViewProtected.setContentOffsetAnimated({ x: 0, y: 0 }, false) : list.scrollToIndex(0, false)));
+            }
         }
     }
 
@@ -275,11 +284,16 @@
     }
 </script>
 
-<gesturerootview class="bottomsheet" height={Math.round(screenHeightDips * 0.4)} rows="auto,*">
-    {#if tabs.length > 1}
-        <TabBar onSelect={(id) => (selectedTab = tabs.find((tab) => tab.id === id)?.id)} selected={selectedTab} tabs={tabs.map((tab) => ({ ...tab, title: lc(tab.title) }))} />
-    {/if}
-    <collectionview bind:this={collectionView} id="collectionView" {itemTemplateSelector} {items} marginBottom={-bottomInset} paddingBottom={10 + (__ANDROID__ ? $windowInset.bottom : 0)} row={1}>
+<gesturerootview class="bottomsheet" height={Math.round(screenHeightDips * 0.4)}>
+    <collectionview
+        bind:this={collectionView}
+        id="collectionView"
+        {itemTemplateSelector}
+        {items}
+        marginBottom={-bottomInset}
+        paddingBottom={10 + (__ANDROID__ ? $windowInset.bottom : 0)}
+        paddingTop={tabs.length > 1 ? TAB_BAR_HEIGHT : 0}
+        use:quickReturn={{ bar: () => barHolder?.nativeView, height: TAB_BAR_HEIGHT }}>
         <Template key="sectionheader" let:item>
             <label class="sectionHeader" text={lc(item.title).toLocaleUpperCase()} />
         </Template>
@@ -344,4 +358,9 @@
             </CardRow>
         </Template>
     </collectionview>
+    {#if tabs.length > 1}
+        <gridlayout bind:this={barHolder} backgroundColor={__IOS__ ? colorBackground : colorSurface} height={TAB_BAR_HEIGHT} verticalAlignment="top">
+            <TabBar onSelect={(id) => (selectedTab = tabs.find((tab) => tab.id === id)?.id)} selected={selectedTab} tabs={tabs.map((tab) => ({ ...tab, title: lc(tab.title) }))} />
+        </gridlayout>
+    {/if}
 </gesturerootview>
