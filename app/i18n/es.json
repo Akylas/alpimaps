@@ -990,5 +990,9 @@
     "weather_update": "actualizar",
     "train_follow_limit": "puede seguir hasta 3 trenes",
     "gesture_info_desc": "Toque la acción de información para ver detalles del lugar. Manténgala presionada para abrir el lugar en openstreetmap.org.",
-    "gesture_web_title": "Buscar en la web"
+    "gesture_web_title": "Buscar en la web",
+    "accent_color": "acento",
+    "ar_horizon_boost": "aumento del horizonte de cámara",
+    "ar_line_default_desc": "en la vista de la cámara. 0 mantiene el valor arriba",
+    "ar_mode": "vista de cámara"
 }
