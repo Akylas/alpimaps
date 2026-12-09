@@ -1,50 +1,75 @@
-export interface QuickReturn {
-    /** A scroll of `delta` (positive: further down the list); returns the translation of the bar, from `-height` (gone) to 0 (shown). */
-    update(delta: number, atTop: boolean): number;
-    /** The rest position nearest to the bar, which the bar then holds. */
-    settle(): number;
-    /** The bar is where an animation left it. */
-    hold(translation: number): void;
-    /** The list is back at the top. */
-    reset(): void;
+import type { CollectionView } from '@nativescript-community/ui-collectionview';
+import type { NativeViewElementNode } from '@nativescript-community/svelte-native/dom';
+import type { EventData, View } from '@nativescript/core';
+
+interface ScrollEvent extends EventData {
+    scrollOffset: number;
+    scrollSize: number;
+    dy: number;
+}
+
+const SLIDE_DURATION = 150;
+
+/** Where the bar goes for a scroll of `delta` (positive: down the list): `-height` (gone) down, 0 (shown) up and at the top, else where it is. */
+export function barTarget(current: number, delta: number, atTop: boolean, height: number) {
+    if (atTop || delta < 0) {
+        return 0;
+    }
+    return delta > 0 ? -height : current;
+}
+
+/** The offset of a list, the bounce past the top and past the end left out. */
+export function scrollPosition(offset: number, scrollSize: number) {
+    return Math.min(Math.max(offset, 0), Math.max(scrollSize, 0));
 }
 
 /**
- * The bar of a quick return header: it follows the scroll one for one, so it leaves the list's layout alone, and is shown
- * whenever the list is at the top. The scroll is the sum of the deltas, not an offset the list estimates.
+ * Action for a list, like Material's HideViewOnScrollBehavior: the bar is over the list, which keeps room for it at its top.
+ * It slides away when the list scrolls down and back when it scrolls up or is at the top.
  */
-export function quickReturn(height: number): QuickReturn {
-    let translation = 0;
-    // how far the list went from the top
-    let position = 0;
+export function quickReturn(node: NativeViewElementNode<CollectionView>, { bar, height }: { bar: () => View | undefined; height: number }) {
+    let target = 0;
+    let lastPosition: number;
+
+    function slideTo(view: View, translation: number) {
+        view.cancelAllAnimations();
+        view.visibility = 'visible';
+        view.animate({ translate: { x: 0, y: translation }, duration: SLIDE_DURATION })
+            .then(() => {
+                // the part of the bar that would show over the grabber
+                if (target === translation && translation <= -height) {
+                    view.visibility = 'hidden';
+                }
+            })
+            // cancelled by the next slide
+            .catch(() => undefined);
+    }
+
+    function onScroll(event: ScrollEvent) {
+        const view = bar();
+        if (!view) {
+            return;
+        }
+        let delta: number;
+        if (__ANDROID__) {
+            // the offset of a RecyclerView is an estimate that jumps with rows of different heights, the pixels it scrolled are exact
+            delta = event.dy;
+        } else {
+            const position = scrollPosition(event.scrollOffset, event.scrollSize);
+            delta = lastPosition === undefined ? 0 : position - lastPosition;
+            lastPosition = position;
+        }
+        const next = barTarget(target, delta, event.scrollOffset <= 0, height);
+        if (next !== target) {
+            target = next;
+            slideTo(view, next);
+        }
+    }
+
+    node.addEventListener('scroll', onScroll);
     return {
-        update(delta, atTop) {
-            if (atTop) {
-                position = 0;
-                translation = 0;
-                return 0;
-            }
-            position = Math.max(position + delta, 0);
-            // never further than the list scrolled: the room of the bar is under it until then
-            translation = Math.max(-position, -height, Math.min(translation - delta, 0));
-            return translation;
-        },
-        settle() {
-            translation = translation < -height / 2 && position >= height ? -height : 0;
-            return translation;
-        },
-        hold(held) {
-            translation = held;
-        },
-        reset() {
-            translation = 0;
-            position = 0;
+        destroy() {
+            node.removeEventListener('scroll', onScroll);
         }
     };
-}
-
-/** The move between two offsets of a list that tells its offset, the bounce past the top and past the end left out. */
-export function scrollStep(last: number | undefined, offset: number, maxOffset: number) {
-    const position = Math.min(Math.max(offset, 0), Math.max(maxOffset, 0));
-    return { delta: last === undefined ? 0 : position - last, position };
 }
