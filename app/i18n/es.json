@@ -994,5 +994,14 @@
     "accent_color": "acento",
     "ar_horizon_boost": "aumento del horizonte de cámara",
     "ar_line_default_desc": "en la vista de la cámara. 0 mantiene el valor arriba",
-    "ar_mode": "vista de cámara"
+    "ar_mode": "vista de cámara",
+    "close": "Cerrado",
+    "contours": "contornos",
+    "crease_strength": "líneas de pliegue (sólo sin bordes normales)",
+    "crease_threshold_desc": "Qué agudo un pliegue tiene que ser para ser dibujado. Sólo utilizado cuándo los bordes normales son FUERA - con ellos encima, el ridge las líneas encima son el control",
+    "debug_view": "sombrear vista de depuración",
+    "debug_view_desc": "dibuja un término interno de la superficie del terreno en lugar de la imagen. 7 pendiente, 9 densidad de malla, 10 zoom de elevación por baldosa, 13 límites de baldosas. 0 está fuera",
+    "departures": "salidas",
+    "descent": "Descenso",
+    "directions_from_here": "direcciones desde aquí"
 }
