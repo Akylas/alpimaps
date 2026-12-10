@@ -1249,7 +1249,7 @@ function itemPosition(item: IItem): MapPos {
 }
 
 /** Touches no map: flipping the store mounts `PeakFinderMap.svelte`, whose map calls `setupPanorama`. */
-export const enterPeakFinder = tryCatchFunction(async (item: IItem) => {
+export const enterPeakFinder = tryCatchFunction(async (item: IItem, heading?: number) => {
     if (isPeakFinderActive()) {
         return;
     }
@@ -1261,7 +1261,8 @@ export const enterPeakFinder = tryCatchFunction(async (item: IItem) => {
     entryPosition = itemPosition(item);
     // Stands in until the camera is placed and `updateViewpoint` can read the eye for real.
     viewpoint = entryPosition;
-    initialRotation = getMapContext().getMap()?.camera().rotation() ?? 0;
+    // `heading` is in degrees clockwise from north, the opposite of the camera's rotation
+    initialRotation = heading === undefined ? (getMapContext().getMap()?.camera().rotation() ?? 0) : -heading;
     peakFinderSelectedPeak.set(null);
     // never on the ground: the eye inside the height field's sampling error hides the panorama
     peakFinderElevation.set(Math.max(get(peakFinderMinElevation), get(peakFinderFlyElevation)));

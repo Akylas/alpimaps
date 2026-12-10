@@ -341,10 +341,11 @@
                             isFeatureInteresting: true
                         });
                         // geo:lat,lon?pf=1 opens the panorama directly: debug aid to reproduce the exact
-                        // same viewpoint with one adb command
+                        // same viewpoint with one adb command, &ph=<degrees> aims it
                         if (isGeoUrl && parseUrlQueryParameters(link).pf) {
                             const { enterPeakFinder } = await import('~/mapModules/features/peakFinder');
-                            await enterPeakFinder(item as any);
+                            const heading = parseFloat(parseUrlQueryParameters(link).ph);
+                            await enterPeakFinder(item as any, isNaN(heading) ? undefined : heading);
                         }
                     } else {
                         // happens before map ready
