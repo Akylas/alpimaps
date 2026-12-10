@@ -283,6 +283,14 @@ const nutiParams = {
         settingsOptionsType: 'boolean',
         defaultValue: true
     },
+    // the pistes of the Alpimaps tiles (app-pistes.mss, eink-color.mss): other tiles have none
+    show_pistes: {
+        icon: 'mdi-ski',
+        title: lc('show_pistes'),
+        description: lc('show_pistes_desc'),
+        settingsOptionsType: 'boolean',
+        defaultValue: false
+    },
     city_min_zoom: {
         icon: 'mdi-plus-minus-variant',
         title: lc('city_min_zoom'),
@@ -369,6 +377,7 @@ const nutiParams = {
     building_ao: {
         icon: 'mdi-domain',
         title: lc('building_ao'),
+        description: lc('building_ao_desc'),
         settingsOptionsType: 'boolean',
         defaultValue: true
     },
@@ -382,6 +391,7 @@ const nutiParams = {
     sac_scale_labels: {
         icon: 'mdi-hiking',
         title: lc('sac_scale_labels'),
+        description: lc('sac_scale_labels_desc'),
         settingsOptionsType: 'boolean',
         defaultValue: false
     },
@@ -397,6 +407,7 @@ const nutiParams = {
     mtb_markings: {
         icon: 'mdi-bike',
         title: lc('mtb_markings'),
+        description: lc('mtb_markings_desc'),
         settingsOptionsType: 'boolean',
         showAsIcon: true,
         defaultValue: false

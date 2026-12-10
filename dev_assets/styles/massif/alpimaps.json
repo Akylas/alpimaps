@@ -3,6 +3,7 @@
   "styles": [
     "alpimaps-colors.mss",
     "variables.mss",
+    "app-pistes.mss",
     "style.mss",
     "models.mss",
     "alpimaps-rules.mss",
@@ -13,6 +14,7 @@
   "styleparameters": {
     "app_fast_roads": 0,
     "eink_color": 0,
+    "show_pistes": 0,
     "poi-eink-ink": { "default": {} },
     "poi-eink-ink-subclass": { "default": {} },
     "poi-eink-ink-shelter_type": { "default": {} },

@@ -4,6 +4,7 @@ import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { patchEinkColor } from '../../scripts/massif-eink-color.mjs';
+import { patchAppLayers } from '../../scripts/massif-app-layers.mjs';
 import { SPRITES, decodePng } from '../../scripts/massif-eink-color-sprites.mjs';
 
 // The app's own Massif rules (dev_assets/styles/massif/app-rules.mss) compiled the way
@@ -51,6 +52,7 @@ beforeAll(() => {
     cpSync(flavour, src, { recursive: true, filter: (p) => !/\/(iconfont|fonts)(\/|$)/.test(p) });
     // as the build does, before the app's own rules
     writeFileSync(join(src, 'style.mss'), patchEinkColor(readFileSync(join(src, 'style.mss'), 'utf8')));
+    writeFileSync(join(src, 'project.json'), patchAppLayers(readFileSync(join(src, 'project.json'), 'utf8')));
     cpSync(join(ROOT, 'dev_assets/styles/massif'), src, { recursive: true });
     for (const name of PROJECTS) {
         execFileSync(CSS2XML, ['css2xml', join(src, `${name}.json`), join(work, `${name}.xml`)], { stdio: 'pipe' });
@@ -209,6 +211,7 @@ describe('the color e-ink overlay of eink-color.mss', () => {
                     // thin: under 3 at zoom 18, so as not to hide what the map draws beneath
                     expect(stopsAt(attribute(xml[project], rule, 'stroke-width'), 18), 'width of the line').toBeLessThanOrEqual(3);
                     expect(rule).toContain("[{'class'}]='piste'");
+                    expect(rule).toContain("[{'param::show_pistes'}]=1");
                     expect(rule).toContain(name === 'nordic' ? "[{'type'}]='nordic'" : name === 'advanced' ? "[{'difficulty'}]='expert'" : `[{'difficulty'}]='${name}'`);
                     expect(/<MinScaleDenominator>([^<]*)</.exec(rule)?.[1]).toBe(/<MinScaleDenominator>([^<]*)</.exec(styleBlock(xml[project], 'transportation::eink_color_aerialway'))?.[1]);
                 });
@@ -376,6 +379,54 @@ describe('the tracks of the e-ink look', () => {
         expect(() => patchEinkColor(massif.replaceAll('::trail_halo {', '::trail_shade {'))).toThrow(/no line-width of trail_halo/);
         expect(() => patchEinkColor(massif.replaceAll('::trail_t4 {', '::trail_t4x {'))).toThrow(/no line-width of trail_t4/);
         expect(() => patchEinkColor(massif.replaceAll('::track_unknown_casing {', '::track_unknown_edge {'))).toThrow(/no line-gap-width of track_unknown_casing/);
+    });
+});
+
+describe('the ski pistes of app-pistes.mss', () => {
+    // the pistes of the Cairn tiles, off until the app sets show_pistes: every look but e-ink, which eink-color.mss has them for
+    const NAMES = ['novice', 'easy', 'intermediate', 'advanced', 'nordic'];
+
+    for (const project of PROJECTS) {
+        describe(project, () => {
+            it('declares show_pistes, off', () => {
+                expect(xml[project]).toContain('<StyleParameter name="show_pistes" type="int" value="0" />');
+            });
+
+            for (const name of NAMES) {
+                it(`${name}: a thin line of its own, only with show_pistes, out of e-ink`, () => {
+                    const rule = styleBlock(xml[project], `transportation::app_piste_${name}`);
+                    expect(rule, `no app_piste_${name} in the compiled ${project}`).not.toBe('');
+                    expect(rule).toContain("[{'param::show_pistes'}]=1");
+                    expect(rule).toContain("[{'param::variant'}]&lt;&gt;'eink'");
+                    expect(rule).toContain("[{'class'}]='piste'");
+                    expect(attribute(xml[project], rule, 'stroke-width')).toContain("[{'view::zoom'}]");
+                    // the dash is the nordic ones'
+                    expect(rule.includes('stroke-dasharray')).toBe(name === 'nordic');
+                });
+            }
+
+            it('draws under the trails and the roads Massif draws, and the e-ink ones over them', () => {
+                const at = (name: string) => xml[project].indexOf(`<Style name="${name}"`);
+                expect(at('transportation::app_piste_novice')).toBeLessThan(at('transportation::road_b5'));
+                expect(at('transportation::app_piste_novice')).toBeLessThan(at('transportation::trail_t1'));
+                expect(at('transportation::eink_color_piste_novice')).toBeGreaterThan(at('transportation::trail_t1'));
+            });
+
+            it('leaves out the hikes and the ski tours, and the downhill pistes without difficulty', () => {
+                for (const name of NAMES) {
+                    const rule = styleBlock(xml[project], `transportation::app_piste_${name}`);
+                    expect(rule).not.toContain("'hike'");
+                    expect(rule).not.toContain("'skitour'");
+                    expect(rule.includes("[{'type'}]='downhill'")).toBe(name !== 'nordic');
+                }
+            });
+        });
+    }
+});
+
+describe('the ski pistes of app-pistes.mss', () => {
+    it('stops where Massif no longer has the layer the pistes go under', () => {
+        expect(() => patchAppLayers('{"layers": ["transportation::road_b5"]}')).toThrow(/no "route"/);
     });
 });
 

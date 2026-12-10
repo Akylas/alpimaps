@@ -28,6 +28,24 @@ describe('placement', () => {
     });
 });
 
+describe('the ski pistes option', () => {
+    it('is placed with the outdoor options of the features tab', () => {
+        expect(MAP_OPTION_PLACEMENT).toContainEqual({ key: 'show_pistes', tab: 'features', group: 'map_options_outdoor' });
+    });
+    it('is a row of its own: its description says only some tiles have pistes', () => {
+        const items = tabItems('features', available(switchOption('show_caravan_site'), switchOption('show_pistes', { description: 'only the Alpimaps tiles' })), nobodyOn, false);
+        expect(items.map((item) => item.type)).toEqual(['sectionheader', 'tiles', 'row']);
+        expect(items[2]).toMatchObject({ option: { key: 'show_pistes' } });
+    });
+});
+
+describe('the mtb markings option', () => {
+    it('is placed with the outdoor options of the features tab, next to the ski pistes', () => {
+        expect(MAP_OPTION_PLACEMENT).toContainEqual({ key: 'mtb_markings', tab: 'features', group: 'map_options_outdoor' });
+        expect(MAP_OPTION_PLACEMENT.some((placement) => placement.key === 'mtb_markings' && placement.tab === 'layers')).toBe(false);
+    });
+});
+
 describe('visibleTabs', () => {
     it('drops a tab with no available option', () => {
         const tabs = visibleTabs(available(switchOption('contours'), switchOption('road_shields')));
@@ -39,18 +57,18 @@ describe('visibleTabs', () => {
 });
 
 describe('tabItems', () => {
-    const overlays = ['contours', 'mtb_markings', 'slopes', 'show_routes', 'items', 'buildings'].map((key) => switchOption(key));
+    const overlays = ['contours', 'slopes', 'show_routes', 'items', 'buildings'].map((key) => switchOption(key));
 
     it('lays tiles out three to a row under their group header', () => {
         const items = tabItems('layers', available(...overlays), nobodyOn, false);
         expect(TILES_PER_ROW).toBe(3);
         expect(items.map((item) => item.type)).toEqual(['sectionheader', 'tiles', 'tiles']);
-        expect(items[1]).toMatchObject({ options: [{ key: 'contours' }, { key: 'mtb_markings' }, { key: 'slopes' }] });
-        expect(items[2]).toMatchObject({ options: [{ key: 'show_routes' }, { key: 'items' }, { key: 'buildings' }] });
+        expect(items[1]).toMatchObject({ options: [{ key: 'contours' }, { key: 'slopes' }, { key: 'show_routes' }] });
+        expect(items[2]).toMatchObject({ options: [{ key: 'items' }, { key: 'buildings' }] });
     });
     it('puts a last short row of tiles on its own', () => {
         const items = tabItems('layers', available(...overlays.slice(0, 4)), nobodyOn, false);
-        expect(items[2]).toMatchObject({ type: 'tiles', options: [{ key: 'show_routes' }] });
+        expect(items[2]).toMatchObject({ type: 'tiles', options: [{ key: 'items' }] });
     });
     it('lists a described option as a row after the tiles', () => {
         const items = tabItems('3d', available(switchOption('lighting'), switchOption('models_3d', { description: 'trees' }), switchOption('building_ao')), nobodyOn, false);

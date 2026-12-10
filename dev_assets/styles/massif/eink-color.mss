@@ -201,9 +201,9 @@
 }
 
 /* The ski pistes of the Cairn tiles (class piste, from zoom 14; Massif draws none), thin: by difficulty as on the
-   slopes, the nordic ones dashed in orange. A downhill piste without difficulty is left out. */
+   slopes, the nordic ones dashed in orange. A downhill piste without difficulty is left out. Only with show_pistes. */
 @eink_piste_width: linear([view::zoom], (14, 1.2), (18, 2.6));
-#transportation[zoom >= 14][class = 'piste']['param::variant' = 'eink']['param::eink_color' = 1] {
+#transportation[zoom >= 14][class = 'piste']['param::show_pistes' = 1]['param::variant' = 'eink']['param::eink_color' = 1] {
   [type = 'downhill'][difficulty = 'novice']::eink_color_piste_novice {
     line-color: @eink_green;
     line-width: @eink_piste_width;

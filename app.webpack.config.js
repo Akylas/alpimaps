@@ -6,6 +6,7 @@ const { basename, dirname, isAbsolute, join, relative, resolve } = require('path
 const nsWebpack = require('@akylas/nativescript-webpack');
 const CopyPlugin = require('copy-webpack-plugin');
 const { patchEinkColor } = require('./scripts/massif-eink-color.mjs');
+const { patchAppLayers } = require('./scripts/massif-app-layers.mjs');
 const ForkTsCheckerWebpackPlugin = require('fork-ts-checker-webpack-plugin');
 const { sentryWebpackPlugin } = require('@sentry/webpack-plugin');
 const TerserPlugin = require('terser-webpack-plugin');
@@ -730,7 +731,7 @@ module.exports = (env, params = {}) => {
             to: 'assets/styles/massif',
             noErrorOnMissing: true,
             // its fonts too: the map draws with the app's MassifIcons (APP_FONTS in MapModule.ts)
-            globOptions: { ...globOptions, ignore: [...globOptions.ignore, '**/osm*', '**/custom*', '**/fonts/**', '**/iconfont/**', '**/style.mss'] }
+            globOptions: { ...globOptions, ignore: [...globOptions.ignore, '**/osm*', '**/custom*', '**/fonts/**', '**/iconfont/**', '**/style.mss', '**/project.json'] }
         });
         // its style.mss patched for eink_color, as the `buildstyle` copy is (scripts/massif-eink-color.mjs)
         copyPatterns.push({
@@ -738,6 +739,13 @@ module.exports = (env, params = {}) => {
             from: 'style.mss',
             to: 'assets/styles/massif',
             transform: { transformer: (buffer) => Buffer.from(patchEinkColor(buffer.toString())) }
+        });
+        // its project.json with the app's attachments placed in the draw order, as the `buildstyle` copy is (scripts/massif-app-layers.mjs)
+        copyPatterns.push({
+            context: join(projectRoot, 'node_modules/@massif-maps/styles/cartocss-iconfont'),
+            from: 'project.json',
+            to: 'assets/styles/massif',
+            transform: { transformer: (buffer) => Buffer.from(patchAppLayers(buffer.toString())) }
         });
         // the `buildstyle` scratch dirs are compiled into app/assets/styles/*.zip, not shipped as they are
         // massif-models: the 3D models, shipped below on Catalyst only
@@ -953,6 +961,8 @@ module.exports = (env, params = {}) => {
                         'rsync -a --exclude iconfont --exclude fonts node_modules/@massif-maps/styles/cartocss-iconfont/ dev_assets/styles/massif_cleaned/src/',
                         // the symbols' color for eink_color: Massif's e-ink black has nothing to override (scripts/massif-eink-color.mjs)
                         'node scripts/massif-eink-color.mjs dev_assets/styles/massif_cleaned/src/style.mss',
+                        // and where the app's ski pistes sit in the draw order (scripts/massif-app-layers.mjs)
+                        'node scripts/massif-app-layers.mjs dev_assets/styles/massif_cleaned/src/project.json',
                         'cp -R dev_assets/styles/massif/. dev_assets/styles/massif_cleaned/src/',
                         ...MASSIF_PROJECTS.map((name) => `${css2xml} dev_assets/styles/massif_cleaned/src/${name}.json dev_assets/styles/massif_cleaned/out/${name}.xml`),
                         // no fonts/: the icon font is the app's (APP_FONTS in MapModule.ts)
