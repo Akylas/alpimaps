@@ -433,33 +433,8 @@ describe('the ski pistes of app-pistes.mss', () => {
 describe('the color e-ink symbols of massif-eink-color.mjs', () => {
     for (const project of PROJECTS) {
         describe(project, () => {
-            it('declares the tables of the POI ink, empty until the app fills them', () => {
-                for (const table of ['poi-eink-ink', 'poi-eink-ink-subclass', 'poi-eink-ink-shelter_type']) {
-                    expect(xml[project]).toContain(`<StyleParameter name="${table}" type="object" value="{}" />`);
-                }
-            });
-
-            it('inks the POI glyphs and names by those tables, with eink_color only', () => {
-                const poi = styleBlock(xml[project], 'poi::poi');
-                const inked = [...xml[project].matchAll(/<Define id="\w+" value="([^"]*poi-eink-ink[^"]*)"/g)].map((match) => match[1]);
-                const reads = [poi, ...inked].join('\n');
-                for (const table of ["'param::poi-eink-ink'", "'param::poi-eink-ink-subclass'", "'param::poi-eink-ink-shelter_type'"]) {
-                    expect(reads).toContain(table);
-                }
-                // the gate: without eink_color the glyph is what Massif drew
-                expect(inked.every((value) => value.includes("[{'param::eink_color'}]=1"))).toBe(true);
-                expect(inked.length).toBeGreaterThan(1);
-            });
-
-            it('inks every symbol of the POIs, whichever rule draws it', () => {
-                const symbols = [...styleBlock(xml[project], 'poi::poi').matchAll(/<ShieldSymbolizer[^>]*>/g)].map((match) => match[0]);
-                expect(symbols.length).toBeGreaterThan(100);
-                for (const symbol of symbols) {
-                    for (const property of ['icon-fill', ' fill']) {
-                        const value = attribute(xml[project], symbol, property.trim());
-                        expect(value, `${property} of ${symbol.slice(0, 60)}`).toContain('poi-eink-ink');
-                    }
-                }
+            it('keeps the glyphs and the names of the POIs black with eink_color', () => {
+                expect(xml[project]).not.toContain('poi-eink-ink');
             });
 
             it('draws the names of peaks and the springs in color with eink_color', () => {
@@ -477,7 +452,7 @@ describe('the color e-ink symbols of massif-eink-color.mjs', () => {
     });
 
     it('stops where Massif no longer has what it patches, rather than lose the colors', () => {
-        expect(() => patchEinkColor('#poi[zoom >= 1]::poi {\n  shield-fill: red;\n}')).toThrow(/no shield-icon-fill/);
+        expect(() => patchEinkColor('#poi[zoom >= 1]::poi {\n  shield-fill: red;\n}')).toThrow(/no marker-fill of poi_spring/);
     });
 
     // [Massif attachment, plate colors, text color or null for Massif's black]

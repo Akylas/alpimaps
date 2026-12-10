@@ -12,7 +12,7 @@ vi.mock('@nativescript/core', () => ({
     }
 }));
 
-const { einkColorParameters, einkInkParameters, innerStyleFor } = await import('./massif');
+const { einkColorParameters, innerStyleFor } = await import('./massif');
 
 // Massif's own tables: the colored badge fills of the other variants, and the e-ink fills the app recolors
 const TABLES: Record<string, { default: Record<string, string> }> = require('@massif-maps/styles/cartocss-iconfont/project.json').styleparameters;
@@ -92,39 +92,6 @@ describe('innerStyleFor', () => {
             expect(innerStyleFor(variant, false)).toBe('voyager');
             expect(innerStyleFor(variant, true)).toBe('voyager');
         }
-    });
-});
-
-function luminance(hex: string) {
-    const [red, green, blue] = [1, 3, 5].map((index) => parseInt(hex.slice(index, index + 2), 16) / 255).map((channel) => (channel <= 0.03928 ? channel / 12.92 : ((channel + 0.055) / 1.055) ** 2.4));
-    return 0.2126 * red + 0.7152 * green + 0.0722 * blue;
-}
-function contrast(first: string, second: string) {
-    const [light, dark] = [luminance(first), luminance(second)].sort((a, b) => b - a);
-    return (light + 0.05) / (dark + 0.05);
-}
-
-describe('einkInkParameters', () => {
-    const ink = einkInkParameters();
-
-    it('inks every class the badges tint, in the tables the style reads', () => {
-        const tinted = badges(true);
-        for (const [key, tint] of Object.entries(tinted)) {
-            if (tint === WHITE || tint === 'transparent') {
-                continue;
-            }
-            const inkKey = key.replace('poi-icon-background-fill-eink', 'poi-eink-ink');
-            expect(ink[inkKey], inkKey).toMatch(/^#[0-9a-f]{6}$/);
-            // a glyph or a name on its own badge, and on the white halo of a label with none
-            expect(contrast(ink[inkKey], tint), `${inkKey} on its badge`).toBeGreaterThanOrEqual(4.5);
-            expect(contrast(ink[inkKey], WHITE), `${inkKey} on the halo`).toBeGreaterThanOrEqual(4.5);
-        }
-        expect(Object.keys(ink).every((key) => key.startsWith('poi-eink-ink'))).toBe(true);
-    });
-
-    it('leaves the classes with no badge tint to the black of the style', () => {
-        expect(ink['poi-eink-ink.information']).toBeUndefined();
-        expect(ink['poi-eink-ink-subclass.viewpoint']).toBeUndefined();
     });
 });
 

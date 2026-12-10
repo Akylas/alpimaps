@@ -2,8 +2,7 @@
 // Color e-ink for the symbols of Massif's style. Their e-ink color is written in, black, so no rule of
 // eink-color.mss can change it (a property overridden on a Massif attachment repaints the features its filter
 // leaves out). This reads it from tables and from the `eink_color` parameter instead, in the copy of Massif's
-// style.mss the app builds from: POI glyphs and names by `poi-eink-ink*` (set by einkInkParameters in
-// app/utils/massif.ts), springs, the names of peaks, the cliffs, and the plates of the road shields and of the
+// style.mss the app builds from: springs, the names of peaks, the cliffs, and the plates of the road shields and of the
 // trail grades. Peak and saddle sprites are tables Massif has. The plates take the color of their road or trail
 // in eink-color.mss (red, orange, yellow, green, blue, to keep in step).
 // Not about color, so for the e-ink look with or without eink_color: the tracks. Massif doubles their gap for
@@ -15,7 +14,6 @@ import { readFileSync, writeFileSync } from 'node:fs';
 import { pathToFileURL } from 'node:url';
 
 const COLOR = '([param::eink_color] = 1)';
-const INK = `(${COLOR} ? ((get([param::poi-eink-ink-subclass], [subclass])) ?? ((get([param::poi-eink-ink-shelter_type], [shelter_type])) ?? ((get([param::poi-eink-ink], [class])) ?? @background))) : @background)`;
 const RUST = '#9a3412';
 const [RED, ORANGE, YELLOW, GREEN, BLUE, WHITE] = ['#d6241f', '#f08a00', '#ffd400', '#1f9a45', '#1f5fc4', '#ffffff'];
 const WATER = '#1f5fc4';
@@ -44,8 +42,6 @@ const TRACK_EDGES = [1, 2, 3, 4, 5].map((grade) => `track_grade${grade}_casing`)
 
 // [attachments, property, what the e-ink branch has, what it becomes]
 const PATCHES = [
-    [['poi'], 'shield-icon-fill', "([param::variant] = 'eink') ? @background :", `([param::variant] = 'eink') ? ${INK} :`],
-    [['poi'], 'shield-fill', `linear([view::brightness], (0.25, @glacier_low), ${EINK_DAY})`, `linear([view::brightness], (0.25, @glacier_low), (0.3, ${INK}))`],
     [['poi_spring'], 'marker-fill', `linear([view::brightness], (0.25, @glacier_low), ${EINK_DAY})`, `linear([view::brightness], (0.25, @glacier_low), (0.3, ${color(WATER)}))`],
     [['poi_spring_label'], 'text-fill', `linear([view::brightness], (0.25, @glacier_low), ${EINK_DAY})`, `linear([view::brightness], (0.25, @glacier_low), (0.3, ${color(WATER_INK)}))`],
     [['peak_outdoor', 'peak_outdoor_minor'], 'shield-fill', `linear([view::brightness], (0.25, @text_fill_2), ${EINK_LABEL})`, `linear([view::brightness], (0.25, @text_fill_2), (0.3, (${COLOR} ? ${RUST} : @label)))`],

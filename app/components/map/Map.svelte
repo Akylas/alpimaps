@@ -93,7 +93,6 @@
         type MassifIconFont,
         VARIANT_PARAMETER_KEYS,
         einkColorParameters,
-        einkInkParameters,
         iconFontParameters,
         innerStyleFor,
         isMassifStyle,
@@ -1636,7 +1635,7 @@
                 params[key] = overrides[key];
             }
         });
-        Object.assign(params, rankingParameters(rankingFor(massifLook(layerStyle, variant))), iconFontParameters(), einkColorParameters(einkColorOn()), einkInkParameters());
+        Object.assign(params, rankingParameters(rankingFor(massifLook(layerStyle, variant))), iconFontParameters(), einkColorParameters(einkColorOn()));
         if (variant) {
             params['variant'] = variant;
         }
