@@ -920,6 +920,7 @@ function applyRealisticAtmosphere() {
     // A first person camera's fog range is of the view distance (SDK): the slider's fraction of it is fully fogged,
     // so the cut at the far clip is hidden whatever the eye looks at.
     const fogEnd = get(peakFinderFogDistance);
+    const look = !ar && get(peakFinderSky) && !isEInk ? skyAt(panoramaSun().altitude) : null;
     // uniform over altitude: the point is to hide the ground's cut, high ground included
     applySkyAndFog(panorama, {
         sky: get(peakFinderSky) && !ar,
@@ -927,9 +928,17 @@ function applyRealisticAtmosphere() {
         rangeStart: fogEnd * PANORAMA_FOG_START,
         rangeEnd: fogEnd,
         verticalRangeStart: 0,
-        verticalRangeEnd: 0
+        verticalRangeEnd: 0,
+        // the sky's colours in the one call: the 3D mode's daytime ones, written first, were a frame of bright blue
+        colors: look && {
+            color: look.fog,
+            highColor: look.high,
+            spaceColor: look.space,
+            // the star layer replaces the sky shader's stars
+            starIntensity: get(peakFinderStars) ? 0 : look.stars
+        }
     });
-    const haze = ar ? 0 : applyShaderSky();
+    const haze = ar ? 0 : applyShaderSky(look);
     panorama.apply({ skyColor: NO_SKY_BITMAP, backgroundBitmap: null, clearColor: haze });
     // What an imagery tile not baked yet (or a ground with no elevation) shows: the fog's white read as holes.
     terrain().set('backgroundColor', ar ? 0 : argb(PANORAMA_GROUND_COLOR));
@@ -943,23 +952,15 @@ let skyShaderClouds: boolean | null = null;
  * deciding the rest, over the shared fog. Its own stars are the night sky, unless the panorama's star layer is on: then
  * that one is. Returns the clear colour, which is the haze the ground fades into.
  */
-function applyShaderSky() {
-    if (!get(peakFinderSky) || isEInk) {
+function applyShaderSky(look: ReturnType<typeof skyAt> | null) {
+    if (!look) {
         if (skyShaderClouds !== null) {
             skyShaderClouds = null;
             panorama.sky({ type: 'sky' }).set('shaderSource', '');
         }
         return argb(TERRAIN_FOG.color);
     }
-    const look = skyAt(panoramaSun().altitude);
-    const stars = get(peakFinderStars);
-    const clouds = !stars;
-    panorama.fog({ type: 'fog' }).apply({
-        color: look.fog,
-        highColor: look.high,
-        spaceColor: look.space,
-        starIntensity: stars ? 0 : look.stars
-    });
+    const clouds = !get(peakFinderStars);
     panorama.sky({ type: 'sky' }).apply({
         type: 'SKY_TYPE_ATMOSPHERE',
         atmosphereLuminance: look.luminance,
@@ -996,9 +997,16 @@ function panoramaSun() {
     return { azimuth, altitude };
 }
 
+const DAY_LIGHT = (() => {
+    const day = skyAt(90);
+    return { sunColor: day.sunColor, sunIntensity: day.sunIntensity, ambientColor: day.ambientColor, ambientIntensity: day.ambientIntensity };
+})();
+
 function applySun() {
     const { altitude: sunAltitude, azimuth: sunAzimuth } = panoramaSun();
     const realistic = isRealistic();
+    // the ground's light goes with the sky: warm at a low sun, the sky's own cool light once it has set
+    const look = skyAt(sunAltitude);
     panorama?.light({ type: 'light' }).apply(
         realistic
             ? {
@@ -1006,6 +1014,10 @@ function applySun() {
                   terrainLightingEnabled: true,
                   sunAzimuth,
                   sunAltitude,
+                  sunColor: look.sunColor,
+                  sunIntensity: look.sunIntensity,
+                  ambientColor: look.ambientColor,
+                  ambientIntensity: look.ambientIntensity,
                   // strength is where shadows OFF lives: `LightOptions` has no shadow switch
                   shadowStrength: get(peakFinderShadows) ? get(peakFinderShadowStrength) : 0,
                   shadowDistance: get(terrainShadowDistance),
@@ -1019,6 +1031,8 @@ function applySun() {
                   sunOverridingStyle: true,
                   sunAzimuth,
                   sunAltitude,
+                  // the day light, which the realistic look may have left dimmed
+                  ...DAY_LIGHT,
                   shadowStrength: 0
               }
     );

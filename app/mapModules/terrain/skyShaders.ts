@@ -4,19 +4,31 @@ export type Argb = [number, number, number, number];
 
 /**
  * What the atmosphere does not derive from the sun (SDK atmosphere example): the haze and upper-air tints, the star
- * brightness and the exposure, per sun altitude. The high and space colours are the 3D mode's DAYTIME blues, which
+ * brightness and the exposure, per sun altitude, and the ground's light: the direct one (warm and fading to nothing as
+ * the sun sets) and the ambient one (the sky's: cool and dim at night). Full day is the SDK's default light. The high and space colours are the 3D mode's DAYTIME blues, which
  * at night were the blue-to-black gradient: they are transparent by day, where the scattering alone is the sky.
  * Stops follow the twilights: astronomical (-18), nautical (-12), civil (-6), sunset (0), golden hour (to ~6).
  */
-export const PANORAMA_SKY_STOPS: { altitude: number; fog: Argb; high: Argb; space: Argb; stars: number; luminance: number }[] = [
-    { altitude: -18, fog: [255, 0x0e, 0x14, 0x26], high: [255, 0x08, 0x0c, 0x1a], space: [255, 0x02, 0x03, 0x08], stars: 1, luminance: 3.4 },
-    { altitude: -12, fog: [255, 0x24, 0x30, 0x52], high: [255, 0x10, 0x1a, 0x34], space: [255, 0x05, 0x07, 0x0f], stars: 0.9, luminance: 3.2 },
-    { altitude: -6, fog: [255, 0x5a, 0x4f, 0x72], high: [0xa0, 0x2c, 0x3a, 0x6e], space: [0xcc, 0x0c, 0x14, 0x30], stars: 0.55, luminance: 2.5 },
-    { altitude: -2, fog: [255, 0xb4, 0x7c, 0x78], high: [0x80, 0x9a, 0x58, 0x72], space: [0xa0, 0x1a, 0x24, 0x48], stars: 0.35, luminance: 2 },
-    { altitude: 0, fog: [255, 0xc9, 0x8a, 0x63], high: [0x60, 0xe0, 0x6a, 0x3a], space: [0x88, 0x14, 0x1c, 0x38], stars: 0.3, luminance: 1.8 },
-    { altitude: 3, fog: [255, 0xe6, 0xb0, 0x88], high: [0x38, 0xe0, 0x78, 0x44], space: [0x20, 0x14, 0x1c, 0x38], stars: 0.05, luminance: 1.4 },
-    { altitude: 7, fog: [255, 0xf4, 0xdc, 0xc4], high: [0x18, 0xe0, 0x7c, 0x48], space: [0, 0x14, 0x1c, 0x38], stars: 0, luminance: 1.15 },
-    { altitude: 14, fog: [255, 255, 255, 255], high: [0, 0xe0, 0x6a, 0x3a], space: [0, 0x14, 0x1c, 0x38], stars: 0, luminance: 1 }
+export const PANORAMA_SKY_STOPS: {
+    altitude: number;
+    fog: Argb;
+    high: Argb;
+    space: Argb;
+    stars: number;
+    luminance: number;
+    sun: Argb;
+    sunLevel: number;
+    ambient: Argb;
+    ambientLevel: number;
+}[] = [
+    { altitude: -18, fog: [255, 0x0e, 0x14, 0x26], high: [255, 0x08, 0x0c, 0x1a], space: [255, 0x02, 0x03, 0x08], stars: 1, luminance: 3.4, sun: [255, 255, 255, 255], sunLevel: 0, ambient: [255, 0x7a, 0x8e, 0xc4], ambientLevel: 0.28 },
+    { altitude: -12, fog: [255, 0x24, 0x30, 0x52], high: [255, 0x10, 0x1a, 0x34], space: [255, 0x05, 0x07, 0x0f], stars: 0.9, luminance: 3.2, sun: [255, 255, 255, 255], sunLevel: 0, ambient: [255, 0x82, 0x96, 0xcc], ambientLevel: 0.32 },
+    { altitude: -6, fog: [255, 0x5a, 0x4f, 0x72], high: [0xa0, 0x2c, 0x3a, 0x6e], space: [0xcc, 0x0c, 0x14, 0x30], stars: 0.55, luminance: 2.5, sun: [255, 0xff, 0x8a, 0x50], sunLevel: 0, ambient: [255, 0x9a, 0xa8, 0xd6], ambientLevel: 0.45 },
+    { altitude: -2, fog: [255, 0xb4, 0x7c, 0x78], high: [0x80, 0x9a, 0x58, 0x72], space: [0xa0, 0x1a, 0x24, 0x48], stars: 0.35, luminance: 2, sun: [255, 0xff, 0x90, 0x58], sunLevel: 0.2, ambient: [255, 0xa8, 0xb0, 0xd8], ambientLevel: 0.55 },
+    { altitude: 0, fog: [255, 0xc9, 0x8a, 0x63], high: [0x60, 0xe0, 0x6a, 0x3a], space: [0x88, 0x14, 0x1c, 0x38], stars: 0.3, luminance: 1.8, sun: [255, 0xff, 0x9a, 0x5a], sunLevel: 0.5, ambient: [255, 0xb4, 0xb8, 0xdc], ambientLevel: 0.65 },
+    { altitude: 3, fog: [255, 0xe6, 0xb0, 0x88], high: [0x38, 0xe0, 0x78, 0x44], space: [0x20, 0x14, 0x1c, 0x38], stars: 0.05, luminance: 1.4, sun: [255, 0xff, 0xb8, 0x78], sunLevel: 0.8, ambient: [255, 0xc8, 0xcc, 0xe4], ambientLevel: 0.78 },
+    { altitude: 7, fog: [255, 0xf4, 0xdc, 0xc4], high: [0x18, 0xe0, 0x7c, 0x48], space: [0, 0x14, 0x1c, 0x38], stars: 0, luminance: 1.15, sun: [255, 0xff, 0xd9, 0xb0], sunLevel: 0.95, ambient: [255, 0xe0, 0xe4, 0xf4], ambientLevel: 0.9 },
+    { altitude: 14, fog: [255, 255, 255, 255], high: [0, 0xe0, 0x6a, 0x3a], space: [0, 0x14, 0x1c, 0x38], stars: 0, luminance: 1, sun: [255, 255, 255, 255], sunLevel: 1, ambient: [255, 255, 255, 255], ambientLevel: 1 }
 ];
 
 function mixArgb(from: Argb, to: Argb, amount: number) {
@@ -37,7 +49,11 @@ export function skyAt(sunAltitude: number) {
         high: mixArgb(from.high, to.high, amount),
         space: mixArgb(from.space, to.space, amount),
         stars: from.stars + (to.stars - from.stars) * amount,
-        luminance: from.luminance + (to.luminance - from.luminance) * amount
+        luminance: from.luminance + (to.luminance - from.luminance) * amount,
+        sunColor: mixArgb(from.sun, to.sun, amount),
+        sunIntensity: from.sunLevel + (to.sunLevel - from.sunLevel) * amount,
+        ambientColor: mixArgb(from.ambient, to.ambient, amount),
+        ambientIntensity: from.ambientLevel + (to.ambientLevel - from.ambientLevel) * amount
     };
 }
 

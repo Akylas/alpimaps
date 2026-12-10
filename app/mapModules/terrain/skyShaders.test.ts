@@ -51,6 +51,27 @@ describe('skyAt', () => {
     });
 });
 
+describe('the light of the sky', () => {
+    it('is the SDK default light by day and a dim sky-lit one at night', () => {
+        const day = skyAt(60);
+        expect(day.sunIntensity).toBe(1);
+        expect(day.ambientIntensity).toBe(1);
+        expect(day.sunColor).toBe(pack([255, 255, 255, 255]));
+        expect(day.ambientColor).toBe(pack([255, 255, 255, 255]));
+        const night = skyAt(-30);
+        expect(night.sunIntensity).toBe(0);
+        expect(night.ambientIntensity).toBeLessThan(0.3);
+    });
+
+    it('brightens as the sun rises', () => {
+        PANORAMA_SKY_STOPS.slice(1).forEach((stop, index) => {
+            const previous = PANORAMA_SKY_STOPS[index];
+            expect(stop.sunLevel).toBeGreaterThanOrEqual(previous.sunLevel);
+            expect(stop.ambientLevel).toBeGreaterThan(previous.ambientLevel);
+        });
+    });
+});
+
 describe('panoramaSkyShader', () => {
     it('has no cloud code without clouds', () => {
         const source = panoramaSkyShader(false);
