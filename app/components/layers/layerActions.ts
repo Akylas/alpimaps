@@ -37,7 +37,7 @@ export function layerCapabilities(item: SourceItem) {
         canCacheOnly: !item.local && persistent,
         cacheOnlyMode: persistent && !!source.get('cacheOnlyMode'),
         downloadable: !item.local && (!!item.provider.downloadable || devMode) && !item.downloading,
-        cacheable: !!item.provider.cacheable || !PRODUCTION,
+        cacheable: item.provider.cacheable !== false || devMode,
         filterable: item.layer.is('massif::RasterTileLayer') || item.layer.is('massif::HillshadeRasterTileLayer'),
         removable: !item.local && !item.imagery
     };
