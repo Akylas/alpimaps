@@ -16,7 +16,7 @@ import { registerMapModule } from '~/mapModules/registry';
 import { GEO_THREE, PEAKFINDER_LOOK, RELIEF_DEFAULTS, RELIEF_SURFACE_SHADER, reliefPalette, reliefSilhouetteShader } from '~/mapModules/terrain/reliefShaders';
 import { PANORAMA_PEAKS_LAYER, collectPanoramaPeaks, peaksToGeoJSON } from '~/mapModules/terrain/panoramaPeaks';
 import { peaksStyle } from '~/mapModules/terrain/peaksStyle';
-import { PANORAMA_SKY_SHADER } from '~/mapModules/terrain/skyShaders';
+import { panoramaSkyShader, skyAt } from '~/mapModules/terrain/skyShaders';
 import { type PeakFinderSkyContext, clearSkySelection, raiseSkySelection, setupSkySelection, skyMoment, teardownSkySelection } from '~/mapModules/features/peakFinderCelestial';
 import { setupPeakFinderMoon, teardownPeakFinderMoon, updatePeakFinderMoon } from '~/mapModules/features/peakFinderMoon';
 import { setupPeakFinderStars, teardownPeakFinderStars, updatePeakFinderStars } from '~/mapModules/features/peakFinderStars';
@@ -904,7 +904,7 @@ function applyAtmosphere() {
         applyRealisticAtmosphere();
         return;
     }
-    skyShaderApplied = false;
+    skyShaderClouds = null;
     panorama.sky({ type: 'sky' }).apply({ enabled: false, shaderSource: '' });
     panorama.fog({ type: 'fog' }).set('enabled', false);
     applyBackground();
@@ -920,6 +920,7 @@ function applyRealisticAtmosphere() {
     // A first person camera's fog range is of the view distance (SDK): the slider's fraction of it is fully fogged,
     // so the cut at the far clip is hidden whatever the eye looks at.
     const fogEnd = get(peakFinderFogDistance);
+    const look = !ar && get(peakFinderSky) && !isEInk ? skyAt(panoramaSun().altitude) : null;
     // uniform over altitude: the point is to hide the ground's cut, high ground included
     applySkyAndFog(panorama, {
         sky: get(peakFinderSky) && !ar,
@@ -927,71 +928,39 @@ function applyRealisticAtmosphere() {
         rangeStart: fogEnd * PANORAMA_FOG_START,
         rangeEnd: fogEnd,
         verticalRangeStart: 0,
-        verticalRangeEnd: 0
+        verticalRangeEnd: 0,
+        // the sky's colours in the one call: the 3D mode's daytime ones, written first, were a frame of bright blue
+        colors: look && {
+            color: look.fog,
+            highColor: look.high,
+            spaceColor: look.space,
+            // the star layer replaces the sky shader's stars
+            starIntensity: get(peakFinderStars) ? 0 : look.stars
+        }
     });
-    const haze = ar ? 0 : applyShaderSky();
+    const haze = ar ? 0 : applyShaderSky(look);
     panorama.apply({ skyColor: NO_SKY_BITMAP, backgroundBitmap: null, clearColor: haze });
     // What an imagery tile not baked yet (or a ground with no elevation) shows: the fog's white read as holes.
     terrain().set('backgroundColor', ar ? 0 : argb(PANORAMA_GROUND_COLOR));
 }
 
-type Argb = [number, number, number, number];
+/** The clouds flag the sky program was built with: a new source rebuilds it, so it is set once per flag. Null: none. */
+let skyShaderClouds: boolean | null = null;
 
 /**
- * What the atmosphere does not derive from the sun (SDK atmosphere example): the haze and upper-air tints and the
- * star brightness. The high and space colours are the 3D mode's DAYTIME blues, which at night were the
- * blue-to-black gradient: they are transparent by day, where the scattering alone is the sky.
+ * The SDK's atmosphere, with clouds by day unless the star layer is on (they would hide it), the sun's altitude
+ * deciding the rest, over the shared fog. Its own stars are the night sky, unless the panorama's star layer is on: then
+ * that one is. Returns the clear colour, which is the haze the ground fades into.
  */
-const SKY_STOPS: { altitude: number; fog: Argb; high: Argb; space: Argb; stars: number; luminance: number }[] = [
-    { altitude: -12, fog: [255, 0x1a, 0x23, 0x38], high: [255, 0x10, 0x1a, 0x34], space: [255, 0x05, 0x07, 0x0f], stars: 0.9, luminance: 3.2 },
-    { altitude: 0, fog: [255, 0xc9, 0x8a, 0x63], high: [255, 0xe0, 0x6a, 0x3a], space: [0x88, 0x14, 0x1c, 0x38], stars: 0.35, luminance: 1.8 },
-    { altitude: 10, fog: [255, 255, 255, 255], high: [0, 0xe0, 0x6a, 0x3a], space: [0, 0x14, 0x1c, 0x38], stars: 0, luminance: 1 }
-];
-
-function mixArgb(from: Argb, to: Argb, amount: number) {
-    const [alpha, red, green, blue] = from.map((channel, index) => Math.round(channel + (to[index] - channel) * amount));
-    return new Color(alpha, red, green, blue).argb;
-}
-
-function skyAt(sunAltitude: number) {
-    const upper = SKY_STOPS.findIndex((stop) => sunAltitude < stop.altitude);
-    // past the last stop it is the last: from = to
-    const from = SKY_STOPS[upper < 0 ? SKY_STOPS.length - 1 : Math.max(0, upper - 1)];
-    const to = SKY_STOPS[upper < 0 ? SKY_STOPS.length - 1 : Math.max(1, upper)];
-    const span = to.altitude - from.altitude;
-    const amount = span > 0 ? Math.min(1, Math.max(0, (sunAltitude - from.altitude) / span)) : 0;
-    return {
-        fog: mixArgb(from.fog, to.fog, amount),
-        high: mixArgb(from.high, to.high, amount),
-        space: mixArgb(from.space, to.space, amount),
-        stars: from.stars + (to.stars - from.stars) * amount,
-        luminance: from.luminance + (to.luminance - from.luminance) * amount
-    };
-}
-
-/** The custom source is set once: it rebuilds the sky program. */
-let skyShaderApplied = false;
-
-/**
- * The SDK's atmosphere with clouds by day, the sun's altitude deciding the rest, over the shared fog. Its own
- * stars are the night sky, unless the panorama's star layer is on: then that one is. Returns the clear colour,
- * which is the haze the ground fades into.
- */
-function applyShaderSky() {
-    if (!get(peakFinderSky) || isEInk) {
-        if (skyShaderApplied) {
-            skyShaderApplied = false;
+function applyShaderSky(look: ReturnType<typeof skyAt> | null) {
+    if (!look) {
+        if (skyShaderClouds !== null) {
+            skyShaderClouds = null;
             panorama.sky({ type: 'sky' }).set('shaderSource', '');
         }
         return argb(TERRAIN_FOG.color);
     }
-    const look = skyAt(panoramaSun().altitude);
-    panorama.fog({ type: 'fog' }).apply({
-        color: look.fog,
-        highColor: look.high,
-        spaceColor: look.space,
-        starIntensity: get(peakFinderStars) ? 0 : look.stars
-    });
+    const clouds = !get(peakFinderStars);
     panorama.sky({ type: 'sky' }).apply({
         type: 'SKY_TYPE_ATMOSPHERE',
         atmosphereLuminance: look.luminance,
@@ -1000,16 +969,16 @@ function applyShaderSky() {
         groundColor: look.fog,
         // the sun layer draws the disc, or it would be drawn twice
         sunDiscEnabled: !get(peakFinderSun),
-        ...(skyShaderApplied ? {} : { shaderSource: PANORAMA_SKY_SHADER })
+        ...(skyShaderClouds === clouds ? {} : { shaderSource: panoramaSkyShader(clouds) })
     });
-    skyShaderApplied = true;
+    skyShaderClouds = clouds;
     return look.fog;
 }
 
 /**
- * The real sun at the chosen moment while it is up (at any height in the realistic look, which is lit by
- * it), else the 3D mode's. Overrides the style's sun. The relief look has no shadows: the surface shader
- * draws all the light.
+ * The real sun at the chosen moment: the realistic look is lit by it at any height and always follows the chosen
+ * moment, the sun overlay or not. The relief look uses it while it is up and the overlay is on, else the 3D mode's.
+ * Overrides the style's sun. The relief look has no shadows: the surface shader draws all the light.
  */
 const LIT_BY_THE_SUN_ABOVE = 2;
 const PANORAMA_SHADOW_MAP_SIZE = 2048;
@@ -1018,7 +987,7 @@ function panoramaSun() {
     let azimuth = get(terrainSunAzimuth);
     let altitude = get(terrainSunAltitude);
     const eye = viewpoint ?? entryPosition;
-    if (get(peakFinderSun) && eye) {
+    if ((isRealistic() || get(peakFinderSun)) && eye) {
         const sun = sunPositionAt(skyMoment(), eye);
         if (isRealistic() || sun.altitude > LIT_BY_THE_SUN_ABOVE) {
             azimuth = sun.azimuth;
@@ -1028,9 +997,16 @@ function panoramaSun() {
     return { azimuth, altitude };
 }
 
+const DAY_LIGHT = (() => {
+    const day = skyAt(90);
+    return { sunColor: day.sunColor, sunIntensity: day.sunIntensity, ambientColor: day.ambientColor, ambientIntensity: day.ambientIntensity };
+})();
+
 function applySun() {
     const { altitude: sunAltitude, azimuth: sunAzimuth } = panoramaSun();
     const realistic = isRealistic();
+    // the ground's light goes with the sky: warm at a low sun, the sky's own cool light once it has set
+    const look = skyAt(sunAltitude);
     panorama?.light({ type: 'light' }).apply(
         realistic
             ? {
@@ -1038,6 +1014,10 @@ function applySun() {
                   terrainLightingEnabled: true,
                   sunAzimuth,
                   sunAltitude,
+                  sunColor: look.sunColor,
+                  sunIntensity: look.sunIntensity,
+                  ambientColor: look.ambientColor,
+                  ambientIntensity: look.ambientIntensity,
                   // strength is where shadows OFF lives: `LightOptions` has no shadow switch
                   shadowStrength: get(peakFinderShadows) ? get(peakFinderShadowStrength) : 0,
                   shadowDistance: get(terrainShadowDistance),
@@ -1051,6 +1031,8 @@ function applySun() {
                   sunOverridingStyle: true,
                   sunAzimuth,
                   sunAltitude,
+                  // the day light, which the realistic look may have left dimmed
+                  ...DAY_LIGHT,
                   shadowStrength: 0
               }
     );
@@ -1450,7 +1432,7 @@ export function teardownPanorama() {
     imagery = null;
     imageryId = null;
     realisticApplied = false;
-    skyShaderApplied = false;
+    skyShaderClouds = null;
     appliedCoarsening = -1;
     panoramaImagery.set(null);
     try {

@@ -270,10 +270,12 @@ export interface SkyAndFog {
     rangeEnd: number;
     verticalRangeStart: number;
     verticalRangeEnd: number;
+    /** Instead of the 3D mode's: written in this same call, or a frame drawn between two writes shows the wrong ones. */
+    colors?: { color: number; highColor: number; spaceColor: number; starIntensity: number };
 }
 
 /** The sky shader and the fog of any map: the 3D mode and the panorama share the colours and the e-ink rule (no shader sky). */
-export function applySkyAndFog(map: MassifMap, { fog, rangeEnd, rangeStart, sky, verticalRangeEnd, verticalRangeStart }: SkyAndFog) {
+export function applySkyAndFog(map: MassifMap, { colors, fog, rangeEnd, rangeStart, sky, verticalRangeEnd, verticalRangeStart }: SkyAndFog) {
     map.sky({ type: 'sky' }).set('enabled', sky && !isEInk);
     // colours on the same call: `FogOptions` starts them transparent, and a fog with no alpha doesn't draw
     map.fog({ type: 'fog' }).apply({
@@ -281,13 +283,14 @@ export function applySkyAndFog(map: MassifMap, { fog, rangeEnd, rangeStart, sky,
         rangeStart,
         rangeEnd,
         horizonBlend: TERRAIN_FOG.horizonBlend,
-        starIntensity: TERRAIN_FOG.starIntensity,
         // The altitudes the haze fades out between: what leaves a summit standing clear of it.
         verticalRangeStart,
         verticalRangeEnd,
+        starIntensity: TERRAIN_FOG.starIntensity,
         color: argb(TERRAIN_FOG.color),
         highColor: argb(isEInk ? TERRAIN_FOG_EINK : TERRAIN_FOG.highColor),
-        spaceColor: argb(isEInk ? TERRAIN_FOG_EINK : TERRAIN_FOG.spaceColor)
+        spaceColor: argb(isEInk ? TERRAIN_FOG_EINK : TERRAIN_FOG.spaceColor),
+        ...colors
     });
 }
 
