@@ -18,9 +18,10 @@ import { type Junction, type LookAhead, parseLookAhead } from '~/routeFeatures/j
 import { TRACE_JUNCTION_ATTRIBUTES, junctionsFromTrace } from '~/routeFeatures/junctions/traceJunctions';
 import type { TravelProfile } from '~/routeFeatures/junctions/travelMode';
 import { statsProfile } from '~/utils/routeAnalysis/activity';
+import { edgesOnRoutePoints } from '~/utils/routeAnalysis/shapeMatch';
 import { getDataFolder, getSavedMBTilesDir, listFolder } from '~/utils/utils';
 import type { LocalArchive } from '~/mapModules/localData/archives';
-import { networkService } from './NetworkService';
+import { decompress, networkService } from './NetworkService';
 import { Application, ApplicationSettings } from '@akylas/nativescript';
 import { get } from 'svelte/store';
 import { useOfflineGeocodeAddress, useSystemGeocodeAddress } from '~/stores/mapStore';
@@ -791,6 +792,11 @@ class PackageService extends Observable {
         return result;
     }
 
+    /** The edges of the match, their shape indices counting the points of the route and not of the shape Valhalla matched. */
+    private edgesOnPositions(result: { edges: any[]; shape?: string }, positions: MapPos[]) {
+        return result.shape ? edgesOnRoutePoints(result.edges, decompress(result.shape, 6), positions) : result.edges;
+    }
+
     /** `shape_match` and the attribute filters are free-form JSON, so they go through setCustomParameter. */
     async getStats({
         // the shape indices are what lets us say which surface is *ahead*, not just how much of it there is
@@ -816,25 +822,25 @@ class PackageService extends Observable {
             const request = api.create('routing', `routing.match.${++routingRequestId}`, { type: 'match-request', points: positions.map(toPosition), accuracy: 1 }, 'massif::RouteMatchingRequest');
             try {
                 request.call('setCustomParameter', 'shape_match', shape_match);
-                request.call('setCustomParameter', 'filters', { attributes, action: 'include' });
+                request.call('setCustomParameter', 'filters', { attributes: [...attributes, 'shape'], action: 'include' });
                 if (profile) {
                     service.set('profile', profile);
                 }
                 const raw = await service.callAsync('matchRoute', [request.handle], (result) => result.get('rawResult'));
                 DEV_LOG && console.log('got trace attributes', Date.now() - startTime, 'ms');
-                return JSON.parse(raw).edges;
+                return this.edgesOnPositions(JSON.parse(raw), positions);
             } finally {
                 request.destroy();
             }
         }
         const webResult = await networkService.getValhallaTraceAttributes(toLngLat(positions), {
             shape_match,
-            filters: { attributes, action: 'include' },
+            filters: { attributes: [...attributes, 'shape'], action: 'include' },
             // without it the request keeps the web service's pedestrian default
             ...(profile && { costing: profile })
         });
         DEV_LOG && console.log('getStats done', Date.now() - startTime, 'ms');
-        return webResult.edges;
+        return this.edgesOnPositions(webResult, positions);
     }
 
     /** The side streets along a route. Offline graph only: the web fallback of `getStats` would ship the positions. */
