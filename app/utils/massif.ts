@@ -170,3 +170,58 @@ export const MASSIF_CLICK_FILTER = '(poi|mountain_peak|transportation_name|route
 export function clickFilterFor(userFilter: string) {
     return userFilter || (isMassifStyle(ApplicationSettings.getString('mapStyle', '')) ? MASSIF_CLICK_FILTER : '');
 }
+
+// Massif colors a POI badge by category in 11 hues. Color e-ink keeps 7: a light tint for the badge, and a dark ink
+// for the glyph and the name on it, each readable on its badge and on the white halo
+const POI_FILL_TABLES = ['poi-icon-background-fill', 'poi-icon-background-fill-subclass', 'poi-icon-background-fill-shelter_type'];
+const EINK_HUES: Record<string, { tint: string; ink: string }> = {
+    '#36ad1f': { tint: '#9fe0b1', ink: '#166534' }, // nature
+    '#5474d4': { tint: '#9db8ee', ink: '#1e3a8a' }, // transport
+    '#ff9933': { tint: '#ffc266', ink: '#8a4300' }, // food and drink
+    '#9482ed': { tint: '#e58cc8', ink: '#6e0c4c' }, // lodging and services
+    '#20bfdf': { tint: '#86cdf0', ink: '#0b4f73' }, // sport
+    '#1193d4': { tint: '#86cdf0', ink: '#0b4f73' }, // water
+    '#fb7474': { tint: '#f59a96', ink: '#8a1515' }, // health
+    '#f47bcc': { tint: '#ffe766', ink: '#5c4400' }, // culture
+    '#63a6e9': { tint: '#ffe766', ink: '#5c4400' }, // shops
+    '#bf8040': { tint: '#ffe766', ink: '#5c4400' } // education
+};
+const POI_FILLS: Record<string, { default: Record<string, string> }> = require('@massif-maps/styles/cartocss-iconfont/project.json').styleparameters;
+// the sprite of a summit and of a pass, drawn in mono on e-ink and rust (the label's color, eink-color.mss) with eink_color
+const PEAK_SPRITES = { peak: ['icons/peak-mono.png', 'icons/peak-eink-color.png'], volcano: ['icons/peak-mono.png', 'icons/peak-eink-color.png'], saddle: ['icons/saddle-mono.png', 'icons/saddle-eink-color.png'] };
+
+/** The e-ink badge fills (`poi-icon-background-fill-eink*`): each class tinted like its color in the other variants, or Massif's own white. And the peak sprites. */
+export function einkColorParameters(enabled: boolean): Record<string, string> {
+    const params: Record<string, string> = {};
+    for (const table of POI_FILL_TABLES) {
+        const einkTable = table.replace('-fill', '-fill-eink');
+        for (const [name, color] of Object.entries(POI_FILLS[table].default)) {
+            params[`${einkTable}.${name}`] = (enabled && EINK_HUES[color]?.tint) || POI_FILLS[einkTable].default[name];
+        }
+    }
+    for (const table of ['peak-outdoor-t1', 'peak-outdoor-minor-t1']) {
+        for (const [name, [mono, color]] of Object.entries(PEAK_SPRITES)) {
+            params[`${table}.${name}`] = enabled ? color : mono;
+        }
+    }
+    return params;
+}
+
+/** The ink of the glyph and the name of a POI (`poi-eink-ink*`, read by the style with eink_color), by the same hues as the badges. */
+export function einkInkParameters(): Record<string, string> {
+    const params: Record<string, string> = {};
+    for (const table of POI_FILL_TABLES) {
+        const inkTable = table.replace('poi-icon-background-fill', 'poi-eink-ink');
+        for (const [name, color] of Object.entries(POI_FILLS[table].default)) {
+            if (EINK_HUES[color]) {
+                params[`${inkTable}.${name}`] = EINK_HUES[color].ink;
+            }
+        }
+    }
+    return params;
+}
+
+/** The inner style (route, directions, lenses) of a look: black on e-ink, unless `eink_color` asks for color. */
+export function innerStyleFor(variant: string, einkColor: boolean) {
+    return variant === 'eink' && !einkColor ? 'eink' : 'voyager';
+}

@@ -18,7 +18,8 @@ import {
     SETTINGS_SHOW_ELEVATION_PROFILE_WAYPOINTS
 } from '~/utils/constants';
 import { settingsStore } from '~/stores/settingsStore';
-import { MASSIF_CLICK_FILTER } from '~/utils/massif';
+import { isEInk } from '~/helpers/theme';
+import { MASSIF_CLICK_FILTER, massifVariant } from '~/utils/massif';
 
 export const watchingLocation = writable(false);
 export const queryingLocation = writable(false);
@@ -103,7 +104,8 @@ const nutiParams = {
         icon: 'mdi-format-size',
         defaultValue: 1,
         min: 0.5,
-        max: 4
+        max: 4,
+        step: 0.1
     },
     contours: {
         title: lc('show_contour_lines'),
@@ -131,7 +133,8 @@ const nutiParams = {
         icon: 'mdi-bullseye',
         description: lc('contour_lines_opacity_desc'),
         settingsOptionsType: 'number',
-        defaultValue: 0.4
+        defaultValue: 0.4,
+        step: 0.05
     },
     buildings: {
         title: lc('buildings_3d'),
@@ -373,13 +376,23 @@ const nutiParams = {
         icon: 'mdi-domain',
         title: lc('building_opacity'),
         settingsOptionsType: 'number',
-        defaultValue: 1
+        defaultValue: 1,
+        step: 0.05
     },
     sac_scale_labels: {
         icon: 'mdi-hiking',
         title: lc('sac_scale_labels'),
         settingsOptionsType: 'boolean',
         defaultValue: false
+    },
+    // colors the e-ink look (eink-color.mss, and the POI badges through einkColorParameters)
+    eink_color: {
+        icon: 'mdi-palette-swatch',
+        title: lc('eink_color'),
+        description: lc('eink_color_desc'),
+        settingsOptionsType: 'boolean',
+        defaultValue: false,
+        visible: () => get(massifVariant) === 'eink'
     },
     mtb_markings: {
         icon: 'mdi-bike',
@@ -687,3 +700,8 @@ export type NutiParamKey = keyof typeof nutiParams;
 export const nutiProps = createStore(nutiParams);
 export const innerNutiProps = createStore(innerNutiParams);
 export const layerProps = createStore(layersParams);
+
+/** An e-ink theme draws the data of the lenses and charts (grades, surfaces, weather) in greys, unless eink_color asks for color. */
+export function lensInGreys() {
+    return isEInk && !get(nutiProps.getStore('eink_color'));
+}

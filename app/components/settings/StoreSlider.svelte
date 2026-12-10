@@ -3,8 +3,8 @@
     // whole range by a factor.
     import { prompt } from '@nativescript-community/ui-dialogs';
     import { showError } from '@shared/utils/showError';
-    import type { Writable } from 'svelte/store';
-    import { colors } from '~/variables';
+    import type { Readable, Writable } from 'svelte/store';
+    import { colors, fonts } from '~/variables';
 
     export let title: string;
     export let description: string = null;
@@ -13,6 +13,8 @@
     export let max: number;
     export let step = 1;
     export let format: (value: number) => string = null;
+    /** Whether the value is not the default: a glyph goes back to it, while the long press always does. */
+    export let overridden: Readable<boolean> = null;
 
     $: ({ colorOnSurface, colorOnSurfaceVariant } = $colors);
 
@@ -26,12 +28,8 @@
     $: scaledMax = max * factor;
     $: sliderValue = Math.min(scaledMax, Math.max(scaledMin, scaledMin + Math.round(($store * factor - scaledMin) / scaledStep) * scaledStep));
 
-    function display(value: number) {
-        if (format) {
-            return format(value);
-        }
-        return value.toFixed(decimals);
-    }
+    // a recycled row can get another `format`: the label follows it
+    $: displayed = format ? format($store) : $store.toFixed(decimals);
 
     function onValueChange(event) {
         const value = event.value / factor;
@@ -67,19 +65,20 @@
 
 <gridlayout columns="*,auto" padding="6 16 0 16" rows="auto,auto,auto" {...$$restProps}>
     <label colSpan={2} color={colorOnSurface} fontSize={16} text={title} on:longPress={resetValue} />
+    <!-- always there: a row in a list template keeps its structure from one item to the next -->
+    <label
+        col={1}
+        color={colorOnSurfaceVariant}
+        fontFamily={$fonts.mdi}
+        fontSize={20}
+        horizontalAlignment="right"
+        padding="0 8"
+        text="mdi-restore"
+        visibility={$overridden ? 'visible' : 'collapse'}
+        on:tap={resetValue} />
     {#if description}
         <label colSpan={2} color={colorOnSurfaceVariant} fontSize={13} row={1} text={description} textWrap={true} on:longPress={resetValue} />
     {/if}
     <slider col={0} maxValue={scaledMax} minValue={scaledMin} row={2} stepSize={scaledStep} value={sliderValue} on:valueChange={onValueChange} />
-    <label
-        col={1}
-        color={colorOnSurfaceVariant}
-        fontSize={14}
-        marginLeft={10}
-        row={2}
-        text={display($store)}
-        verticalTextAlignment="center"
-        width={70}
-        on:longPress={resetValue}
-        on:tap={promptForValue} />
+    <label col={1} color={colorOnSurfaceVariant} fontSize={14} marginLeft={10} row={2} text={displayed} verticalTextAlignment="center" width={70} on:longPress={resetValue} on:tap={promptForValue} />
 </gridlayout>

@@ -17,25 +17,47 @@ const strokePaint = new Paint();
 strokePaint.style = Style.STROKE;
 strokePaint.strokeWidth = 1;
 
-// The row's own background is the card colour: onDraw runs after the row's children, so a card
-// filled here would cover the text. The page colour is painted around the card instead.
+// a circle's quarter as a cubic curve
+const ARC = 0.5523;
+
+/** What lies between a card's corner and its rounded corner, in the page colour. `dx`, `dy`: which way the card extends. */
+function drawCornerPatch(canvas: Canvas, x: number, y: number, dx: number, dy: number) {
+    const path = new Path();
+    path.moveTo(x, y);
+    path.lineTo(x + dx * CARD_RADIUS, y);
+    path.cubicTo(x + dx * CARD_RADIUS * (1 - ARC), y, x, y + dy * CARD_RADIUS * (1 - ARC), x, y + dy * CARD_RADIUS);
+    path.close();
+    canvas.drawPath(path, fillPaint);
+}
+
+// The row's own background is the card colour: onDraw runs after the row's children on Android, so a card
+// filled here would cover the text. The page colour is painted around the card instead, in plain rects and
+// corner patches: iOS has no inverse fill, no even-odd on a bezier path, no per-corner radii.
 function drawCardRow(first: boolean, last: boolean, withIcon: boolean, { canvas }: { canvas: Canvas; object: CanvasView }) {
     const { colorCanvas, colorHairline } = get(colors);
     const width = canvas.getWidth();
     const height = canvas.getHeight();
     const top = first ? 4 : 0;
     const bottom = last ? height - 4 : height;
-    const topRadius = first ? CARD_RADIUS : 0;
-    const bottomRadius = last ? CARD_RADIUS : 0;
-    const path = new Path();
-    path.addRoundRect(CARD_INSET, top, width - CARD_INSET, bottom, [topRadius, topRadius, topRadius, topRadius, bottomRadius, bottomRadius, bottomRadius, bottomRadius], Direction.CW);
-    path.toggleInverseFillType();
     fillPaint.color = colorCanvas;
-    canvas.drawPath(path, fillPaint);
-    path.toggleInverseFillType();
+    canvas.drawRect(0, 0, CARD_INSET, height, fillPaint);
+    canvas.drawRect(width - CARD_INSET, 0, width, height, fillPaint);
+    if (first) {
+        canvas.drawRect(CARD_INSET, 0, width - CARD_INSET, top, fillPaint);
+        drawCornerPatch(canvas, CARD_INSET, top, 1, 1);
+        drawCornerPatch(canvas, width - CARD_INSET, top, -1, 1);
+    }
+    if (last) {
+        canvas.drawRect(CARD_INSET, bottom, width - CARD_INSET, height, fillPaint);
+        drawCornerPatch(canvas, CARD_INSET, bottom, 1, -1);
+        drawCornerPatch(canvas, width - CARD_INSET, bottom, -1, -1);
+    }
     if (isEInk) {
+        // one radius, the corners a row does not own pushed out of its canvas
+        const outline = new Path();
+        outline.addRoundRect(CARD_INSET, first ? top : -CARD_RADIUS, width - CARD_INSET, last ? bottom : height + CARD_RADIUS, CARD_RADIUS, CARD_RADIUS, Direction.CW);
         strokePaint.color = colorHairline;
-        canvas.drawPath(path, strokePaint);
+        canvas.drawPath(outline, strokePaint);
     }
     if (!last) {
         strokePaint.color = colorHairline;

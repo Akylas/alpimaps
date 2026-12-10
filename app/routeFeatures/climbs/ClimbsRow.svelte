@@ -1,6 +1,7 @@
 <script context="module" lang="ts">
     import { Color } from '@nativescript/core';
     import { isEInk } from '~/helpers/theme';
+    import { lensInGreys } from '~/stores/mapStore';
     import { gradeBucketIndex, gradeColor, gradeShades } from '~/utils/grade';
 
     // the profile's own look: the fill is the grade's colour, as it is under the chart, and a thin line draws the shape
@@ -10,10 +11,11 @@
     // the grade's colour, and on e-ink its shade of black, as under the chart: one per bucket, not one per segment drawn
     function gradeFill(grade: number) {
         const bucket = gradeBucketIndex(grade);
-        const fills = isEInk ? einkFills : colorFills;
+        const inGreys = lensInGreys();
+        const fills = inGreys ? einkFills : colorFills;
         let fill = fills.get(bucket);
         if (!fill) {
-            fill = isEInk ? new Color('#000000').setAlpha(gradeShades[bucket]).hex : new Color(gradeColor(grade)).setAlpha(GRADE_FILL_ALPHA).hex;
+            fill = inGreys ? new Color('#000000').setAlpha(gradeShades[bucket]).hex : new Color(gradeColor(grade)).setAlpha(GRADE_FILL_ALPHA).hex;
             fills.set(bucket, fill);
         }
         return fill;
@@ -45,6 +47,7 @@
     let { colorBackground, colorOnSurface, colorOnSurfaceVariant, colorOutlineVariant, colorPrimary } = $colors;
     $: ({ colorBackground, colorOnSurface, colorOnSurfaceVariant, colorOutlineVariant, colorPrimary } = $colors);
 
+    const greys = lensInGreys();
     const SPARKLINE_POINTS = 40;
     const strokePaint = new Paint();
     strokePaint.setStyle(Style.STROKE);
@@ -127,7 +130,7 @@
             rampPath.lineTo(right, bottom);
         }
         rampPath.close();
-        if (isEInk) {
+        if (greys) {
             fillPaint.color = new Color('#000000').setAlpha(section.tier === 3 ? 255 : section.tier === 2 ? 110 : 0).hex;
         } else {
             fillPaint.color = gradeColor(section.avgGrade);
@@ -135,7 +138,7 @@
         canvas.drawPath(rampPath, fillPaint);
         outlinePaint.color = isEInk ? '#000000' : colorOnSurfaceVariant;
         canvas.drawPath(rampPath, outlinePaint);
-        const strong = isEInk ? '#000000' : gradeColor(section.avgGrade);
+        const strong = greys ? '#000000' : gradeColor(section.avgGrade);
         for (let bar = 0; bar < 3; bar++) {
             const left = RAMP_WIDTH + 10 + bar * (BAR_WIDTH + BAR_GAP);
             const barTop = bottom - (bottom - top) * ((bar + 1) / 3);
@@ -190,11 +193,11 @@
 {:else}
     {@const section = data.section}
     {@const { id, scale, chevrons } = data}
-    {@const solid = !isEInk || chevrons > 1}
+    {@const solid = !greys || chevrons > 1}
     <gridlayout columns="72,*,90" height={56} padding="0 16" rippleColor={colorPrimary} on:tap={() => dispatch('focus', steepSection(section, id))}>
         <!-- the average grade, and how far past steep it is in chevrons -->
         <label
-            backgroundColor={isEInk ? (solid ? '#000000' : '#ffffff') : gradeColor(section.avgGrade)}
+            backgroundColor={greys ? (solid ? '#000000' : '#ffffff') : gradeColor(section.avgGrade)}
             borderColor="#000000"
             borderRadius={6}
             borderWidth={isEInk ? 1.5 : 0}

@@ -92,7 +92,10 @@
         MASSIF_VARIANTS,
         type MassifIconFont,
         VARIANT_PARAMETER_KEYS,
+        einkColorParameters,
+        einkInkParameters,
         iconFontParameters,
+        innerStyleFor,
         isMassifStyle,
         massifIconFont,
         massifLook,
@@ -522,7 +525,8 @@
         }
     });
     function onColorsChange() {
-        if (massifMap) {
+        // the primary is black on an e-ink theme: color e-ink keeps the style's own color for the route
+        if (massifMap && !(isEInk && einkColorOn())) {
             mapContext.innerDecoder?.call('setStyleParameters', {
                 main_color: $colors.colorPrimary,
                 main_darker_color: new Color($colors.colorPrimary).darken(10).hex
@@ -1182,6 +1186,10 @@
         if (event.key === 'travel_mode' || event.key === 'oneway_emphasis') {
             applyOnewayEmphasis();
         }
+        if (event.key === 'eink_color') {
+            vectorTileDecoder?.call('setStyleParameters', einkColorParameters(event.nutiValue === '1'));
+            syncInnerStyle(currentLayerStyle, mapStyleVariant(currentLayerStyle));
+        }
         styleParametersChanged();
     });
     innerNutiProps.on('change', (event: any) => {
@@ -1548,7 +1556,7 @@
                     const variant = mapStyleVariant(layerStyle);
                     Object.assign(nutiPropsToApply, massifParameters(layerStyle, variant));
                     nutiPropsToApply['app_oneway_emphasis'] = nutiProps.getNutiValue('oneway_emphasis');
-                    if (variant === 'eink') {
+                    if (innerStyleFor(variant, einkColorOn()) === 'eink') {
                         mapContext.setInnerStyle('eink', mapStyle);
                     }
                 }
@@ -1628,7 +1636,7 @@
                 params[key] = overrides[key];
             }
         });
-        Object.assign(params, rankingParameters(rankingFor(massifLook(layerStyle, variant))), iconFontParameters());
+        Object.assign(params, rankingParameters(rankingFor(massifLook(layerStyle, variant))), iconFontParameters(), einkColorParameters(einkColorOn()), einkInkParameters());
         if (variant) {
             params['variant'] = variant;
         }
@@ -1642,11 +1650,17 @@
         // same decoder, a few parameters: a re-decode, not a new style
         vectorTileDecoder?.call('setStyleParameters', massifParameters(layerStyle, variant));
         massifVariant.set(variant);
-        const innerStyle = variant === 'eink' ? 'eink' : 'voyager';
+        syncInnerStyle(layerStyle, variant);
+        styleParametersChanged();
+    }
+    function einkColorOn() {
+        return nutiProps.getNutiValue('eink_color') === '1';
+    }
+    function syncInnerStyle(layerStyle: string, variant: string) {
+        const innerStyle = innerStyleFor(variant, einkColorOn());
         if (ApplicationSettings.getString('innerStyle') !== innerStyle) {
             mapContext.setInnerStyle(innerStyle, layerStyle.split('~')[0]);
         }
-        styleParametersChanged();
     }
     /** the map loads its icon font with the decoder: a new one */
     function setMassifIconFont(font: MassifIconFont) {
@@ -2089,9 +2103,15 @@
     );
     const showMapOptions = tryCatchFunction(async () => {
         const MapOptions = (await import('~/components/map/MapOptions.svelte')).default;
+        // one detent, the height of the view: no peek to drag open before the list scrolls. iOS: the sheet goes under the home indicator
         return showBottomSheet({
             view: MapOptions,
-            skipCollapsedState: true
+            detents: ['content'],
+            // no dim: the map stays readable while an option changes it, a tap on it closes the sheet
+            disableDimBackground: true,
+            dismissOnBackgroundTap: true,
+            ignoreBottomSafeArea: true,
+            trackingScrollView: 'collectionView'
         });
     });
 

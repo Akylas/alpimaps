@@ -24,6 +24,7 @@
     import { lc } from '~/helpers/locale';
     import { isEInk, onThemeChanged } from '~/helpers/theme';
     import type { IItem } from '~/models/Item';
+    import { lensInGreys } from '~/stores/mapStore';
     import { settingsStore } from '~/stores/settingsStore';
     import { surfaceColors } from '~/utils/routing';
     import { colors } from '~/variables';
@@ -74,6 +75,7 @@
     }
     const titleOf = (key: string) => extraViews.find((view) => view.id === key)?.title() ?? lc(key);
 
+    const greys = lensInGreys();
     const BAR_TOP = 38;
     const BAR_HEIGHT = 10;
     const LEGEND_TOP = STATS_LEGEND_TOP;
@@ -105,7 +107,7 @@
                 const segmentRight = index === stats.length - 1 ? right : Math.max(x, right - 2);
                 barPaint.style = Style.FILL;
                 // on e-ink a kind is a shade of grey, as it is under the profile
-                barPaint.color = isEInk ? stat.eink : stat.color;
+                barPaint.color = greys ? stat.eink : stat.color;
                 canvas.drawRect(x, BAR_TOP, segmentRight, BAR_TOP + BAR_HEIGHT, barPaint);
                 x = right;
             });
@@ -122,9 +124,9 @@
                 const left = PADDING + column * columnWidth + (column ? 12 : 0);
                 const right = PADDING + (column + 1) * columnWidth - (column ? 0 : 12);
                 const baseline = LEGEND_TOP + row * LEGEND_ROW + 13;
-                barPaint.color = isEInk ? stat.eink : stat.color;
+                barPaint.color = greys ? stat.eink : stat.color;
                 canvas.drawCircle(left + 4.5, baseline - 4.5, 4.5, barPaint);
-                if (isEInk) {
+                if (greys) {
                     // a light grey would vanish on the paper: its outline stays
                     outlinePaint.color = colorOnSurface;
                     canvas.drawCircle(left + 4.5, baseline - 4.5, 4.5, outlinePaint);

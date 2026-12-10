@@ -1,0 +1,125 @@
+import { describe, expect, it } from 'vitest';
+import { MAP_OPTION_PLACEMENT, type MapOptionBase, type MapOptionItem, TILES_PER_ROW, ZOOM_GROUP, isTile, itemsChange, tabItems, visibleTabs } from './mapOptionRows';
+
+type Option = MapOptionBase & { key: string };
+
+const switchOption = (key: string, extra: Partial<Option> = {}): Option => ({ key, kind: 'switch', ...extra });
+const available = (...options: Option[]) => {
+    const byKey = new Map(options.map((option) => [option.key, option]));
+    return (key: string) => byKey.get(key) ?? null;
+};
+const nobodyOn = () => false;
+
+describe('isTile', () => {
+    it('is a plain switch', () => {
+        expect(isTile(switchOption('a'))).toBe(true);
+    });
+    it('is not a switch with a description, nor one left to the style, nor a slider', () => {
+        expect(isTile(switchOption('a', { description: 'long text' }))).toBe(false);
+        expect(isTile(switchOption('a', { styleOwned: true }))).toBe(false);
+        expect(isTile({ kind: 'slider' })).toBe(false);
+    });
+});
+
+describe('placement', () => {
+    it('places every option once', () => {
+        const keys = MAP_OPTION_PLACEMENT.map((placement) => placement.key);
+        expect(new Set(keys).size).toBe(keys.length);
+    });
+});
+
+describe('visibleTabs', () => {
+    it('drops a tab with no available option', () => {
+        const tabs = visibleTabs(available(switchOption('contours'), switchOption('road_shields')));
+        expect(tabs.map((tab) => tab.id)).toEqual(['layers', 'labels']);
+    });
+    it('does not keep a tab for a child option alone', () => {
+        expect(visibleTabs(available({ key: 'contoursOpacity', kind: 'slider' }))).toEqual([]);
+    });
+});
+
+describe('tabItems', () => {
+    const overlays = ['contours', 'mtb_markings', 'slopes', 'show_routes', 'items', 'buildings'].map((key) => switchOption(key));
+
+    it('lays tiles out three to a row under their group header', () => {
+        const items = tabItems('layers', available(...overlays), nobodyOn, false);
+        expect(TILES_PER_ROW).toBe(3);
+        expect(items.map((item) => item.type)).toEqual(['sectionheader', 'tiles', 'tiles']);
+        expect(items[1]).toMatchObject({ options: [{ key: 'contours' }, { key: 'mtb_markings' }, { key: 'slopes' }] });
+        expect(items[2]).toMatchObject({ options: [{ key: 'show_routes' }, { key: 'items' }, { key: 'buildings' }] });
+    });
+    it('puts a last short row of tiles on its own', () => {
+        const items = tabItems('layers', available(...overlays.slice(0, 4)), nobodyOn, false);
+        expect(items[2]).toMatchObject({ type: 'tiles', options: [{ key: 'show_routes' }] });
+    });
+    it('lists a described option as a row after the tiles', () => {
+        const items = tabItems('3d', available(switchOption('lighting'), switchOption('models_3d', { description: 'trees' }), switchOption('building_ao')), nobodyOn, false);
+        expect(items.map((item) => item.type)).toEqual(['sectionheader', 'tiles', 'row']);
+        expect(items[1]).toMatchObject({ options: [{ key: 'lighting' }, { key: 'building_ao' }] });
+        expect(items[2]).toMatchObject({ option: { key: 'models_3d' } });
+    });
+    it('lists a child only while its parent is on', () => {
+        const resolve = available(switchOption('contours'), { key: 'contoursOpacity', kind: 'slider' });
+        const off = tabItems('layers', resolve, nobodyOn, false);
+        const on = tabItems('layers', resolve, (key) => key === 'contours', false);
+        expect(off.map((item) => item.type)).toEqual(['sectionheader', 'tiles']);
+        expect(on.map((item) => item.type)).toEqual(['sectionheader', 'tiles', 'row']);
+    });
+    it('leaves out a group with nothing available, and an unavailable option', () => {
+        const items = tabItems('labels', available(switchOption('road_shields')), nobodyOn, false);
+        expect(items).toEqual([
+            { type: 'sectionheader', title: 'map_options_shields' },
+            { type: 'tiles', options: [switchOption('road_shields')] }
+        ]);
+    });
+    it('keeps the zoom thresholds behind one accordion until it is open', () => {
+        const zooms: Option[] = [
+            { key: 'city_min_zoom', kind: 'zoom' },
+            { key: 'path_min_zoom', kind: 'zoom' }
+        ];
+        const closed = tabItems('display', available(...zooms), nobodyOn, false);
+        expect(closed.map((item) => item.type)).toEqual(['sectionheader', 'accordion']);
+        expect(closed[0]).toMatchObject({ title: ZOOM_GROUP });
+        expect(closed[1]).toMatchObject({ open: false, options: zooms });
+        const open = tabItems('display', available(...zooms), nobodyOn, true);
+        expect(open.map((item) => item.type)).toEqual(['sectionheader', 'accordion', 'row', 'row']);
+    });
+});
+
+describe('itemsChange', () => {
+    const header = (title: string): MapOptionItem<Option> => ({ type: 'sectionheader', title });
+    const tiles = (...keys: string[]): MapOptionItem<Option> => ({ type: 'tiles', options: keys.map((key) => switchOption(key)) });
+    const row = (key: string, expanded = false): MapOptionItem<Option> => ({ type: 'row', option: switchOption(key), expanded });
+
+    it('is empty when the lists match, whatever the option objects', () => {
+        const previous = [header('a'), tiles('x', 'y'), row('z')];
+        const next = [header('a'), tiles('x', 'y'), row('z')];
+        expect(itemsChange(previous, next)).toEqual({ start: 3, deleteCount: 0, insert: [] });
+    });
+    it('inserts a child row without touching the rest', () => {
+        const previous = [header('a'), tiles('contours'), header('b'), row('z')];
+        const next = [header('a'), tiles('contours'), row('contoursOpacity'), header('b'), row('z')];
+        expect(itemsChange(previous, next)).toEqual({ start: 2, deleteCount: 0, insert: [next[2]] });
+    });
+    it('removes a child row', () => {
+        const previous = [header('a'), row('contours'), row('contoursOpacity'), header('b')];
+        const next = [header('a'), row('contours'), header('b')];
+        expect(itemsChange(previous, next)).toEqual({ start: 2, deleteCount: 1, insert: [] });
+    });
+    it('replaces a row whose description opened', () => {
+        const previous = [header('a'), row('x'), row('y')];
+        const next = [header('a'), row('x', true), row('y')];
+        expect(itemsChange(previous, next)).toEqual({ start: 1, deleteCount: 1, insert: [next[1]] });
+    });
+    it('replaces everything that differs between the common ends', () => {
+        const previous = [header('a'), row('x'), row('y'), row('w')];
+        const next = [header('a'), row('x2'), row('w')];
+        expect(itemsChange(previous, next)).toEqual({ start: 1, deleteCount: 2, insert: [next[1]] });
+    });
+    it('opens the zoom accordion in place', () => {
+        const closed: MapOptionItem<Option> = { type: 'accordion', title: 'zoom', options: [], open: false };
+        const open: MapOptionItem<Option> = { ...closed, open: true };
+        const child = row('x');
+        expect(itemsChange([header('a'), closed], [header('a'), open, child])).toEqual({ start: 1, deleteCount: 1, insert: [open, child] });
+    });
+});
