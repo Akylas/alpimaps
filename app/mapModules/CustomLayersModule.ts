@@ -665,9 +665,10 @@ export default class CustomLayersModule extends MapModule {
             ...(encoding ? { metaData: { dem_encoding: encoding } } : {})
         };
         const downloadable = provider.downloadable || !PRODUCTION || this.devMode;
-        const cacheable = provider.cacheable || !PRODUCTION;
+        // cached unless the provider's license forbids it (`cacheable: false`)
+        const cacheable = provider.cacheable !== false || this.devMode;
         const cacheSize = ApplicationSettings.getNumber(`${id}_cacheSize`, 300);
-        const cached = cacheable !== false || downloadable;
+        const cached = cacheable || downloadable;
         return {
             sourceSpec: cached
                 ? {
