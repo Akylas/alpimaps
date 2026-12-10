@@ -120,6 +120,7 @@ export default class UserLocationModule extends MapModule {
         return get(navigationModeStore);
     }
     set navigationMode(value: boolean) {
+        console.log('navigationMode', value);
         // leaving the mode, the tilt the user chose is the one the next navigation starts with
         if (!value && this.navigationMode && this.userTiltOverride) {
             this.rememberNavigationTilt();
@@ -134,8 +135,8 @@ export default class UserLocationModule extends MapModule {
         }
         if (value) {
             this.userFollow = true;
-            this.moveToUserLocation();
         }
+        this.moveToUserLocation();
     }
 
     /** The camera's tilt becomes the navigation one: it is what the settings show, and what the next navigation starts with. */
@@ -359,20 +360,29 @@ export default class UserLocationModule extends MapModule {
     /** set by NavigationService while navigating: the speed/maneuver derived zoom to hold */
     navigationZoom = 0;
 
+    private navigationOffsetApplied = false;
+
     /** One camera move: separate position/zoom/rotation/tilt animations fight each other and stutter. */
     moveToUserLocation(duration = LOCATION_ANIMATION_DURATION) {
         if (!this.mLastUserLocation) {
             return;
         }
+        console.log('moveToUserLocation', this.navigationMode, this.navigationOffsetApplied);
         const map = mapContext.getMap();
         const camera = map.camera();
         const zoom = this.navigationZoom > 0 && !this.userZoomOverride ? this.navigationZoom : Math.max(camera.zoom(), 10);
         // no altitude: the camera follows the ground, and a height in the target lifts it for a frame
         const target: [number, number] = [this.mLastUserLocation.lon, this.mLastUserLocation.lat];
         if (!this.navigationMode) {
+            // the insets may not have changed on leaving navigation, so nothing else puts the focus point back
+            if (this.navigationOffsetApplied) {
+                this.navigationOffsetApplied = false;
+                map.set('focusPointOffset', [mapContext.focusOffset.x, mapContext.focusOffset.y]);
+            }
             camera.moveTo(target, { zoom, duration });
             return;
         }
+        this.navigationOffsetApplied = true;
         // the user sits low on the screen while navigating. A ScreenPos is `[x, y]`: an {x, y}
         // object decodes to nothing
         map.set('focusPointOffset', [
