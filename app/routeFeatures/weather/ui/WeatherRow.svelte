@@ -8,7 +8,7 @@
     import Pill from '~/components/common/Pill.svelte';
     import { formatDistance } from '~/helpers/formatter';
     import { formatTime, lc } from '~/helpers/locale';
-    import { isEInk } from '~/helpers/theme';
+    import { lensInGreys } from '~/stores/mapStore';
     import type { IItem } from '~/models/Item';
     import { computeLayers } from '~/routeFeatures/analysisRunner';
     import type { LensSection } from '~/routeFeatures/registry';
@@ -44,12 +44,14 @@
     // the line of a fetch by its state; "absent" says how many points would be sent
     const FETCH_STATE_KEYS: Record<string, string> = { running: 'weather_fetching', offline: 'weather_offline', failed: 'weather_error' };
 
+    const greys = lensInGreys();
+
     // e-ink has no colour to give a figure
-    const tone = (color: string | undefined) => (isEInk || !color ? colorOnSurface : color);
+    const tone = (color: string | undefined) => (greys || !color ? colorOnSurface : color);
     // the sky: neutral when it does not rain, as e-ink has no colour to give it
-    const skyTone = (precip: number) => (isEInk ? colorOnSurface : (rainColor(precip) ?? colorOnSurfaceVariant));
+    const skyTone = (precip: number) => (greys ? colorOnSurface : (rainColor(precip) ?? colorOnSurfaceVariant));
     // the sun is highlighted as the rain is
-    const rowSkyTone = (row: RideRow) => (isClearSky(row) && !isEInk ? SUN_COLOR : skyTone(row.precip));
+    const rowSkyTone = (row: RideRow) => (isClearSky(row) && !greys ? SUN_COLOR : skyTone(row.precip));
 
     /** km/h of the wind along the ride from which a sample says it */
     const WIND_SHOWN = 10;
@@ -115,7 +117,7 @@
         const middle = width / 2;
         const y = lineY(row.temp, low, high);
         // a paint's colour can be set, not read back
-        const lineColor = isEInk ? colorOnSurface : TEMP_LINE;
+        const lineColor = greys ? colorOnSurface : TEMP_LINE;
         linePaint.color = lineColor;
         dotPaint.color = lineColor;
         if (previous !== undefined) {
@@ -150,13 +152,13 @@
         <gridlayout
             borderColor={colorOutlineVariant}
             borderRadius={4}
-            borderWidth={isEInk ? 1 : 0}
+            borderWidth={greys ? 1 : 0}
             columns={`${Math.max(summary.headShare, 0.001)}*,${Math.max(across, 0.001)}*,${Math.max(summary.tailShare, 0.001)}*`}
             height={6}
             marginTop={peakSentence ? 8 : 0}>
-            <gridlayout backgroundColor={isEInk ? '#000000' : HEADWIND_HARD_COLOR} />
-            <gridlayout backgroundColor={isEInk ? '#ffffff' : colorOutlineVariant} col={1} />
-            <gridlayout backgroundColor={isEInk ? '#808080' : TAILWIND_COLOR} col={2} />
+            <gridlayout backgroundColor={greys ? '#000000' : HEADWIND_HARD_COLOR} />
+            <gridlayout backgroundColor={greys ? '#ffffff' : colorOutlineVariant} col={1} />
+            <gridlayout backgroundColor={greys ? '#808080' : TAILWIND_COLOR} col={2} />
         </gridlayout>
         <label color={colorOnSurfaceVariant} fontSize={12} marginTop={4} text={lc('weather_wind_share', percent(summary.headShare), percent(across), percent(summary.tailShare))} />
     </stacklayout>
@@ -178,16 +180,16 @@
                     <cspan color={colorOnSurfaceVariant} fontSize={11} text={'\n' + clock(row.at)} />
                 </label>
                 <!-- the sky as a strip over the samples, as oss-weather draws the phase of the day over its hours: the sun when it is clear, the cloud -->
-                <gridlayout backgroundColor={isEInk || row.cloud === undefined ? null : skyBand(row.cloud)} height={4} verticalAlignment="top" />
+                <gridlayout backgroundColor={greys || row.cloud === undefined ? null : skyBand(row.cloud)} height={4} verticalAlignment="top" />
                 <!-- the sky, in the colour of the rain -->
                 <label color={rowSkyTone(row)} fontFamily={$fonts.mdi} fontSize={24} row={1} text={wxGlyph(row.code, row.cloud, row.moon)} textAlignment="center" verticalTextAlignment="middle" />
                 <!-- the wind under the sky, as oss-weather puts it: an arrow of the way it blows, its speed, on a wash when it is strong or bursts -->
                 {#if wind}
                     <label
-                        backgroundColor={isEInk ? null : wash}
-                        borderColor={isEInk && wash ? colorOnSurface : null}
+                        backgroundColor={greys ? null : wash}
+                        borderColor={greys && wash ? colorOnSurface : null}
                         borderRadius={9}
-                        borderWidth={isEInk && wash ? 1 : 0}
+                        borderWidth={greys && wash ? 1 : 0}
                         color={windTone(row.head)}
                         fontSize={11}
                         height={18}
@@ -198,7 +200,7 @@
                         verticalTextAlignment="middle">
                         <span fontFamily={$fonts.mdi} fontSize={13} text={WIND_ARROWS[wind.kind === 'cross' ? `cross_${wind.side}` : wind.kind]} />
                         <span fontWeight="bold" text={' ' + weatherFormat.speedNumber(wind.value)} />
-                        <span color={colorError} fontFamily={$fonts.mdi} fontSize={13} text={row.gust !== undefined && row.gust >= $weatherGust && !isEInk ? ' mdi-weather-windy-variant' : ''} />
+                        <span color={colorError} fontFamily={$fonts.mdi} fontSize={13} text={row.gust !== undefined && row.gust >= $weatherGust && !greys ? ' mdi-weather-windy-variant' : ''} />
                     </label>
                 {/if}
                 <canvasview marginTop={LINE_TOP} row={3} on:draw={(event) => drawLine(event, cell)} />
@@ -216,10 +218,10 @@
                 {#if rainRow && row.precip >= RAIN_SHOWN}
                     <gridlayout row={4}>
                         <gridlayout
-                            backgroundColor={isEInk ? null : rainBarTint(row.probability)}
-                            borderColor={isEInk ? colorOnSurface : null}
+                            backgroundColor={greys ? null : rainBarTint(row.probability)}
+                            borderColor={greys ? colorOnSurface : null}
                             borderRadius={6}
-                            borderWidth={isEInk ? 1 : 0}
+                            borderWidth={greys ? 1 : 0}
                             height={rainBarHeight(row.precip)}
                             margin="0 3 3 3"
                             verticalAlignment="bottom" />
@@ -245,7 +247,7 @@
     </collectionview>
 {:else if data.type === 'footer'}
     <gridlayout columns="*,auto" padding="12 16 14 16" rows="auto,auto">
-        <label color={data.outdated && !isEInk ? colorError : colorOnSurfaceVariant} fontSize={12} text={lc('when_updated', clock(data.updatedAt))} textWrap={true} verticalAlignment="middle" />
+        <label color={data.outdated && !greys ? colorError : colorOnSurfaceVariant} fontSize={12} text={lc('when_updated', clock(data.updatedAt))} textWrap={true} verticalAlignment="middle" />
         {#if data.canUpdate}
             <Pill col={1} height={32} icon="mdi-cloud-refresh-outline" label={lc('weather_update')} on:tap={() => computeLayers(item, ['weather'])} />
         {/if}

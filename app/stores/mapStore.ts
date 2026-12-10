@@ -18,7 +18,8 @@ import {
     SETTINGS_SHOW_ELEVATION_PROFILE_WAYPOINTS
 } from '~/utils/constants';
 import { settingsStore } from '~/stores/settingsStore';
-import { MASSIF_CLICK_FILTER } from '~/utils/massif';
+import { isEInk } from '~/helpers/theme';
+import { MASSIF_CLICK_FILTER, massifVariant } from '~/utils/massif';
 
 export const watchingLocation = writable(false);
 export const queryingLocation = writable(false);
@@ -103,7 +104,8 @@ const nutiParams = {
         icon: 'mdi-format-size',
         defaultValue: 1,
         min: 0.5,
-        max: 4
+        max: 4,
+        step: 0.1
     },
     contours: {
         title: lc('show_contour_lines'),
@@ -131,7 +133,8 @@ const nutiParams = {
         icon: 'mdi-bullseye',
         description: lc('contour_lines_opacity_desc'),
         settingsOptionsType: 'number',
-        defaultValue: 0.4
+        defaultValue: 0.4,
+        step: 0.05
     },
     buildings: {
         title: lc('buildings_3d'),
@@ -280,6 +283,14 @@ const nutiParams = {
         settingsOptionsType: 'boolean',
         defaultValue: true
     },
+    // the pistes of the Alpimaps tiles (app-pistes.mss, eink-color.mss): other tiles have none
+    show_pistes: {
+        icon: 'mdi-ski',
+        title: lc('show_pistes'),
+        description: lc('show_pistes_desc'),
+        settingsOptionsType: 'boolean',
+        defaultValue: false
+    },
     city_min_zoom: {
         icon: 'mdi-plus-minus-variant',
         title: lc('city_min_zoom'),
@@ -366,6 +377,7 @@ const nutiParams = {
     building_ao: {
         icon: 'mdi-domain',
         title: lc('building_ao'),
+        description: lc('building_ao_desc'),
         settingsOptionsType: 'boolean',
         defaultValue: true
     },
@@ -373,17 +385,29 @@ const nutiParams = {
         icon: 'mdi-domain',
         title: lc('building_opacity'),
         settingsOptionsType: 'number',
-        defaultValue: 1
+        defaultValue: 1,
+        step: 0.05
     },
     sac_scale_labels: {
         icon: 'mdi-hiking',
         title: lc('sac_scale_labels'),
+        description: lc('sac_scale_labels_desc'),
         settingsOptionsType: 'boolean',
         defaultValue: false
+    },
+    // colors the e-ink look (eink-color.mss, and the POI badges through einkColorParameters)
+    eink_color: {
+        icon: 'mdi-palette-swatch',
+        title: lc('eink_color'),
+        description: lc('eink_color_desc'),
+        settingsOptionsType: 'boolean',
+        defaultValue: false,
+        visible: () => get(massifVariant) === 'eink'
     },
     mtb_markings: {
         icon: 'mdi-bike',
         title: lc('mtb_markings'),
+        description: lc('mtb_markings_desc'),
         settingsOptionsType: 'boolean',
         showAsIcon: true,
         defaultValue: false
@@ -687,3 +711,8 @@ export type NutiParamKey = keyof typeof nutiParams;
 export const nutiProps = createStore(nutiParams);
 export const innerNutiProps = createStore(innerNutiParams);
 export const layerProps = createStore(layersParams);
+
+/** An e-ink theme draws the data of the lenses and charts (grades, surfaces, weather) in greys, unless eink_color asks for color. */
+export function lensInGreys() {
+    return isEInk && !get(nutiProps.getStore('eink_color'));
+}

@@ -17,8 +17,9 @@
     import { NativeViewElementNode } from '@nativescript-community/svelte-native/dom';
     import NavigationPageHeader from '~/components/navigation/NavigationPageHeader.svelte';
     import { formatDistance } from '~/helpers/formatter';
-    import { isEInk, onThemeChanged } from '~/helpers/theme';
+    import { onThemeChanged } from '~/helpers/theme';
     import { indexAtDistance } from '~/routeFeatures/profile/ahead';
+    import { lensInGreys } from '~/stores/mapStore';
     import { navigationItem, navigationProgress, navigationScale, navigationSurfaceSpan } from '~/stores/navigationStore';
     import { surfaceColors } from '~/utils/routing';
     import { drawSurfaceBand } from '~/utils/surfacePattern';
@@ -29,6 +30,7 @@
 
     $: ({ colorOnSurface, colorOnSurfaceVariant, colorSurfaceContainerHigh } = $colors);
 
+    const greys = lensInGreys();
     let surfaceCanvas: NativeViewElementNode<CanvasView>;
 
     // valhalla road stats, only there once they have been fetched for the route
@@ -70,7 +72,7 @@
             right,
             top: 0,
             bottom: height,
-            fillColor: isEInk ? colorSurfaceContainerHigh : surfaceColors[id] || colorOnSurfaceVariant,
+            fillColor: greys ? colorSurfaceContainerHigh : surfaceColors[id] || colorOnSurfaceVariant,
             patternColor: colorOnSurface
         });
     }

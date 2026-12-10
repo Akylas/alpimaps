@@ -5,12 +5,12 @@
     import ElevationChart from '~/components/chart/ElevationChart.svelte';
     import NavigationPageHeader from '~/components/navigation/NavigationPageHeader.svelte';
     import { convertElevation, formatDistance } from '~/helpers/formatter';
-    import { isEInk } from '~/helpers/theme';
     import { categoryLabel, readClimbs } from '~/routeFeatures/climbs/data';
     import { climbNow, steepNow } from '~/routeFeatures/climbs/dock';
     import { dockLens, nextDockLens, progressFollower } from '~/routeFeatures/lens/dockLens';
     import { profileAhead } from '~/routeFeatures/profile/ahead';
     import { routeFeatureChanges } from '~/routeFeatures/registry';
+    import { lensInGreys } from '~/stores/mapStore';
     import { navigationGradeLookAhead, navigationItem, navigationProgress, navigationScale } from '~/stores/navigationStore';
     import { gradeAhead, gradeColor } from '~/utils/grade';
     import { colors } from '~/variables';
@@ -19,6 +19,8 @@
 
     /** meters of route the chart shows when there is no climb left to show */
     const NO_CLIMB_SPAN = 5000;
+
+    const greys = lensInGreys();
 
     $: ({ colorError, colorOnSurface, colorOnSurfaceVariant } = $colors);
 
@@ -47,7 +49,7 @@
     $: grade = data ? gradeAhead(data, onPathIndex, $navigationGradeLookAhead) : null;
     $: gradeText = grade === null || grade === undefined ? '-' : (grade > 0 ? '+' : '') + grade.toFixed(grade > -10 && grade < 10 ? 1 : 0);
     // the eink screen collapses every bucket to the same grey, so the figure carries the meaning there
-    $: gradeValueColor = isEInk || grade === null || grade === undefined ? colorOnSurface : gradeColor(grade);
+    $: gradeValueColor = greys || grade === null || grade === undefined ? colorOnSurface : gradeColor(grade);
 
     $: category = now?.climb.category ? categoryLabel(now.climb.category) : null;
     $: title = [now?.mode === 'next' ? lc('navigation_next_climb') : lc('navigation_page_climb'), category].filter(Boolean).join(' · ');
@@ -76,14 +78,14 @@
                     <cspan color={gradeValueColor} fontSize={26 * $navigationScale} fontWeight="bold" text={gradeText} />
                     <cspan color={colorOnSurfaceVariant} fontSize={15 * $navigationScale} text=" %" />
                 </label>
-                <label color={isEInk ? colorOnSurface : colorError} fontSize={12 * $navigationScale} fontWeight="500" lineBreak="end" maxLines={1} text={steepText} />
+                <label color={greys ? colorOnSurface : colorError} fontSize={12 * $navigationScale} fontWeight="500" lineBreak="end" maxLines={1} text={steepText} />
             </stacklayout>
             <ElevationChart
                 bind:this={elevationChart}
                 col={1}
                 {fade}
                 {fill}
-                filled={!isEInk}
+                filled={!greys}
                 item={$navigationItem}
                 mini={true}
                 {overlay}
