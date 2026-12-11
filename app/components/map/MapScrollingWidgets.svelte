@@ -17,7 +17,7 @@
     import { getMapContext } from '~/mapModules/MapModule';
     import UserLocationModule, { navigationModeStore, userFollowStore } from '~/mapModules/UserLocationModule';
     import type { IItem } from '~/models/Item';
-    import { queryingLocation, watchingLocation } from '~/stores/mapStore';
+    import { mapActivity, queryingLocation, watchingLocation } from '~/stores/mapStore';
     import { isNavigating, isNavigationRunning } from '~/stores/navigationStore';
     import { showNoEntry, showTurnOptions } from '~/stores/navigationStore';
     import { activeTravelProfile, travelMode, travelModeLocked } from '~/stores/travelModeStore';
@@ -390,5 +390,22 @@
         <mdbutton class="mdi" col={1} color={colorOnSurface} fontSize={13} marginRight={10} text="mdi-close" variant="text" width={40} on:tap={stopDatasourceDownload} />
     </gridlayout>
 
-    <progress colSpan={3} row={3} value={totalDownloadProgress} verticalAlignment="bottom" visibility={totalDownloadProgress > 0 ? 'visible' : 'collapse'} />
+    <gridlayout
+        class="panel"
+        borderRadius={20}
+        col={1}
+        horizontalAlignment="left"
+        marginBottom={10}
+        row={2}
+        verticalAlignment="bottom"
+        visibility={$mapActivity && !(totalDownloadProgress > 0) ? 'visible' : 'collapse'}>
+        <label color={colorOnSurface} fontSize={13} padding={10} text={$mapActivity?.text} verticalTextAlignment="center" />
+    </gridlayout>
+
+    <progress
+        colSpan={3}
+        row={3}
+        value={totalDownloadProgress > 0 ? totalDownloadProgress : ($mapActivity?.progress ?? 0)}
+        verticalAlignment="bottom"
+        visibility={totalDownloadProgress > 0 || $mapActivity ? 'visible' : 'collapse'} />
 </gridlayout>
