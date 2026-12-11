@@ -250,11 +250,21 @@ class TransitousService {
         return stopTimes;
     }
 
-    /** the next departures of the stops around `position`, in one request; `time`: those from then on */
-    async getStopTimesAround(position: MapPos, { count = 30, fresh, radius = 100, time }: { count?: number; fresh?: boolean; radius?: number; time?: Date } = {}) {
+    /** the next departures of the stops around `position`, in one request; `time`: those from then on, `arrivals`: the trains reaching them instead */
+    async getStopTimesAround(
+        position: MapPos,
+        { arrivals = false, count = 30, fresh, modes, radius = 100, time }: { arrivals?: boolean; count?: number; fresh?: boolean; modes?: string[]; radius?: number; time?: Date } = {}
+    ) {
         const { stopTimes } = await this.get<{ stopTimes: TransitousStopTime[] }>(
             'v6/stoptimes',
-            { center: formatPosition(position), radius, n: count, ...(time ? { time: time.toISOString() } : {}) },
+            {
+                center: formatPosition(position),
+                radius,
+                n: count,
+                ...(arrivals ? { arriveBy: true } : {}),
+                ...(modes ? { mode: modes.join(',') } : {}),
+                ...(time ? { time: time.toISOString() } : {})
+            },
             { fresh, maxAge: time ? CACHE_TIMES_AT : CACHE_TIMES }
         );
         return stopTimes;
