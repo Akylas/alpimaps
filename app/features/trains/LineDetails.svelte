@@ -19,10 +19,11 @@
     import { packageService } from '~/services/PackageService';
     import DirectionHeader from '~/features/trains/DirectionHeader.svelte';
     import LineChip from '~/features/trains/LineChip.svelte';
+    import StopLineChips from '~/features/trains/StopLineChips.svelte';
     import TransitousAttribution from '~/features/trains/TransitousAttribution.svelte';
     import { showStopLines } from '~/features/trains/stop';
     import type { StopLine } from '~/features/trains/lines';
-    import { type TransitousLeg, type TransitousPlace, modeIcon, transitousService } from '~/features/trains/TransitousService';
+    import { type TransitousLeg, type TransitousPlace, transitousService } from '~/features/trains/TransitousService';
     import { formatDuration } from '~/helpers/formatter';
     import { openURL } from '~/utils/ui/index.common';
     import { NoNetworkError } from '@akylas/nativescript-app-utils/error';
@@ -49,8 +50,6 @@
         color: string;
         first: boolean;
         last: boolean;
-        /** the other kinds of transport that serve the stop */
-        icons: string[];
         /** what makes this stop special for this trip */
         note: string | null;
         skipped: boolean;
@@ -84,9 +83,6 @@
 
     function factColor(fact: Fact) {
         return fact.tone === 'error' ? colorError : fact.tone === 'primary' ? colorPrimary : colorOnSurfaceVariant;
-    }
-    function otherModeIcons(place: TransitousPlace) {
-        return [...new Set((place.modes ?? []).filter((mode) => mode !== line.mode).map(modeIcon))].slice(0, 3);
     }
     // a stop the trip does not serve: cancelled today, or not a stop of the schedule
     function isSkipped(place: TransitousPlace) {
@@ -157,7 +153,6 @@
                         first: index === 0,
                         last: index === array.length - 1,
                         selected,
-                        icons: otherModeIcons(place),
                         note: stopNote(place, index, array.length),
                         skipped: isSkipped(place)
                     };
@@ -324,12 +319,8 @@
                             maxLines={2}
                             text={item.name}
                             textDecoration={item.skipped ? 'line-through' : 'none'} />
-                        <stacklayout orientation="horizontal" visibility={item.icons.length || item.note ? 'visible' : 'collapse'}>
-                            {#each item.icons as icon}
-                                <label color={colorOnSurfaceVariant} fontFamily={$fonts.mdi} fontSize={14} marginRight={4} text={icon} verticalAlignment="middle" />
-                            {/each}
-                            <label color={colorOnSurfaceVariant} fontSize={12} text={item.note} verticalAlignment="middle" visibility={item.note ? 'visible' : 'collapse'} />
-                        </stacklayout>
+                        <StopLineChips excludedId={line.id} position={{ lat: item.lat, lon: item.lon }} stopId={item.id} />
+                        <label color={colorOnSurfaceVariant} fontSize={12} text={item.note} visibility={item.note ? 'visible' : 'collapse'} />
                     </stacklayout>
                     <stacklayout col={1} horizontalAlignment="right" marginRight={8} verticalAlignment="middle" visibility={item.time ? 'visible' : 'collapse'}>
                         <label color={item.delay > 0 ? colorError : colorOnSurfaceVariant} fontSize={14} horizontalAlignment="right" text={item.time} />

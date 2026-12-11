@@ -13,6 +13,10 @@ textpaint.setFontWeight('500');
 textpaint.setTextSize(18);
 textpaint.setTextAlign(Align.CENTER);
 
+// a capital or a digit of the medium weight, in em
+const AVERAGE_GLYPH_WIDTH = 0.62;
+const MIN_REF_FONT_SIZE = 8;
+
 const path = new Path();
 
 export default class SymbolShape extends Shape {
@@ -102,6 +106,11 @@ export default class SymbolShape extends Shape {
                     if (textLength <= 3) {
                         textpaint.setTextSize(18);
                         canvas.drawText(text, left + width / 2, height / 2 + top + 7, textpaint);
+                    } else if (!/\s/.test(text)) {
+                        // a line ref (VIL03) is one word: smaller on one line, wrapped it is cut in the middle
+                        const fontSize = Math.max(Math.min(18, (width - 4) / (textLength * AVERAGE_GLYPH_WIDTH)), MIN_REF_FONT_SIZE);
+                        textpaint.setTextSize(fontSize);
+                        canvas.drawText(text, left + width / 2, height / 2 + top + fontSize * 0.4, textpaint);
                     } else {
                         const delta = Math.min(Math.max(text.length - 3, 0), 3);
                         const fontSize = Math.max((18 - 2 * delta) * args.scale, args.maxFontSize);

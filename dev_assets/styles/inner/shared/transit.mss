@@ -65,24 +65,9 @@
                 // text-same-feature-id-dependent: true;
                 text-size: @transit_route_text_width;
                 text-allow-overlap-same-feature-id: true;
-                text-same-feature-id-dependent: true;
-                // text-halo-fill: @transitLineContrastColor;
-                // text-halo-radius: @transit_route_label_halo_radius;
-            }
-
-            ::label1 {
-                text-placement-priority: 1 + @transit_line_priority;
-                text-allow-overlap-same-feature-id: true;
-                // text-placement-priority: [param::selected_id_str]=[route_id] ? 1000: 0;
-                text-placement: billboard-line;
-                text-vertical-alignment: middle;
-                text-dy: 0.5;
-                text-character-spacing: -1;
-                text-fill: @transitLineColor;
-                text-feature-id: @transitShieldeatureId;
-                text-size: @transit_route_text_width + 5;
-                text-name: '' + ntime('', max(length(@transitLineName) - 2, 0)) + '';
-                text-face-name: @osm;
+                // the badge is the halo of the text: a shape under the text is drawn over it
+                text-halo-fill: @transitLineColor;
+                text-halo-radius: 3;
             }
         }
     }
