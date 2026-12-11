@@ -47,6 +47,11 @@ export class MainActivity extends androidx.appcompat.app.AppCompatActivity {
     }
 
     public onNewIntent(intent: android.content.Intent): void {
+        // shared text of an app already running: handled as in onCreate
+        const sharedText = intent.getStringExtra('android.intent.extra.TEXT');
+        if (sharedText) {
+            intent.setData(android.net.Uri.parse(sharedText));
+        }
         this._callbacks.onNewIntent(this, intent, super.setIntent, super.onNewIntent);
     }
 

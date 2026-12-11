@@ -288,6 +288,14 @@
             //     }
             // }
             DEV_LOG && console.log('Got the following appURL', link);
+            // a trip shared from SNCF Connect: offer to follow its trains
+            if (__ANDROID__ && link.includes('sncf-connect.com')) {
+                const legs = (await import('~/features/trains/sharedTrip')).parseSncfTripShare(link);
+                if (legs) {
+                    (await import('~/features/trains/sharedTripOffer')).offerSharedTrip(legs);
+                    return;
+                }
+            }
             const loaded = !!massifMap;
             const isGeoUrl = link.startsWith('geo:');
             let locationMatch = isGeoUrl ? null : link.match(GEO_TEXT_REGEXP);
