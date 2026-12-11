@@ -1121,13 +1121,14 @@
                 const stops = chosen?.length === 1 ? [chosen[0], { ...chosen[0], d: profileData.length - 1 }] : chosen;
                 fillStops = stops;
                 fillShades = (stops ?? []).map((stop, index) => {
-                    const end = stops[index + 1]?.d ?? profileData.length - 1;
+                    // a lens can run longer than the profile: the match of an imported track has more points than the track
+                    const end = Math.min(stops[index + 1]?.d ?? profileData.length - 1, profileData.length - 1);
                     let grades = 0;
                     for (let point = stop.d; point <= end; point++) {
                         grades += profileData[point].g ?? 0;
                     }
                     // a lens that has its own colours has its own shades: the grade's is for what it did not say
-                    const shade = stop.shade ?? gradeShades[gradeBucketIndex(grades / (end - stop.d + 1))] ?? 0;
+                    const shade = stop.shade ?? gradeShades[gradeBucketIndex(grades / Math.max(1, end - stop.d + 1))] ?? 0;
                     return shade > 0 ? new Color('#000000').setAlpha(shade).hex : '';
                 });
                 if (stops && stops.length > 1) {
