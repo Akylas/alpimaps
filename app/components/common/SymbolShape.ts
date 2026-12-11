@@ -52,7 +52,9 @@ export default class SymbolShape extends Shape {
 
         canvas.clipPath(path);
         try {
-            const [waycolor, background, ...others] = symbol.split(':');
+            const [waycolor, backgroundOrEmpty = 'white', ...others] = String(symbol).split(':');
+            // empty, as in `red::white_upper:red_lower:965:black`: no background
+            const background = backgroundOrEmpty || 'none';
             if (background !== 'none') {
                 const [backgroundColor, form] = background.split('_');
                 shapepaint.setColor(backgroundColor);
@@ -72,10 +74,13 @@ export default class SymbolShape extends Shape {
             }
             const length = others.length;
             if (length > 0) {
-                const foreground = others[0];
-                const hasSymbol = foreground.indexOf('_') !== -1;
-                const textIndex = hasSymbol || length > 2 ? 1 : 0;
-                if (hasSymbol) {
+                // osmc:symbol is waycolor:background:foreground[:foreground2][:text:textcolor]: the shapes come first, and have a `_`
+                const shapes = [];
+                while (shapes.length < length && others[shapes.length].indexOf('_') !== -1) {
+                    shapes.push(others[shapes.length]);
+                }
+                const textIndex = shapes.length || (length > 2 ? 1 : 0);
+                for (const foreground of shapes) {
                     const foregroundArray = foreground.split('_');
                     let shape;
                     if (foregroundArray.length === 2 && specialShapes.indexOf(foreground) !== -1) {
@@ -86,11 +91,19 @@ export default class SymbolShape extends Shape {
                         shapepaint.setColor(color);
                         shape = foregroundArray[foregroundArray.length - 1];
                     }
-                    if (shape.length > 1) {
-                        canvas.drawText(osmicon('symbol-' + shape), left, height + top - 2, shapepaint);
+                    if (shape === 'upper') {
+                        // the font has the lower half (`symbol-lower`) and not its twin
+                        canvas.drawRect(left, top, left + width, top + height / 2, shapepaint);
+                    } else if (shape.length > 1) {
+                        // a shape the icon font has no glyph for: nothing to draw, rather than a null text
+                        const glyph = osmicon('symbol-' + shape);
+                        if (glyph) {
+                            canvas.drawText(glyph, left, height + top - 2, shapepaint);
+                        } else {
+                            DEV_LOG && console.log('SymbolShape: no glyph for', shape);
+                        }
                     } else {
-                        const text = shape;
-                        canvas.drawText(text, left + 9, height / 2 + top + 9, shapepaint);
+                        canvas.drawText(shape, left + 9, height / 2 + top + 9, shapepaint);
                     }
                 }
                 if (others[textIndex]?.length) {
