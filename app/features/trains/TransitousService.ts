@@ -20,7 +20,7 @@ const HEADERS = { 'User-Agent': `${__APP_ID__}/${__APP_VERSION__} (https://githu
 
 const ARRIVALS_LOOKAHEAD = 90 * 60 * 1000;
 const GONE_TOLERANCE = 2 * 60 * 1000;
-const RAIL_MODES = ['NIGHT_RAIL', 'HIGHSPEED_RAIL', 'LONG_DISTANCE', 'REGIONAL_RAIL', 'SUBURBAN'];
+export const RAIL_MODES = ['NIGHT_RAIL', 'HIGHSPEED_RAIL', 'LONG_DISTANCE', 'REGIONAL_RAIL', 'SUBURBAN'];
 // what a station board lists: trains, long distance coaches (FlixBus...) and on-demand services (Flexibus...), not the local trams and buses
 const STATION_MODES = [...RAIL_MODES, 'COACH', 'ODM'];
 
