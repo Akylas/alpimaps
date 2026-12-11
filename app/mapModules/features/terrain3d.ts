@@ -291,6 +291,11 @@ function applyAtmosphere(on: boolean) {
         // the star layer and the sun's own disc: the shader's stars and clouds would hide, or double, them
         clearColor = applyCelestialSky(map, {
             ...atmosphere,
+            horizonBlend: CELESTIAL_HORIZON_BLEND,
+            // The SDK reads a fragment's height off its ray from the camera: from higher than the range's end the far ground is
+            // above the range and escapes the fog altogether, which is the pale band past the haze. Uniform, as the panorama's.
+            verticalRangeStart: 0,
+            verticalRangeEnd: 0,
             sunAltitude: sun.altitude,
             starLayer: get(terrainStars),
             sunLayer: false,
