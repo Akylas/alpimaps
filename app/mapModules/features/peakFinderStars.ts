@@ -1,6 +1,6 @@
 import type { MassifLayer, MassifObject } from '@nativescript-community/ui-massifmaps/api';
 import { Screen } from '@nativescript/core';
-import { get } from 'svelte/store';
+import { type Readable, get } from 'svelte/store';
 import { formatTime, lc } from '~/helpers/locale';
 import { isEInk } from '~/helpers/theme';
 import {
@@ -565,8 +565,13 @@ function drop() {
     context = null;
 }
 
+// the panorama's switch, unless another map borrows the layer (the 3D map's celestial look)
+let enabledStore: Readable<boolean> = peakFinderStars;
+
 const lifecycle = celestialLifecycle({
-    enabled: peakFinderStars,
+    get enabled() {
+        return enabledStore;
+    },
     clockMs: TIME_STEP_MS,
     start: build,
     update: updatePeakFinderStars,
@@ -595,5 +600,8 @@ const lifecycle = celestialLifecycle({
     ]
 });
 
-export const setupPeakFinderStars = lifecycle.setup;
+export function setupPeakFinderStars(skyContext: PeakFinderSkyContext, enabled: Readable<boolean> = peakFinderStars) {
+    enabledStore = enabled;
+    lifecycle.setup(skyContext);
+}
 export const teardownPeakFinderStars = lifecycle.teardown;

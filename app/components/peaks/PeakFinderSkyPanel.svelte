@@ -11,7 +11,7 @@
         peakFinderMoon,
         peakFinderPlanets,
         peakFinderSkyPanel,
-        peakFinderSkyTime,
+        skyTime,
         peakFinderStars,
         peakFinderSun,
         peakFinderSunHours
@@ -28,7 +28,7 @@
     $: colorOnSurfaceVariant = colorOnSurface + 'b3';
     $: toggleColors = { colorOnSurface, colorAccent, colorAccentContainer };
 
-    $: summary = $peakFinderSkyTime === null ? lc('now') : `${formatDate($peakFinderSkyTime, 'll')} · ${formatTime($peakFinderSkyTime)}`;
+    $: summary = $skyTime === null ? lc('now') : `${formatDate($skyTime, 'll')} · ${formatTime($skyTime)}`;
 </script>
 
 <gridlayout

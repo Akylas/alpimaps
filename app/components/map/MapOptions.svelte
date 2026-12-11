@@ -21,6 +21,7 @@
         colorBoostSaturation,
         innerNutiProps,
         layerProps,
+        mapFollowsDarkMode,
         nutiProps,
         pitchEnabled,
         preloading,
@@ -200,6 +201,7 @@
             const props = innerNutiProps.getProps('items_show_km_shields');
             return { key: 'items_show_km_shields', kind: 'switch', title: lc(SHORT_TITLES.items_show_km_shields), icon: props.icon, store: props.store };
         },
+        dark_map: () => ({ key: 'dark_map', kind: 'switch', title: lc('dark_map'), description: lc('dark_map_desc'), icon: 'mdi-theme-light-dark', store: mapFollowsDarkMode }),
         color_boost_saturation: () => colorBoostOption('color_boost_saturation', colorBoostSaturation, 'mdi-palette', 0, 3),
         color_boost_contrast: () => colorBoostOption('color_boost_contrast', colorBoostContrast, 'mdi-contrast-box', 0.5, 2),
         travel_mode_choice: () => ({ key: 'travel_mode_choice', kind: 'segment', title: lc('map_options_travel'), icon: 'mdi-routes', store: travelStore, options: travelModes })

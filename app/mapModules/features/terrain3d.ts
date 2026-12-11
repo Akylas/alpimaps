@@ -2,22 +2,25 @@ import { showBottomSheet } from '@nativescript-community/ui-bottomsheet/svelte';
 import { showError } from '@shared/utils/showError';
 import { tryCatchFunction } from '@shared/utils/ui';
 import { destroy as unregisterObject } from '@nativescript-community/ui-massifmaps/api';
-import type { FreeRoamMode, MassifMap, Position } from '@nativescript-community/ui-massifmaps/api';
+import type { FreeRoamMode, Position } from '@nativescript-community/ui-massifmaps/api';
 import { Color } from '@nativescript/core';
 import { derived, get } from 'svelte/store';
 import { lc } from '~/helpers/locale';
-import { isEInk } from '~/helpers/theme';
+import { currentRealTheme, isEInk } from '~/helpers/theme';
 import { getMapContext } from '~/mapModules/MapModule';
 import { mapCapabilities } from '~/mapModules/CustomLayersModule';
+import { mapFollowsDarkMode } from '~/stores/mapStore';
+import { celestialSun, mapSun, onCelestialMapDestroyed, onCelestialMapReady, onCelestialMapStable, watchCelestial } from '~/mapModules/features/terrain3dCelestial';
 import { registerMapFeature } from '~/mapModules/mapFeatures';
 import { registerMapModule } from '~/mapModules/registry';
+import { NO_SKY_BITMAP, applyCelestialSky, applySkyAndFog, argb, resetShaderSky } from '~/mapModules/terrain/atmosphere';
+import { PANORAMA_LIGHT_STOPS, hillshadeTint, skyAt } from '~/mapModules/terrain/skyShaders';
 import { moonLightLook } from '~/routeFeatures/sun/light';
 import { packageService } from '~/services/PackageService';
 import { shadowStrengthFor } from '~/utils/astronomy/clearSky';
 import {
     TERRAIN_AUTO_FLATTEN_TILT,
     TERRAIN_FOG,
-    TERRAIN_FOG_EINK,
     TERRAIN_MAX_TILE_ZOOM_COARSENING,
     TERRAIN_NO_DRAPE_FILTER,
     TERRAIN_TILE_WAIT_TIMEOUT_MS,
@@ -27,11 +30,13 @@ import {
     mapTiltTransition,
     resolveDrapeCacheSize,
     routeSunLight,
+    skyTime,
     terrain3dActive,
     terrain3dEnabled,
     terrain3dTilt,
     terrainAutoFlattenByTilt,
     terrainCameraClearance,
+    terrainCelestial,
     terrainDrapeCacheSize,
     terrainDrapeResolution,
     terrainExaggeration,
@@ -51,6 +56,7 @@ import {
     terrainShadowStrength,
     terrainShadows,
     terrainSky,
+    terrainStars,
     terrainSunAltitude,
     terrainSunAzimuth,
     terrainSwitchDuration,
@@ -72,10 +78,10 @@ const TILT_2D = 90;
 /** E-ink has no greys to spend on a gradient, so the sky is paper. */
 const EINK_SKY = new Color('#ffffff').argb;
 /**
- * Transparent is the only sky colour meaning "no legacy sky band": any other value is the top of a
- * gradient from the style background, which is dithered noise on e-ink.
+ * How far up the sky the haze reaches under the sun's sky. From high up the ground ends at the view distance, short of the real
+ * horizon: the gap is sky, and its scattering reads pale at night. The haze over it takes the colour of the fog there.
  */
-const NO_SKY_BITMAP = 0;
+const CELESTIAL_HORIZON_BLEND = 0.35;
 /** Fractions of the view distance, not the orbit multiples of `TERRAIN_FOG`: fully fogged just short of the far clip. */
 const FIRST_PERSON_FOG_RANGE = { start: 0.15, end: 0.9 };
 const FREE_ROAM_MODES: Record<TerrainTouchMode, FreeRoamMode> = {
@@ -104,10 +110,6 @@ function terrain() {
  */
 function applyNodeResolution() {
     terrain()?.set('surfaceNodeResolution', get(terrainNodeResolution));
-}
-
-function argb(color: string) {
-    return new Color(color).argb;
 }
 
 function camera() {
@@ -234,10 +236,11 @@ export function setTerrain3DImmediate(on: boolean): boolean {
     }
     stopRamp();
     terrain().apply({ flattened: !on, flattenRatio: on ? 0 : 1 });
+    // before the atmosphere: the celestial look is the sun of a map that is in 3D
+    terrain3dActive.set(on);
     applyAtmosphere(on);
     applyTouchMode(on);
     applyViewDistance(on);
-    terrain3dActive.set(on);
     applyTiltRange('setTerrain3DImmediate');
     return true;
 }
@@ -262,41 +265,10 @@ function stopRamp() {
     switching = false;
 }
 
-export interface SkyAndFog {
-    sky: boolean;
-    fog: boolean;
-    /** Multiples of the camera-to-focus distance, not metres. */
-    rangeStart: number;
-    rangeEnd: number;
-    verticalRangeStart: number;
-    verticalRangeEnd: number;
-    /** Instead of the 3D mode's: written in this same call, or a frame drawn between two writes shows the wrong ones. */
-    colors?: { color: number; highColor: number; spaceColor: number; starIntensity: number };
-}
-
-/** The sky shader and the fog of any map: the 3D mode and the panorama share the colours and the e-ink rule (no shader sky). */
-export function applySkyAndFog(map: MassifMap, { colors, fog, rangeEnd, rangeStart, sky, verticalRangeEnd, verticalRangeStart }: SkyAndFog) {
-    map.sky({ type: 'sky' }).set('enabled', sky && !isEInk);
-    // colours on the same call: `FogOptions` starts them transparent, and a fog with no alpha doesn't draw
-    map.fog({ type: 'fog' }).apply({
-        enabled: fog,
-        rangeStart,
-        rangeEnd,
-        horizonBlend: TERRAIN_FOG.horizonBlend,
-        // The altitudes the haze fades out between: what leaves a summit standing clear of it.
-        verticalRangeStart,
-        verticalRangeEnd,
-        starIntensity: TERRAIN_FOG.starIntensity,
-        color: argb(TERRAIN_FOG.color),
-        highColor: argb(isEInk ? TERRAIN_FOG_EINK : TERRAIN_FOG.highColor),
-        spaceColor: argb(isEInk ? TERRAIN_FOG_EINK : TERRAIN_FOG.spaceColor),
-        ...colors
-    });
-}
-
 /**
  * E-ink gets no sky: shader sky and legacy band off
- * (`NO_SKY_BITMAP`), so the CLEAR colour carries the paper white.
+ * (`NO_SKY_BITMAP`), so the CLEAR colour carries the paper white. The celestial look has the same off, and its haze for the
+ * clear colour: the ground ends in the fog, and the fog is the sky's.
  */
 function applyAtmosphere(on: boolean) {
     const map = getMapContext().getMap();
@@ -305,34 +277,48 @@ function applyAtmosphere(on: boolean) {
     }
     // first person: the SDK ranges the fog from the view distance, since the focus moves with the look
     const firstPerson = get(terrainTouchMode) === 'fps';
-    applySkyAndFog(map, {
+    const sun = on ? mapSun() : null;
+    const atmosphere = {
         sky: on && get(terrainSky),
         fog: on && get(terrainFog),
         rangeStart: firstPerson ? FIRST_PERSON_FOG_RANGE.start : TERRAIN_FOG.rangeStart,
         rangeEnd: firstPerson ? FIRST_PERSON_FOG_RANGE.end : TERRAIN_FOG.rangeEnd,
         verticalRangeStart: get(terrainFogVerticalStart),
         verticalRangeEnd: get(terrainFogVerticalEnd)
-    });
-    if (isEInk) {
-        if (on) {
-            if (savedSkyColor === null) {
-                savedSkyColor = map.get('skyColor');
-                savedClearColor = map.get('clearColor');
-            }
-            map.set('skyColor', NO_SKY_BITMAP);
-            map.set('clearColor', EINK_SKY);
-        } else if (savedSkyColor !== null) {
-            map.set('skyColor', savedSkyColor);
-            map.set('clearColor', savedClearColor);
-            savedSkyColor = null;
-            savedClearColor = null;
+    };
+    let clearColor = isEInk && on ? EINK_SKY : null;
+    if (sun) {
+        // the star layer and the sun's own disc: the shader's stars and clouds would hide, or double, them
+        clearColor = applyCelestialSky(map, {
+            ...atmosphere,
+            sunAltitude: sun.altitude,
+            starLayer: get(terrainStars),
+            sunLayer: false,
+            tintFog: true,
+            litFog: !!get(routeSunLight) || !!celestialSun() || get(terrainLighting)
+        });
+    } else {
+        resetShaderSky(map);
+        applySkyAndFog(map, atmosphere);
+    }
+    if (clearColor !== null) {
+        if (savedSkyColor === null) {
+            savedSkyColor = map.get('skyColor');
+            savedClearColor = map.get('clearColor');
         }
+        map.set('skyColor', NO_SKY_BITMAP);
+        map.set('clearColor', clearColor);
+    } else if (savedSkyColor !== null) {
+        map.set('skyColor', savedSkyColor);
+        map.set('clearColor', savedClearColor);
+        savedSkyColor = null;
+        savedClearColor = null;
     }
 }
 
-// the moon's colour and brightness are set only while it lights the map, then given back to the SDK's defaults: the app never sets them otherwise
+// the light's colour and brightness are set only while the moon tints it, then given back to the SDK's defaults: the app never sets them otherwise
 let moonLit = false;
-const SDK_SUN = { sunIntensity: 1, sunColor: '#FFFFFF' };
+const SDK_LIGHT = { sunIntensity: 1, sunColor: argb('#FFFFFF'), ambientIntensity: 1, ambientColor: argb('#FFFFFF') };
 
 /**
  * Not tied to 3D: the SDK casts building and model shadows on the flat map too, so the lighting choice
@@ -346,17 +332,28 @@ function applyLight() {
     }
     // the route sun mode lights the map with the sun of a time of the ride, whatever the settings say
     const route = get(routeSunLight);
-    const lit = route ? true : get(terrainLighting);
+    // else the real sun of the chosen moment (3D), or the night of a dark app, lit by the SDK's day cycle: its colours replace the
+    // style's own (a style that states a sun and an ambient colour keeps them against `sunColor`), and its brightness moves the
+    // style's palette ramps, which is what turns the map night
+    const timeSun = route ? null : celestialSun();
+    const sunNow = route ? null : mapSun();
+    const lit = route || timeSun ? true : get(terrainLighting);
     // at night it is the moon's: its place for the direction, and as much light and shadow as it has
     const moon = route?.moon === undefined ? undefined : moonLightLook(route.moon, get(terrainShadowStrength));
-    const sun = moon ? { sunIntensity: moon.sunIntensity, sunColor: moon.sunColor } : moonLit ? SDK_SUN : {};
-    moonLit = !!moon;
+    // the sky draws its glow with the sun's colour and intensity as `LightOptions` states them, not as the day cycle resolves
+    // them for the ground: left at the default 1 it is lit all night
+    const look = sunNow && skyAt(sunNow.altitude);
+    const sun = moon ? { sunIntensity: moon.sunIntensity, sunColor: argb(moon.sunColor) } : look ? { sunIntensity: look.sunIntensity, sunColor: look.sunColor } : moonLit ? SDK_LIGHT : {};
+    moonLit = !!moon || !!look;
+    const place = route ?? sunNow;
     map.light({ type: 'light' }).apply({
         terrainLightingEnabled: lit,
-        // follows the lighting switch, or the override would change the style's sun
-        sunOverridingStyle: lit,
-        sunAzimuth: route ? route.azimuth : get(terrainSunAzimuth),
-        sunAltitude: route ? route.altitude : get(terrainSunAltitude),
+        // follows the lighting switch, or the override would change the style's sun; a night map has its own
+        sunOverridingStyle: lit || !!sunNow,
+        sunAzimuth: place ? place.azimuth : get(terrainSunAzimuth),
+        sunAltitude: place ? place.altitude : get(terrainSunAltitude),
+        dayCycleLightsEnabled: !!sunNow,
+        ...(sunNow ? { dayCycleLightStops: PANORAMA_LIGHT_STOPS } : {}),
         ...sun,
         shadowStrength: moon ? moon.shadowStrength : route ? shadowStrengthFor(get(terrainShadowStrength), route.clearness) : lit && get(terrainShadows) ? get(terrainShadowStrength) : 0,
         shadowDistance: get(terrainShadowDistance),
@@ -365,6 +362,42 @@ function applyLight() {
         shadowSoftness: get(terrainShadowSoftness),
         shadowCasterMargin: get(terrainShadowCasterMargin)
     });
+    applyCelestialHillshade(sunNow ? sunNow.altitude : null);
+}
+
+const HILLSHADE_COLOR_PARAMETERS = { highlight: 'hillshade_highlight_color', accent: 'hillshade_accent_color', shadow: 'hillshade_shadow_color' };
+/** What the style's hillshade colours were before the celestial look took them, to give back. */
+let hillshadeColorsSaved: Record<string, string> = null;
+
+/**
+ * The hillshade is drawn from style parameters no light grades, so it stays snow white at night: the celestial look sets its
+ * colours with the sun (null: it is off, the style's back).
+ */
+function applyCelestialHillshade(sunAltitude: number | null) {
+    const decoder = getMapContext()?.mapDecoder;
+    if (!decoder) {
+        return;
+    }
+    try {
+        if (sunAltitude === null) {
+            if (hillshadeColorsSaved) {
+                decoder.call('setStyleParameters', hillshadeColorsSaved);
+                hillshadeColorsSaved = null;
+            }
+            return;
+        }
+        hillshadeColorsSaved ??= Object.fromEntries(Object.values(HILLSHADE_COLOR_PARAMETERS).map((key) => [key, decoder.call('getStyleParameter', key) as string]));
+        const tint = hillshadeTint(sunAltitude);
+        decoder.call('setStyleParameters', {
+            [HILLSHADE_COLOR_PARAMETERS.highlight]: tint.highlight,
+            [HILLSHADE_COLOR_PARAMETERS.accent]: tint.accent,
+            [HILLSHADE_COLOR_PARAMETERS.shadow]: tint.shadow
+        });
+    } catch (error) {
+        // a style without those parameters
+        hillshadeColorsSaved = null;
+        DEV_LOG && console.log('terrain3d: hillshade colours', error);
+    }
 }
 
 /**
@@ -611,6 +644,8 @@ terrainAutoFlattenByTilt.subscribe((value) => {
 });
 // Only meaningful while 3D is up, and `applyAtmosphere` is what decides that.
 applyLive(terrainSky, () => applyAtmosphere(is3D()));
+// the celestial look moves the fog's and the sky's colours, and the star layer is its own
+applyLive(terrainStars, () => applyAtmosphere(is3D()));
 applyLive(terrainFog, () => applyAtmosphere(is3D()));
 applyLive(terrainFogVerticalStart, () => applyAtmosphere(is3D()));
 applyLive(terrainFogVerticalEnd, () => applyAtmosphere(is3D()));
@@ -619,6 +654,13 @@ applyLive(terrainViewDistanceMax, () => applyViewDistance(is3D()));
 // The light follows the lighting switch whether or not the terrain is attached, so not through `applyLive`.
 for (const store of [
     routeSunLight,
+    // the celestial sun is only up while the map is in 3D, and moves with the moment
+    terrain3dActive,
+    terrainCelestial,
+    skyTime,
+    // a dark app turns the map night
+    mapFollowsDarkMode,
+    currentRealTheme,
     terrainLighting,
     terrainSunAzimuth,
     terrainSunAltitude,
@@ -638,6 +680,16 @@ for (const store of [
         }
     });
 }
+watchCelestial(() => {
+    if (!terrainAttached || !is3D()) {
+        return;
+    }
+    try {
+        applyAtmosphere(true);
+    } catch (error) {
+        showError(error);
+    }
+});
 // Same: the touch model only applies while the 3D mode is the one on screen.
 applyLive(terrainTouchMode, () => {
     applyTouchMode(is3D());
@@ -645,11 +697,20 @@ applyLive(terrainTouchMode, () => {
 });
 
 registerMapModule('terrain3d', {
-    onMapReady: applyLight,
-    onMapDestroyed,
+    onMapReady: () => {
+        applyLight();
+        onCelestialMapReady(getMapContext().getMap());
+    },
+    onMapDestroyed: () => {
+        onCelestialMapDestroyed();
+        onMapDestroyed();
+    },
     onTerrainSourceChanged,
     onMapMove: () => syncAutoFlattenState(false),
-    onMapStable: () => syncAutoFlattenState(true)
+    onMapStable: () => {
+        syncAutoFlattenState(true);
+        onCelestialMapStable();
+    }
 });
 
 declare module '~/mapModules/registry' {

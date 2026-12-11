@@ -31,6 +31,8 @@ export const preloading = settingsStore('preloading', true);
 export const rotateEnabled = settingsStore('mapRotateEnabled', true);
 export const pitchEnabled = settingsStore('mapPitchEnabled', true);
 /** 1 = untouched. Boosts what the screen washes out (e-ink color); applied to the whole map frame, whatever the style. */
+/** The map goes night (Massif's night palette and light) while the app is dark; the 3D celestial look, whose sun is a time, takes over there. */
+export const mapFollowsDarkMode = settingsStore('mapFollowsDarkMode', true);
 export const colorBoostSaturation = settingsStore('colorBoostSaturation', 1);
 export const colorBoostContrast = settingsStore('colorBoostContrast', 1);
 
