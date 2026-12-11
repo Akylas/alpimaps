@@ -36,7 +36,7 @@ const FORMATS: Record<string, ArchiveFormat> = { mbtiles: 'mbtiles', etiles: 'mb
 const ROLE_RULES: { role: ArchiveRole; matches: (baseName: string, extension: string, raster: boolean) => boolean }[] = [
     { role: 'terrain', matches: (baseName, extension, raster) => extension === 'etiles' || raster || /terrain/i.test(baseName) },
     { role: 'bathymap', matches: (baseName) => /bathymap/i.test(baseName) },
-    { role: 'routes', matches: (baseName) => /routes(_\d+)?$/i.test(baseName) },
+    { role: 'routes', matches: (baseName) => /(^|[_-])routes([_-][a-z0-9]+)*$/i.test(baseName) },
     { role: 'contours', matches: (baseName) => /contours$/i.test(baseName) }
 ];
 

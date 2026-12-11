@@ -5,6 +5,7 @@ import { join, resolve } from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { patchEinkColor } from '../../scripts/massif-eink-color.mjs';
 import { patchAppLayers } from '../../scripts/massif-app-layers.mjs';
+import { patchAppRoutes } from '../../scripts/massif-app-routes.mjs';
 import { SPRITES, decodePng } from '../../scripts/massif-eink-color-sprites.mjs';
 
 // The app's own Massif rules (dev_assets/styles/massif/app-rules.mss) compiled the way
@@ -51,7 +52,7 @@ beforeAll(() => {
     expect(existsSync(flavour), `no cartocss-iconfont in ${PACKAGE}`).toBe(true);
     cpSync(flavour, src, { recursive: true, filter: (p) => !/\/(iconfont|fonts)(\/|$)/.test(p) });
     // as the build does, before the app's own rules
-    writeFileSync(join(src, 'style.mss'), patchEinkColor(readFileSync(join(src, 'style.mss'), 'utf8')));
+    writeFileSync(join(src, 'style.mss'), patchAppRoutes(patchEinkColor(readFileSync(join(src, 'style.mss'), 'utf8'))));
     writeFileSync(join(src, 'project.json'), patchAppLayers(readFileSync(join(src, 'project.json'), 'utf8')));
     cpSync(join(ROOT, 'dev_assets/styles/massif'), src, { recursive: true });
     for (const name of PROJECTS) {
@@ -225,7 +226,7 @@ describe('the color e-ink overlay of eink-color.mss', () => {
                 }
             });
 
-            it('ferry: dashed as Massif\'s', () => {
+            it("ferry: dashed as Massif's", () => {
                 const own = attribute(xml[project], styleBlock(xml[project], 'transportation::ferry'), 'stroke-dasharray');
                 expect(own).toBeTruthy();
                 expect(attribute(xml[project], styleBlock(xml[project], 'transportation::eink_color_ferry'), 'stroke-dasharray')).toBe(own);
@@ -268,7 +269,13 @@ describe('the color e-ink patterns of eink-color.mss', () => {
         return filter
             .split(' and ')
             .filter((term) => !/param::(variant|eink_color)'\}\]=/.test(term))
-            .map((term) => term.replace(/^\(|\)$/g, '').split(' or ').sort().join(' or '))
+            .map((term) =>
+                term
+                    .replace(/^\(|\)$/g, '')
+                    .split(' or ')
+                    .sort()
+                    .join(' or ')
+            )
             .sort();
     };
     const scales = (block: string) => [/<MinScaleDenominator>([^<]*)</.exec(block)?.[1], /<MaxScaleDenominator>([^<]*)</.exec(block)?.[1]];
@@ -323,9 +330,14 @@ describe('the tracks of the e-ink look', () => {
             const casing = () => styleBlock(xml[project], 'transportation::track_grade1_casing');
             const overlay = () => styleBlock(xml[project], 'transportation::eink_color_track_grade1');
 
-            it('the white center and the gap between the edges are the other looks\'', () => {
+            it("the white center and the gap between the edges are the other looks'", () => {
                 const gap = stops(einkBranch(attribute(xml[project], casing(), 'gap-width')));
-                expect(gap).toEqual([[12, 0.6], [15, 1.2], [18, 3], [22, 12]]);
+                expect(gap).toEqual([
+                    [12, 0.6],
+                    [15, 1.2],
+                    [18, 3],
+                    [22, 12]
+                ]);
                 expect(stops(einkBranch(attribute(xml[project], styleBlock(xml[project], 'transportation::track_fill'), 'stroke-width')))).toEqual(gap);
             });
 
@@ -350,7 +362,12 @@ describe('the tracks of the e-ink look', () => {
         it(`${project}: the colored edges of a track are not narrower than Massif's, whose black they would show`, () => {
             const plain = stops(einkBranch(attribute(xml[project], styleBlock(xml[project], 'transportation::track_grade1_casing'), 'stroke-width')));
             const color = stops(attribute(xml[project], styleBlock(xml[project], 'transportation::eink_color_track_grade1'), 'stroke-width'));
-            expect(plain).toEqual([[12, 0.9], [15, 1.5], [18, 2.4], [22, 4.2]]);
+            expect(plain).toEqual([
+                [12, 0.9],
+                [15, 1.5],
+                [18, 2.4],
+                [22, 4.2]
+            ]);
             color.forEach(([zoom, width], index) => expect(width, `at ${zoom}`).toBeGreaterThanOrEqual(plain[index][1]));
         });
 
@@ -427,6 +444,8 @@ describe('the ski pistes of app-pistes.mss', () => {
 describe('the ski pistes of app-pistes.mss', () => {
     it('stops where Massif no longer has the layer the pistes go under', () => {
         expect(() => patchAppLayers('{"layers": ["transportation::road_b5"]}')).toThrow(/no "route"/);
+        expect(() => patchAppLayers('{"layers": ["route", "transportation::road_b5"]}')).toThrow(/no "building"/);
+        expect(() => patchAppLayers('{"layers": ["route", "building", "transportation::road_b5"]}')).toThrow(/no "transportation_name::road_shield_plate_major"/);
     });
 });
 
@@ -517,5 +536,160 @@ describe('the color e-ink symbols of massif-eink-color.mjs', () => {
         const massif = readFileSync(join(PACKAGE, 'cartocss-iconfont/style.mss'), 'utf8');
         expect(() => patchEinkColor(massif.replaceAll('::cliff_teeth {', '::crag_teeth {'))).toThrow(/no line-color of cliff_teeth/);
         expect(() => patchEinkColor(massif.replaceAll('::trail_t3_label_bridleway {', '::trail_t3_bridle {'))).toThrow(/no text-background-fill of .*trail_t3_label_bridleway/);
+    });
+});
+
+describe('the waymarked routes of app-routes.mss', () => {
+    // the Cairn `route` layer: network 1 international to 4 local. Zoom as in the osm styles, color by network
+    const MIN_ZOOM: Record<string, number[]> = { route_bicycle: [5, 6, 9, 10], route_hiking: [5, 8, 9, 10] };
+    // a rule of a style: its scale denominators are the zoom gate, the largest one its first zoom (the compiler counts `zoom >= 9` as 2183915, a level up)
+    const FIRST_ZOOM = (rule: string) => 1 + Math.round(Math.log2(559082264.028 / Number(/<MaxScaleDenominator>([^<]*)</.exec(rule)?.[1])));
+    const rules = (doc: string, name: string) => [...styleBlock(doc, `route::${name}`).matchAll(/<Rule[\s\S]*?<\/Rule>/g)].map((match) => match[0]);
+    const filterOf = (rule: string) => /<Filter>([^<]*)<\/Filter>/.exec(rule)?.[1] ?? '';
+
+    for (const project of PROJECTS) {
+        describe(project, () => {
+            it('declares show_routes and routes_type, off and all', () => {
+                expect(xml[project]).toContain('<StyleParameter name="show_routes" type="int" value="0" />');
+                expect(xml[project]).toContain('<StyleParameter name="routes_type" type="int" value="0" />');
+            });
+
+            for (const [name, zooms] of Object.entries(MIN_ZOOM)) {
+                it(`${name}: a rule per network, gated on show_routes, in every variant`, () => {
+                    const found = rules(xml[project], name);
+                    expect(found.length, `no ${name} rule in the compiled ${project}`).toBe(4);
+                    found.forEach((rule) => {
+                        expect(filterOf(rule)).toContain("[{'param::show_routes'}]=1");
+                        expect(filterOf(rule)).not.toContain('variant');
+                    });
+                    expect(found.map(FIRST_ZOOM)).toEqual(zooms);
+                });
+
+                it(`${name}: the ink of e-ink`, () => {
+                    expect(attribute(xml[project], rules(xml[project], name)[0], 'stroke')).toContain("[{'param::variant'}]='eink'");
+                });
+            }
+
+            it('route_bicycle: the blue of its network where the symbol has no color', () => {
+                const stroke = attribute(xml[project], rules(xml[project], 'route_bicycle')[0], 'stroke');
+                for (const network of [1, 2, 3]) {
+                    expect(stroke).toContain(`[{'network'}]=${network} ?`);
+                }
+                expect(new Set(stroke?.match(/rgb\(\d+,\d+,\d+\)/g)).size).toBeGreaterThanOrEqual(4);
+            });
+
+            it('route_hiking: a neutral slate where the symbol has no color, not one of the reds of the networks', () => {
+                const stroke = attribute(xml[project], rules(xml[project], 'route_hiking')[0], 'stroke') ?? '';
+                expect(stroke).not.toContain("[{'network'}]");
+                // the fallback is what follows the last way color
+                const fallback = stroke.slice(stroke.lastIndexOf(' : ') + 3, -2);
+                const [red, green, blue] = (/rgb\((\d+),(\d+),(\d+)\)/.exec(fallback) ?? []).slice(1).map(Number);
+                expect(Math.max(red, green, blue) - Math.min(red, green, blue), fallback).toBeLessThan(40);
+            });
+
+            for (const name of Object.keys(MIN_ZOOM)) {
+                it(`${name}: the way color of the symbol, the color of its network where there is none`, () => {
+                    const stroke = attribute(xml[project], rules(xml[project], name)[0], 'stroke') ?? '';
+                    // the first segment of the osmc symbol, a table id (a number) having none
+                    expect(stroke).toContain("[{'symbol'}].replace('^\\\\d+$','').replace('(:|_).*','')");
+                    for (const way of ['red', 'blue', 'green', 'yellow', 'orange', 'purple', 'brown', 'black', 'gray']) {
+                        expect(stroke, way).toContain(`='${way}'`);
+                    }
+                });
+
+                it(`${name}: opaque, but for the lens that focuses a route`, () => {
+                    for (const rule of rules(xml[project], name)) {
+                        expect(attribute(xml[project], rule, 'stroke-opacity')).toBe("([{'param::route_focus'}]=1 ? 0.35 : 1)");
+                    }
+                });
+            }
+
+            it('draws over the roads, the trails and the pistes, and under the labels', () => {
+                const layerAt = (style: string) => xml[project].indexOf(`<StyleName>${style}</StyleName>`);
+                // the document lists the layers from the lowest to the topmost
+                for (const under of ['transportation::road_b5', 'transportation::trail_t1', 'transportation::app_piste_novice', 'transportation::road_casing_b1']) {
+                    expect(layerAt(under), under).toBeGreaterThan(-1);
+                    expect(layerAt('route::route_hiking'), under).toBeGreaterThan(layerAt(under));
+                    expect(layerAt('route::route_bicycle'), under).toBeGreaterThan(layerAt(under));
+                }
+                expect(layerAt('route::route_hiking')).toBeLessThan(layerAt('transportation_name::road_label_minor'));
+            });
+
+            it('draws over every road, bridge and casing, whichever its class: only the app overlays and the labels come after', () => {
+                const styles = [...xml[project].matchAll(/<StyleName>([^<]+)<\/StyleName>/g)].map((match) => match[1]);
+                const at = styles.indexOf('route::route_hiking');
+                expect(at).toBeGreaterThan(-1);
+                const over = styles.slice(at).filter((style) => /^transportation::/.test(style) && !/_label|^transportation::(app_|eink_color_)/.test(style));
+                expect(over).toEqual([]);
+                const under = styles.slice(0, at).filter((style) => /^transportation::(road|bridge|rail|tram|cycleway|trail|track)/.test(style));
+                expect(under.length).toBeGreaterThan(50);
+                expect(styles.lastIndexOf('route::route_bicycle')).toBeGreaterThan(styles.lastIndexOf('transportation::road_bridge_b7'));
+            });
+
+            it('highlights the route of selected_osmid: thicker, in a white casing', () => {
+                expect(xml[project]).toContain('<StyleParameter name="selected_osmid" type="int" value="0" />');
+                for (const name of Object.keys(MIN_ZOOM)) {
+                    const rule = rules(xml[project], name)[0];
+                    expect(attribute(xml[project], rule, 'stroke-width')).toContain("[{'param::selected_osmid'}]=[{'osmid'}]");
+                    expect(attribute(xml[project], rule, 'border-width')).toContain("[{'param::selected_osmid'}]=[{'osmid'}]");
+                }
+            });
+
+            describe('the ref of a route, on a plate along it', () => {
+                const label = (doc: string) => rules(doc, 'route_label');
+
+                it('is the route_shields switch, on', () => {
+                    expect(xml[project]).toContain('<StyleParameter name="route_shields" type="int" value="1" />');
+                    for (const rule of label(xml[project])) {
+                        expect(filterOf(rule)).toContain("[{'param::show_routes'}]=1");
+                        expect(filterOf(rule)).toContain("[{'param::route_shields'}]=1");
+                        expect(filterOf(rule)).toContain("[{'ref'}]&lt;&gt;null");
+                    }
+                });
+
+                it('is the ref, repeated along the line, with the plate in the color of the route', () => {
+                    const [rule] = label(xml[project]);
+                    // the text of the symbolizer is the ref
+                    expect(rule).toContain(">[{'ref'}]</TextSymbolizer>");
+                    expect(rule).toContain('placement="{\'billboard-line-repeat\'}"');
+                    // a bike's plate is its color, and a hike's the other one
+                    expect(attribute(xml[project], rule, 'background-border-fill') ?? '').toContain("[{'class'}]='bicycle'");
+                });
+
+                it('shows the longer routes first, and leaves each type to its own routes_type', () => {
+                    const found = label(xml[project]);
+                    // the compiler folds the rules of a zoom into the next one's: networks 1-2 from 11, 3 from 12, all from 14
+                    const zooms = found.map(FIRST_ZOOM);
+                    expect([Math.min(...zooms), Math.max(...zooms)]).toEqual([11, 14]);
+                    expect(zooms).toContain(12);
+                    const [first, second] = found;
+                    expect(filterOf(first)).toContain("[{'param::routes_type'}]&lt;&gt;2");
+                    expect(filterOf(first)).toContain("[{'class'}]='bicycle'");
+                    expect(filterOf(first)).toContain("[{'network'}]&lt;=2");
+                    expect(filterOf(second)).toContain("[{'param::routes_type'}]&lt;&gt;1");
+                    expect(filterOf(second)).toContain("[{'class'}]&lt;&gt;'bicycle'");
+                    // the local ones only from 14: none of the earlier rules has them
+                    found.filter((rule) => FIRST_ZOOM(rule) < 14).forEach((rule) => expect(filterOf(rule)).not.toContain("[{'network'}]&gt;=4"));
+                });
+
+                it('sits with the labels, over the route and before the road shields', () => {
+                    const styles = [...xml[project].matchAll(/<StyleName>([^<]+)<\/StyleName>/g)].map((match) => match[1]);
+                    expect(styles.indexOf('route::route_label')).toBeGreaterThan(styles.lastIndexOf('route::route_hiking'));
+                    expect(styles.indexOf('route::route_label')).toBeGreaterThan(styles.indexOf('transportation_name::road_shield_plate_major'));
+                });
+            });
+
+            it('leaves each type to its own routes_type', () => {
+                expect(filterOf(rules(xml[project], 'route_bicycle')[0])).toContain("[{'param::routes_type'}]&lt;&gt;2");
+                expect(filterOf(rules(xml[project], 'route_hiking')[0])).toContain("[{'param::routes_type'}]&lt;&gt;1");
+            });
+        });
+    }
+
+    it('stops where Massif no longer has a route rule, rather than draw a second copy over the app', () => {
+        const massif = readFileSync(join(PACKAGE, 'cartocss-iconfont/style.mss'), 'utf8');
+        expect(patchAppRoutes(massif)).not.toContain('::route_hiking');
+        expect(() => patchAppRoutes(massif.replaceAll('::route_hiking {', '::route_hike {'))).toThrow(/no ::route_hiking rule/);
+        expect(() => patchAppRoutes(massif.replaceAll('::route_bicycle {', '::route_bike {'))).toThrow(/no ::route_bicycle rule/);
     });
 });
