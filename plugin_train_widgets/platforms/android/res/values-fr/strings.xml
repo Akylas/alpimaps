@@ -16,6 +16,7 @@
     <string name="tf_notification_title">%1$s vers %2$s</string>
     <string name="tf_scheduled">prévu à %1$s</string>
     <string name="tf_on_board">Vers %1$s</string>
+    <string name="tf_change_at">Changement à %1$s</string>
     <string name="tf_change_missed_title">Train manqué</string>
     <string name="tf_change_next">Ensuite :</string>
     <string name="tf_change_risk">À risque :</string>
