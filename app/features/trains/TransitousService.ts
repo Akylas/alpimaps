@@ -1,4 +1,5 @@
 import type { MapPos } from '~/utils/geo';
+import { massifIcon, massifIconFontFamily } from '~/utils/massif';
 import { maxAgeMonth, networkService } from '~/services/NetworkService';
 import { addSncfRealtime } from '~/features/trains/SncfRealtimeService';
 
@@ -11,6 +12,8 @@ const CACHE_GEOCODE = 24 * 60 * 60;
 const CACHE_TRIP = 60;
 const CACHE_PLAN = 60;
 const CACHE_TIMES = 30;
+// the lines of a stop change with a new timetable, a few times a year: the server sets no cache time, this is ours
+const CACHE_ROUTES = 180 * 24 * 60 * 60;
 // a timetable asked for a given time does not change while it is read
 const CACHE_TIMES_AT = 120;
 
@@ -69,6 +72,16 @@ export interface TransitousStop {
     lat: number;
     lon: number;
     modes?: string[];
+}
+
+/** a line serving a stop, as `v6/stop` lists it: no times, it runs or not */
+export interface TransitousRoute {
+    routeId: string;
+    routeShortName: string;
+    routeLongName: string;
+    mode: string;
+    routeColor?: string;
+    routeTextColor?: string;
 }
 
 export interface TransitousLeg {
@@ -160,6 +173,11 @@ export function modeIcon(mode: string) {
     return MODE_ICONS[mode] ?? (isRailMode(mode) ? 'mdi-train' : 'mdi-transit-connection-variant');
 }
 
+/** The icon of a mode: the metro is drawn with the map's own glyph, a train in a tunnel, the others with the mdi font (`fontFamily` null). */
+export function modeGlyph(mode: string): { text: string; fontFamily: string | null } {
+    return mode === 'SUBWAY' ? { text: massifIcon(['subway']), fontFamily: massifIconFontFamily() } : { text: modeIcon(mode), fontFamily: null };
+}
+
 function formatPosition(position: MapPos) {
     return `${position.lat},${position.lon}`;
 }
@@ -218,10 +236,26 @@ class TransitousService {
         return stopTimes;
     }
 
-    /** the next departures of the stops around `position`, in one request */
-    async getStopTimesAround(position: MapPos, { count = 30, fresh, radius = 100 }: { count?: number; fresh?: boolean; radius?: number } = {}) {
-        const { stopTimes } = await this.get<{ stopTimes: TransitousStopTime[] }>('v6/stoptimes', { center: formatPosition(position), radius, n: count }, { fresh, maxAge: CACHE_TIMES });
+    /** the next departures of the stops around `position`, in one request; `time`: those from then on */
+    async getStopTimesAround(position: MapPos, { count = 30, fresh, radius = 100, time }: { count?: number; fresh?: boolean; radius?: number; time?: Date } = {}) {
+        const { stopTimes } = await this.get<{ stopTimes: TransitousStopTime[] }>(
+            'v6/stoptimes',
+            { center: formatPosition(position), radius, n: count, ...(time ? { time: time.toISOString() } : {}) },
+            { fresh, maxAge: time ? CACHE_TIMES_AT : CACHE_TIMES }
+        );
         return stopTimes;
+    }
+
+    /** every line serving a stop and the ones of the same name around it, running soon or not */
+    async getRoutesOfStop(stopId: string) {
+        const { routes } = await this.get<{ routes: TransitousRoute[] }>('v6/stop', { stopId }, { maxAge: CACHE_ROUTES });
+        return routes;
+    }
+
+    /** every line serving the stops around `position`, running soon or not */
+    async getStopRoutes(position: MapPos, radius = 100) {
+        const { routes } = await this.get<{ routes: TransitousRoute[] }>('v6/stop', { center: formatPosition(position), radius }, { maxAge: CACHE_ROUTES });
+        return routes;
     }
     /** several stops of one station (SNCF and the regional operators) merged, next one first */
     async getStationTimes(stops: TransitousStop[], { arrivals = false, count = 30, fresh = false } = {}) {

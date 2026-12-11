@@ -10,9 +10,20 @@ import { registerMapFeature } from '~/mapModules/mapFeatures';
 import type { IItem } from '~/models/Item';
 import type { MapPos } from '~/utils/geo';
 
-/** Vector tiles say class/subclass. */
-function itemIsBusStop(item: IItem) {
-    return !item.route && (item.properties?.class === 'bus' || item.properties?.subclass === 'tram_stop');
+const METRO_VALUES = ['subway', 'subway_entrance'];
+
+function itemIsMetroStop(item: IItem) {
+    const props = item.properties;
+    return METRO_VALUES.includes(props?.subclass) || (props?.osm_key === 'railway' && METRO_VALUES.includes(props.osm_value));
+}
+
+/** Bus, tram and metro stops. Vector tiles say class/subclass, the geocoders osm_key/osm_value. */
+export function itemIsTransitStop(item: IItem) {
+    return !item.route && (item.properties?.class === 'bus' || item.properties?.subclass === 'tram_stop' || itemIsMetroStop(item));
+}
+
+export function stopIcon(item: IItem) {
+    return itemIsMetroStop(item) ? 'mdi-subway-variant' : 'mdi-bus';
 }
 
 /** The lines of a stop, each with its stops and timesheet; `parent`: the page to show it over, the one on top when missing. */
@@ -41,8 +52,9 @@ function showItemStopLines(item: IItem) {
 
 registerMapFeature({
     id: 'stop',
-    showsItemButtons: itemIsBusStop,
+    showsItemButtons: itemIsTransitStop,
     // the lines of a stop, then adding it
-    leadingActions: (item) => (itemIsBusStop(item) ? ['transit', 'save'] : []),
-    itemActions: (item) => (itemIsBusStop(item) ? [{ id: 'transit', text: 'mdi-bus', tooltip: lc('bus_stop_infos'), order: 100, leavesSearch: false, onTap: () => showItemStopLines(item) }] : [])
+    leadingActions: (item) => (itemIsTransitStop(item) ? ['transit', 'save'] : []),
+    itemActions: (item) =>
+        itemIsTransitStop(item) ? [{ id: 'transit', text: stopIcon(item), tooltip: lc('bus_stop_infos'), order: 100, leavesSearch: false, onTap: () => showItemStopLines(item) }] : []
 });

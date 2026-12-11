@@ -10,7 +10,7 @@
     import { focusItinerary, rememberItinerarySession, showItineraryOnMap } from '~/features/trains/itinerary';
     import { onNetworkChanged } from '~/services/NetworkService';
     import { trainFollowService, trainFollowSupported } from '~/features/trains/TrainFollowService';
-    import { type TransitousItinerary, type TransitousLeg, type TransitousPlace, isRailMode, itineraryTicketUrl, modeIcon, transitousService } from '~/features/trains/TransitousService';
+    import { type TransitousItinerary, type TransitousLeg, type TransitousPlace, isRailMode, itineraryTicketUrl, modeGlyph, transitousService } from '~/features/trains/TransitousService';
     import { transitHistory } from '~/features/trains/history';
     import type { MapPos } from '~/utils/geo';
     import { itineraryFollowId } from '~/features/trains/trainFollow';
@@ -365,7 +365,12 @@
                                         orientation="horizontal"
                                         padding="0 6"
                                         verticalAlignment="middle">
-                                        <label color={legTextColor(stop.after)} fontFamily={$fonts.mdi} fontSize={16} text={modeIcon(stop.after.mode)} verticalAlignment="middle" />
+                                        <label
+                                            color={legTextColor(stop.after)}
+                                            fontFamily={modeGlyph(stop.after.mode).fontFamily ?? $fonts.mdi}
+                                            fontSize={16}
+                                            text={modeGlyph(stop.after.mode).text}
+                                            verticalAlignment="middle" />
                                         <label
                                             color={legTextColor(stop.after)}
                                             fontSize={13}

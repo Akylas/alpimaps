@@ -1,11 +1,13 @@
 import { Color } from '@nativescript/core';
-import { type TransitousPlace, type TransitousStopTime, transitousService } from '~/features/trains/TransitousService';
+import { type TransitousPlace, type TransitousRoute, type TransitousStopTime, transitousService } from '~/features/trains/TransitousService';
 import type { MapPos } from '~/utils/geo';
 
 /** Stops this close to the tapped one are its platforms and directions. */
 const STOP_RADIUS = 100;
 const STOP_TIMES_COUNT = 60;
 const TIMESHEET_TIMES_COUNT = 40;
+/** The departure lists of a stop looked at for the next trips of a line, which a busy stop fills with other lines. */
+const TIMESHEET_WINDOWS = 5;
 /** The departures a line shows per direction. */
 const NEXT_DEPARTURES = 3;
 /** The trips a timesheet page lists, one column each. */
@@ -21,6 +23,8 @@ export interface LineDeparture {
 export interface LineDirection {
     directionId: number;
     headsign: string;
+    /** where that trip ends: the branch of a line that forks, and unlike the headsign, a name */
+    destination?: string;
     /** the next trip going this way: its path is the line's */
     tripId: string;
     departures: LineDeparture[];
@@ -85,7 +89,7 @@ export function groupStopLines(stopTimes: TransitousStopTime[]): StopLine[] {
         const directionId = stopTime.directionId ?? 0;
         let direction = line.directions.find((candidate) => candidate.directionId === directionId);
         if (!direction) {
-            direction = { directionId, headsign: stopTime.headsign, tripId: stopTime.tripId, departures: [] };
+            direction = { directionId, headsign: stopTime.headsign, destination: stopTime.tripTo?.name, tripId: stopTime.tripId, departures: [] };
             line.directions.push(direction);
         }
         if (direction.departures.length < NEXT_DEPARTURES) {
@@ -100,6 +104,96 @@ export function groupStopLines(stopTimes: TransitousStopTime[]): StopLine[] {
 /** The lines leaving the stops around `position`, with their next departures: one request. */
 export async function getStopLines(position: MapPos, { fresh = false } = {}) {
     return groupStopLines(await transitousService.getStopTimesAround(position, { fresh, radius: STOP_RADIUS, count: STOP_TIMES_COUNT }));
+}
+
+/** The kinds of line a stop list opens with. */
+const MODE_ORDER = ['SUBWAY', 'TRAM', 'SUBURBAN', 'BUS'];
+const MORNING_HOUR = 8;
+const MORNING_TIMES_COUNT = 200;
+
+function modeRank(mode: string) {
+    const index = MODE_ORDER.indexOf(mode);
+    return index < 0 ? MODE_ORDER.length : index;
+}
+
+/** All the lines of a stop, metros first: the ones in `departureLines` keep their directions, the others have none yet. */
+export function routesToLines(routes: TransitousRoute[], departureLines: StopLine[], position: MapPos): StopLine[] {
+    return routes
+        .map<StopLine>(
+            (route) =>
+                departureLines.find((line) => line.id === route.routeId) ?? {
+                    id: route.routeId,
+                    shortName: route.routeShortName,
+                    longName: route.routeLongName || undefined,
+                    mode: route.mode,
+                    color: feedColor(route.routeColor),
+                    textColor: feedColor(route.routeTextColor),
+                    stopIds: [],
+                    position,
+                    directions: []
+                }
+        )
+        .sort((first, second) => modeRank(first.mode) - modeRank(second.mode) || compareLines(first, second));
+}
+
+/** A line with no departure to come has no trip to draw yet: the stops' departures of tomorrow morning have one. */
+/** `radius`: how far from `position` the stops are looked for, a tap on a line is not on a stop. */
+export async function resolveLine(line: StopLine, position: MapPos, radius = STOP_RADIUS) {
+    if (line.directions.length) {
+        return line;
+    }
+    const time = new Date();
+    time.setDate(time.getDate() + 1);
+    time.setHours(MORNING_HOUR, 0, 0, 0);
+    const stopTimes = await transitousService.getStopTimesAround(position, { radius, count: MORNING_TIMES_COUNT, time });
+    // the map has the id of a route as the feed writes it, Transitous puts the name of the feed before: `feed_91`
+    const lineStopTimes = stopTimes.filter((stopTime) => stopTime.routeId === line.id || stopTime.routeId?.endsWith(`_${line.id}`));
+    const resolved = groupStopLines(lineStopTimes)[0] ?? null;
+    if (resolved && resolved.stopIds.length > 1) {
+        // the page marks the stops it was opened from: of those around, the one nearest to `position`
+        const squaredDistance = ({ lat, lon }: TransitousPlace) => (lat - position.lat) ** 2 + (lon - position.lon) ** 2;
+        const [nearest] = lineStopTimes.filter((stopTime) => stopTime.place.stopId).sort((first, second) => squaredDistance(first.place) - squaredDistance(second.place));
+        resolved.stopIds = [nearest.place.stopId];
+    }
+    return resolved;
+}
+
+// a line page asks for one stop after the other as they are shown: not all at once
+const MAX_STOP_REQUESTS = 3;
+let runningStopRequests = 0;
+const waitingStopRequests: (() => void)[] = [];
+
+async function inStopRequestSlot<T>(request: () => Promise<T>) {
+    if (runningStopRequests >= MAX_STOP_REQUESTS) {
+        // the slot is handed over as it is freed: nobody can take it in between
+        await new Promise<void>((resolve) => waitingStopRequests.push(resolve));
+    } else {
+        runningStopRequests++;
+    }
+    try {
+        return await request();
+    } finally {
+        const next = waitingStopRequests.shift();
+        if (next) {
+            next();
+        } else {
+            runningStopRequests--;
+        }
+    }
+}
+
+/** The other lines of a stop, as chips: `excludedId` is the line the stop is read in. */
+export async function getLinesAtStop(stopId: string, excludedId: string, position: MapPos) {
+    const routes = await inStopRequestSlot(() => transitousService.getRoutesOfStop(stopId));
+    return routesToLines(
+        routes.filter((route) => route.routeId !== excludedId),
+        [],
+        position
+    );
+}
+
+export async function getStopRoutes(position: MapPos) {
+    return transitousService.getStopRoutes(position, STOP_RADIUS);
 }
 
 export interface TimesheetTrip {
@@ -159,14 +253,43 @@ function placeCell(place: TransitousPlace): TimesheetCell | null {
     return { time: new Date(time), delay: Math.round((Date.parse(time) - Date.parse(scheduled)) / 60000) };
 }
 
+const stopTimeTime = (stopTime: TransitousStopTime) => Date.parse(stopTime.place.departure ?? stopTime.place.arrival);
+
+/**
+ * The next departures of `line`: the trips that end where `destination` is, or those going `directionId` when it is not
+ * asked. A line that forks has trips to many ends, which share a few stops only; the direction id of a feed can give two
+ * opposite ways the same number. A busy stop fills a window with other lines: the next windows are looked at.
+ */
+async function nextLineDepartures(line: StopLine, directionId: number, time: Date, destination?: string) {
+    const found = new Map<string, TransitousStopTime>();
+    let from = time;
+    for (let attempt = 0; attempt < TIMESHEET_WINDOWS && found.size < TIMESHEET_TRIPS; attempt++) {
+        // one stop is enough: Transitous answers for the stops around it that carry the same name
+        const stopTimes = await transitousService.getStopTimes(line.stopIds[0], { count: TIMESHEET_TIMES_COUNT, time: from, modes: line.mode ? [line.mode] : undefined });
+        if (!stopTimes.length) {
+            break;
+        }
+        for (const stopTime of stopTimes) {
+            const goesThere = destination ? stopTime.tripTo?.name === destination : (stopTime.directionId ?? 0) === directionId;
+            if (stopTime.routeId === line.id && goesThere && !stopTime.cancelled) {
+                found.set(stopTime.tripId, stopTime);
+            }
+        }
+        const lastTime = Math.max(...stopTimes.map(stopTimeTime));
+        if (lastTime <= from.getTime()) {
+            break;
+        }
+        from = new Date(lastTime + 1000);
+    }
+    return [...found.values()].sort((first, second) => stopTimeTime(first) - stopTimeTime(second)).slice(0, TIMESHEET_TRIPS);
+}
+
 /** The next trips of `line` going `directionId` from `time` on, with the time they reach each of their stops. */
 export async function getLineTimesheet(line: StopLine, directionId: number, time: Date): Promise<TimesheetPage> {
-    // one stop is enough: Transitous answers for the stops around it that carry the same name
-    const stopTimes = await transitousService.getStopTimes(line.stopIds[0], { count: TIMESHEET_TIMES_COUNT, time });
-    const departures = stopTimes
-        .filter((stopTime) => stopTime.routeId === line.id && (stopTime.directionId ?? 0) === directionId && !stopTime.cancelled)
-        .sort((first, second) => Date.parse(first.place.departure ?? first.place.arrival) - Date.parse(second.place.departure ?? second.place.arrival))
-        .slice(0, TIMESHEET_TRIPS);
+    const destination = line.directions.find((direction) => direction.directionId === directionId)?.destination;
+    // no trip to that end: the page is of the direction
+    const ofBranch = destination ? await nextLineDepartures(line, directionId, time, destination) : [];
+    const departures = ofBranch.length ? ofBranch : await nextLineDepartures(line, directionId, time);
     if (!departures.length) {
         return { trips: [], stops: [] };
     }
