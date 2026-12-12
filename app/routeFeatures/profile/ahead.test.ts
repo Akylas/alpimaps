@@ -26,14 +26,21 @@ describe('indexAtDistance', () => {
 
 describe('profileAhead', () => {
     it('measures the stretch from the rider', () => {
-        expect(profileAhead(profile, 2, 400)).toEqual({ fromIndex: 2, toIndex: 6, ascent: 20, climbs: 1 });
+        expect(profileAhead(profile, 2, 400, 0)).toEqual({ fromIndex: 2, pastIndex: 2, toIndex: 6, ascent: 20, climbs: 1 });
     });
     it('counts the climbs it reaches into, even in part', () => {
         expect(profileAhead(profile, 2, 600)?.climbs).toBe(2);
         expect(profileAhead(profile, 3, 300)?.climbs).toBe(0);
     });
     it('ends with the route', () => {
-        expect(profileAhead(profile, 9, 15000)).toEqual({ fromIndex: 9, toIndex: 10, ascent: 5, climbs: 0 });
+        expect(profileAhead(profile, 9, 15000, 0)).toEqual({ fromIndex: 9, pastIndex: 9, toIndex: 10, ascent: 5, climbs: 0 });
+    });
+    it('starts the window the past span behind the rider', () => {
+        expect(profileAhead(profile, 6, 200, 250)?.pastIndex).toBe(4);
+        expect(profileAhead(profile, 6, 200, 250)?.fromIndex).toBe(6);
+    });
+    it('does not start before the route', () => {
+        expect(profileAhead(profile, 1, 200, 5000)?.pastIndex).toBe(0);
     });
     it('is null without a profile', () => {
         expect(profileAhead(undefined, 0)).toBeNull();
