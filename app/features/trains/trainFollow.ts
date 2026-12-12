@@ -251,6 +251,13 @@ export function itineraryFollowId(itinerary: TransitousItinerary) {
     return transitLegs.length && transitLegs.every((leg) => leg.tripId) ? transitLegs.map((leg) => leg.tripId).join('+') : undefined;
 }
 
+/** a train taken at `boardStop`, ridden to its terminus: what a departure board row can be followed as */
+export function departureItinerary(trip: TransitousLeg, boardStop: TransitousPlace): TransitousItinerary {
+    const startTime = boardStop.departure ?? boardStop.arrival;
+    const leg = { ...trip, from: boardStop, startTime };
+    return { startTime, endTime: trip.endTime, duration: Math.max(0, Math.round((Date.parse(trip.endTime) - Date.parse(startTime)) / 1000)), transfers: 0, legs: [leg] };
+}
+
 export function buildItineraryFollow(itinerary: TransitousItinerary, title: string, now: number): ItineraryFollow | undefined {
     const id = itineraryFollowId(itinerary);
     if (!id) {

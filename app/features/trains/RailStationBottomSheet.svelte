@@ -127,7 +127,7 @@
                 columns={showBell ? '104,*,auto,auto' : '104,*,auto'}
                 padding="0 16"
                 rippleColor={colorPrimary}
-                on:tap={() => showRailTrip(item)}>
+                on:tap={() => showRailTrip(item, { arrivals, stationName: name })}>
                 <stacklayout verticalAlignment="middle">
                     <stacklayout orientation="horizontal">
                         <label
@@ -183,5 +183,5 @@
         <label color={colorOnSurfaceVariant} fontSize={16} horizontalAlignment="center" row={2} text={lc('no_trains_found')} verticalAlignment="middle" />
     {/if}
     <TransitousAttribution note={times?.length && !anyRealTime ? lc('scheduled_times_only') : null} row={3} />
-    <activityindicator busy={true} horizontalAlignment="right" row={2} verticalAlignment="middle" visibility={loading && !times ? 'visible' : 'hidden'} />
+    <activityindicator busy={true} horizontalAlignment="center" row={2} verticalAlignment="middle" visibility={loading && !times ? 'visible' : 'hidden'} />
 </gesturerootview>

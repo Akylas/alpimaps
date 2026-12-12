@@ -864,6 +864,8 @@
     "transitous_attribution": "données : Transitous, SNCF (transport.data.gouv.fr)",
     "train_follow": "suivre ce train",
     "train_follow_limit": "vous pouvez suivre jusqu'à 3 trains",
+    "train_followed": "vous suivez ce train",
+    "train_unfollowed": "vous ne suivez plus ce train",
     "train_unfollow": "ne plus suivre ce train",
     "shared_trip_follow": "suivre les trains de ce voyage ?",
     "shared_trip_not_found": "ces trains sont introuvables dans les horaires",

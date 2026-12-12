@@ -3,7 +3,7 @@ import { describe, expect, it, vi } from 'vitest';
 vi.mock('~/features/trains/TransitousService', () => ({ RAIL_MODES: [], transitousService: {} }));
 vi.mock('~/helpers/locale', () => ({ lang: 'en' }));
 
-import { parseSncfTripShare, pickItinerary } from '~/features/trains/sharedTrip';
+import { callsAt, connect, parseSncfTripShare, pickArrival, pickDepartures, sliceTrip } from '~/features/trains/sharedTrip';
 
 const SHARE = `View my booked trip
 
@@ -38,39 +38,101 @@ describe('parseSncfTripShare', () => {
     });
 });
 
-const transitLeg = (tripShortName: string, from: string, to: string, departure: string) =>
-    ({
-        mode: 'HIGHSPEED_RAIL',
-        tripShortName,
-        tripId: `trip-${tripShortName}`,
-        from: { name: from, scheduledDeparture: departure },
-        to: { name: to },
-        startTime: departure,
-        endTime: departure
-    }) as any;
-const walkLeg = { mode: 'WALK', from: { name: 'START' }, to: { name: 'Paris Gare de Lyon' }, startTime: '2026-12-11T17:50:00Z', endTime: '2026-12-11T17:54:00Z' } as any;
-const itinerary = (...legs: any[]) => ({ startTime: legs[0].startTime, endTime: legs[legs.length - 1].endTime, duration: 0, transfers: 0, legs });
-
-describe('pickItinerary', () => {
+const place = (name: string, scheduledDeparture: string, scheduledArrival = scheduledDeparture) => ({ name, stopId: name, lat: 0, lon: 0, scheduledDeparture, scheduledArrival });
+describe('pickArrival', () => {
     const [, leg] = parseSncfTripShare(SHARE, new Date(2026, 11, 9, 12, 0));
-    // the share names the last train only: the first one is the one leaving at the time of the ticket
-    const departure = leg.departure.toISOString();
+    const arrival = leg.arrival.toISOString();
+    const stopTime = (tripShortName: string, scheduledArrival: string) =>
+        ({ place: { name: 'Grenoble', lat: 0, lon: 0, scheduledArrival }, tripShortName, tripId: `trip-${tripShortName}-${scheduledArrival}` }) as any;
 
-    it('takes the journey that ends with the train of the ticket, whatever its first train', () => {
-        const wanted = itinerary(walkLeg, transitLeg('12355', 'Paris Gare de Lyon', 'Valence TGV', departure), transitLeg('17596', 'Valence TGV', 'Grenoble', departure));
-        const other = itinerary(transitLeg('6689', 'Paris Gare de Lyon', 'Lyon Part Dieu', departure), transitLeg('17643', 'Lyon Part Dieu', 'Grenoble', departure));
-        expect(pickItinerary([other, wanted], leg)).toBe(wanted);
+    it('takes the train with the number of the ticket arriving at the time of the ticket', () => {
+        const wanted = stopTime('17596', arrival);
+        expect(pickArrival([stopTime('17594', arrival), wanted], leg)).toBe(wanted);
     });
 
-    it('takes the one leaving the nearest to the time of the ticket when the train runs several days', () => {
-        const nextDay = new Date(leg.departure.getTime() + 24 * 3600 * 1000).toISOString();
-        const sameDay = itinerary(transitLeg('17596', 'Valence TGV', 'Grenoble', departure));
-        expect(pickItinerary([itinerary(transitLeg('17596', 'Valence TGV', 'Grenoble', nextDay)), sameDay], leg)).toBe(sameDay);
+    it('refuses the same number on another day', () => {
+        const nextDay = new Date(leg.arrival.getTime() + 24 * 3600 * 1000).toISOString();
+        expect(pickArrival([stopTime('17596', nextDay)], leg)).toBeUndefined();
+    });
+});
+
+describe('pickDepartures', () => {
+    const departure = Date.parse('2026-12-11T17:56:00Z');
+    const stopTime = (tripShortName: string, scheduledDeparture: string) => ({ place: { name: 'Paris', lat: 0, lon: 0, scheduledDeparture }, tripShortName, tripId: `trip-${tripShortName}` }) as any;
+
+    it('takes the trains leaving at the time of the ticket', () => {
+        const picked = pickDepartures([stopTime('6689', '2026-12-11T18:00:00Z'), stopTime('12355', '2026-12-11T17:56:00Z'), stopTime('6279', '2026-12-11T17:56:00Z')], departure);
+        expect(picked.map((entry) => entry.tripShortName)).toEqual(['12355', '6279']);
     });
 
-    it('refuses the same number on another day, and a journey without it', () => {
-        const nextDay = new Date(leg.departure.getTime() + 24 * 3600 * 1000).toISOString();
-        expect(pickItinerary([itinerary(transitLeg('17596', 'Valence TGV', 'Grenoble', nextDay))], leg)).toBeUndefined();
-        expect(pickItinerary([itinerary(transitLeg('6689', 'Paris Gare de Lyon', 'Grenoble', departure))], leg)).toBeUndefined();
+    it('puts the long distance trains first', () => {
+        const local = { ...stopTime('RER', '2026-12-11T17:56:00Z'), mode: 'SUBURBAN' };
+        const fast = { ...stopTime('12355', '2026-12-11T17:56:00Z'), mode: 'HIGHSPEED_RAIL' };
+        expect(pickDepartures([local, fast], departure)[0]).toBe(fast);
+    });
+});
+
+describe('connect', () => {
+    const trip = (tripId: string, stops: [string, string][]): any => {
+        const places = stops.map(([name, time]) => place(name, time));
+        return { mode: 'HIGHSPEED_RAIL', tripId, from: places[0], intermediateStops: places.slice(1, -1), to: places[places.length - 1], startTime: stops[0][1], endTime: stops[stops.length - 1][1] };
+    };
+    // 12355: Paris 17:56 → Valence TGV 19:56 → Montpellier. 17596 starts at Valence Ville and calls at Valence TGV
+    const first = trip('12355', [
+        ['Paris Gare de Lyon', '2026-12-11T17:56:00Z'],
+        ['Valence TGV Rhône-Alpes Sud', '2026-12-11T19:56:00Z'],
+        ['Montpellier Sud de France', '2026-12-11T21:30:00Z']
+    ]);
+    const last = trip('17596', [
+        ['Valence Ville', '2026-12-11T20:16:00Z'],
+        ['Valence TGV', '2026-12-11T20:30:00Z'],
+        ['Grenoble', '2026-12-11T21:28:00Z']
+    ]);
+
+    it('cuts both trains where the first one reaches the last one', () => {
+        const joined = connect(first, last);
+        expect(joined.first.to.name).toBe('Valence TGV Rhône-Alpes Sud');
+        expect(joined.first.from.name).toBe('Paris Gare de Lyon');
+        expect(joined.last.from.name).toBe('Valence TGV');
+        expect(joined.last.to.name).toBe('Grenoble');
+    });
+
+    it('is nothing when the first train arrives after the last one left', () => {
+        const late = trip('12355', [
+            ['Paris Gare de Lyon', '2026-12-11T17:56:00Z'],
+            ['Valence TGV Rhône-Alpes Sud', '2026-12-11T20:45:00Z']
+        ]);
+        expect(connect(late, last)).toBeUndefined();
+    });
+});
+
+describe('sliceTrip', () => {
+    const trip = {
+        mode: 'HIGHSPEED_RAIL',
+        from: place('Grenoble', '2026-12-10T04:46:00Z'),
+        intermediateStops: [place('Lyon Part-Dieu', '2026-12-10T06:00:00Z'), place('Mâcon', '2026-12-10T06:30:00Z')],
+        to: place('Paris Gare de Lyon', '2026-12-10T07:46:00Z'),
+        startTime: '2026-12-10T04:46:00Z',
+        endTime: '2026-12-10T07:46:00Z',
+        tripId: 'trip'
+    } as any;
+
+    it('keeps the stops where the ticket gets on and off, whatever the case and the accents', () => {
+        const sliced = sliceTrip(trip, 'LYON PART-DIEU', 'PARIS GARE DE LYON');
+        expect(sliced.from.name).toBe('Lyon Part-Dieu');
+        expect(sliced.to.name).toBe('Paris Gare de Lyon');
+        expect(sliceTrip(trip, undefined, 'MACON').to.name).toBe('Mâcon');
+    });
+
+    it('keeps the end of the trip when a stop is not found', () => {
+        expect(sliceTrip(trip, 'Nowhere', 'Nowhere')).toMatchObject({ from: { name: 'Grenoble' }, to: { name: 'Paris Gare de Lyon' } });
+    });
+});
+
+describe('callsAt', () => {
+    it('tells if a trip stops at a station', () => {
+        const trip = { from: place('Grenoble', ''), intermediateStops: [place('Lyon Part-Dieu', '')], to: place('Paris Gare de Lyon', '') } as any;
+        expect(callsAt(trip, 'LYON PART-DIEU')).toBe(true);
+        expect(callsAt(trip, 'Valence TGV')).toBe(false);
     });
 });

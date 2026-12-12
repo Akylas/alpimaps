@@ -250,11 +250,21 @@ class TransitousService {
         return stopTimes;
     }
 
-    /** the next departures of the stops around `position`, in one request; `time`: those from then on */
-    async getStopTimesAround(position: MapPos, { count = 30, fresh, radius = 100, time }: { count?: number; fresh?: boolean; radius?: number; time?: Date } = {}) {
+    /** the next departures of the stops around `position`, in one request; `time`: those from then on, `arrivals`: the trains reaching them instead */
+    async getStopTimesAround(
+        position: MapPos,
+        { arrivals = false, count = 30, fresh, modes, radius = 100, time }: { arrivals?: boolean; count?: number; fresh?: boolean; modes?: string[]; radius?: number; time?: Date } = {}
+    ) {
         const { stopTimes } = await this.get<{ stopTimes: TransitousStopTime[] }>(
             'v6/stoptimes',
-            { center: formatPosition(position), radius, n: count, ...(time ? { time: time.toISOString() } : {}) },
+            {
+                center: formatPosition(position),
+                radius,
+                n: count,
+                ...(arrivals ? { arriveBy: true } : {}),
+                ...(modes ? { mode: modes.join(',') } : {}),
+                ...(time ? { time: time.toISOString() } : {})
+            },
             { fresh, maxAge: time ? CACHE_TIMES_AT : CACHE_TIMES }
         );
         return stopTimes;
@@ -292,10 +302,22 @@ class TransitousService {
             stops.map((stop) => this.getStopTimes(stop.id, { arrivals, count, fresh, modes: STATION_MODES, time }).then((stopTimes) => addSncfRealtime(stopTimes, arrivals)))
         );
         const timeOf = (stopTime: TransitousStopTime) => Date.parse((arrivals ? stopTime.place.arrival : stopTime.place.departure) ?? stopTime.place.arrival ?? stopTime.place.departure);
-        return lists
-            .flat()
-            .filter((stopTime) => timeOf(stopTime) >= now - GONE_TOLERANCE)
-            .sort((first, second) => timeOf(first) - timeOf(second));
+        // a station has a stop in each feed that serves it (the national one, the regional ones): the same train is in each
+        const trains = new Map<string, TransitousStopTime>();
+        for (const stopTime of lists.flat()) {
+            if (timeOf(stopTime) < now - GONE_TOLERANCE) {
+                continue;
+            }
+            const { number } = splitTrainName(stopTime.displayName || stopTime.routeShortName);
+            const { scheduledArrival, scheduledDeparture } = stopTime.place;
+            const scheduled = Date.parse(arrivals ? (scheduledArrival ?? scheduledDeparture) : (scheduledDeparture ?? scheduledArrival));
+            const key = `${scheduled}|${stopTime.tripShortName || number || stopTime.displayName}|${stopTime.headsign ?? ''}`;
+            const known = trains.get(key);
+            if (!known || (stopTime.realTime && !known.realTime)) {
+                trains.set(key, stopTime);
+            }
+        }
+        return [...trains.values()].sort((first, second) => timeOf(first) - timeOf(second));
     }
 
     /** a running train with its whole path, one leg */

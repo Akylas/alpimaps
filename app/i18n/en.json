@@ -572,6 +572,8 @@
     "transitous_attribution": "data: Transitous, SNCF (transport.data.gouv.fr)",
     "train_follow": "follow this train",
     "train_follow_limit": "you can follow up to 3 trains",
+    "train_followed": "following this train",
+    "train_unfollowed": "no longer following this train",
     "train_unfollow": "stop following this train",
     "shared_trip_follow": "follow the trains of this trip?",
     "shared_trip_not_found": "these trains were not found in the timetable",
