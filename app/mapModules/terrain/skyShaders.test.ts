@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { HILLSHADE_BASE, PANORAMA_LIGHT_STOPS, PANORAMA_SKY_STOPS, hillshadeTint, lightAt, panoramaSkyShader, skyAt } from './skyShaders';
+import { HILLSHADE_BASE, PANORAMA_LIGHT_STOPS, PANORAMA_SKY_STOPS, hillshadeTint, lightAt, panoramaSkyShader, skyAt, skyHazeBlend } from './skyShaders';
 
 vi.mock('@nativescript/core', () => ({
     Color: class {
@@ -80,6 +80,13 @@ describe('panoramaSkyShader', () => {
         expect(source).not.toContain('valueNoise');
     });
 
+    it('shows stars from the height of the camera, only where the shader draws the stars', () => {
+        const source = panoramaSkyShader(true);
+        expect(source).toContain('u_cameraHeight');
+        expect(source).toContain('spaceStars(rayDir)');
+        expect(panoramaSkyShader(false)).not.toContain('spaceStars');
+    });
+
     it('drifts its clouds with the sun direction, not the wall clock', () => {
         const source = panoramaSkyShader(true);
         expect(source).toContain('clouds(rayDir)');
@@ -138,5 +145,24 @@ describe('hillshadeTint', () => {
         for (const key of ['accent', 'shadow'] as const) {
             expect(luminance(hillshadeTint(-18)[key])).toBeLessThan(luminance(HILLSHADE_BASE[key]));
         }
+    });
+});
+
+describe('skyHazeBlend', () => {
+    it('keeps the default blend at the default top altitude and follows the altitude', () => {
+        expect(skyHazeBlend(2500, 0.1)).toBeCloseTo(0.1, 5);
+        expect(skyHazeBlend(1250, 0.1)).toBeCloseTo(0.05, 5);
+        expect(skyHazeBlend(5000, 0.1)).toBeCloseTo(0.2, 5);
+    });
+
+    it('keeps following the altitude down to a thin haze, and stays within what the sky can show', () => {
+        expect(skyHazeBlend(200, 0.1)).toBeLessThan(skyHazeBlend(300, 0.1));
+        expect(skyHazeBlend(100, 0.1)).toBeLessThan(skyHazeBlend(200, 0.1));
+        expect(skyHazeBlend(6000, 0.1)).toBeLessThanOrEqual(0.35);
+    });
+
+    it('is the thinnest haze with no top altitude, not a jump back to the default', () => {
+        expect(skyHazeBlend(0, 0.1)).toBeGreaterThan(0);
+        expect(skyHazeBlend(0, 0.1)).toBeLessThan(skyHazeBlend(100, 0.1));
     });
 });

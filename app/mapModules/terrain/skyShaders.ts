@@ -263,6 +263,19 @@ const CLOUD_FUNCTIONS = [
     '}'
 ];
 
+// The sky goes dark from high up whatever the sun does (the SDK reads the camera's real height), and a dark sky with no
+// stars in it is a hole: these are the SDK's own stars (same cells), fading in with the height and out with its own.
+const SPACE_STAR_FUNCTIONS = [
+    'float spaceStars(vec3 rayDir) {',
+    '  vec2 sc = vec2(atan(rayDir.y, rayDir.x), asin(clamp(rayDir.z, -1.0, 1.0))) * 320.0;',
+    '  vec2 cell = floor(sc);',
+    '  float pick = hash21(cell);',
+    '  float d = length(fract(sc) - vec2(hash21(cell + 1.7), hash21(cell + 5.3)));',
+    '  float star = step(0.982, pick) * smoothstep(0.34, 0.02, d) * (0.4 + 0.6 * fract(pick * 37.0));',
+    '  return star * smoothstep(0.0, 0.10, rayDir.z) * smoothstep(30000.0, 120000.0, u_cameraHeight) * (1.0 - clamp(u_starIntensity, 0.0, 1.0)) * 1.7;',
+    '}'
+];
+
 const CLOUD_LAYER = [
     // no cloud at night: grey blotches over a dark sky read as a bright one
     '  float cover = clouds(rayDir) * smoothstep(-0.10, 0.02, u_sunDir.z);',
@@ -281,7 +294,7 @@ const CLOUD_LAYER = [
  */
 export function panoramaSkyShader(withClouds: boolean) {
     return [
-        ...(withClouds ? CLOUD_FUNCTIONS : []),
+        ...(withClouds ? [...CLOUD_FUNCTIONS, ...SPACE_STAR_FUNCTIONS] : []),
         'vec4 skyColor(vec3 rayDir) {',
         // below the horizon only a gap shows (the terrain ends at the view distance, or a tile is not there yet):
         // carry the horizon's colour down into it instead of the flat ground colour, which showed as a band
@@ -290,8 +303,19 @@ export function panoramaSkyShader(withClouds: boolean) {
         '  vec3 scattered = atmosphere(rayDir, u_sunDir) * (8.0 / u_atmosphere.y);',
         '  vec3 col = tonemap(scattered) / tonemap(vec3(11.2));',
         '  col = atmosphereTint(col, elevation);',
-        ...(withClouds ? CLOUD_LAYER : []),
+        ...(withClouds ? [...CLOUD_LAYER, '  col += vec3(spaceStars(rayDir));'] : []),
         '  return sunDisc(vec4(col, 1.0), rayDir);',
         '}'
     ].join('\n');
+}
+
+/** The fog top altitude the default blend was tuned for. */
+const HAZE_REFERENCE_ALTITUDE = 2500;
+
+/**
+ * The fog's vertical range is read off the ground's height, which the sky, at infinity, has none of: how high the haze
+ * climbs there is the horizon blend. It follows the fog top altitude, so the one slider moves the haze on both.
+ */
+export function skyHazeBlend(topAltitude: number, defaultBlend: number) {
+    return Math.min(0.35, Math.max(0.002, (defaultBlend * (topAltitude || 0)) / HAZE_REFERENCE_ALTITUDE));
 }

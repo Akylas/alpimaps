@@ -2,7 +2,7 @@ import { showBottomSheet } from '@nativescript-community/ui-bottomsheet/svelte';
 import { showError } from '@shared/utils/showError';
 import { tryCatchFunction } from '@shared/utils/ui';
 import { destroy as unregisterObject } from '@nativescript-community/ui-massifmaps/api';
-import type { FreeRoamMode, Position } from '@nativescript-community/ui-massifmaps/api';
+import type { FreeRoamMode, MassifObject, Position } from '@nativescript-community/ui-massifmaps/api';
 import { Color } from '@nativescript/core';
 import { derived, get } from 'svelte/store';
 import { lc } from '~/helpers/locale';
@@ -14,7 +14,7 @@ import { celestialSun, mapSun, onCelestialMapDestroyed, onCelestialMapReady, onC
 import { registerMapFeature } from '~/mapModules/mapFeatures';
 import { registerMapModule } from '~/mapModules/registry';
 import { NO_SKY_BITMAP, applyCelestialSky, applySkyAndFog, argb, resetShaderSky } from '~/mapModules/terrain/atmosphere';
-import { PANORAMA_LIGHT_STOPS, hillshadeTint, skyAt } from '~/mapModules/terrain/skyShaders';
+import { PANORAMA_LIGHT_STOPS, hillshadeTint, skyAt, skyHazeBlend } from '~/mapModules/terrain/skyShaders';
 import { moonLightLook } from '~/routeFeatures/sun/light';
 import { packageService } from '~/services/PackageService';
 import { shadowStrengthFor } from '~/utils/astronomy/clearSky';
@@ -77,11 +77,6 @@ const TICK_MS = 16;
 const TILT_2D = 90;
 /** E-ink has no greys to spend on a gradient, so the sky is paper. */
 const EINK_SKY = new Color('#ffffff').argb;
-/**
- * How far up the sky the haze reaches under the sun's sky. From high up the ground ends at the view distance, short of the real
- * horizon: the gap is sky, and its scattering reads pale at night. The haze over it takes the colour of the fog there.
- */
-const CELESTIAL_HORIZON_BLEND = 0.35;
 /** Fractions of the view distance, not the orbit multiples of `TERRAIN_FOG`: fully fogged just short of the far clip. */
 const FIRST_PERSON_FOG_RANGE = { start: 0.15, end: 0.9 };
 const FREE_ROAM_MODES: Record<TerrainTouchMode, FreeRoamMode> = {
@@ -99,6 +94,8 @@ let switching = false;
 /** The map's own sky and clear colours, kept while the e-ink switch is overriding them. */
 let savedSkyColor: number = null;
 let savedClearColor: number = null;
+/** The map's own background bitmap, kept while the celestial look has none: the handle to give back. */
+let savedBackgroundBitmap: MassifObject | null | undefined;
 
 function terrain() {
     return getMapContext().getMap()?.terrain();
@@ -284,18 +281,14 @@ function applyAtmosphere(on: boolean) {
         rangeStart: firstPerson ? FIRST_PERSON_FOG_RANGE.start : TERRAIN_FOG.rangeStart,
         rangeEnd: firstPerson ? FIRST_PERSON_FOG_RANGE.end : TERRAIN_FOG.rangeEnd,
         verticalRangeStart: get(terrainFogVerticalStart),
-        verticalRangeEnd: get(terrainFogVerticalEnd)
+        verticalRangeEnd: get(terrainFogVerticalEnd),
+        horizonBlend: skyHazeBlend(get(terrainFogVerticalEnd), TERRAIN_FOG.horizonBlend)
     };
     let clearColor = isEInk && on ? EINK_SKY : null;
     if (sun) {
         // the star layer and the sun's own disc: the shader's stars and clouds would hide, or double, them
         clearColor = applyCelestialSky(map, {
             ...atmosphere,
-            horizonBlend: CELESTIAL_HORIZON_BLEND,
-            // The SDK reads a fragment's height off its ray from the camera: from higher than the range's end the far ground is
-            // above the range and escapes the fog altogether, which is the pale band past the haze. Uniform, as the panorama's.
-            verticalRangeStart: 0,
-            verticalRangeEnd: 0,
             sunAltitude: sun.altitude,
             starLayer: get(terrainStars),
             sunLayer: false,
@@ -305,6 +298,17 @@ function applyAtmosphere(on: boolean) {
     } else {
         resetShaderSky(map);
         applySkyAndFog(map, atmosphere);
+    }
+    // The flat plane the style paints past the loaded tiles, in its daylight background colour and unlit: from high up looking
+    // far it is a flat pale band over the horizon at night, whatever the sky and the fog do (the panorama turns it off too)
+    if (sun) {
+        savedBackgroundBitmap ??= map.child('backgroundBitmap');
+        map.apply({ backgroundBitmap: null });
+    } else if (savedBackgroundBitmap !== undefined) {
+        if (savedBackgroundBitmap) {
+            map.set('backgroundBitmap', savedBackgroundBitmap.handle);
+        }
+        savedBackgroundBitmap = undefined;
     }
     if (clearColor !== null) {
         if (savedSkyColor === null) {
@@ -593,6 +597,7 @@ function onMapDestroyed() {
     autoFlattenPending = false;
     savedSkyColor = null;
     savedClearColor = null;
+    savedBackgroundBitmap = undefined;
     terrain3dActive.set(false);
     mapTiltTransition.set(false);
 }
