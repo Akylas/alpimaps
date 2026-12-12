@@ -90,8 +90,8 @@
 	line-width: @nav_maneuver_casing_width;
 	line-end-arrow: true;
 	line-arrow-only: true;
-	line-arrow-width: 2.18;
-	line-arrow-length: 1.72;
+	line-arrow-width: 1.64;
+	line-arrow-length: 1.2;
 	line-occlusion-opacity: @nav_occlusion_opacity;
 }
 #maneuver['mapnik::geometry_type'=2]::head {
@@ -99,8 +99,8 @@
 	line-width: @nav_maneuver_width;
 	line-end-arrow: true;
 	line-arrow-only: true;
-	line-arrow-width: 2.4;
-	line-arrow-length: 1.9;
+	line-arrow-width: 1.7;
+	line-arrow-length: 1.4;
 	line-occlusion-opacity: @nav_occlusion_opacity;
 }
 

@@ -4,6 +4,7 @@ import { formatAddress, osmicon } from '~/helpers/formatter';
 import { getCurrentLocales } from '@nativescript-community/l';
 import { lc } from '~/helpers/locale';
 import { getMapContext } from '~/mapModules/MapModule';
+import { routeSymbol } from '~/mapModules/routeSymbol';
 import type { IItem as Item } from '~/models/Item';
 import { LAYER_GLYPHS, featureIconNames, isMassifStyle, massifIcon, massifIconFontFamily } from '~/utils/massif';
 import { Profiles } from '~/utils/routing';
@@ -131,31 +132,7 @@ export default class ItemFormatter {
         }
     }
     getSymbol(itemProps) {
-        if (!itemProps) {
-            return null;
-        }
-        if (itemProps.symbol) {
-            return itemProps.symbol;
-        } else {
-            if (itemProps.class === 'hiking') {
-                switch (itemProps.network) {
-                    case 4:
-                        return 'yellow:yellow:green_lower';
-                    case 3:
-                        return 'yellow:white:yellow_lower';
-                    default:
-                        return 'red:white:red_lower:50:black';
-                }
-            } else if (itemProps.class === 'bicycle') {
-                switch (itemProps.network) {
-                    case 1:
-                        return '#c70000:white:#c70000_bar';
-                    default:
-                        return '#6000eb:white:#6000eb_bar';
-                }
-            }
-            return `blue:white:${itemProps.color || 'blue'}_bar`;
-        }
+        return itemProps ? routeSymbol(itemProps) : null;
     }
 
     getRouteIcon(type: ValhallaProfile, subtype) {

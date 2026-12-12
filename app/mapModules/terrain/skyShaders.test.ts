@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { PANORAMA_SKY_STOPS, panoramaSkyShader, skyAt } from './skyShaders';
+import { HILLSHADE_BASE, PANORAMA_LIGHT_STOPS, PANORAMA_SKY_STOPS, hillshadeTint, lightAt, panoramaSkyShader, skyAt } from './skyShaders';
 
 vi.mock('@nativescript/core', () => ({
     Color: class {
@@ -85,5 +85,58 @@ describe('panoramaSkyShader', () => {
         expect(source).toContain('clouds(rayDir)');
         expect(source).toContain('u_sunDir.xy');
         expect(source).not.toContain('u_time');
+    });
+});
+
+describe('lightAt', () => {
+    it('is each stop of the day cycle exactly at its altitude', () => {
+        for (const stop of PANORAMA_LIGHT_STOPS) {
+            const light = lightAt(stop.sunAltitude);
+            expect(light.ambientIntensity).toBeCloseTo(stop.ambientIntensity, 5);
+            expect(light.sunIntensity).toBeCloseTo(stop.sunIntensity, 5);
+        }
+    });
+
+    it('holds the first stop before it and the last past it', () => {
+        expect(lightAt(-90).ambientIntensity).toBeCloseTo(PANORAMA_LIGHT_STOPS[0].ambientIntensity, 5);
+        expect(lightAt(90).sunIntensity).toBeCloseTo(1, 5);
+    });
+
+    it('eases between two stops like the SDK (a smoothstep), not along a straight line', () => {
+        const first = PANORAMA_LIGHT_STOPS[0];
+        const second = PANORAMA_LIGHT_STOPS[1];
+        const quarter = first.sunAltitude + (second.sunAltitude - first.sunAltitude) / 4;
+        const straight = first.ambientIntensity + (second.ambientIntensity - first.ambientIntensity) / 4;
+        expect(lightAt(quarter).ambientIntensity).toBeLessThan(straight);
+    });
+});
+
+describe('hillshadeTint', () => {
+    const channels = (color: string) => [1, 3, 5].map((start) => parseInt(color.slice(start, start + 2), 16));
+    const luminance = (color: string) => channels(color).reduce((sum, channel) => sum + channel, 0);
+
+    it("is the style's own colours in full daylight", () => {
+        expect(hillshadeTint(60)).toEqual(HILLSHADE_BASE);
+    });
+
+    it('is dark and cool at night: the highlight no longer reads as snow', () => {
+        const night = hillshadeTint(-18);
+        expect(luminance(night.highlight)).toBeLessThan(luminance(HILLSHADE_BASE.highlight) * 0.5);
+        const [red, , blue] = channels(night.highlight);
+        expect(blue).toBeGreaterThan(red);
+    });
+
+    it('is warm and dimmer than the day at the horizon: orange, not grey', () => {
+        const dawn = hillshadeTint(0);
+        const [red, , blue] = channels(dawn.highlight);
+        expect(red).toBeGreaterThan(blue + 20);
+        expect(luminance(dawn.highlight)).toBeLessThan(luminance(HILLSHADE_BASE.highlight));
+        expect(luminance(dawn.highlight)).toBeGreaterThan(luminance(hillshadeTint(-18).highlight));
+    });
+
+    it('darkens the shadow and the accent with it', () => {
+        for (const key of ['accent', 'shadow'] as const) {
+            expect(luminance(hillshadeTint(-18)[key])).toBeLessThan(luminance(HILLSHADE_BASE[key]));
+        }
     });
 });

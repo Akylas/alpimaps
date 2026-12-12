@@ -3,6 +3,8 @@ import type { RouteProfile } from '~/models/Item';
 
 /** meters of route the profile page shows */
 export const PROFILE_AHEAD_SPAN = 15000;
+/** meters of route behind the rider the profile page keeps in view, dimmed */
+export const PROFILE_PAST_SPAN = 3000;
 
 /** The first vertex at or past `distance` meters, the last one when the route ends before it. */
 export function indexAtDistance(data: { d: number }[], distance: number): number {
@@ -20,7 +22,10 @@ export function indexAtDistance(data: { d: number }[], distance: number): number
 }
 
 export interface ProfileAhead {
+    /** the rider's vertex */
     fromIndex: number;
+    /** where the window starts: the past span behind the rider */
+    pastIndex: number;
     toIndex: number;
     /** meters of climb in the stretch */
     ascent: number;
@@ -28,8 +33,8 @@ export interface ProfileAhead {
     climbs: number;
 }
 
-/** The `span` meters of route from the vertex the rider is at, null without a profile. */
-export function profileAhead(profile: RouteProfile | undefined, index: number, span = PROFILE_AHEAD_SPAN): ProfileAhead | null {
+/** The `span` meters of route from the vertex the rider is at, and the `pastSpan` behind them, null without a profile. */
+export function profileAhead(profile: RouteProfile | undefined, index: number, span = PROFILE_AHEAD_SPAN, pastSpan = PROFILE_PAST_SPAN): ProfileAhead | null {
     const data = profile?.data;
     if (!data?.length) {
         return null;
@@ -39,6 +44,7 @@ export function profileAhead(profile: RouteProfile | undefined, index: number, s
     const gain = data[toIndex].dp - data[fromIndex].dp;
     return {
         fromIndex,
+        pastIndex: indexAtDistance(data, Math.max(data[fromIndex].d - pastSpan, 0)),
         toIndex,
         ascent: gain > 0 ? gain : 0,
         climbs: (profile.ascents ?? []).filter((ascent) => ascent.endIndex > fromIndex && ascent.startIndex < toIndex).length

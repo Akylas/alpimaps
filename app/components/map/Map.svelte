@@ -887,7 +887,8 @@
                         // DEV_LOG && console.log('selected_id', typeof route.osmid, route.osmid, typeof props.id, props.id, setSelected);
                         if (setMapSelected) {
                             selectedMapId = (route.osmid || props.osmid || props.id || props.name + props.class) + '';
-                            mapContext.mapDecoder.call('setStyleParameters', { selected_id: selectedMapId });
+                            // `selected_id` is the osm styles' (a string), `selected_osmid` Massif's routes' (a number)
+                            mapContext.mapDecoder.call('setStyleParameters', { selected_id: selectedMapId, selected_osmid: /^\d+$/.test(selectedMapId) ? selectedMapId : '0' });
                             const styleParameters = {};
                             styleParameters['selected_osmid'] = '0';
                             styleParameters['selected_id_str'] = '0';
@@ -895,7 +896,7 @@
                             mapContext.innerDecoder.call('setStyleParameters', styleParameters);
                         } else {
                             if (selectedMapId) {
-                                mapContext.mapDecoder.call('setStyleParameters', { selected_id: '' });
+                                mapContext.mapDecoder.call('setStyleParameters', { selected_id: '', selected_osmid: '0' });
                                 selectedMapId = null;
                             }
                             // selected_osmid is for routes
@@ -950,12 +951,13 @@
                             DEV_LOG && console.log('mapDecoder selected_id', props.name + props.class);
                             // if (props.subclass) {
                             selectedMapId = props.name + props.class;
-                            mapContext.mapDecoder.call('setStyleParameters', { selected_id: selectedMapId });
+                            // `selected_id` is the osm styles' (a string), `selected_osmid` Massif's routes' (a number)
+                            mapContext.mapDecoder.call('setStyleParameters', { selected_id: selectedMapId, selected_osmid: /^\d+$/.test(selectedMapId) ? selectedMapId : '0' });
                             // } else {
                             // mapContext.mapDecoder.setStyleParameter('selected_id', '');
                             // }
                         } else if (selectedMapId) {
-                            mapContext.mapDecoder.call('setStyleParameters', { selected_id: '' });
+                            mapContext.mapDecoder.call('setStyleParameters', { selected_id: '', selected_osmid: '0' });
                             selectedMapId = null;
                         }
                         if (setSelected) {
@@ -1140,7 +1142,7 @@
 
             if (selectedMapId) {
                 selectedMapId = null;
-                mapContext.mapDecoder.call('setStyleParameters', { selected_id: '' });
+                mapContext.mapDecoder.call('setStyleParameters', { selected_id: '', selected_osmid: '0' });
             }
             const styleParameters = {};
             if (selectedOSMId !== undefined) {

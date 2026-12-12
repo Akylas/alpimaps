@@ -9,7 +9,7 @@ import { setRouteFocus } from '~/routeFeatures/lens/lensStyle';
 import { routeFeatureChanges, routeFeatures, routeMapFeatures } from '~/routeFeatures/registry';
 import type { IItem } from '~/models/Item';
 import { type NavigationDetour, positionsToGeoJSONLine } from '~/services/navigation/NavigationRoute';
-import { navigationDetour, navigationItem, navigationLocation, navigationOriginalItem, navigationProgress, navigationRejoinTarget } from '~/stores/navigationStore';
+import { navigationArrowScale, navigationDetour, navigationItem, navigationLocation, navigationOriginalItem, navigationProgress, navigationRejoinTarget } from '~/stores/navigationStore';
 import { computeDistanceBetween, fromPosition, geometryCoordinates } from '~/utils/geo';
 import type { RouteProgress } from '~/utils/navigation';
 import type { RejoinTarget } from '~/utils/navigation';
@@ -27,9 +27,9 @@ const HINT_LAYER = 2;
  * Screen length (dp) an arrow keeps before its turn. The style's widths barely shrink with zoom, so an
  * arrow of fixed metres collapses to its head when zoomed out: lengths follow the zoom instead.
  */
-const ARROW_SCREEN_LENGTH = 36;
+const ARROW_SCREEN_LENGTH = 28;
 /** screen length (dp) of shaft kept between the turn and the head, which comes on top of the head's own length */
-const ARROW_SHAFT_AFTER = 10;
+const ARROW_SHAFT_AFTER = 8;
 /** floor in metres, so a very close zoom does not shrink the arrow below its head */
 const ARROW_MIN_LENGTH = 6;
 /** below this the turn is not readable anyway and the arrow would swamp the route */
@@ -38,18 +38,18 @@ const ARROW_MIN_ZOOM = 13;
 const ARROW_END_TOLERANCE = 2;
 
 /** the casing head's length (dp): `line-arrow-length` times `@nav_maneuver_casing_width`, keep in sync with the style */
-function arrowHeadScreenLength(zoom: number) {
+function arrowHeadScreenLength(zoom: number, scale: number) {
     const casingWidth = zoom <= 12 ? 12 : zoom <= 16 ? 12 + ((zoom - 12) * 9) / 4 : zoom <= 18 ? 21 + (zoom - 16) * 3.5 : 28;
-    return casingWidth * 1.72;
+    return casingWidth * 1.2 * scale;
 }
 
 /** metres for the arrow's screen lengths at this zoom, stepped by half a zoom so the arrow is not rebuilt every frame */
-function arrowSizesAt(zoom: number, latitude: number) {
+function arrowSizesAt(zoom: number, latitude: number, scale: number) {
     const steppedZoom = Math.round(zoom * 2) / 2;
     const metersPerPixel = getMetersPerPixel({ lat: latitude }, steppedZoom);
-    const headScreenLength = arrowHeadScreenLength(steppedZoom);
+    const headScreenLength = arrowHeadScreenLength(steppedZoom, scale);
     return {
-        before: Math.max(ARROW_MIN_LENGTH, Math.round(ARROW_SCREEN_LENGTH * metersPerPixel)),
+        before: Math.max(ARROW_MIN_LENGTH, Math.round(ARROW_SCREEN_LENGTH * scale * metersPerPixel)),
         // the head eats the end of the line: the shaft past the turn only shows beyond it
         after: Math.max(ARROW_MIN_LENGTH, Math.round((headScreenLength + ARROW_SHAFT_AFTER) * metersPerPixel)),
         head: Math.round(headScreenLength * metersPerPixel)
@@ -79,6 +79,8 @@ export default class NavigationRouteModule extends MapModule {
     private routeDistances: number[] = null;
     /** what the arrow was last drawn for, so a fix on the same maneuver costs nothing */
     private arrowKey: string = null;
+    /** the user's setting, which the style's arrow widths follow through `nav_arrow_scale` */
+    private arrowScale = get(navigationArrowScale);
 
     constructor() {
         super();
@@ -92,6 +94,13 @@ export default class NavigationRouteModule extends MapModule {
                 this.draw();
             }),
             navigationProgress.subscribe((progress) => this.drawManeuver(progress)),
+            navigationArrowScale.subscribe((scale) => {
+                this.arrowScale = scale;
+                this.applyArrowScale();
+                // the lengths are part of what was drawn
+                this.arrowKey = null;
+                this.drawManeuver(get(navigationProgress));
+            }),
             navigationDetour.subscribe((detour) => {
                 this.detour = detour;
                 this.draw();
@@ -203,6 +212,7 @@ export default class NavigationRouteModule extends MapModule {
         if (!this.maneuverLayer) {
             // after the route's layer, so it is added above it in the same stack slot
             this.getOrCreateLayer();
+            this.applyArrowScale();
             const map = mapContext.getMap();
             this.maneuverSource = map.source('source.navigation.maneuver', { type: 'geojson', minZoom: 0, maxZoom: 24 });
             this.maneuverLayerId = this.maneuverSource.createLayer('maneuver');
@@ -274,7 +284,7 @@ export default class NavigationRouteModule extends MapModule {
             }
         }
         const routeLength = this.routeDistances[this.routeDistances.length - 1] ?? 0;
-        const sizes = arrowSizesAt(zoom, latitude);
+        const sizes = arrowSizesAt(zoom, latitude, this.arrowScale);
         const instruction = progress.instruction;
         const following = item.instructions?.[progress.instructionIndex + 1];
         const previousLegLength = item.instructions?.[progress.instructionIndex - 1]?.dist;
@@ -291,7 +301,8 @@ export default class NavigationRouteModule extends MapModule {
             lengthBefore: routeAfter(turn.index) <= ARROW_END_TOLERANCE ? Math.max(before, sizes.after) : before,
             lengthAfter: length
         });
-        const gap = progress.distanceToFollowingInstruction;
+        // the route's own distance: the instruction's `dist` is the engine's, which the drawn geometry can disagree with
+        const gap = following ? (this.routeDistances[following.index] ?? 0) - (this.routeDistances[instruction.index] ?? 0) : -1;
         // two turns closer than their arrows and a head apart: one arrow through both, one head, instead
         // of the second arrow starting under the first one's head
         if (following && gap >= 0 && gap <= sizes.before + sizes.after + sizes.head && fits(following.index)) {
@@ -333,6 +344,7 @@ export default class NavigationRouteModule extends MapModule {
         DEV_LOG && console.log(TAG, 'drawing', features.map((feature) => feature.properties.class).join(', ') || 'nothing');
         this.dataSource.setGeoJSON(NAVIGATION_LAYER, { type: 'FeatureCollection', features });
         this.setNavigating(!!item);
+        this.applyArrowScale();
     }
 
     // straight line to the rejoin point: a direction hint, not a path to follow
@@ -356,6 +368,10 @@ export default class NavigationRouteModule extends MapModule {
         }
         this.getOrCreateLayer();
         this.dataSource.setGeoJSON(HINT_LAYER, { type: 'FeatureCollection', features });
+    }
+
+    private applyArrowScale() {
+        mapContext.innerDecoder?.call('setStyleParameter', 'nav_arrow_scale', String(this.arrowScale));
     }
 
     /** Tells the item and directions styles to stop drawing their selected look. */

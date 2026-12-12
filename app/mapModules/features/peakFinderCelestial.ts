@@ -5,7 +5,7 @@ import { type Readable, get } from 'svelte/store';
 import { langStore } from '~/helpers/locale';
 import type { Horizontal } from '~/mapModules/features/sky/astronomy';
 import { networkService } from '~/services/NetworkService';
-import { type SelectedSky, peakFinderSelectedPeak, peakFinderSelectedSky, peakFinderSelectedSkyPass, peakFinderSkyTime } from '~/stores/terrainStore';
+import { type SelectedSky, peakFinderSelectedPeak, peakFinderSelectedSky, peakFinderSelectedSkyPass, skyTime } from '~/stores/terrainStore';
 import type { MapPos } from '~/utils/geo';
 import { openURL } from '~/utils/ui/index.common';
 
@@ -23,7 +23,7 @@ export function colour(red: number, green: number, blue: number, alpha = 1) {
 }
 
 export function skyMoment() {
-    return get(peakFinderSkyTime) ?? Date.now();
+    return get(skyTime) ?? Date.now();
 }
 
 export function addTo<T extends MassifObject>(layer: MassifLayer, object: T) {
@@ -53,7 +53,7 @@ export function celestialLifecycle(body: CelestialBody) {
     function start() {
         body.start(context);
         body.update(true);
-        clock = setInterval(() => get(peakFinderSkyTime) === null && body.update(), body.clockMs);
+        clock = setInterval(() => get(skyTime) === null && body.update(), body.clockMs);
     }
     function stop() {
         clearInterval(clock);
@@ -83,7 +83,7 @@ export function celestialLifecycle(body: CelestialBody) {
                     start();
                 }
             }),
-            peakFinderSkyTime.subscribe(() => !first && body.update()),
+            skyTime.subscribe(() => !first && body.update()),
             ...(body.triggers ?? []).map(([store, run]) => store.subscribe(() => !first && run()))
         ];
         first = false;

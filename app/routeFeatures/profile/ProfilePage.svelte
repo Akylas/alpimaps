@@ -1,5 +1,5 @@
 <script lang="ts">
-    // dock page: the next stretch of route as a profile, graded, with what needs attention marked under it
+    // dock page: the next stretch of route as a profile, with a little of the way done behind, graded, with what needs attention marked under it
     import { lc } from '@nativescript-community/l';
     import ElevationChart from '~/components/chart/ElevationChart.svelte';
     import NavigationPageHeader from '~/components/navigation/NavigationPageHeader.svelte';
@@ -7,6 +7,7 @@
     import { lensInGreys } from '~/stores/mapStore';
     import { dockLens, nextDockLens, progressFollower } from '~/routeFeatures/lens/dockLens';
     import { PROFILE_AHEAD_SPAN, profileAhead } from '~/routeFeatures/profile/ahead';
+    import { pastOverlay } from '~/routeFeatures/profile/pastOverlay';
     import { type ProfileMark, liveRouteFeatures, routeAttention } from '~/routeFeatures/registry';
     import { navigationItem, navigationProgress } from '~/stores/navigationStore';
 
@@ -31,13 +32,21 @@
             return;
         }
         const data = profile.data;
-        if (!range || Math.abs(data[next.fromIndex].d - data[Math.min(range.fromIndex, data.length - 1)].d) >= RANGE_STEP || next.toIndex < range.toIndex) {
-            range = { fromIndex: next.fromIndex, toIndex: next.toIndex };
+        if (!range || Math.abs(data[next.pastIndex].d - data[Math.min(range.fromIndex, data.length - 1)].d) >= RANGE_STEP || next.toIndex < range.toIndex) {
+            range = { fromIndex: next.pastIndex, toIndex: next.toIndex };
         }
     }
 
     // the profile is read in the lens the map is in; a tap goes to the next one
-    $: ({ activeLens, fade, fill, overlay } = $dockLens);
+    $: ({ activeLens, fade, fill, overlay: lensOverlay } = $dockLens);
+
+    // the way done stays in view, dimmed: the chart is redrawn with each fix, which is what moves the line
+    let rider: { d: number; a: number } = null;
+    $: rider = profile?.data?.[ahead?.fromIndex] ?? null;
+    const overlay = pastOverlay(
+        () => rider,
+        () => lensOverlay
+    );
 
     // the marks, the same array until what is marked changes: the chart redraws for a new one
     const NO_MARKS: ProfileMark[] = [];

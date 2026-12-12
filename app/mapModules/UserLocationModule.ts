@@ -12,7 +12,7 @@ import { getBGServiceInstance } from '~/services/BgService';
 import { packageService } from '~/services/PackageService';
 import { queryingLocation, watchingLocation } from '~/stores/mapStore';
 import { EARTH_RADIUS, type MapPos, PI_X2, TO_DEG, TO_RAD, toPosition } from '~/utils/geo';
-import { requestScreenRefresh } from '~/utils/screen';
+import { isHibreakRefreshEnabled, requestScreenRefresh } from '~/utils/screen';
 import MapModule, { type MapInteraction, getMapContext } from './MapModule';
 import {
     DEFAULT_NAVIGATION_ARROW_MARKER,
@@ -266,8 +266,8 @@ export default class UserLocationModule extends MapModule {
             this.moveToUserLocation(inBackground ? 0 : undefined);
         }
         if (__ANDROID__ && inBackground && !get(isNavigating)) {
-            const a9ScreenRefresh = ApplicationSettings.getBoolean('a9_background_location_screenrefresh', false);
-            if (a9ScreenRefresh) {
+            const screenRefresh = ApplicationSettings.getBoolean('a9_background_location_screenrefresh', false) || isHibreakRefreshEnabled();
+            if (screenRefresh) {
                 requestScreenRefresh(this.geoHandler);
             }
         }

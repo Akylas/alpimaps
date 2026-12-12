@@ -21,29 +21,177 @@ export const PANORAMA_SKY_STOPS: {
     ambient: Argb;
     ambientLevel: number;
 }[] = [
-    { altitude: -18, fog: [255, 0x0e, 0x14, 0x26], high: [255, 0x08, 0x0c, 0x1a], space: [255, 0x02, 0x03, 0x08], stars: 1, luminance: 3.4, sun: [255, 255, 255, 255], sunLevel: 0, ambient: [255, 0x7a, 0x8e, 0xc4], ambientLevel: 0.28 },
-    { altitude: -12, fog: [255, 0x24, 0x30, 0x52], high: [255, 0x10, 0x1a, 0x34], space: [255, 0x05, 0x07, 0x0f], stars: 0.9, luminance: 3.2, sun: [255, 255, 255, 255], sunLevel: 0, ambient: [255, 0x82, 0x96, 0xcc], ambientLevel: 0.32 },
-    { altitude: -6, fog: [255, 0x5a, 0x4f, 0x72], high: [0xa0, 0x2c, 0x3a, 0x6e], space: [0xcc, 0x0c, 0x14, 0x30], stars: 0.55, luminance: 2.5, sun: [255, 0xff, 0x8a, 0x50], sunLevel: 0, ambient: [255, 0x9a, 0xa8, 0xd6], ambientLevel: 0.45 },
-    { altitude: -2, fog: [255, 0xb4, 0x7c, 0x78], high: [0x80, 0x9a, 0x58, 0x72], space: [0xa0, 0x1a, 0x24, 0x48], stars: 0.35, luminance: 2, sun: [255, 0xff, 0x90, 0x58], sunLevel: 0.2, ambient: [255, 0xa8, 0xb0, 0xd8], ambientLevel: 0.55 },
-    { altitude: 0, fog: [255, 0xc9, 0x8a, 0x63], high: [0x60, 0xe0, 0x6a, 0x3a], space: [0x88, 0x14, 0x1c, 0x38], stars: 0.3, luminance: 1.8, sun: [255, 0xff, 0x9a, 0x5a], sunLevel: 0.5, ambient: [255, 0xb4, 0xb8, 0xdc], ambientLevel: 0.65 },
-    { altitude: 3, fog: [255, 0xe6, 0xb0, 0x88], high: [0x38, 0xe0, 0x78, 0x44], space: [0x20, 0x14, 0x1c, 0x38], stars: 0.05, luminance: 1.4, sun: [255, 0xff, 0xb8, 0x78], sunLevel: 0.8, ambient: [255, 0xc8, 0xcc, 0xe4], ambientLevel: 0.78 },
-    { altitude: 7, fog: [255, 0xf4, 0xdc, 0xc4], high: [0x18, 0xe0, 0x7c, 0x48], space: [0, 0x14, 0x1c, 0x38], stars: 0, luminance: 1.15, sun: [255, 0xff, 0xd9, 0xb0], sunLevel: 0.95, ambient: [255, 0xe0, 0xe4, 0xf4], ambientLevel: 0.9 },
-    { altitude: 14, fog: [255, 255, 255, 255], high: [0, 0xe0, 0x6a, 0x3a], space: [0, 0x14, 0x1c, 0x38], stars: 0, luminance: 1, sun: [255, 255, 255, 255], sunLevel: 1, ambient: [255, 255, 255, 255], ambientLevel: 1 }
+    {
+        altitude: -18,
+        fog: [255, 0x0e, 0x14, 0x26],
+        high: [255, 0x08, 0x0c, 0x1a],
+        space: [255, 0x02, 0x03, 0x08],
+        stars: 1,
+        luminance: 3.4,
+        sun: [255, 255, 255, 255],
+        sunLevel: 0,
+        ambient: [255, 0x7a, 0x8e, 0xc4],
+        ambientLevel: 0.28
+    },
+    {
+        altitude: -12,
+        fog: [255, 0x24, 0x30, 0x52],
+        high: [255, 0x10, 0x1a, 0x34],
+        space: [255, 0x05, 0x07, 0x0f],
+        stars: 0.9,
+        luminance: 3.2,
+        sun: [255, 255, 255, 255],
+        sunLevel: 0,
+        ambient: [255, 0x82, 0x96, 0xcc],
+        ambientLevel: 0.32
+    },
+    {
+        altitude: -6,
+        fog: [255, 0x5a, 0x4f, 0x72],
+        high: [0xa0, 0x2c, 0x3a, 0x6e],
+        space: [0xcc, 0x0c, 0x14, 0x30],
+        stars: 0.55,
+        luminance: 2.5,
+        sun: [255, 0xff, 0x8a, 0x50],
+        sunLevel: 0,
+        ambient: [255, 0x9a, 0xa8, 0xd6],
+        ambientLevel: 0.45
+    },
+    {
+        altitude: -2,
+        fog: [255, 0xb4, 0x7c, 0x78],
+        high: [0x80, 0x9a, 0x58, 0x72],
+        space: [0xa0, 0x1a, 0x24, 0x48],
+        stars: 0.35,
+        luminance: 2,
+        sun: [255, 0xff, 0x90, 0x58],
+        sunLevel: 0.2,
+        ambient: [255, 0xa8, 0xb0, 0xd8],
+        ambientLevel: 0.55
+    },
+    {
+        altitude: 0,
+        fog: [255, 0xc9, 0x8a, 0x63],
+        high: [0x60, 0xe0, 0x6a, 0x3a],
+        space: [0x88, 0x14, 0x1c, 0x38],
+        stars: 0.3,
+        luminance: 1.8,
+        sun: [255, 0xff, 0x9a, 0x5a],
+        sunLevel: 0.5,
+        ambient: [255, 0xb4, 0xb8, 0xdc],
+        ambientLevel: 0.65
+    },
+    {
+        altitude: 3,
+        fog: [255, 0xe6, 0xb0, 0x88],
+        high: [0x38, 0xe0, 0x78, 0x44],
+        space: [0x20, 0x14, 0x1c, 0x38],
+        stars: 0.05,
+        luminance: 1.4,
+        sun: [255, 0xff, 0xb8, 0x78],
+        sunLevel: 0.8,
+        ambient: [255, 0xc8, 0xcc, 0xe4],
+        ambientLevel: 0.78
+    },
+    {
+        altitude: 7,
+        fog: [255, 0xf4, 0xdc, 0xc4],
+        high: [0x18, 0xe0, 0x7c, 0x48],
+        space: [0, 0x14, 0x1c, 0x38],
+        stars: 0,
+        luminance: 1.15,
+        sun: [255, 0xff, 0xd9, 0xb0],
+        sunLevel: 0.95,
+        ambient: [255, 0xe0, 0xe4, 0xf4],
+        ambientLevel: 0.9
+    },
+    {
+        altitude: 14,
+        fog: [255, 255, 255, 255],
+        high: [0, 0xe0, 0x6a, 0x3a],
+        space: [0, 0x14, 0x1c, 0x38],
+        stars: 0,
+        luminance: 1,
+        sun: [255, 255, 255, 255],
+        sunLevel: 1,
+        ambient: [255, 255, 255, 255],
+        ambientLevel: 1
+    }
 ];
+
+const hex = ([, red, green, blue]: Argb) => '#' + [red, green, blue].map((channel) => channel.toString(16).padStart(2, '0')).join('');
+
+/**
+ * The same light as `skyAt`, as the curve of the SDK's own day cycle (`LightOptions.dayCycleLightStops`). Setting the sun and
+ * ambient colours is not enough on a style that states its own (Massif's are white, and the style wins): the day cycle
+ * replaces them from the sun's height, and drives `view::brightness`, which the style's palette ramps read.
+ * Massif's text and halo colours swap lightness across brightness 0.25 to 0.3 and are the same grey half way: the two stops
+ * at 3.4 and 3.6 degrees (a lift of the ambient light) squeeze that flip into a minute of sun altitude instead of about 1.6 degrees.
+ */
+export const PANORAMA_LIGHT_STOPS = [
+    ...PANORAMA_SKY_STOPS.filter((stop) => stop.altitude <= 0),
+    { altitude: 3.4, sun: '#ffb878', sunLevel: 0.8, ambient: '#c8cce4', ambientLevel: 0.791 },
+    { altitude: 3.6, sun: '#ffb878', sunLevel: 0.8, ambient: '#c8cce4', ambientLevel: 0.953 },
+    ...PANORAMA_SKY_STOPS.filter((stop) => stop.altitude > 3)
+].map((stop) => ({
+    sunAltitude: stop.altitude,
+    ambientColor: typeof stop.ambient === 'string' ? stop.ambient : hex(stop.ambient),
+    ambientIntensity: stop.ambientLevel,
+    sunColor: typeof stop.sun === 'string' ? stop.sun : hex(stop.sun),
+    sunIntensity: stop.sunLevel
+}));
+
+const smoothStep = (from: number, to: number, value: number) => {
+    const amount = Math.max(0, Math.min(1, (value - from) / (to - from)));
+    return amount * amount * (3 - 2 * amount);
+};
+const hexChannels = (color: string) => [1, 3, 5].map((start) => parseInt(color.slice(start, start + 2), 16));
+
+/**
+ * The light the SDK resolves from `PANORAMA_LIGHT_STOPS` at a sun altitude, as `DayCycleLight::atSunHeight` does: clamped at
+ * the ends, a smoothstep between two stops, the direct colour mixed in linear light. What the SDK then lights its fog with, so
+ * a colour meant to land on screen as it is can be divided by it (`unlitFog`): `skyAt`'s straight line between its own stops
+ * is not it.
+ */
+export function lightAt(sunAltitude: number) {
+    const stops = PANORAMA_LIGHT_STOPS;
+    const last = stops.length - 1;
+    let upper = 1;
+    while (upper < last && stops[upper].sunAltitude < sunAltitude) {
+        upper++;
+    }
+    const from = stops[Math.min(upper - 1, last)];
+    const to = stops[upper];
+    const amount = sunAltitude <= stops[0].sunAltitude ? 0 : sunAltitude >= stops[last].sunAltitude ? 1 : smoothStep(from.sunAltitude, to.sunAltitude, sunAltitude);
+    const [start, end] = sunAltitude <= stops[0].sunAltitude ? [stops[0], stops[0]] : sunAltitude >= stops[last].sunAltitude ? [stops[last], stops[last]] : [from, to];
+    const sunColor = hexChannels(start.sunColor).map((channel, index) =>
+        Math.round(Math.pow(Math.pow(channel / 255, 2.2) * (1 - amount) + Math.pow(hexChannels(end.sunColor)[index] / 255, 2.2) * amount, 1 / 2.2) * 255)
+    );
+    return {
+        ambientIntensity: start.ambientIntensity * (1 - amount) + end.ambientIntensity * amount,
+        sunIntensity: start.sunIntensity * (1 - amount) + end.sunIntensity * amount,
+        sunColor
+    };
+}
 
 function mixArgb(from: Argb, to: Argb, amount: number) {
     const [alpha, red, green, blue] = from.map((channel, index) => Math.round(channel + (to[index] - channel) * amount));
     return new Color(alpha, red, green, blue).argb;
 }
 
-export function skyAt(sunAltitude: number) {
+/** The two stops an altitude sits between, and how far along: before the first and past the last it is that stop. */
+function stopsAt(sunAltitude: number) {
     const stops = PANORAMA_SKY_STOPS;
     const upper = stops.findIndex((stop) => sunAltitude < stop.altitude);
-    // before the first stop and past the last it is that stop: from = to
     const from = stops[upper < 0 ? stops.length - 1 : Math.max(0, upper - 1)];
     const to = stops[upper < 0 ? stops.length - 1 : upper];
     const span = to.altitude - from.altitude;
     const amount = span > 0 ? Math.min(1, Math.max(0, (sunAltitude - from.altitude) / span)) : 0;
+    return { from, to, amount };
+}
+
+export function skyAt(sunAltitude: number) {
+    const { amount, from, to } = stopsAt(sunAltitude);
     return {
         fog: mixArgb(from.fog, to.fog, amount),
         high: mixArgb(from.high, to.high, amount),
@@ -55,6 +203,39 @@ export function skyAt(sunAltitude: number) {
         ambientColor: mixArgb(from.ambient, to.ambient, amount),
         ambientIntensity: from.ambientLevel + (to.ambientLevel - from.ambientLevel) * amount
     };
+}
+
+/** The style's own hillshade colours (`auto` of the outdoor look): full daylight leaves them as they are. */
+export const HILLSHADE_BASE = { highlight: '#faf8f5', accent: '#847362', shadow: '#544c45' };
+
+/** The darkest the hillshade goes, as a share of its daylight colours: a night ground still has its relief. */
+const HILLSHADE_NIGHT_FLOOR = 0.3;
+
+/**
+ * The hillshade's colours for a sun altitude. They are the style's own parameters, which no light grades (the shaded relief
+ * has no emissive): left alone they stay snow white at night and grey at dawn. The sun's colour in the share it lights, the
+ * sky's ambient in the rest, dimmed as the light is.
+ */
+export function hillshadeTint(sunAltitude: number) {
+    const { amount, from, to } = stopsAt(sunAltitude);
+    const sunLevel = from.sunLevel + (to.sunLevel - from.sunLevel) * amount;
+    const ambientLevel = from.ambientLevel + (to.ambientLevel - from.ambientLevel) * amount;
+    const exposure = HILLSHADE_NIGHT_FLOOR + (1 - HILLSHADE_NIGHT_FLOOR) * Math.min(1, 0.35 * ambientLevel + 0.65 * sunLevel);
+    const tint = [1, 2, 3].map((channel) => {
+        const sun = from.sun[channel] + (to.sun[channel] - from.sun[channel]) * amount;
+        const ambient = from.ambient[channel] + (to.ambient[channel] - from.ambient[channel]) * amount;
+        return ((sun * sunLevel + ambient * (1 - sunLevel)) / 255) * exposure;
+    });
+    const tinted = (base: string) =>
+        '#' +
+        [1, 3, 5]
+            .map((start, channel) =>
+                Math.round(Math.min(255, parseInt(base.slice(start, start + 2), 16) * tint[channel]))
+                    .toString(16)
+                    .padStart(2, '0')
+            )
+            .join('');
+    return { highlight: tinted(HILLSHADE_BASE.highlight), accent: tinted(HILLSHADE_BASE.accent), shadow: tinted(HILLSHADE_BASE.shadow) };
 }
 
 const CLOUD_FUNCTIONS = [

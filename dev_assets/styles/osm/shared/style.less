@@ -134,7 +134,8 @@
 @route_label_halo_radius: 1;
 @route_label_halo: #ffffff;
 
-@symbolColorPrep: replace([symbol], '(:|_).*', '');
+// the Cairn tiles may carry the symbol as a table id (a number): no color in it, so the network's
+@symbolColorPrep: replace(replace([symbol], '^\\d+$', ''), '(:|_).*', '');
 @symbolColor: @symbolColorPrep = 'white' ? @hiking_route_fill : @symbolColorPrep = '' ? @hiking_route_fill : @symbolColorPrep;
 @biking_symbolColor: @symbolColorPrep = 'white' ? @biking_route_fill : @symbolColorPrep = '' ? @biking_route_fill : @symbolColorPrep;
 @routeOffset: [network] > 2 ? 2- [network] : [network];

@@ -51,6 +51,7 @@
         SETTINGS_VALHALLA_ONLINE_URL
     } from '~/utils/constants';
     import { CARD_INSET, CARD_PADDING, groupRows } from '~/components/settings/groupedRows';
+    import { DEFAULT_HIBREAK_REFRESH_DELAY, isHibreakAvailable } from '~/utils/screen';
     import { panelPopoverStyle, showSettings, showSnack } from '~/utils/ui';
     import { confirmRestartApp, createView, hideLoading, openLink, showLoading } from '~/utils/ui/index.common';
     import { ANDROID_30, getAndroidRealPath, getItemsDataFolder, getSavedMBTilesDir, moveFileOrFolder, resetItemsDataFolder, setItemsDataFolder } from '~/utils/utils';
@@ -543,6 +544,45 @@
                         rightValue: () => formatMilliseconds(ApplicationSettings.getNumber('a9_background_location_screenrefresh_delay', 100))
                     }
                 ];
+            case 'hibreak':
+                return [
+                    {
+                        type: 'switch',
+                        key: 'hibreak_screenrefresh',
+                        value: ApplicationSettings.getBoolean('hibreak_screenrefresh', false),
+                        title: lc('hibreak_refresh_screen'),
+                        description: lc('hibreak_refresh_screen_desc')
+                    },
+                    {
+                        id: 'setting',
+                        type: 'slider',
+                        title: lc('hibreak_screenrefresh_delay'),
+                        description: lc('hibreak_screenrefresh_delay_desc'),
+                        key: 'hibreak_screenrefresh_delay',
+                        default: DEFAULT_HIBREAK_REFRESH_DELAY,
+                        min: 2000,
+                        max: 60000,
+                        step: 500,
+                        formatter: formatMilliseconds,
+                        valueFormatter: formatMilliseconds,
+                        currentValue: () => ApplicationSettings.getNumber('hibreak_screenrefresh_delay', DEFAULT_HIBREAK_REFRESH_DELAY),
+                        rightValue: () => formatMilliseconds(ApplicationSettings.getNumber('hibreak_screenrefresh_delay', DEFAULT_HIBREAK_REFRESH_DELAY))
+                    },
+                    {
+                        type: 'switch',
+                        key: 'hibreak_screenrefresh_light',
+                        value: ApplicationSettings.getBoolean('hibreak_screenrefresh_light', false),
+                        title: lc('hibreak_screenrefresh_light'),
+                        description: lc('hibreak_screenrefresh_light_desc')
+                    },
+                    {
+                        type: 'switch',
+                        key: 'hibreak_screenrefresh_keep_lock',
+                        value: ApplicationSettings.getBoolean('hibreak_screenrefresh_keep_lock', false),
+                        title: lc('hibreak_screenrefresh_keep_lock'),
+                        description: lc('hibreak_screenrefresh_keep_lock_desc')
+                    }
+                ];
             case 'api_keys':
                 return Object.keys(customLayers.tokenKeys).map((token) => ({
                     id: 'token',
@@ -714,6 +754,19 @@
                                   title: lc('a9_settings'),
                                   description: lc('a9_settings_desc'),
                                   options: () => getSubSettings('a9')
+                              }
+                          ]
+                        : []
+                )
+                .concat(
+                    isHibreakAvailable()
+                        ? [
+                              {
+                                  id: 'sub_settings',
+                                  icon: 'mdi-monitor',
+                                  title: lc('hibreak_settings'),
+                                  description: lc('hibreak_settings_desc'),
+                                  options: () => getSubSettings('hibreak')
                               }
                           ]
                         : []

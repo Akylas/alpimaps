@@ -208,6 +208,8 @@ export interface ProfileView {
     /** The colours of the theme: text, and the ground it is read on. */
     ink: string;
     background: string;
+    /** The accent of the theme, the ink on e-ink. */
+    accent: string;
     /** The family of the icon font, for a glyph. */
     iconFontFamily: string;
 }

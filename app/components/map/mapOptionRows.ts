@@ -62,7 +62,7 @@ export const MAP_OPTION_PLACEMENT: MapOptionPlacement[] = [
     ...place('features', 'map_options_outdoor', ['highlight_drinking_water', 'campsite_allow_overlap', 'show_caravan_site', 'mtb_markings', 'show_pistes']),
     ...place('3d', 'map_options_relief', ['lighting', 'models_3d', 'building_ao', 'building_opacity', 'label_occlusion']),
     ...place('display', 'map_options_eink', ['eink_color']),
-    ...place('display', 'map_options_color', ['color_boost_saturation', 'color_boost_contrast']),
+    ...place('display', 'map_options_color', ['dark_map', 'color_boost_saturation', 'color_boost_contrast']),
     ...place('display', 'map_options_text', ['_fontscale']),
     ...place('display', ZOOM_GROUP, zoomKeys)
 ];

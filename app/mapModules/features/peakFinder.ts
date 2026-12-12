@@ -2,21 +2,20 @@ import * as api from '@nativescript-community/ui-massifmaps/api';
 import type { MassifLayer, MassifMap, MassifSource, Position } from '@nativescript-community/ui-massifmaps/api';
 import type { MassifMap as MassifMapView } from '@nativescript-community/ui-massifmaps/ui';
 import { showBottomSheet } from '@nativescript-community/ui-bottomsheet/svelte';
-import { Color, File, Folder, Screen, knownFolders, path } from '@nativescript/core';
+import { File, Folder, Screen, knownFolders, path } from '@nativescript/core';
 import { showError } from '@shared/utils/showError';
 import { showToast, tryCatchFunction } from '@shared/utils/ui';
 import { get } from 'svelte/store';
 import { lc } from '~/helpers/locale';
-import { isEInk } from '~/helpers/theme';
 import { type SourceItem, panoramaImagery } from '~/mapModules/CustomLayersModule';
 import { type FeatureClickData, featureClickData, getMapContext } from '~/mapModules/MapModule';
-import { applySkyAndFog } from '~/mapModules/features/terrain3d';
 import { registerMapFeature } from '~/mapModules/mapFeatures';
 import { registerMapModule } from '~/mapModules/registry';
 import { GEO_THREE, PEAKFINDER_LOOK, RELIEF_DEFAULTS, RELIEF_SURFACE_SHADER, reliefPalette, reliefSilhouetteShader } from '~/mapModules/terrain/reliefShaders';
 import { PANORAMA_PEAKS_LAYER, collectPanoramaPeaks, peaksToGeoJSON } from '~/mapModules/terrain/panoramaPeaks';
 import { peaksStyle } from '~/mapModules/terrain/peaksStyle';
-import { panoramaSkyShader, skyAt } from '~/mapModules/terrain/skyShaders';
+import { NO_SKY_BITMAP, applyCelestialSky, argb, forgetShaderSky, resetShaderSky } from '~/mapModules/terrain/atmosphere';
+import { skyAt } from '~/mapModules/terrain/skyShaders';
 import { type PeakFinderSkyContext, clearSkySelection, raiseSkySelection, setupSkySelection, skyMoment, teardownSkySelection } from '~/mapModules/features/peakFinderCelestial';
 import { setupPeakFinderMoon, teardownPeakFinderMoon, updatePeakFinderMoon } from '~/mapModules/features/peakFinderMoon';
 import { setupPeakFinderStars, teardownPeakFinderStars, updatePeakFinderStars } from '~/mapModules/features/peakFinderStars';
@@ -28,7 +27,6 @@ import { archiveSpec } from '~/mapModules/localData/archives';
 import { nutiProps } from '~/stores/mapStore';
 import {
     PANORAMA_RANGE,
-    TERRAIN_FOG,
     isPeakFinderDark,
     peakFinderActive,
     peakFinderArActive,
@@ -80,7 +78,7 @@ import {
     peakFinderShadows,
     peakFinderSky,
     peakFinderSkyPanel,
-    peakFinderSkyTime,
+    skyTime,
     peakFinderSource,
     peakFinderStars,
     peakFinderStarsLabelsOnSummits,
@@ -128,8 +126,6 @@ const DETAIL_PEAKS_STORE_FOLDER = 'peakfinder_cache';
  */
 const DETAIL_PEAKS_CACHE_BYTES = 32 * 1024 * 1024;
 const EFFECT_ID = 'relief_outline';
-/** A transparent sky colour is how the legacy sky BITMAP is turned off — see `applyAtmosphere`. */
-const NO_SKY_BITMAP = 0;
 
 let panorama: MassifMap = null;
 /** For what the surface API has no verb for: the effect and the surface shader. */
@@ -432,10 +428,6 @@ function terrainViewDistance() {
         return metres;
     }
     return metres / Math.max(0.2, Math.cos(latitude * TO_RADIANS));
-}
-
-function argb(color: string) {
-    return new Color(color).argb;
 }
 
 export function isPeakFinderActive() {
@@ -820,7 +812,10 @@ function applyReliefSurface() {
 
 /** The post-process effect rides on the renderer; null takes it off. */
 function attachEffect(value: unknown) {
-    panorama?.camera().renderer().set('postProcessEffect', (value ?? null) as never);
+    panorama
+        ?.camera()
+        .renderer()
+        .set('postProcessEffect', (value ?? null) as never);
 }
 
 function dropEffect() {
@@ -904,8 +899,8 @@ function applyAtmosphere() {
         applyRealisticAtmosphere();
         return;
     }
-    skyShaderClouds = null;
-    panorama.sky({ type: 'sky' }).apply({ enabled: false, shaderSource: '' });
+    resetShaderSky(panorama);
+    panorama.sky({ type: 'sky' }).set('enabled', false);
     panorama.fog({ type: 'fog' }).set('enabled', false);
     applyBackground();
     terrain().set('backgroundColor', get(peakFinderArActive) ? 0 : argb(palette().paper));
@@ -920,59 +915,23 @@ function applyRealisticAtmosphere() {
     // A first person camera's fog range is of the view distance (SDK): the slider's fraction of it is fully fogged,
     // so the cut at the far clip is hidden whatever the eye looks at.
     const fogEnd = get(peakFinderFogDistance);
-    const look = !ar && get(peakFinderSky) && !isEInk ? skyAt(panoramaSun().altitude) : null;
     // uniform over altitude: the point is to hide the ground's cut, high ground included
-    applySkyAndFog(panorama, {
+    const haze = applyCelestialSky(panorama, {
+        sunAltitude: panoramaSun().altitude,
         sky: get(peakFinderSky) && !ar,
         fog: get(peakFinderFog),
         rangeStart: fogEnd * PANORAMA_FOG_START,
         rangeEnd: fogEnd,
         verticalRangeStart: 0,
         verticalRangeEnd: 0,
-        // the sky's colours in the one call: the 3D mode's daytime ones, written first, were a frame of bright blue
-        colors: look && {
-            color: look.fog,
-            highColor: look.high,
-            spaceColor: look.space,
-            // the star layer replaces the sky shader's stars
-            starIntensity: get(peakFinderStars) ? 0 : look.stars
-        }
+        // the star layer replaces the sky shader's stars
+        starLayer: get(peakFinderStars),
+        // the sun layer draws the disc
+        sunLayer: get(peakFinderSun)
     });
-    const haze = ar ? 0 : applyShaderSky(look);
-    panorama.apply({ skyColor: NO_SKY_BITMAP, backgroundBitmap: null, clearColor: haze });
+    panorama.apply({ skyColor: NO_SKY_BITMAP, backgroundBitmap: null, clearColor: ar ? 0 : haze });
     // What an imagery tile not baked yet (or a ground with no elevation) shows: the fog's white read as holes.
     terrain().set('backgroundColor', ar ? 0 : argb(PANORAMA_GROUND_COLOR));
-}
-
-/** The clouds flag the sky program was built with: a new source rebuilds it, so it is set once per flag. Null: none. */
-let skyShaderClouds: boolean | null = null;
-
-/**
- * The SDK's atmosphere, with clouds by day unless the star layer is on (they would hide it), the sun's altitude
- * deciding the rest, over the shared fog. Its own stars are the night sky, unless the panorama's star layer is on: then
- * that one is. Returns the clear colour, which is the haze the ground fades into.
- */
-function applyShaderSky(look: ReturnType<typeof skyAt> | null) {
-    if (!look) {
-        if (skyShaderClouds !== null) {
-            skyShaderClouds = null;
-            panorama.sky({ type: 'sky' }).set('shaderSource', '');
-        }
-        return argb(TERRAIN_FOG.color);
-    }
-    const clouds = !get(peakFinderStars);
-    panorama.sky({ type: 'sky' }).apply({
-        type: 'SKY_TYPE_ATMOSPHERE',
-        atmosphereLuminance: look.luminance,
-        // what a ray below the mathematical horizon sees where no terrain is drawn (past the view distance, or a tile
-        // not there yet): the haze, not the default light blue, which shows as a band under the sky
-        groundColor: look.fog,
-        // the sun layer draws the disc, or it would be drawn twice
-        sunDiscEnabled: !get(peakFinderSun),
-        ...(skyShaderClouds === clouds ? {} : { shaderSource: panoramaSkyShader(clouds) })
-    });
-    skyShaderClouds = clouds;
-    return look.fog;
 }
 
 /**
@@ -1432,7 +1391,7 @@ export function teardownPanorama() {
     imagery = null;
     imageryId = null;
     realisticApplied = false;
-    skyShaderClouds = null;
+    forgetShaderSky(panorama);
     appliedCoarsening = -1;
     panoramaImagery.set(null);
     try {
@@ -1470,7 +1429,7 @@ export const exitPeakFinder = tryCatchFunction(async () => {
     peakFinderSelectedPeak.set(null);
     peakFinderSkyPanel.set(false);
     // The next panorama opens on now.
-    peakFinderSkyTime.set(null);
+    skyTime.set(null);
     peakFinderElevation.set(get(peakFinderMinElevation));
     peakFinderActive.set(false);
     viewpoint = null;
@@ -1677,7 +1636,7 @@ applyLive(peakFinderHillshade, applyReliefSurface);
 applyLive(terrainSunAzimuth, applySun);
 applyLive(terrainSunAltitude, applySun);
 applyLive(peakFinderSun, applySun);
-applyLive(peakFinderSkyTime, applySun);
+applyLive(skyTime, applySun);
 applyLive(peakFinderOcclusion, () => terrain().set('billboardOcclusionTolerance', get(peakFinderOcclusion)));
 applyLive(peakFinderViewDistance, () => terrain().set('viewDistanceFactor', get(peakFinderViewDistance)));
 function applyViewDistance() {

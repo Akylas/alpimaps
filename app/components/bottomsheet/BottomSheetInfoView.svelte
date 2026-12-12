@@ -211,7 +211,7 @@
         updateItemText(it);
 
         showSymbol = itemIsRoute && (itemProps?.layer === 'route' || itemProps?.layer === 'routes');
-        actualShowSymbol = showSymbol && (itemProps.symbol || itemProps.network);
+        actualShowSymbol = showSymbol;
         const spans = [];
 
         if (!itemIsRoute && itemProps?.hasOwnProperty('ele')) {
@@ -464,7 +464,8 @@
             {selectable}
             text={itemTitle}
             textWrap={true}
-            verticalTextAlignment={titleVerticalTextAlignment || (itemSubtitle ? 'bottom' : 'middle')} />
+            verticalTextAlignment={titleVerticalTextAlignment || (itemSubtitle ? 'bottom' : 'middle')}
+        />
         {#if subtitleEnabled}
             <label
                 color={colorOnSurfaceVariant}
@@ -476,7 +477,8 @@
                 {selectable}
                 text={itemSubtitle}
                 verticalTextAlignment="top"
-                visibility={itemSubtitle ? 'visible' : 'collapse'} />
+                visibility={itemSubtitle ? 'visible' : 'collapse'}
+            />
         {/if}
     </flexlayout>
     {#if hoursChip}

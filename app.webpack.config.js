@@ -961,6 +961,8 @@ module.exports = (env, params = {}) => {
                         'rsync -a --exclude iconfont --exclude fonts node_modules/@massif-maps/styles/cartocss-iconfont/ dev_assets/styles/massif_cleaned/src/',
                         // the symbols' color for eink_color: Massif's e-ink black has nothing to override (scripts/massif-eink-color.mjs)
                         'node scripts/massif-eink-color.mjs dev_assets/styles/massif_cleaned/src/style.mss',
+                        // and Massif's two route rules, which app-routes.mss draws again under a switch (scripts/massif-app-routes.mjs)
+                        'node scripts/massif-app-routes.mjs dev_assets/styles/massif_cleaned/src/style.mss',
                         // and where the app's ski pistes sit in the draw order (scripts/massif-app-layers.mjs)
                         'node scripts/massif-app-layers.mjs dev_assets/styles/massif_cleaned/src/project.json',
                         'cp -R dev_assets/styles/massif/. dev_assets/styles/massif_cleaned/src/',

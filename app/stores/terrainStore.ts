@@ -94,11 +94,18 @@ export const terrainSunAltitude = settingsStore('terrainSunAltitude', 60);
  */
 export const terrainShadows = settingsStore('terrainShadows', __CATALYST__);
 /**
- * Fraction of the direct light a shadow takes; 1 is physical (mapbox's default), above exaggerates.
- * Scaled by the sun's share of the light, so raising it does not add shadows at dusk. 0.3 reads as a
- * soft shadow on the light Massif map.
+ * The 3D map under the real sun and sky of `skyTime` and of where the camera looks, as the peak finder's realistic look
+ * has them: sun, light, sky and fog colours follow its altitude, with the shadows of `terrainShadows`. Not in 2D, nor on e-ink.
  */
-export const terrainShadowStrength = settingsStore('terrainShadowStrength', 0.3);
+export const terrainCelestial = settingsStore('terrainCelestial', false);
+/** The star layer in the sky of the celestial look. */
+export const terrainStars = settingsStore('terrainStars', false);
+/**
+ * Fraction of the direct light a shadow takes; 1 is physical (mapbox's default), above exaggerates.
+ * Scaled by the sun's share of the light (about 0.46 at the default sun), so raising it does not add shadows
+ * at dusk, and 2 is what reads as a soft shadow on the light Massif map. Meant for 0..5.
+ */
+export const terrainShadowStrength = settingsStore('terrainShadowStrength', 2);
 
 /** The sun a route is lit with while its sun mode is on: where it stands then, and how much of it gets through the clouds; the moon's at night. */
 export interface RouteSunLight {
@@ -145,8 +152,11 @@ export const terrainTouchMode = settingsStore<TerrainTouchMode>('terrainTouchMod
 export const TERRAIN_AUTO_FLATTEN_TILT = 88;
 /** Style layers kept out of the drape bake and drawn live. Contours must be: baked, they survive in
  *  cached tiles below the zoom the style stops drawing them at. The maneuver arrows and the trace of a
- *  ride being recorded change on every fix: baked, they would not follow. */
-export const TERRAIN_NO_DRAPE_FILTER = '^contour|maneuver.*|recording.*';
+ *  ride being recorded change on every fix: baked, they would not follow. Nor would the highlight of a
+ *  selected route: only its width and colour change, which the bake's fingerprint is blind to.
+ *  Matched with `regex_match` on the tile layer's name, which is the STYLE's (`route::route_hiking`, an attachment),
+ *  not the source layer's: `^route$` matched nothing. */
+export const TERRAIN_NO_DRAPE_FILTER = '^contour|route::.*|maneuver.*|recording.*';
 /**
  * Per-tile drape texture px (res² × 4 bytes/tile, SDK-clamped to [128, 2048]); 0 derives it from the screen.
  * A fixed value is not sized against the cache (2048 thrashed it on an S22), so the cache follows this.
@@ -427,8 +437,8 @@ export const peakFinderConstellationArt = settingsStore('peakFinderConstellation
 export const peakFinderPlanets = settingsStore('peakFinderPlanets', true);
 /** With the stars on, forces the `skyline` layout: a row pinned at the top would sit in the sky. */
 export const peakFinderStarsLabelsOnSummits = settingsStore('peakFinderStarsLabelsOnSummits', true);
-/** ms since the epoch; null follows the clock. Not persisted: a panorama opens on now. */
-export const peakFinderSkyTime = writable<number>(null);
+/** The moment the sky is drawn for, by the panorama and by the 3D map's celestial look: ms since the epoch; null follows the clock. Not persisted: it opens on now. */
+export const skyTime = writable<number>(null);
 export const peakFinderSkyPanel = writable(false);
 
 /** A sky object the user tapped, as the overlay's chip needs it. */
