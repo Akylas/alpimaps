@@ -783,6 +783,14 @@ export class GeoHandler extends Handler {
     isSessionRunning() {
         return !!this.currentSession;
     }
+    /** Starts or stops keeping the fixes of the running session: its stats go on, what is kept so far stays. */
+    setRecordTrack(record: boolean) {
+        if (!this.currentSession) {
+            return;
+        }
+        this.recordTrack = record;
+        recordingState.set(record && this.sessionState !== SessionState.STOPPED ? this.sessionState : null);
+    }
     getCurrentSession() {
         return this.currentSession;
     }

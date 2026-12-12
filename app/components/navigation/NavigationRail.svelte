@@ -1,10 +1,11 @@
 <script lang="ts">
     import { lc } from '@nativescript-community/l';
     import { HorizontalPosition, VerticalPosition } from '@nativescript-community/ui-popover';
-    import { showPopover } from '@nativescript-community/ui-popover/svelte';
+    import { showBottomSheet } from '@nativescript-community/ui-bottomsheet/svelte';
     import { showError } from '@shared/utils/showError';
     import IconButton from '~/components/common/IconButton.svelte';
     import NavigationCard from '~/components/navigation/NavigationCard.svelte';
+    import { recordingState } from '~/handlers/GeoHandler';
     import { getMapContext } from '~/mapModules/MapModule';
     import { userFollowStore } from '~/mapModules/UserLocationModule';
     import { navigationService } from '~/services/NavigationService';
@@ -32,9 +33,9 @@
         }
     }
 
-    async function showNavigationSettings(anchor) {
-        const component = (await import('~/components/navigation/NavigationSettingsPopover.svelte')).default;
-        await showPopover({ view: component, anchor, vertPos: VerticalPosition.BELOW, horizPos: HorizontalPosition.ALIGN_RIGHT });
+    async function showNavigationSettings() {
+        const component = (await import('~/components/navigation/NavigationSettings.svelte')).default;
+        await showBottomSheet({ view: component, skipCollapsedState: true, disableDimBackground: true });
     }
 
     // dev only, so not translated: the simulator's own panel takes it from there
@@ -52,6 +53,7 @@
             const anchor = event.object;
             const options = [
                 rerouted && { id: 'undo_reroute', name: lc('navigation_undo_reroute'), icon: 'mdi-undo-variant' },
+                { id: 'record_track', name: lc($recordingState === null ? 'navigation_record_track' : 'navigation_stop_record_track'), icon: $recordingState === null ? 'mdi-record-rec' : 'mdi-stop-circle-outline' },
                 { id: 'settings', name: lc('navigation_settings'), icon: 'mdi-tune' },
                 { id: 'app_settings', name: lc('settings'), icon: 'mdi-cog' },
                 !PRODUCTION && { id: 'simulator', name: 'Route simulator', icon: 'mdi-play-speed' },
@@ -69,8 +71,10 @@
                     }
                     if (option.id === 'undo_reroute') {
                         navigationService.undoReroute();
+                    } else if (option.id === 'record_track') {
+                        await navigationService.setRecordTrack($recordingState === null);
                     } else if (option.id === 'settings') {
-                        await showNavigationSettings(anchor);
+                        await showNavigationSettings();
                     } else if (option.id === 'app_settings') {
                         await showSettings();
                     } else if (option.id === 'simulator') {

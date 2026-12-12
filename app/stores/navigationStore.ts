@@ -38,6 +38,7 @@ import {
     DEFAULT_NAVIGATION_TILT,
     DEFAULT_NAVIGATION_TURN_REFRESH_ANGLE,
     DEFAULT_NAVIGATION_TURN_REFRESH_DELAY,
+    DEFAULT_NAVIGATION_ARROW_SCALE,
     DEFAULT_NAVIGATION_UI_SCALE,
     DEFAULT_NAVIGATION_ZOOM_DENSE_MANEUVER_DISTANCE,
     DEFAULT_NAVIGATION_ZOOM_FACTOR,
@@ -80,6 +81,7 @@ import {
     SETTINGS_NAVIGATION_TILT,
     SETTINGS_NAVIGATION_TURN_REFRESH_ANGLE,
     SETTINGS_NAVIGATION_TURN_REFRESH_DELAY,
+    SETTINGS_NAVIGATION_ARROW_SCALE,
     SETTINGS_NAVIGATION_UI_SCALE,
     SETTINGS_NAVIGATION_ZOOM_DENSE_MANEUVER_DISTANCE,
     SETTINGS_NAVIGATION_ZOOM_FACTOR,
@@ -157,6 +159,7 @@ export const navigationZoomMax = settingsStore(SETTINGS_NAVIGATION_ZOOM_MAX, DEF
 export const navigationZoomFactor = settingsStore(SETTINGS_NAVIGATION_ZOOM_FACTOR, DEFAULT_NAVIGATION_ZOOM_FACTOR);
 export const navigationZoomManeuverFrameRatio = settingsStore(SETTINGS_NAVIGATION_ZOOM_MANEUVER_FRAME_RATIO, DEFAULT_NAVIGATION_ZOOM_MANEUVER_FRAME_RATIO);
 export const navigationUiScale = settingsStore(SETTINGS_NAVIGATION_UI_SCALE, DEFAULT_NAVIGATION_UI_SCALE);
+export const navigationArrowScale = settingsStore(SETTINGS_NAVIGATION_ARROW_SCALE, DEFAULT_NAVIGATION_ARROW_SCALE);
 export const navigationBackgroundUpdateInterval = settingsStore(SETTINGS_NAVIGATION_BACKGROUND_UPDATE_INTERVAL, DEFAULT_NAVIGATION_BACKGROUND_UPDATE_INTERVAL);
 export const navigationGpsUpdateDistance = settingsStore(SETTINGS_NAVIGATION_GPS_UPDATE_DISTANCE, DEFAULT_NAVIGATION_GPS_UPDATE_DISTANCE);
 export const navigationManeuverWakeDistance = settingsStore(SETTINGS_NAVIGATION_MANEUVER_WAKE_DISTANCE, DEFAULT_NAVIGATION_MANEUVER_WAKE_DISTANCE);
@@ -249,7 +252,7 @@ export enum NavigationSection {
 }
 
 /** lazy so the headers follow a language change */
-const NAVIGATION_SECTION_TITLES: Record<NavigationSection, () => string> = {
+export const NAVIGATION_SECTION_TITLES: Record<NavigationSection, () => string> = {
     [NavigationSection.Camera]: () => lc('navigation_section_camera'),
     [NavigationSection.Display]: () => lc('navigation_section_display'),
     [NavigationSection.Gps]: () => lc('navigation_section_gps'),
@@ -272,8 +275,6 @@ export interface NavigationParam {
     max?: number;
     step?: number;
     formatter?: (value: number) => string;
-    /** also offered in the compact popover shown during navigation */
-    quick?: boolean;
     /** a tuning knob for testing on the road, kept out of release builds rather than shipped to users */
     dev?: boolean;
 }
@@ -286,7 +287,7 @@ const formatAngle = (value: number) => value + '°';
 // auto pause speed is stored in m/s but shown in the user's own speed unit
 const formatSpeed = (value: number) => formatValue(value * 3.6, UNITS.SpeedKm);
 
-// generates both the settings screen and the in-navigation popover, so they cannot drift apart
+// generates both the settings screen and the in-navigation sheet, so they cannot drift apart
 export const NAVIGATION_PARAMS: NavigationParam[] = [
     {
         key: SETTINGS_NAVIGATION_AUTO_ZOOM,
@@ -295,8 +296,7 @@ export const NAVIGATION_PARAMS: NavigationParam[] = [
         type: 'boolean',
         default: DEFAULT_NAVIGATION_AUTO_ZOOM,
         title: () => lc('navigation_auto_zoom'),
-        description: () => lc('navigation_auto_zoom_desc'),
-        quick: true
+        description: () => lc('navigation_auto_zoom_desc')
     },
     {
         key: SETTINGS_NAVIGATION_ZOOM_LOOK_AHEAD,
@@ -309,8 +309,7 @@ export const NAVIGATION_PARAMS: NavigationParam[] = [
         min: 5,
         max: 120,
         step: 5,
-        formatter: formatSeconds,
-        quick: true
+        formatter: formatSeconds
     },
     {
         key: SETTINGS_NAVIGATION_ZOOM_DENSE_MANEUVER_DISTANCE,
@@ -336,8 +335,7 @@ export const NAVIGATION_PARAMS: NavigationParam[] = [
         min: 200,
         max: 10000,
         step: 100,
-        formatter: formatDistance,
-        quick: true
+        formatter: formatDistance
     },
     {
         key: SETTINGS_NAVIGATION_ZOOM_MIN_LOOK_AHEAD,
@@ -395,9 +393,8 @@ export const NAVIGATION_PARAMS: NavigationParam[] = [
         description: () => lc('navigation_zoom_factor_desc'),
         min: 0.5,
         max: 2,
-        // step: 0.05,
-        formatter: formatFactor,
-        quick: true
+        step: 0.05,
+        formatter: formatFactor
     },
     {
         key: SETTINGS_NAVIGATION_ZOOM_MANEUVER_FRAME_RATIO,
@@ -408,9 +405,8 @@ export const NAVIGATION_PARAMS: NavigationParam[] = [
         title: () => lc('navigation_zoom_maneuver_frame_ratio'),
         min: 1,
         max: 4,
-        // step: 0.1,
+        step: 0.1,
         formatter: formatFactor,
-        quick: true,
         dev: true
     },
     {
@@ -450,9 +446,21 @@ export const NAVIGATION_PARAMS: NavigationParam[] = [
         description: () => lc('navigation_ui_scale_desc'),
         min: 0.8,
         max: 1.8,
-        // step: 0.05,
-        formatter: formatFactor,
-        quick: true
+        step: 0.05,
+        formatter: formatFactor
+    },
+    {
+        key: SETTINGS_NAVIGATION_ARROW_SCALE,
+        section: NavigationSection.Display,
+        store: navigationArrowScale,
+        type: 'number',
+        default: DEFAULT_NAVIGATION_ARROW_SCALE,
+        title: () => lc('navigation_arrow_scale'),
+        description: () => lc('navigation_arrow_scale_desc'),
+        min: 0.4,
+        max: 1.5,
+        step: 0.05,
+        formatter: formatFactor
     },
     {
         key: SETTINGS_NAVIGATION_BACKGROUND_UPDATE_INTERVAL,
@@ -465,8 +473,7 @@ export const NAVIGATION_PARAMS: NavigationParam[] = [
         min: 0,
         max: 300000,
         step: 1000,
-        formatter: (ms) => formatDuration(ms / 1000),
-        quick: true
+        formatter: (ms) => formatDuration(ms / 1000)
     },
     {
         key: SETTINGS_NAVIGATION_GPS_UPDATE_DISTANCE,
@@ -479,8 +486,7 @@ export const NAVIGATION_PARAMS: NavigationParam[] = [
         min: 0,
         max: 500,
         step: 5,
-        formatter: formatDistance,
-        quick: true
+        formatter: formatDistance
     },
     {
         key: SETTINGS_NAVIGATION_SCREEN_REFRESH_INTERVAL,
@@ -493,8 +499,7 @@ export const NAVIGATION_PARAMS: NavigationParam[] = [
         min: 0,
         max: 900,
         step: 15,
-        formatter: formatDuration,
-        quick: true
+        formatter: formatDuration
     },
     {
         key: SETTINGS_NAVIGATION_TURN_REFRESH_ANGLE,
@@ -546,8 +551,7 @@ export const NAVIGATION_PARAMS: NavigationParam[] = [
         min: 0,
         max: 180,
         step: 5,
-        formatter: (value) => (value > 0 ? value + '°' : lc('disabled')),
-        quick: true
+        formatter: (value) => (value > 0 ? value + '°' : lc('disabled'))
     },
     {
         key: SETTINGS_NAVIGATION_MANEUVER_WAKE_DISTANCE,
@@ -560,8 +564,7 @@ export const NAVIGATION_PARAMS: NavigationParam[] = [
         min: 50,
         max: 1000,
         step: 25,
-        formatter: formatDistance,
-        quick: true
+        formatter: formatDistance
     },
     {
         key: SETTINGS_NAVIGATION_SPEED_DROP_WAKE,
@@ -581,7 +584,7 @@ export const NAVIGATION_PARAMS: NavigationParam[] = [
         title: () => lc('navigation_speed_drop_wake_ratio'),
         min: 0.1,
         max: 0.9,
-        // step: 0.05,
+        step: 0.05,
         formatter: formatPercent
     },
     {
@@ -595,8 +598,7 @@ export const NAVIGATION_PARAMS: NavigationParam[] = [
         min: 10,
         max: 200,
         step: 5,
-        formatter: formatDistance,
-        quick: true
+        formatter: formatDistance
     },
     {
         key: SETTINGS_NAVIGATION_AUTO_REROUTE,
@@ -605,8 +607,7 @@ export const NAVIGATION_PARAMS: NavigationParam[] = [
         type: 'boolean',
         default: DEFAULT_NAVIGATION_AUTO_REROUTE,
         title: () => lc('navigation_auto_reroute'),
-        description: () => lc('navigation_auto_reroute_desc'),
-        quick: true
+        description: () => lc('navigation_auto_reroute_desc')
     },
     {
         key: SETTINGS_NAVIGATION_AUTO_REROUTE_MAX_DISTANCE,
@@ -640,8 +641,7 @@ export const NAVIGATION_PARAMS: NavigationParam[] = [
         type: 'boolean',
         default: DEFAULT_NAVIGATION_AUTO_PAUSE,
         title: () => lc('navigation_auto_pause'),
-        description: () => lc('navigation_auto_pause_desc'),
-        quick: true
+        description: () => lc('navigation_auto_pause_desc')
     },
     {
         key: SETTINGS_NAVIGATION_AUTO_PAUSE_SPEED,
@@ -652,7 +652,7 @@ export const NAVIGATION_PARAMS: NavigationParam[] = [
         title: () => lc('navigation_auto_pause_speed'),
         min: 0.1,
         max: 5,
-        // step: 0.1,
+        step: 0.1,
         formatter: formatSpeed
     },
     {
@@ -674,8 +674,7 @@ export const NAVIGATION_PARAMS: NavigationParam[] = [
         type: 'boolean',
         default: DEFAULT_NAVIGATION_RECORD_STATS,
         title: () => lc('navigation_record_stats'),
-        description: () => lc('navigation_record_stats_desc'),
-        quick: true
+        description: () => lc('navigation_record_stats_desc')
     },
     {
         key: SETTINGS_NAVIGATION_RECORD_MODE,
@@ -707,8 +706,7 @@ export const NAVIGATION_PARAMS: NavigationParam[] = [
         type: 'boolean',
         default: DEFAULT_SHOW_NO_ENTRY,
         title: () => lc('show_no_entry'),
-        description: () => lc('show_no_entry_desc'),
-        quick: true
+        description: () => lc('show_no_entry_desc')
     },
     {
         key: SETTINGS_SHOW_TURN_OPTIONS,
@@ -717,8 +715,7 @@ export const NAVIGATION_PARAMS: NavigationParam[] = [
         type: 'boolean',
         default: DEFAULT_SHOW_TURN_OPTIONS,
         title: () => lc('show_turn_options'),
-        description: () => lc('show_turn_options_desc'),
-        quick: true
+        description: () => lc('show_turn_options_desc')
     },
     {
         key: SETTINGS_JUNCTION_LOOK_AHEAD,
@@ -740,8 +737,7 @@ export const NAVIGATION_PARAMS: NavigationParam[] = [
         type: 'boolean',
         default: DEFAULT_NAVIGATION_ARROW_MARKER,
         title: () => lc('navigation_arrow_marker'),
-        description: () => lc('navigation_arrow_marker_desc'),
-        quick: true
+        description: () => lc('navigation_arrow_marker_desc')
     },
     {
         key: SETTINGS_NAVIGATION_SURFACE_SPAN,
@@ -754,14 +750,24 @@ export const NAVIGATION_PARAMS: NavigationParam[] = [
         min: 500,
         max: 20000,
         step: 500,
-        formatter: formatDistance,
-        quick: true
+        formatter: formatDistance
     }
 ];
 
 /** Tuning knobs are for testing on the road: `PRODUCTION` is a compile time global, so they drop out. */
-function visibleParams() {
+export function visibleParams() {
     return NAVIGATION_PARAMS.filter((param) => !param.dev || !PRODUCTION);
+}
+
+/** The dock's pages that are on, in the order of the swipe. */
+export function navigationPagesSummary() {
+    const enabled = parseNavPages(get(navigationPages));
+    return (
+        routeNavPageChoices(get(routeFeatures), enabled)
+            .filter((page) => enabled.includes(page.id))
+            .map((page) => page.label())
+            .join(' · ') || lc('navigation_pages_none')
+    );
 }
 
 /** Entries for the settings screen (see the `navigation` case in Settings.svelte), grouped by section. */
@@ -778,11 +784,7 @@ export function getNavigationSettingsOptions() {
             options.push({
                 id: 'navigation_pages',
                 title: lc('navigation_pages'),
-                description: () =>
-                    routeNavPageChoices(get(routeFeatures), parseNavPages(get(navigationPages)))
-                        .filter((page) => parseNavPages(get(navigationPages)).includes(page.id))
-                        .map((page) => page.label())
-                        .join(' · ') || lc('navigation_pages_none')
+                description: navigationPagesSummary
             });
         }
         sectionParams.forEach((param) => {
@@ -830,37 +832,6 @@ export function getNavigationSettingsOptions() {
         });
         return options;
     }, [] as any[]);
-}
-
-/** Entries for the compact popover shown during navigation. */
-export function getNavigationQuickSettings() {
-    return visibleParams()
-        .filter((param) => param.quick)
-        .map((param) =>
-            param.type === 'boolean'
-                ? {
-                      type: 'switch',
-                      key: param.key,
-                      store: param.store,
-                      value: getStoreValue(param),
-                      title: param.title(),
-                      subtitle: param.description?.()
-                  }
-                : {
-                      key: param.key,
-                      store: param.store,
-                      title: param.title(),
-                      subtitle: param.description?.(),
-                      min: param.min,
-                      max: param.max,
-                      step: param.step,
-                      value: getStoreValue(param),
-                      defaultValue: param.default,
-                      onChange: (value) => param.store.set(value),
-                      // formats the value the slider is being dragged to, which the store does not hold yet
-                      valueFormatter: (value: number) => (param.formatter ? param.formatter(value) : value + '')
-                  }
-        );
 }
 
 function getStoreValue(param: NavigationParam) {

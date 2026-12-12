@@ -37,6 +37,7 @@ export const SETTINGS_NAVIGATION_ZOOM_MAX = 'navigation_zoom_max';
 export const SETTINGS_NAVIGATION_ZOOM_FACTOR = 'navigation_zoom_factor';
 export const SETTINGS_NAVIGATION_ZOOM_MANEUVER_FRAME_RATIO = 'navigation_zoom_maneuver_frame_ratio';
 export const SETTINGS_NAVIGATION_UI_SCALE = 'navigation_ui_scale';
+export const SETTINGS_NAVIGATION_ARROW_SCALE = 'navigation_arrow_scale';
 export const SETTINGS_NAVIGATION_BACKGROUND_UPDATE_INTERVAL = 'navigation_background_update_interval';
 export const SETTINGS_NAVIGATION_GPS_UPDATE_DISTANCE = 'navigation_gps_update_distance';
 export const SETTINGS_NAVIGATION_MANEUVER_WAKE_DISTANCE = 'navigation_maneuver_wake_distance';
@@ -109,6 +110,7 @@ export const DEFAULT_NAVIGATION_ZOOM_FACTOR = 1;
 export const DEFAULT_NAVIGATION_ZOOM_MANEUVER_FRAME_RATIO = 1.8;
 /** scales the navigation widgets, buttons and sheet steps on top of the system font scale */
 export const DEFAULT_NAVIGATION_UI_SCALE = 1;
+export const DEFAULT_NAVIGATION_ARROW_SCALE = 0.8;
 /** ms */
 export const DEFAULT_NAVIGATION_BACKGROUND_UPDATE_INTERVAL = 5000;
 /** meters the gps must move before reporting, 0 means report every fix */

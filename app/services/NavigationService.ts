@@ -249,6 +249,18 @@ export class NavigationService extends Observable {
         }
     }
 
+    /** Stops or resumes keeping the track of the running navigation; the live stats go on either way. */
+    async setRecordTrack(record: boolean) {
+        if (!this.isNavigating) {
+            return;
+        }
+        if (this.geoHandler.isSessionRunning()) {
+            this.geoHandler.setRecordTrack(record);
+        } else if (record) {
+            await this.geoHandler.startSession(undefined, { recordTrack: true });
+        }
+    }
+
     async stop() {
         if (!this.isNavigating) {
             return;
@@ -672,8 +684,8 @@ export class NavigationService extends Observable {
                 profile,
                 costingOptions
             });
-            // the user walks while we compute: an automatic reroute they no longer need must not apply
-            if (!this.isNavigating || this.route !== route || (auto && !this.offRouteDetector.offRoute)) {
+            // the user walks while we compute, and a late fix can put them back on the route: a way back they no longer need must not apply
+            if (!this.isNavigating || this.route !== route || !this.offRouteDetector.offRoute) {
                 DEV_LOG && console.log(TAG, 'back to route dropped, no longer needed');
                 return false;
             }

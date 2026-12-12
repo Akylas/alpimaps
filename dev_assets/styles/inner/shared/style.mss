@@ -99,8 +99,9 @@
 // casing wider still, else the route's outline shows past the arrow and it reads as under the route
 @nav_maneuver_color: #ffffff;
 @nav_maneuver_casing_color: [param::main_darker_color];
-@nav_maneuver_width: linear([view::zoom], (12, 8), (16, 15), (18, 20));
-@nav_maneuver_casing_width: linear([view::zoom], (12, 12), (16, 21), (18, 28));
+@nav_arrow_scale: [param::nav_arrow_scale];
+@nav_maneuver_width: linear([view::zoom], (12, 8), (16, 15), (18, 20)) * @nav_arrow_scale;
+@nav_maneuver_casing_width: linear([view::zoom], (12, 12), (16, 21), (18, 28)) * @nav_arrow_scale;
 @nav_detour_color: [param::main_darker_color];
 @nav_detour_dash: 18, 10;
 @nav_connector_color: [param::main_darker_color];
