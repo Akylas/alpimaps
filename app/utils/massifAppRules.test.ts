@@ -693,3 +693,64 @@ describe('the waymarked routes of app-routes.mss', () => {
         expect(() => patchAppRoutes(massif.replaceAll('::route_bicycle {', '::route_bike {'))).toThrow(/no ::route_bicycle rule/);
     });
 });
+
+describe('the gray roads of the e-ink look', () => {
+    // Massif's e-ink roads turn white at zoom 13, with a thin grey edge that the screen drops: grey instead until 15
+    const ROADS = ['b1', 'b2', 'b3', 'b4'].flatMap((cls) => [`road_${cls}`, `road_link_${cls}`]);
+    const EDGES = ['b1', 'b2', 'b3', 'b4'].flatMap((cls) => [`road_casing_${cls}`, `road_link_casing_${cls}`]);
+
+    // the arguments of the call that starts at `start`, split where its own parentheses are closed
+    const callArguments = (value: string, start: number) => {
+        const args: string[] = [];
+        let depth = 0;
+        let from = start;
+        for (let index = start; index < value.length; index++) {
+            if (value[index] === '(') {
+                depth++;
+            } else if (value[index] === ')') {
+                if (depth === 0) {
+                    args.push(value.slice(from, index));
+                    break;
+                }
+                depth--;
+            } else if (value[index] === ',' && depth === 0) {
+                args.push(value.slice(from, index));
+                from = index + 1;
+            }
+        }
+        return args;
+    };
+    // the e-ink branch of a zoom table, by zoom: its value there
+    const einkStops = (value: string | undefined, call: string) => {
+        const marker = `='eink' ? ${call}[{'view::zoom'}],`;
+        const start = (value ?? '').indexOf(marker);
+        expect(start, `no e-ink ${call} in ${value}`).toBeGreaterThan(-1);
+        const args = callArguments(value ?? '', start + marker.length);
+        return new Map(args.flatMap((arg, index) => (index % 2 === 0 ? [[Number(arg), args[index + 1]] as const] : [])));
+    };
+
+    for (const project of PROJECTS) {
+        describe(project, () => {
+            for (const name of ROADS) {
+                it(`${name}: stays grey up to zoom 15, white from 16`, () => {
+                    const stops = einkStops(attribute(xml[project], styleBlock(xml[project], `transportation::${name}`), 'stroke'), 'linear(');
+                    const grey = stops.get(12);
+                    expect(grey).toContain("'rgb(");
+                    expect(stops.get(15)).toBe(grey);
+                    expect(stops.get(16)).toContain("0.3,'rgb(255,255,255)'");
+                    expect(stops.has(13)).toBe(false);
+                });
+            }
+
+            for (const name of EDGES) {
+                it(`${name}: no edge up to zoom 15, then thinner than Massif's`, () => {
+                    const stops = einkStops(attribute(xml[project], styleBlock(xml[project], `transportation::${name}`), 'stroke-width'), 'exponential(1.5,');
+                    expect(Number(stops.get(15))).toBe(0);
+                    expect(Number(stops.get(16))).toBeGreaterThan(0);
+                    expect(Number(stops.get(16))).toBeLessThanOrEqual(1);
+                    expect(Number(stops.get(22))).toBeLessThan(3.6);
+                });
+            }
+        });
+    }
+});

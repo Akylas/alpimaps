@@ -7,7 +7,8 @@
 // in eink-color.mss (red, orange, yellow, green, blue, to keep in step).
 // Not about color, so for the e-ink look with or without eink_color: the tracks. Massif doubles their gap for
 // e-ink and draws a white halo around them that erased the map beside each: both are narrowed (gap 1.6 instead
-// of 3.52 and halo 6.4 instead of 9.36 at zoom 15).
+// of 3.52 and halo 6.4 instead of 9.36 at zoom 15). Same for the roads from service to secondary: Massif turns their grey fill
+// white at zoom 13 inside a thin grey edge the screen drops, they stay grey up to 15, and only then fade to white with a thinner edge.
 // `node scripts/massif-eink-color.mjs <style.mss>`. Throws where Massif's style no longer has what it patches:
 // the colors would go missing silently.
 import { readFileSync, writeFileSync } from 'node:fs';
@@ -38,6 +39,13 @@ const TRACK_EDGE = '(12, 1.1199999999999999), (15, 1.92), (18, 2.880000000000000
 const TRAIL_WIDTH = 'exponential(1.3, [view::zoom], (12, 0.96), (15, 2.2399999999999998), (18, 4.16))';
 const TRAIL_HALO = 'exponential(1.3, [view::zoom], (12, 2.96), (15, 4.24), (18, 6.16))';
 const slimmer = (from, stops) => `(${COLOR} ? exponential(1.3, [view::zoom], ${stops}) : ${from})`;
+// a road's fill at zoom 12 and 13: grey, then white. The service and minor roads' grey is not the other classes'
+const ROAD_GREY = (dark, light) => `linear([view::brightness], (0.25, @road_stroke${dark}), (0.3, @road_stroke${light}))`;
+const ROAD_WHITE = 'linear([view::brightness], (0.25, @background), (0.3, @glacier_low))';
+const roadFade = (grey) => [`(12, ${grey}), (13, ${ROAD_WHITE})`, `(12, ${grey}), (15, ${grey}), (16, ${ROAD_WHITE})`];
+// the edge of a road, 0 at zoom 12 then growing to 1.44 at 14 and 3.6 at 22
+const ROAD_EDGE = ['(12, 0), (14, 1.4400000000000002), (22, 3.6)', '(12, 0), (15, 0), (16, 0.9), (22, 2.2)'];
+const roadAttachments = (prefixes, classes) => classes.flatMap((cls) => prefixes.map((prefix) => `${prefix}_${cls}`));
 const TRACK_EDGES = [1, 2, 3, 4, 5].map((grade) => `track_grade${grade}_casing`).concat('track_unknown_casing');
 
 // [attachments, property, what the e-ink branch has, what it becomes]
@@ -59,6 +67,9 @@ const PATCHES = [
     [['track_fill'], 'line-width', TRACK_GAP, '(12, 0.6), (15, 1.2), (18, 3), (22, 12)'],
     [['track_halo'], 'line-width', TRACK_HALO, '(12, 3.6), (15, 5.4), (18, 9.2), (22, 21.8)'],
     [['trail_t1', 'trail_t2', 'trail_t3', 'trail_t4', 'trail_t5'], 'line-width', TRAIL_WIDTH, slimmer(TRAIL_WIDTH, '(12, 0.9), (15, 1.5), (18, 2.6)')],
+    [roadAttachments(['road', 'road_link'], ['b1', 'b2']), 'line-color', ...roadFade(ROAD_GREY('_3', '_4'))],
+    [roadAttachments(['road', 'road_link'], ['b3', 'b4']), 'line-color', ...roadFade(ROAD_GREY('', '_2'))],
+    [roadAttachments(['road_casing', 'road_link_casing'], ['b1', 'b2', 'b3', 'b4']), 'line-width', ...ROAD_EDGE],
     [['trail_halo'], 'line-width', TRAIL_HALO, slimmer(TRAIL_HALO, '(12, 2.1), (15, 2.7), (18, 3.8)')]
 ];
 
