@@ -966,5 +966,8 @@
     "max_field_of_view": "max. Sichtfeld",
     "missing_camera_permission": "fehlende Kameraberechtigung",
     "gesture_time_tile_title": "Jetzt verlassen",
-    "arrivals": "Ankünfte"
+    "arrivals": "Ankünfte",
+    "terrain_3d_camera": "Kamera",
+    "terrain_3d_atmosphere": "Himmel & Nebel",
+    "terrain_3d_settings": "3D-Geländemodus und seine Einstellungen"
 }
