@@ -623,6 +623,11 @@
     }
 }
 
+.ui-choice-label {
+    text-align: center;
+    vertical-text-alignment: center;
+}
+
 .ui-choice {
     margin: 0 1;
     border-radius: 21;
@@ -654,6 +659,11 @@
         border-color: black;
         border-radius: 10;
         color: black;
+    }
+
+    // the system glass of iOS 26 is the pill: nothing painted behind it
+    &.glass.selected {
+        background-color: transparent;
     }
 
     // the chosen one: its name next to the icon, filled
