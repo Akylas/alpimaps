@@ -1,8 +1,8 @@
 <script lang="ts">
-    // Two to four short choices under a row (UX rule 18). iOS: a plain track with a selected pill. Android: a
-    // connected button group. A value and a callback, no store: the caller decides where the value lives.
-    import { fonts } from '~/variables';
-    import { classes } from './classes';
+    // Two to four short choices under a row (UX rule 18), the system control: a segmented control on iOS, a connected
+    // button group on Android. A value and a callback, no store: the caller decides where the value lives.
+    // An icon is a native image (a `res://` Phosphor name, see the README).
+    import { SegmentedBarItem } from '@nativescript-community/ui-segmentedbar';
 
     interface Option {
         value: string | number;
@@ -13,23 +13,29 @@
     export let options: Option[];
     export let value: string | number;
     export let onChange: (value: string | number) => void = null;
-    /** the font of the options' icons */
-    export let iconFontFamily: string = null;
     let className: string = null;
     export { className as class };
+
+    // the bar takes its items as a property: its children are added one at a time, which its item list does not support
+    $: items = options.map((option) => {
+        const item = new SegmentedBarItem();
+        item.title = option.title ?? '';
+        if (option.icon) {
+            item.src = option.icon;
+        }
+        return item;
+    });
+    $: selectedIndex = Math.max(
+        0,
+        options.findIndex((option) => option.value === value)
+    );
+
+    function handleSelected(event: { value: number }) {
+        const option = options[event.value];
+        if (option && option.value !== value) {
+            onChange?.(option.value);
+        }
+    }
 </script>
 
-<gridlayout class={classes('ui-segments', className)} columns={options.map(() => '*').join(',')} {...$$restProps}>
-    <!-- not keyed: in a recycled list template the segments are updated in place -->
-    {#each options as option, index}
-        <label
-            class={classes('ui-segment', index === 0 && 'first', index === options.length - 1 && 'last', option.value === value && 'selected')}
-            col={index}
-            lineBreak="end"
-            maxLines={1}
-            on:tap={() => option.value !== value && onChange?.(option.value)}>
-            <span fontFamily={iconFontFamily ?? $fonts.ph} text={option.icon ? option.icon + (option.title ? ' ' : '') : ''} />
-            <span text={option.title ?? ''} />
-        </label>
-    {/each}
-</gridlayout>
+<segmentedbar class={className} {items} {selectedIndex} {...$$restProps} on:selectedIndexChange={handleSelected} />

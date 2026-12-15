@@ -19,6 +19,13 @@ IOS_OUT = os.path.join(ROOT, 'App_Resources', 'iOS', 'Assets.xcassets')
 # the glyphs are drawn y up on a 1024 em, the icon box starting 960 above the baseline
 EM = 1024
 ASCENT = 960
+# Android system drawables the app bar and its search draw: replaced by the Phosphor ones, so the bar is one weight
+ANDROID_OVERRIDES = {
+    'abc_ic_search_api_material': ('ph', 'magnifying_glass'),
+    'abc_ic_ab_back_material': ('ph', 'arrow_left'),
+    'abc_ic_clear_material': ('ph', 'x'),
+    'abc_ic_menu_overflow_material': ('ph', 'dots_three_vertical'),
+}
 USE = re.compile(r"res://(phf|phx|ph)_([a-z0-9_]+)")
 PREFIX = 'ph_'
 
@@ -94,7 +101,7 @@ def ios(resource, data):
 
 def clean(directory, suffix):
     for name in os.listdir(directory):
-        if name.startswith(PREFIX) and name.endswith(suffix):
+        if (name.startswith(PREFIX) or name[: -len(suffix)] in ANDROID_OVERRIDES) and name.endswith(suffix):
             path = os.path.join(directory, name)
             shutil.rmtree(path) if os.path.isdir(path) else os.remove(path)
 
@@ -109,4 +116,6 @@ if __name__ == '__main__':
         data = glyph_path(family, name)
         android(resource, data)
         ios(resource, data)
+    for resource, (family, name) in ANDROID_OVERRIDES.items():
+        android(resource, glyph_path(family, name))
     print('%d icons: %s' % (len(icons), ', '.join('%s_%s' % icon for icon in icons)))

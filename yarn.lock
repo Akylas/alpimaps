@@ -1711,6 +1711,20 @@ __metadata:
   languageName: node
   linkType: hard
 
+"@nativescript-community/ui-core@npm:^1.9.0":
+  version: 1.9.0
+  resolution: "@nativescript-community/ui-core@npm:1.9.0"
+  dependencies:
+    "@nativescript-community/text": "npm:^1.6.25"
+  peerDependencies:
+    "@nativescript-community/text": "*"
+  peerDependenciesMeta:
+    "@nativescript-community/text":
+      optional: true
+  checksum: 10/f5754ef1facd3e2d0967ac16e6bcdf99cbc34328e48226eb0afd7c8acfdd4889a8e1721737f9e0f105e30fad276e2ba2f55d98c1506e73dfc6294a45aed07137
+  languageName: node
+  linkType: hard
+
 "@nativescript-community/ui-datetimepicker@npm:1.8.0":
   version: 1.8.0
   resolution: "@nativescript-community/ui-datetimepicker@npm:1.8.0"
@@ -1836,6 +1850,15 @@ __metadata:
   dependencies:
     "@nativescript-community/ui-core": "npm:^1.8.0"
   checksum: 10/8ba4abd91eb5cdcdca858d8e2c2ae2f8928e862d63899a48ef85a13990a36041873465b71b7e5fa619a6e52ab234b2940a9afecd1367a541a35fd0f0afb65ee6
+  languageName: node
+  linkType: hard
+
+"@nativescript-community/ui-segmentedbar@npm:1.9.0":
+  version: 1.9.0
+  resolution: "@nativescript-community/ui-segmentedbar@npm:1.9.0"
+  dependencies:
+    "@nativescript-community/ui-core": "npm:^1.9.0"
+  checksum: 10/fa1c696d80205f0705a603c587280b367d815b46fa5d2f81ac49d04a95fb6284125936dc45b6b55910543a62a8d7fd3e3ff7832f251f9613c49055bf91907767
   languageName: node
   linkType: hard
 
@@ -10369,6 +10392,7 @@ __metadata:
     "@nativescript-community/ui-persistent-bottomsheet": "npm:0.2.0"
     "@nativescript-community/ui-popover": "npm:0.2.0"
     "@nativescript-community/ui-progress": "npm:1.8.0"
+    "@nativescript-community/ui-segmentedbar": "npm:1.9.0"
     "@nativescript-community/ui-share-file": "npm:1.3.3"
     "@nativescript-community/ui-slider": "npm:1.8.0"
     "@nativescript-community/ui-snackbar": "npm:1.8.0"

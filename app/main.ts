@@ -55,6 +55,7 @@ try {
     registerElement('page', () => new PageElement());
     // <appPage>, <appBar>, <appBarItem>, <appPageOverlay>
     require('@nativescript-community/ui-appbar/svelte').register();
+    registerNativeViewElement('segmentedbar', () => require('@nativescript-community/ui-segmentedbar').SegmentedBar, null, {}, { override: true });
     registerNativeViewElement('floatingactionbutton', () => require('@nativescript-community/ui-floatingactionbutton').FloatingActionButton);
     registerNativeViewElement('gridlayout', () => require('@nativescript/core').GridLayout);
     registerNativeViewElement('scrollview', () => NestedScrollView);

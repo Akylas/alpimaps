@@ -160,10 +160,10 @@
     }
 
     const travelModes: Option['options'] = [
-        { value: 'walk', title: lc('walk'), icon: 'mdi-walk' },
-        { value: 'bike', title: lc('bicycle'), icon: 'mdi-bike' },
-        { value: 'car', title: lc('car'), icon: 'mdi-car' },
-        { value: 'auto', title: lc('auto'), icon: 'mdi-routes' }
+        { value: 'walk', title: lc('walk'), icon: 'res://ph_person_simple_walk' },
+        { value: 'bike', title: lc('bicycle'), icon: 'res://ph_bicycle' },
+        { value: 'car', title: lc('car'), icon: 'res://ph_car' },
+        { value: 'auto', title: lc('auto'), icon: 'res://ph_path' }
     ];
     // a route fixes the mode while navigating, as on the map's own button
     const travelStore: OptionStore = {
