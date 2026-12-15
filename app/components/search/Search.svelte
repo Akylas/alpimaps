@@ -4,7 +4,7 @@
     import { Animation, ApplicationSettings, Color, GridLayout, ObservableArray, TextField } from '@nativescript/core';
     import { showError } from '@shared/utils/showError';
     import type { Point } from 'geojson';
-    import { onDestroy } from 'svelte';
+    import { onDestroy, tick } from 'svelte';
     import { NativeViewElementNode } from '@nativescript-community/svelte-native/dom';
     import { lc, slc } from '~/helpers/locale';
     import { currentTheme, isEInk } from '~/helpers/theme';
@@ -17,6 +17,7 @@
     import { showActionsGrid, showPopoverMenu } from '~/utils/ui/index.common';
     import { actionBarButtonHeight, colors, fontScaleMaxed, screenHeightDips, screenWidthDips } from '~/variables';
     import IconButton from '~/components/common/IconButton.svelte';
+    import RoundButton from '~/components/ui/RoundButton.svelte';
     import SearchCollectionView from '~/components/search/SearchCollectionView.svelte';
     import SearchHistoryList, { HISTORY_HEADER_HEIGHT, HISTORY_ROW_HEIGHT, NO_RESULT_HEIGHT } from '~/components/search/SearchHistoryList.svelte';
     import Pill from '~/components/common/Pill.svelte';
@@ -184,6 +185,18 @@
     }
     function onBlur(e) {
         focused = false;
+        if (!currentSearchText) {
+            expanded = false;
+        }
+    }
+
+    // at rest a search is two round buttons; the search button opens the field, which closes again when it is left empty
+    let expanded = false;
+    $: collapsed = !expanded && !focused && !currentSearchText;
+    async function openSearch() {
+        expanded = true;
+        await tick();
+        textField.nativeView.focus();
     }
 
     export function searchForQuery(query) {
@@ -511,6 +524,7 @@
     columns="auto,*,auto,auto,auto,auto"
     elevation={$currentTheme !== 'dark' && !isEInk && focused ? 6 : 0}
     rows="auto,auto"
+    visibility={collapsed ? 'collapse' : ($$restProps.visibility ?? 'visible')}
     on:tap={() => {}}>
     <IconButton gray={true} text="mdi-magnify" on:tap={showSearchOptions} />
     <!-- <label class="icon-label" text="mdi-magnify" color={colorOnSurfaceVariant} /> -->
@@ -580,4 +594,10 @@
             </gridlayout>
         </absolutelayout>
     {/if}
+</gridlayout>
+
+<!-- at rest: the search and the main menu, two round buttons with nothing between them (the map stays touchable there) -->
+<gridlayout {...$$restProps} columns="auto,*,auto" isPassThroughParentEnabled={true} visibility={collapsed && $$restProps.visibility !== 'collapse' ? 'visible' : 'collapse'}>
+    <RoundButton floating={true} icon="mdi-magnify" onTap={openSearch} size={__ANDROID__ ? 'large' : 'normal'} />
+    <RoundButton col={2} floating={true} icon="mdi-dots-vertical" onLongPress={showMapOptions} onTap={showMapMenu} size={__ANDROID__ ? 'large' : 'normal'} />
 </gridlayout>
