@@ -17,7 +17,7 @@ registerMapFeature({
             {
                 id: 'slopes',
                 order: 20,
-                text: 'ph-mountains',
+                text: 'ph-angle',
                 fontFamily: get(fonts).ph,
                 tooltip: slopeProps.title,
                 isSelected: !!$showSlopes,

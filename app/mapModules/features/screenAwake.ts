@@ -44,7 +44,7 @@ registerMapFeature({
             {
                 id: 'keepAwake',
                 order: 40,
-                text: $keepScreenAwake ? 'ph-sun' : 'ph-moon',
+                text: $keepScreenAwake ? 'ph-eye' : 'ph-eye-slash',
                 fontFamily: get(fonts).ph,
                 tooltip: lc('keep_screen_awake'),
                 isSelected: $keepScreenAwake,
@@ -58,7 +58,7 @@ registerMapFeature({
                       {
                           id: 'lockscreen',
                           order: 50,
-                          text: 'ph-lock-simple',
+                          text: $showOnLockscreen ? 'ph-lock-simple-open' : 'ph-lock-simple',
                           fontFamily: get(fonts).ph,
                           tooltip: lc('show_screen_lock'),
                           isSelected: $showOnLockscreen,
