@@ -2,6 +2,7 @@ import { derived, get } from 'svelte/store';
 import { mapCapabilities } from '~/mapModules/CustomLayersModule';
 import { type MapSideButton, registerMapFeature } from '~/mapModules/mapFeatures';
 import { layerProps, nutiProps, styleHasParameter, styleParameterKeys } from '~/stores/mapStore';
+import { fonts } from '~/variables';
 
 // icon, title and long-press come from the property definitions in mapStore
 const slopeProps = layerProps.getProps('showSlopePercentages');
@@ -16,7 +17,8 @@ registerMapFeature({
             {
                 id: 'slopes',
                 order: 20,
-                text: slopeProps.icon,
+                text: 'ph-mountains',
+                fontFamily: get(fonts).ph,
                 tooltip: slopeProps.title,
                 isSelected: !!$showSlopes,
                 visible: !!slopeProps.visible($capabilities),
@@ -26,7 +28,8 @@ registerMapFeature({
             {
                 id: 'routes',
                 order: 30,
-                text: routesProps.icon,
+                text: 'ph-path',
+                fontFamily: get(fonts).ph,
                 tooltip: routesProps.title,
                 isSelected: !!$showRoutes,
                 visible: !!routesProps.visible($capabilities) && styleHasParameter($styleParameterKeys, 'show_routes'),

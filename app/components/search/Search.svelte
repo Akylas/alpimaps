@@ -598,6 +598,6 @@
 
 <!-- at rest: the search and the main menu, two round buttons with nothing between them (the map stays touchable there) -->
 <gridlayout {...$$restProps} columns="auto,*,auto" isPassThroughParentEnabled={true} visibility={collapsed && $$restProps.visibility !== 'collapse' ? 'visible' : 'collapse'}>
-    <RoundButton floating={true} icon="mdi-magnify" onTap={openSearch} size={__ANDROID__ ? 'large' : 'normal'} />
-    <RoundButton col={2} floating={true} icon="mdi-dots-vertical" onLongPress={showMapOptions} onTap={showMapMenu} size={__ANDROID__ ? 'large' : 'normal'} />
+    <RoundButton floating={true} icon="ph-magnifying-glass" onTap={openSearch} size={__ANDROID__ ? 'large' : 'normal'} />
+    <RoundButton col={2} floating={true} icon="ph-dots-three-vertical" onLongPress={showMapOptions} onTap={showMapMenu} size={__ANDROID__ ? 'large' : 'normal'} />
 </gridlayout>

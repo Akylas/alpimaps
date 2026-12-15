@@ -8,6 +8,7 @@
     import { classes } from './classes';
 
     export let icon: string;
+    export let iconFontFamily: string = null;
     export let size: 'normal' | 'bar' | 'compact' | 'large' = 'normal';
     export let floating = false;
     /** on: a fill and a bold glyph */
@@ -31,7 +32,7 @@
 {#if floating && isGlass}
     <mdbutton
         class={classes(buttonClass, className)}
-        fontFamily={$fonts.mdi}
+        fontFamily={iconFontFamily ?? $fonts.ph}
         isEnabled={!disabled}
         padding={0}
         {...colorProps}
@@ -45,7 +46,7 @@
     <Surface class={className} horizontalAlignment="center" kind="floating" shape="round" verticalAlignment="middle" {...$$restProps}>
         <label
             class={buttonClass}
-            fontFamily={$fonts.mdi}
+            fontFamily={iconFontFamily ?? $fonts.ph}
             isUserInteractionEnabled={!disabled}
             rotate={rotation}
             text={icon}
@@ -56,7 +57,7 @@
 {:else}
     <label
         class={classes(buttonClass, className)}
-        fontFamily={$fonts.mdi}
+        fontFamily={iconFontFamily ?? $fonts.ph}
         isUserInteractionEnabled={!disabled}
         rotate={rotation}
         text={icon}

@@ -2,6 +2,7 @@
     // the sky toggle as a pill: outlined, tonal when selected, filled for a view's one main action. The button of the
     // design: kept for its callers, who pick `primary`, `selected` and `danger` rather than a kind
     import Button from '~/components/ui/Button.svelte';
+    import { fonts } from '~/variables';
     import type { ButtonKind } from '~/components/ui/classes';
 
     export let icon: string = null;
@@ -17,4 +18,4 @@
     $: kind = primary ? 'filled' : danger ? 'danger' : selected ? 'tonal' : 'outline';
 </script>
 
-<Button check={true} {color} {icon} {iconFontFamily} {kind} {label} {selected} {...$$restProps} on:tap on:longPress />
+<Button check={true} {color} {icon} iconFontFamily={iconFontFamily ?? $fonts.mdi} {kind} {label} {selected} {...$$restProps} on:tap on:longPress />

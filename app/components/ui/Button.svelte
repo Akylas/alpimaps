@@ -36,7 +36,7 @@
     on:longPress={(event) => onLongPress?.(event)}
     on:tap
     on:longPress>
-    <span fontFamily={$fonts.mdi} text={checked ? 'mdi-check ' : ''} />
-    <span fontFamily={iconFontFamily ?? $fonts.mdi} text={icon ? icon + (label ? ' ' : '') : ''} />
+    <span fontFamily={$fonts.ph} text={checked ? 'ph-check ' : ''} />
+    <span fontFamily={iconFontFamily ?? $fonts.ph} text={icon ? icon + (label ? ' ' : '') : ''} />
     <span text={label ?? ''} />
 </label>

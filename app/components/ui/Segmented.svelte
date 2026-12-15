@@ -13,6 +13,8 @@
     export let options: Option[];
     export let value: string | number;
     export let onChange: (value: string | number) => void = null;
+    /** the font of the options' icons */
+    export let iconFontFamily: string = null;
     let className: string = null;
     export { className as class };
 </script>
@@ -26,7 +28,7 @@
             lineBreak="end"
             maxLines={1}
             on:tap={() => option.value !== value && onChange?.(option.value)}>
-            <span fontFamily={$fonts.mdi} text={option.icon ? option.icon + (option.title ? ' ' : '') : ''} />
+            <span fontFamily={iconFontFamily ?? $fonts.ph} text={option.icon ? option.icon + (option.title ? ' ' : '') : ''} />
             <span text={option.title ?? ''} />
         </label>
     {/each}

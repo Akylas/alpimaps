@@ -113,7 +113,7 @@
     import { parseUrlQueryParameters } from '~/utils/http';
     import { hideLoading, onBackButton, showLoading, showPopoverMenu, showSnack } from '~/utils/ui';
     import { clearTimeout, getDataFolder, getSavedMBTilesDir, setTimeout } from '~/utils/utils';
-    import { colors, windowInset, windowSize } from '../../variables';
+    import { colors, fonts, windowInset, windowSize } from '../../variables';
     import { focusOffsetOf, getFocusInsets, onFocusInsetsChanged, setFocusInset, viewportOf } from '~/mapModules/focusInsets';
     import MapResultPager from '../search/MapResultPager.svelte';
     import type { StyleFamily, StyleVariant } from './StylePicker.svelte';
@@ -2162,7 +2162,8 @@
 
     // outside the reactive statement below, or the linter flags a possible loop
     const overflowButton = {
-        text: 'mdi-dots-vertical',
+        text: 'ph-dots-three-vertical',
+        fontFamily: $fonts.ph,
         order: 90,
         onTap: tryCatchFunction(
             async (event) => {
@@ -2445,7 +2446,8 @@
                     id="orientation"
                     floating={true}
                     horizontalAlignment="right"
-                    icon="mdi-navigation"
+                    icon="phf-navigation-arrow"
+                    iconFontFamily={$fonts.phf}
                     marginRight={MAP_GAP}
                     onTap={resetBearing}
                     rotation={currentMapRotation}

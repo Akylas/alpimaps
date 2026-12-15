@@ -5,7 +5,7 @@ import { registerMapFeature } from '~/mapModules/mapFeatures';
 import { NOTIFICATION_CHANEL_ID_KEEP_AWAKE_CHANNEL, NotificationHelper } from '~/services/android/NotifcationHelper';
 import { settingsStore } from '~/stores/settingsStore';
 import { disableShowWhenLockedAndTurnScreenOn, enableShowWhenLockedAndTurnScreenOn } from '~/utils/utils';
-import { colors } from '~/variables';
+import { colors, fonts } from '~/variables';
 
 const KEEP_AWAKE_NOTIFICATION_ID = 23466578;
 
@@ -44,7 +44,8 @@ registerMapFeature({
             {
                 id: 'keepAwake',
                 order: 40,
-                text: $keepScreenAwake ? 'mdi-sleep' : 'mdi-sleep-off',
+                text: $keepScreenAwake ? 'ph-sun' : 'ph-moon',
+                fontFamily: get(fonts).ph,
                 tooltip: lc('keep_screen_awake'),
                 isSelected: $keepScreenAwake,
                 selectedColor: $colors.colorError,
@@ -57,7 +58,8 @@ registerMapFeature({
                       {
                           id: 'lockscreen',
                           order: 50,
-                          text: 'mdi-cellphone-lock',
+                          text: 'ph-lock-simple',
+                          fontFamily: get(fonts).ph,
                           tooltip: lc('show_screen_lock'),
                           isSelected: $showOnLockscreen,
                           selectedColor: undefined,

@@ -302,7 +302,7 @@
             id="directions"
             floating={true}
             horizontalAlignment="center"
-            icon="mdi-directions"
+            icon="ph-arrow-bend-up-right"
             margin={`0 ${MAP_GAP} ${MAP_GAP} ${MAP_GAP}`}
             onTap={startDirections}
             selected={true}
@@ -312,7 +312,8 @@
             <!-- the shape the position dot takes: the arrow of the heading-up map -->
             <RoundButton
                 floating={true}
-                icon={$navigationModeStore ? 'mdi-navigation' : 'mdi-navigation-outline'}
+                icon={$navigationModeStore ? 'phf-navigation-arrow' : 'ph-navigation-arrow'}
+                iconFontFamily={$navigationModeStore ? $fonts.phf : $fonts.ph}
                 margin={`0 ${MAP_GAP} ${MAP_GAP} ${MAP_GAP}`}
                 onTap={() => (userLocationModule.navigationMode = !$navigationModeStore)}
                 selected={$navigationModeStore} />
@@ -369,10 +370,10 @@
                             width={MAP_CAPSULE_WIDTH - 8} />
                         <label
                             ios:iosAccessibilityAdjustsFontSize={false}
-                            class="mdi"
                             color={watchingLocationActive ? colorOnPrimary : colorPrimary}
+                            fontFamily={watchingLocationActive ? $fonts.phf : $fonts.ph}
                             fontSize={24 * $fontScaleMaxed}
-                            text="mdi-crosshairs-gps"
+                            text={watchingLocationActive ? 'phf-gps-fix' : 'ph-crosshair-simple'}
                             textAlignment="center"
                             verticalAlignment="middle" />
                     </gridlayout>
@@ -383,8 +384,8 @@
     </stacklayout>
     <stacklayout id="stack2" horizontalAlignment="left" marginTop={80} row={2} verticalAlignment="bottom" visibility={$isNavigating ? 'collapse' : 'visible'}>
         <!-- <mdbutton on:tap={open3DMap} class="small-floating-btn" color={colorPrimary} text="mdi-video-3d" /> -->
-        <RoundButton id="list" floating={true} icon="mdi-format-list-checkbox" margin={`0 ${MAP_GAP} ${MAP_GAP} ${MAP_GAP}`} onLongPress={onListItemLongPress} onTap={showItemsList} />
-        <RoundButton id="layers" floating={true} icon="mdi-layers" margin={`0 ${MAP_GAP} ${MAP_GAP} ${MAP_GAP}`} onLongPress={() => mapContext.selectStyle()} onTap={showMapRightMenu} />
+        <RoundButton id="list" floating={true} icon="ph-list-checks" margin={`0 ${MAP_GAP} ${MAP_GAP} ${MAP_GAP}`} onLongPress={onListItemLongPress} onTap={showItemsList} />
+        <RoundButton id="layers" floating={true} icon="ph-stack" margin={`0 ${MAP_GAP} ${MAP_GAP} ${MAP_GAP}`} onLongPress={() => mapContext.selectStyle()} onTap={showMapRightMenu} />
     </stacklayout>
 
     <!-- centred on the locate half of the capsule: the spinner until the fix, the pulses when watching starts -->
