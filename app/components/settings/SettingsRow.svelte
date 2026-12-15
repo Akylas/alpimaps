@@ -13,6 +13,10 @@
 
     const dispatch = createEventDispatcher();
 
+    // the shared row lays itself out in a canvas: what it takes for that (`columns`, `mainCol`, `showBottomLine`) means nothing here
+    const SHARED_ROW_PROPS = ['columns', 'mainCol', 'showBottomLine'];
+    $: rowProps = Object.fromEntries(Object.entries($$restProps).filter(([key]) => !SHARED_ROW_PROPS.includes(key)));
+
     $: rightValue = typeof item.rightValue === 'function' ? item.rightValue() : item.rightValue;
     $: value = item.asValue ? item.subtitle : rightValue;
     $: subtitle = item.asValue ? null : item.subtitle;
@@ -29,6 +33,7 @@
     position={item.position}
     {subtitle}
     title={item.title || item.name}
-    {value}>
+    {value}
+    {...rowProps}>
     <slot />
 </Row>
