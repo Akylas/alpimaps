@@ -633,33 +633,22 @@
 }
 
 .ui-choice-lens {
-    height: 56;
+    height: 48;
     border-radius: 24;
 }
 
 .ui-choice-tab {
-    height: 56;
-    padding-top: 8;
+    height: 48;
     border-radius: 24;
 }
 
-.ui-choice-icon {
-    height: 26;
-    font-size: 24;
-    text-align: center;
-    vertical-text-alignment: center;
+.ui-choice-tab .ui-choice-label {
     color: var(--colorOnSurface);
 }
 
-.ui-choice-title {
-    margin-top: 2;
-    font-size: 12;
-    color: var(--colorOnSurface);
-}
-
-.ui-choice-tab.selected .ui-choice-icon,
-.ui-choice-tab.selected .ui-choice-title {
+.ui-choice-tab.selected .ui-choice-label {
     color: var(--colorPrimary);
+    font-weight: 600;
 }
 
 .ui-choice {
@@ -697,7 +686,6 @@
 }
 
 .ui-choice-label {
-    font-size: 20;
     text-align: center;
     vertical-text-alignment: center;
     color: var(--colorOnPrimaryContainer);
@@ -708,7 +696,6 @@
 }
 
 .ui-choice.selected .ui-choice-label {
-    font-size: 15;
     font-weight: 600;
     color: var(--colorOnPrimary);
 
