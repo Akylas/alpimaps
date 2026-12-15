@@ -16,6 +16,7 @@
     <string name="tf_notification_title">%1$s to %2$s</string>
     <string name="tf_scheduled">scheduled %1$s</string>
     <string name="tf_on_board">To %1$s</string>
+    <string name="tf_change_at">Change at %1$s</string>
     <string name="tf_change_missed_title">Change missed</string>
     <string name="tf_change_next">Next:</string>
     <string name="tf_change_risk">At risk:</string>

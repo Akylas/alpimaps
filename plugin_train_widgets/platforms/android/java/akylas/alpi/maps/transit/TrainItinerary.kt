@@ -92,6 +92,8 @@ internal fun itineraryRow(context: Context, follow: JSONObject, model: JSONObjec
     val heading = when {
         missedBefore -> context.getString(R.string.tf_change_missed_title)
         waiting -> title
+        // the stop of this train is where the change is, unless it is the last one
+        shown + 1 < count -> context.getString(R.string.tf_change_at, legFollow.optString("to"))
         else -> context.getString(R.string.tf_on_board, legFollow.optString("to"))
     }
     // waiting: the time left is a chronometer's, which keeps counting while nothing redraws the row
