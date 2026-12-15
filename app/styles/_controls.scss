@@ -292,43 +292,82 @@
     }
 }
 
-// the tabs of a page: icon over a label, the selected one underlined (Android; iOS draws a segmented control)
-.ui-tabs-segments {
-    margin: 8 12;
+// the tabs of a page, the icon over a label. iOS: a capsule (the glass of `.ui-floating`) holding a pill for the selected
+// tab. Android: a connected button group, the selected tab filled and fully rounded, the others with small inner corners
+.ui-tabs {
+    margin: 6 12;
+    padding: 3;
+
+    .ns-android & {
+        margin: 6 12;
+        padding: 0;
+        background-color: transparent;
+        border-radius: 0;
+        elevation: 0;
+    }
+
+    .ns-eink & {
+        padding: 0;
+    }
 }
 
 .ui-tab {
-    height: 54;
+    height: 46;
+    margin: 0 1;
+    border-radius: 23;
     ripple-color: var(--colorPrimary);
+
+    .ns-android & {
+        height: 48;
+        background-color: var(--colorPrimaryContainer);
+        border-radius: 8;
+
+        &.first {
+            border-top-left-radius: 24;
+            border-bottom-left-radius: 24;
+        }
+
+        &.last {
+            border-top-right-radius: 24;
+            border-bottom-right-radius: 24;
+        }
+    }
+
+    .ns-eink & {
+        border-radius: 8;
+    }
 }
 
 .ui-tab-label {
     color: var(--colorOnSurfaceVariant);
+
+    .ns-android & {
+        color: var(--colorOnPrimaryContainer);
+    }
+}
+
+.ui-tab.active {
+    background-color: var(--colorSurface);
+
+    .ns-android & {
+        background-color: var(--colorPrimary);
+        border-radius: 24;
+    }
+
+    .ns-eink & {
+        background-color: black;
+    }
 }
 
 .ui-tab.active .ui-tab-label {
-    color: var(--colorOnPrimaryContainer);
+    color: var(--colorPrimary);
 
-    .ns-eink & {
-        color: var(--colorOnSurface);
+    .ns-android & {
+        color: var(--colorOnPrimary);
     }
-}
-
-.ui-tab-underline {
-    height: 3;
-    margin: 0 12;
-    background-color: transparent;
 
     .ns-eink & {
-        height: 4;
-    }
-}
-
-.ui-tab.active .ui-tab-underline {
-    background-color: var(--colorPrimary);
-
-    .ns-eink & {
-        background-color: var(--colorOnSurface);
+        color: white;
     }
 }
 
