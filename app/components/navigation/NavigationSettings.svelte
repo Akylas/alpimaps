@@ -5,7 +5,8 @@
     import type { NativeViewElementNode } from '@nativescript-community/svelte-native/dom';
     import { showBottomSheet } from '@nativescript-community/ui-bottomsheet/svelte';
     import type { GridLayout } from '@nativescript/core';
-    import TabBar, { TAB_BAR_HEIGHT } from '~/components/common/TabBar.svelte';
+    import TabStrip from '~/components/ui/TabStrip.svelte';
+    import { TAB_BAR_HEIGHT } from '~/components/ui/metrics';
     import { quickReturn } from '~/components/common/quickReturn';
     import { NAVIGATION_TABS, type NavigationSettingRow, navigationTabRows, navigationTabTitle } from '~/components/navigation/navigationSettingRows';
     import StoreSegment from '~/components/settings/StoreSegment.svelte';
@@ -82,7 +83,7 @@
         </collectionview>
     {/key}
     <gridlayout bind:this={barHolder} backgroundColor={__IOS__ ? colorBackground : colorSurface} height={TAB_BAR_HEIGHT} row={1} verticalAlignment="top">
-        <TabBar
+        <TabStrip
             onSelect={(id) => (selectedTab = NAVIGATION_TABS.find((tab) => tab.id === id)?.id)}
             selected={selectedTab}
             tabs={NAVIGATION_TABS.map((tab) => ({ id: tab.id, icon: tab.icon, title: navigationTabTitle(tab.id) }))} />

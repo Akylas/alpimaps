@@ -292,6 +292,42 @@
     }
 }
 
+// the tabs of a page: icon over a label, the selected one underlined
+.ui-tab {
+    height: 54;
+    ripple-color: var(--colorPrimary);
+}
+
+.ui-tab-label {
+    color: var(--colorOnSurfaceVariant);
+}
+
+.ui-tab.active .ui-tab-label {
+    color: var(--colorOnPrimaryContainer);
+
+    .ns-eink & {
+        color: var(--colorOnSurface);
+    }
+}
+
+.ui-tab-underline {
+    height: 3;
+    margin: 0 12;
+    background-color: transparent;
+
+    .ns-eink & {
+        height: 4;
+    }
+}
+
+.ui-tab.active .ui-tab-underline {
+    background-color: var(--colorPrimary);
+
+    .ns-eink & {
+        background-color: var(--colorOnSurface);
+    }
+}
+
 // ---------------------------------------------------------------- pages: labels over groups, rows
 
 // every block of a page is a label over one group (UX rule 17)

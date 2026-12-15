@@ -4,7 +4,8 @@
     import { Template } from '@nativescript-community/svelte-native/components';
     import type { NativeViewElementNode } from '@nativescript-community/svelte-native/dom';
     import type { GridLayout } from '@nativescript/core';
-    import TabBar, { TAB_BAR_HEIGHT } from '~/components/common/TabBar.svelte';
+    import TabStrip from '~/components/ui/TabStrip.svelte';
+    import { TAB_BAR_HEIGHT } from '~/components/ui/metrics';
     import { quickReturn } from '~/components/common/quickReturn';
     import { TERRAIN_3D_TABS, type Terrain3DTabId, terrain3dTabRows } from '~/components/map/terrain3dSettingRows';
     import type { PeakFinderSettingRow as SettingRow } from '~/components/peaks/peakFinderSettingRows';
@@ -61,6 +62,6 @@
         </collectionview>
     {/key}
     <gridlayout bind:this={barHolder} backgroundColor={__IOS__ ? colorBackground : colorSurface} height={TAB_BAR_HEIGHT} row={1} verticalAlignment="top">
-        <TabBar onSelect={(id) => (selectedTab = TERRAIN_3D_TABS.find((tab) => tab.id === id)?.id)} selected={selectedTab} tabs={TERRAIN_3D_TABS.map((tab) => ({ ...tab, title: lc(tab.title) }))} />
+        <TabStrip onSelect={(id) => (selectedTab = TERRAIN_3D_TABS.find((tab) => tab.id === id)?.id)} selected={selectedTab} tabs={TERRAIN_3D_TABS.map((tab) => ({ ...tab, title: lc(tab.title) }))} />
     </gridlayout>
 </gesturerootview>

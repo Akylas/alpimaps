@@ -7,7 +7,8 @@
     import CardRow from '~/components/common/CardRow.svelte';
     import StoreValue from '~/components/common/StoreValue.svelte';
     import SegmentBar from '~/components/common/SegmentBar.svelte';
-    import TabBar, { TAB_BAR_HEIGHT } from '~/components/common/TabBar.svelte';
+    import TabStrip from '~/components/ui/TabStrip.svelte';
+    import { TAB_BAR_HEIGHT } from '~/components/ui/metrics';
     import { quickReturn } from '~/components/common/quickReturn';
     import TileToggle from '~/components/common/TileToggle.svelte';
     import ZoomStepper from '~/components/common/ZoomStepper.svelte';
@@ -362,7 +363,7 @@
     </collectionview>
     {#if tabs.length > 1}
         <gridlayout bind:this={barHolder} backgroundColor={__IOS__ ? colorBackground : colorSurface} height={TAB_BAR_HEIGHT} verticalAlignment="top">
-            <TabBar onSelect={(id) => (selectedTab = tabs.find((tab) => tab.id === id)?.id)} selected={selectedTab} tabs={tabs.map((tab) => ({ ...tab, title: lc(tab.title) }))} />
+            <TabStrip onSelect={(id) => (selectedTab = tabs.find((tab) => tab.id === id)?.id)} selected={selectedTab} tabs={tabs.map((tab) => ({ ...tab, title: lc(tab.title) }))} />
         </gridlayout>
     {/if}
 </gesturerootview>

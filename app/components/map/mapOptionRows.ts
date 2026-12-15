@@ -10,11 +10,11 @@ export interface MapOptionTab {
 }
 
 export const MAP_OPTION_TABS: MapOptionTab[] = [
-    { id: 'layers', title: 'map_options_layers', icon: 'mdi-layers-outline' },
-    { id: 'labels', title: 'map_options_labels', icon: 'mdi-format-text' },
-    { id: 'features', title: 'map_options_features', icon: 'mdi-vector-polyline' },
-    { id: '3d', title: 'map_options_3d', icon: 'mdi-domain' },
-    { id: 'display', title: 'map_options_display', icon: 'mdi-monitor-screenshot' }
+    { id: 'layers', title: 'map_options_layers', icon: 'ph-stack' },
+    { id: 'labels', title: 'map_options_labels', icon: 'ph-text-t' },
+    { id: 'features', title: 'map_options_features', icon: 'ph-line-segments' },
+    { id: '3d', title: 'map_options_3d', icon: 'ph-buildings' },
+    { id: 'display', title: 'map_options_display', icon: 'ph-monitor' }
 ];
 
 export interface MapOptionPlacement {

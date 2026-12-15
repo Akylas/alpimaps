@@ -55,11 +55,11 @@ export interface Terrain3DTab {
 }
 
 export const TERRAIN_3D_TABS: Terrain3DTab[] = [
-    { id: 'relief', title: 'terrain_3d_relief', icon: 'mdi-terrain' },
-    { id: 'quality', title: 'terrain_3d_quality', icon: 'mdi-speedometer' },
-    { id: 'camera', title: 'terrain_3d_camera', icon: 'mdi-camera-control' },
-    { id: 'atmosphere', title: 'terrain_3d_atmosphere', icon: 'mdi-weather-fog' },
-    { id: 'light', title: 'terrain_3d_light', icon: 'mdi-white-balance-sunny' }
+    { id: 'relief', title: 'terrain_3d_relief', icon: 'ph-mountains' },
+    { id: 'quality', title: 'terrain_3d_quality', icon: 'ph-gauge' },
+    { id: 'camera', title: 'terrain_3d_camera', icon: 'ph-video-camera' },
+    { id: 'atmosphere', title: 'terrain_3d_atmosphere', icon: 'ph-cloud-fog' },
+    { id: 'light', title: 'terrain_3d_light', icon: 'ph-sun' }
 ];
 
 export interface Terrain3DShow {
