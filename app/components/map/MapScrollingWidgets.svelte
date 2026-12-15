@@ -1,6 +1,7 @@
 <script lang="ts">
     import RoundButton from '~/components/ui/RoundButton.svelte';
-    import { MAP_GAP } from '~/components/ui/metrics';
+    import Surface from '~/components/ui/Surface.svelte';
+    import { MAP_CAPSULE_WIDTH, MAP_GAP } from '~/components/ui/metrics';
     import { lc } from '@nativescript-community/l';
     import { Label } from '@nativescript-community/ui-label';
     import { showBottomSheet } from '@nativescript-community/ui-bottomsheet/svelte';
@@ -100,8 +101,8 @@
     $: locationButtonVisible = !$isNavigating || !$userFollowStore;
 
     // the mode half is small until watching starts, then grows and the location half fills with the accent
-    const COMPACT = { width: 54, height: 82, iconScale: 0.65 };
-    const FULL = { width: 54, height: 108, iconScale: 1 };
+    const COMPACT = { width: MAP_CAPSULE_WIDTH, height: MAP_CAPSULE_WIDTH + 28, iconScale: 0.65 };
+    const FULL = { width: MAP_CAPSULE_WIDTH, height: MAP_CAPSULE_WIDTH * 2, iconScale: 1 };
     let capsule: NativeViewElementNode<View>;
     let locationFill: NativeViewElementNode<GridLayout>;
     let modeContent: NativeViewElementNode<GridLayout>;
@@ -294,71 +295,72 @@
             onTap={startDirections}
             selected={true}
             visibility={!$isNavigating && selectedItemHasPosition ? 'visible' : 'hidden'} />
-        <!-- one capsule: the mode half above the location half, which fills with the accent while watching -->
-        <!-- the iOS card ignores `shape: round` (16 dp corners by default): the capsule is as wide as a round button -->
-        <mdcardview
-            bind:this={capsule}
-            id="location"
-            class="buttontext floating-btn"
-            borderRadius={27}
+        <RecordButtons shown={$watchingLocation && !$queryingLocation && !$isNavigating} />
+        <!-- the shape the position dot takes: the arrow of the heading-up map -->
+        <RoundButton
+            floating={true}
+            icon={$navigationModeStore ? 'mdi-navigation' : 'mdi-navigation-outline'}
             margin={`0 ${MAP_GAP} ${MAP_GAP} ${MAP_GAP}`}
-            visibility={locationButtonVisible ? 'visible' : 'collapse'}>
-            <gridlayout rows="*,54">
-                <gridlayout id="travelMode" on:longPress={() => showSnack({ message: lc('travel_mode_desc'), maxLines: 5 })} on:tap={onTravelModeTap}>
-                    <gridlayout bind:this={modeContent}>
+            onTap={() => (userLocationModule.navigationMode = !$navigationModeStore)}
+            selected={$navigationModeStore}
+            visibility={$watchingLocation && !$queryingLocation && !$isNavigating ? 'visible' : 'collapse'} />
+        <!-- one capsule: the mode half above the location half, which fills with the accent while watching -->
+        <!-- the wrapper is what grows: the surface follows its size -->
+        <gridlayout bind:this={capsule} id="location" margin={`0 ${MAP_GAP} ${MAP_GAP} ${MAP_GAP}`} visibility={locationButtonVisible ? 'visible' : 'collapse'}>
+            <Surface kind="floating" shape="capsule">
+                <gridlayout rows={`*,${MAP_CAPSULE_WIDTH}`}>
+                    <gridlayout id="travelMode" on:longPress={() => showSnack({ message: lc('travel_mode_desc'), maxLines: 5 })} on:tap={onTravelModeTap}>
+                        <gridlayout bind:this={modeContent}>
+                            <label
+                                color={colorOnSurface}
+                                fontFamily={Profiles[$activeTravelProfile].fontFamily ? $fonts[Profiles[$activeTravelProfile].fontFamily] : $fonts.mdi}
+                                fontSize={24 * $fontScaleMaxed}
+                                text={Profiles[$activeTravelProfile].icon}
+                                textAlignment="center"
+                                verticalAlignment="middle" />
+                            {#if $travelModeLocked}
+                                <label class="mdi" color={colorOnSurfaceVariant} fontSize={13} horizontalAlignment="right" margin="0 6 4 0" text="mdi-lock" verticalAlignment="bottom" />
+                            {:else if $travelMode === 'auto'}
+                                <label
+                                    backgroundColor={colorOnSurfaceVariant}
+                                    borderRadius={8}
+                                    color={colorSurface}
+                                    fontSize={10}
+                                    fontWeight="bold"
+                                    height={16}
+                                    horizontalAlignment="right"
+                                    margin="0 4 4 0"
+                                    text="A"
+                                    textAlignment="center"
+                                    verticalAlignment="bottom"
+                                    verticalTextAlignment="middle"
+                                    width={16} />
+                            {/if}
+                        </gridlayout>
+                    </gridlayout>
+                    <gridlayout row={1} on:tap={askUserLocation} on:longPress={onWatchLocation}>
+                        <gridlayout
+                            bind:this={locationFill}
+                            backgroundColor={colorPrimary}
+                            borderRadius={(MAP_CAPSULE_WIDTH - 8) / 2}
+                            height={MAP_CAPSULE_WIDTH - 8}
+                            horizontalAlignment="center"
+                            opacity={0}
+                            verticalAlignment="middle"
+                            width={MAP_CAPSULE_WIDTH - 8} />
                         <label
-                            color={colorOnSurface}
-                            fontFamily={Profiles[$activeTravelProfile].fontFamily ? $fonts[Profiles[$activeTravelProfile].fontFamily] : $fonts.mdi}
+                            ios:iosAccessibilityAdjustsFontSize={false}
+                            class={`mdi ${locationButtonLabelClass}`}
+                            color={watchingLocationActive ? colorOnPrimary : colorPrimary}
                             fontSize={24 * $fontScaleMaxed}
-                            text={Profiles[$activeTravelProfile].icon}
+                            text="mdi-crosshairs-gps"
                             textAlignment="center"
                             verticalAlignment="middle" />
-                        {#if $travelModeLocked}
-                            <label class="mdi" color={colorOnSurfaceVariant} fontSize={13} horizontalAlignment="right" margin="0 6 4 0" text="mdi-lock" verticalAlignment="bottom" />
-                        {:else if $travelMode === 'auto'}
-                            <label
-                                backgroundColor={colorOnSurfaceVariant}
-                                borderRadius={8}
-                                color={colorSurface}
-                                fontSize={10}
-                                fontWeight="bold"
-                                height={16}
-                                horizontalAlignment="right"
-                                margin="0 4 4 0"
-                                text="A"
-                                textAlignment="center"
-                                verticalAlignment="bottom"
-                                verticalTextAlignment="middle"
-                                width={16} />
-                        {/if}
                     </gridlayout>
                 </gridlayout>
-                <gridlayout row={1} on:tap={askUserLocation} on:longPress={onWatchLocation}>
-                    <gridlayout bind:this={locationFill} backgroundColor={colorPrimary} opacity={0} />
-                    <label
-                        ios:iosAccessibilityAdjustsFontSize={false}
-                        class={`mdi ${locationButtonLabelClass}`}
-                        color={watchingLocationActive ? colorOnPrimary : colorPrimary}
-                        fontSize={24 * $fontScaleMaxed}
-                        text="mdi-crosshairs-gps"
-                        textAlignment="center"
-                        verticalAlignment="middle" />
-                </gridlayout>
-            </gridlayout>
-        </mdcardview>
+            </Surface>
+        </gridlayout>
     </stacklayout>
-    <IconButton
-        col={1}
-        color={colorOnSurfaceVariant}
-        horizontalAlignment="right"
-        isSelected={$navigationModeStore}
-        isVisible={$watchingLocation && !$queryingLocation && !$isNavigating}
-        marginBottom={16}
-        row={2}
-        text={$navigationModeStore ? 'mdi-navigation' : 'mdi-navigation-outline'}
-        verticalAlignment="bottom"
-        on:tap={() => (userLocationModule.navigationMode = !$navigationModeStore)} />
-    <RecordButtons col={1} horizontalAlignment="right" marginBottom={72} row={2} shown={$watchingLocation && !$queryingLocation && !$isNavigating} verticalAlignment="bottom" />
     <stacklayout id="stack2" horizontalAlignment="left" marginTop={80} row={2} verticalAlignment="bottom" visibility={$isNavigating ? 'collapse' : 'visible'}>
         <!-- <mdbutton on:tap={open3DMap} class="small-floating-btn" color={colorPrimary} text="mdi-video-3d" /> -->
         <RoundButton id="list" floating={true} icon="mdi-format-list-checkbox" margin={`0 ${MAP_GAP} ${MAP_GAP} ${MAP_GAP}`} onLongPress={onListItemLongPress} onTap={showItemsList} />

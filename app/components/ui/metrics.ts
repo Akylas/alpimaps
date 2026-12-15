@@ -6,3 +6,5 @@ export const MAP_BUTTON = __ANDROID__ ? 48 : 44;
 export const MAP_BAR_WIDTH = 48;
 /** Where the controls under the search row start. */
 export const MAP_TOP_ROW = MAP_GAP * 2 + MAP_BUTTON;
+/** The locate capsule: as wide as a round button, with 4 of air for the glass. */
+export const MAP_CAPSULE_WIDTH = MAP_BUTTON + 4;
