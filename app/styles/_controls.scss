@@ -340,6 +340,64 @@
     margin: 0 12 8 12;
 }
 
+// the iOS 26 sheet is glass: the content paints nothing behind it
+.bottomsheet.glass {
+    background-color: transparent;
+}
+
+// one part of a section card (the section runs up to the next section label): iOS a plain grouped card with hairline dividers,
+// Android a container one tone above the sheet with 2 between the rows, e-ink an outline
+.ui-sheet-row {
+    margin: 0 12;
+    background-color: var(--colorCard);
+
+    .ns-ios & {
+        border-bottom-width: 0.5;
+        border-color: var(--colorOutlineVariant);
+    }
+
+    .ns-android & {
+        margin-top: 2;
+        border-radius: 6;
+        background-color: var(--colorSurfaceContainer);
+    }
+
+    .ns-eink & {
+        background-color: white;
+        border-color: black;
+        border-left-width: 1.5;
+        border-right-width: 1.5;
+        border-bottom-width: 1.5;
+    }
+
+    &.first,
+    &.only {
+        border-top-left-radius: 24;
+        border-top-right-radius: 24;
+
+        .ns-eink & {
+            border-top-width: 1.5;
+            border-top-left-radius: 10;
+            border-top-right-radius: 10;
+        }
+    }
+
+    &.last,
+    &.only {
+        border-bottom-left-radius: 24;
+        border-bottom-right-radius: 24;
+
+        .ns-ios & {
+            border-bottom-width: 0;
+        }
+
+        .ns-eink & {
+            border-bottom-left-radius: 10;
+            border-bottom-right-radius: 10;
+        }
+    }
+}
+
 // the icon tabs: the icon over a label, the selected one filled. iOS and e-ink fill the whole tab, Android a pill behind the icon
 .ui-tab {
     height: 56;

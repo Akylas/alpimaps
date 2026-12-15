@@ -6,6 +6,7 @@
     import StoreSlider from '~/components/settings/StoreSlider.svelte';
     import StoreSwitch from '~/components/settings/StoreSwitch.svelte';
     import SettingsSheet from '~/components/ui/SettingsSheet.svelte';
+    import { sheetRowClass, withPositions } from '~/components/ui/sections';
     import { lc } from '~/helpers/locale';
     import PeakFinderSkyTime from '~/components/peaks/PeakFinderSkyTime.svelte';
     import PeakFinderSource from '~/components/peaks/PeakFinderSource.svelte';
@@ -13,7 +14,7 @@
     import { peakFinderLook } from '~/stores/terrainStore';
     import { windowInset } from '~/variables';
 
-    $: rows = peakFinderSettingRows($peakFinderLook);
+    $: rows = withPositions(peakFinderSettingRows($peakFinderLook));
 
     function itemTemplateSelector(item: PeakFinderSettingRow) {
         return item.type;
@@ -24,22 +25,22 @@
     <!-- the inset goes on the content: the collectionview scrolls under it -->
     <collectionview {itemTemplateSelector} items={rows} paddingBottom={10 + (__ANDROID__ ? $windowInset.bottom : 0)} ios:contentInsetAdjustmentBehavior={2}>
         <Template key="sectionheader" let:item>
-            <label class="sectionHeader" text={item.title} />
+            <label class="ui-section-label" text={item.title} />
         </Template>
         <Template key="switch" let:item>
-            <StoreSwitch description={item.description} store={item.store} title={item.title} />
+            <StoreSwitch class={sheetRowClass(item.position)} description={item.description} store={item.store} title={item.title} />
         </Template>
         <Template key="segment" let:item>
-            <StoreSegment description={item.description} options={item.options} store={item.store} title={item.title} />
+            <StoreSegment class={sheetRowClass(item.position)} description={item.description} options={item.options} store={item.store} title={item.title} />
         </Template>
         <Template key="suntime" let:item>
-            <PeakFinderSkyTime title={item.title} />
+            <PeakFinderSkyTime class={sheetRowClass(item.position)} title={item.title} />
         </Template>
         <Template key="source" let:item>
-            <PeakFinderSource description={item.description} title={item.title} />
+            <PeakFinderSource class={sheetRowClass(item.position)} description={item.description} title={item.title} />
         </Template>
         <Template key="slider" let:item>
-            <StoreSlider description={item.description} format={item.format} max={item.max} min={item.min} step={item.step} store={item.store} title={item.title} />
+            <StoreSlider class={sheetRowClass(item.position)} description={item.description} format={item.format} max={item.max} min={item.min} step={item.step} store={item.store} title={item.title} />
         </Template>
     </collectionview>
 </SettingsSheet>

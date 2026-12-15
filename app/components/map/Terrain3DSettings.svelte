@@ -2,6 +2,7 @@
     // a collectionview so rows aren't all built while the sheet opens (the sheet is the shared `SettingsSheet`)
     import { Template } from '@nativescript-community/svelte-native/components';
     import SettingsSheet from '~/components/ui/SettingsSheet.svelte';
+    import { sheetRowClass, withPositions } from '~/components/ui/sections';
     import { TERRAIN_3D_TABS, type Terrain3DTabId, terrain3dTabRows } from '~/components/map/terrain3dSettingRows';
     import type { PeakFinderSettingRow as SettingRow } from '~/components/peaks/peakFinderSettingRows';
     import PeakFinderSkyTime from '~/components/peaks/PeakFinderSkyTime.svelte';
@@ -16,7 +17,7 @@
     let selectedTab: Terrain3DTabId = TERRAIN_3D_TABS[0].id;
 
     // rebuilt when the tab changes, or lighting or shadows switch, which show or hide their knobs
-    $: rows = terrain3dTabRows(selectedTab, { lighting: $terrainLighting, shadows: $terrainShadows, celestial: $terrainCelestial }, $routeSunLight !== null);
+    $: rows = withPositions(terrain3dTabRows(selectedTab, { lighting: $terrainLighting, shadows: $terrainShadows, celestial: $terrainCelestial }, $routeSunLight !== null));
 
     function itemTemplateSelector(item: SettingRow) {
         return item.type;
@@ -34,19 +35,19 @@
             ios:contentInsetAdjustmentBehavior={2}
         >
             <Template key="sectionheader" let:item>
-                <label class="sectionHeader" text={item.title} />
+                <label class="ui-section-label" text={item.title} />
             </Template>
             <Template key="switch" let:item>
-                <StoreSwitch description={item.description} store={item.store} title={item.title} />
+                <StoreSwitch class={sheetRowClass(item.position)} description={item.description} store={item.store} title={item.title} />
             </Template>
             <Template key="segment" let:item>
-                <StoreSegment description={item.description} options={item.options} store={item.store} title={item.title} />
+                <StoreSegment class={sheetRowClass(item.position)} description={item.description} options={item.options} store={item.store} title={item.title} />
             </Template>
             <Template key="suntime" let:item>
-                <PeakFinderSkyTime times={terrainSunTimes} title={item.title} />
+                <PeakFinderSkyTime class={sheetRowClass(item.position)} times={terrainSunTimes} title={item.title} />
             </Template>
             <Template key="slider" let:item>
-                <StoreSlider description={item.description} format={item.format} max={item.max} min={item.min} step={item.step} store={item.store} title={item.title} />
+                <StoreSlider class={sheetRowClass(item.position)} description={item.description} format={item.format} max={item.max} min={item.min} step={item.step} store={item.store} title={item.title} />
             </Template>
         </collectionview>
     {/key}

@@ -3,6 +3,7 @@
     import { Template } from '@nativescript-community/svelte-native/components';
     import { showBottomSheet } from '@nativescript-community/ui-bottomsheet/svelte';
     import SettingsSheet from '~/components/ui/SettingsSheet.svelte';
+    import { sheetRowClass, withPositions } from '~/components/ui/sections';
     import { NAVIGATION_TABS, type NavigationSettingRow, navigationTabRows, navigationTabTitle } from '~/components/navigation/navigationSettingRows';
     import StoreSegment from '~/components/settings/StoreSegment.svelte';
     import StoreSlider from '~/components/settings/StoreSlider.svelte';
@@ -18,7 +19,7 @@
     let rows: NavigationSettingRow[] = [];
     $: {
         void $navigationPages;
-        rows = navigationTabRows(selectedTab);
+        rows = withPositions(navigationTabRows(selectedTab));
     }
 
     function itemTemplateSelector(item: { type: string }) {
@@ -35,7 +36,7 @@
             .filter((param) => param.section === selectedTab)
             .forEach((param) => param.store.reset());
         // the rows hold the stores, whose value the sliders follow: only a rebuild brings the defaults back
-        rows = navigationTabRows(selectedTab);
+        rows = withPositions(navigationTabRows(selectedTab));
     }
 </script>
 
@@ -53,16 +54,16 @@
             ios:contentInsetAdjustmentBehavior={2}
         >
             <Template key="switch" let:item>
-                <StoreSwitch description={item.description} store={item.store} title={item.title} />
+                <StoreSwitch class={sheetRowClass(item.position)} description={item.description} store={item.store} title={item.title} />
             </Template>
             <Template key="segment" let:item>
-                <StoreSegment description={item.description} options={item.options} store={item.store} title={item.title} />
+                <StoreSegment class={sheetRowClass(item.position)} description={item.description} options={item.options} store={item.store} title={item.title} />
             </Template>
             <Template key="slider" let:item>
-                <StoreSlider description={item.description} format={item.format} max={item.max} min={item.min} step={item.step} store={item.store} title={item.title} />
+                <StoreSlider class={sheetRowClass(item.position)} description={item.description} format={item.format} max={item.max} min={item.min} step={item.step} store={item.store} title={item.title} />
             </Template>
             <Template key="pages" let:item>
-                <gridlayout columns="*,auto" padding="6 16 6 16" rows="auto,auto" on:tap={showPages}>
+                <gridlayout class={sheetRowClass(item.position)} columns="*,auto" padding="6 16 6 16" rows="auto,auto" on:tap={showPages}>
                     <label color={colorOnSurface} fontSize={16} text={item.title} />
                     <label color={colorOnSurfaceVariant} fontSize={13} row={1} text={item.description} textWrap={true} />
                     <label color={colorOnSurfaceVariant} col={1} fontFamily={$fonts.mdi} fontSize={24} rowSpan={2} text="mdi-chevron-right" verticalAlignment="center" />

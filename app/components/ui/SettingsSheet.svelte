@@ -4,7 +4,9 @@
     // sections (a collectionview, so the rows are not all built while the sheet opens). The tabs and switches stay pinned.
     // Without a `title` the sheet has no header: the screen under it already says what it is, and a 6 spacer sits under the handle.
     // The handle itself is the host's (the native sheet on Android, the system sheet on iOS).
+    import { isGlass } from '~/helpers/theme';
     import { fonts, screenHeightDips } from '~/variables';
+    import { classes } from './classes';
     import QuickToggles from './QuickToggles.svelte';
     import TabStrip from './TabStrip.svelte';
 
@@ -23,7 +25,7 @@
 </script>
 
 <!-- the gesturerootview lets a slider drag reach the slider instead of the sheet's pan gesture -->
-<gesturerootview class="bottomsheet ui-settings-sheet" height={Math.round(screenHeightDips * heightRatio)} rows="auto,auto,auto,*" {...$$restProps}>
+<gesturerootview class={classes('bottomsheet', 'ui-settings-sheet', isGlass && 'glass')} height={Math.round(screenHeightDips * heightRatio)} rows="auto,auto,auto,*" {...$$restProps}>
     {#if title}
         <gridlayout class="ui-sheet-header" columns="auto,*,auto">
             <label class="ui-sheet-header-icon" fontFamily={$fonts.ph} text={icon ?? ''} visibility={icon ? 'visible' : 'collapse'} />
