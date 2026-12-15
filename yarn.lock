@@ -2162,6 +2162,13 @@ __metadata:
   languageName: node
   linkType: hard
 
+"@phosphor-icons/web@npm:2.1.2":
+  version: 2.1.2
+  resolution: "@phosphor-icons/web@npm:2.1.2"
+  checksum: 10/53096cc53e55042c82b6c7a89d256e32a13a5f77cb068c360ad64b86030abad84a189acbf8a10f6163e208e38c3ae27e793fa28c8f2a77ba6d8c64fd71f35168
+  languageName: node
+  linkType: hard
+
 "@pkgjs/parseargs@npm:^0.11.0":
   version: 0.11.0
   resolution: "@pkgjs/parseargs@npm:0.11.0"
@@ -10377,6 +10384,7 @@ __metadata:
     "@nativescript/core": "npm:9.1.4"
     "@nativescript/email": "npm:^2.1.0"
     "@nativescript/ios": "npm:9.1.1"
+    "@phosphor-icons/web": "npm:2.1.2"
     "@sentry/cli": "npm:3.8.2"
     "@swc/core": "npm:1.16.1"
     "@tmcw/togeojson": "npm:7.1.4"

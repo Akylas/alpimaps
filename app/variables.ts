@@ -63,7 +63,9 @@ export const colors = writable({
 // the views built before the root view (iOS) can't read the css variables yet: same values as app.common.scss
 export const fonts = writable({
     mdi: __ANDROID__ ? 'materialdesignicons-webfont' : 'Material Design Icons',
-    app: 'alpimaps'
+    app: 'alpimaps',
+    ph: 'Phosphor',
+    phf: 'Phosphor-Fill'
 });
 export const windowInset = writable({ top: 0, left: 0, right: 0, bottom: 0, keyboard: 0 });
 export const actionBarButtonHeight = writable(__IOS__ ? 50 : 0);
@@ -196,7 +198,7 @@ export function onInitRootView(force = false) {
                 });
             });
         }
-        fonts.set({ mdi: rootViewStyle.getCssVariable('--mdiFontFamily'), app: rootViewStyle.getCssVariable('--appFontFamily') });
+        fonts.set({ mdi: rootViewStyle.getCssVariable('--mdiFontFamily'), app: rootViewStyle.getCssVariable('--appFontFamily'), ph: rootViewStyle.getCssVariable('--phFontFamily'), phf: rootViewStyle.getCssVariable('--phFillFontFamily') });
         actionBarHeight.set(parseFloat(rootViewStyle.getCssVariable('--actionBarHeight')));
         actionBarButtonHeight.set(parseFloat(rootViewStyle.getCssVariable('--actionBarButtonHeight')));
         const context = Utils.android.getApplicationContext();
@@ -224,7 +226,7 @@ export function onInitRootView(force = false) {
         initRootViewCalled = !!rootView;
         const rootViewStyle = rootView?.style;
         DEV_LOG && console.log('initRootView', rootView);
-        fonts.set({ mdi: rootViewStyle.getCssVariable('--mdiFontFamily'), app: rootViewStyle.getCssVariable('--appFontFamily') });
+        fonts.set({ mdi: rootViewStyle.getCssVariable('--mdiFontFamily'), app: rootViewStyle.getCssVariable('--appFontFamily'), ph: rootViewStyle.getCssVariable('--phFontFamily'), phf: rootViewStyle.getCssVariable('--phFillFontFamily') });
         const currentColors = get(colors);
         Object.keys(currentColors).forEach((c) => {
             currentColors[c] = rootViewStyle.getCssVariable('--' + c);

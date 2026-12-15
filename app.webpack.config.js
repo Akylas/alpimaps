@@ -482,6 +482,17 @@ module.exports = (env, params = {}) => {
     const mdiSymbols = symbolsParser.parseSymbols(readFileSync(resolve(projectRoot, 'node_modules/@mdi/font/scss/_variables.scss')).toString());
     const mdiIcons = JSON.parse(`{${mdiSymbols.variables[mdiSymbols.variables.length - 1].value.replace(/" (F|0)(.*?)([,\n]|$)/g, '": "$1$2"$3')}}`);
     const appSymbols = symbolsParser.parseSymbols(readFileSync(resolve(projectRoot, 'css/_alpimaps.scss')).toString());
+    // Phosphor: `ph-name` is the regular weight, `phf-name` the fill one; the css of the package names the glyphs
+    function phosphorIcons(style, selector) {
+        const icons = {};
+        const css = readFileSync(resolve(projectRoot, `node_modules/@phosphor-icons/web/src/${style}/style.css`)).toString();
+        for (const [, name, code] of css.matchAll(new RegExp(`${selector}\\.ph-([a-z0-9-]+):before\\s*\\{\\s*content:\\s*"\\\\([0-9a-f]+)"`, 'g'))) {
+            icons[name] = fixedFromCharCode(parseInt(code, 16));
+        }
+        return icons;
+    }
+    const phIcons = phosphorIcons('regular', '\\.ph');
+    const phFillIcons = phosphorIcons('fill', '\\.ph-fill');
     const appIcons = {};
     appSymbols.variables
         .filter((v) => v.name.startsWith('$icon-'))
@@ -492,6 +503,8 @@ module.exports = (env, params = {}) => {
 
     const scssPrepend = `$appFontFamily: alpimaps;
     $mdiFontFamily: ${platform === 'android' ? 'materialdesignicons-webfont' : 'Material Design Icons'};
+    $phFontFamily: Phosphor;
+    $phFillFontFamily: Phosphor-Fill;
     `;
     const scssLoaderRuleIndex = config.module.rules.findIndex((r) => r.test && r.test.toString().indexOf('scss') !== -1);
     config.module.rules.splice(scssLoaderRuleIndex, 1, {
@@ -575,6 +588,15 @@ module.exports = (env, params = {}) => {
             {
                 loader: 'string-replace-loader',
                 options: {
+                    // not inside another word (`graph-x`, `ph-` of an id): only a name that is a glyph is replaced
+                    search: '(?<![A-Za-z0-9_-])ph(f?)-([a-z0-9-]+)',
+                    replace: (match, fill, name) => (fill ? phFillIcons : phIcons)[name] || match,
+                    flags: 'g'
+                }
+            },
+            {
+                loader: 'string-replace-loader',
+                options: {
                     search: '__PACKAGE__',
                     replace: appId,
                     flags: 'g'
@@ -628,6 +650,8 @@ module.exports = (env, params = {}) => {
                   }
                 : undefined
         },
+        { from: 'node_modules/@phosphor-icons/web/src/regular/Phosphor.ttf', to: 'fonts', globOptions },
+        { from: 'node_modules/@phosphor-icons/web/src/fill/Phosphor-Fill.ttf', to: 'fonts', globOptions },
         {
             from: 'node_modules/@mdi/font/fonts/materialdesignicons-webfont.ttf',
             to: 'fonts',

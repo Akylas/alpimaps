@@ -39,6 +39,8 @@
     --colorAccentContainerSolid: #E2F3FC;
 
     --mdiFontFamily: #{$mdiFontFamily};
+    --phFontFamily: #{$phFontFamily};
+    --phFillFontFamily: #{$phFillFontFamily};
     --appFontFamily: #{$appFontFamily};
 
     --actionBarButtonHeight: 50;
@@ -68,6 +70,15 @@
 
 .alpimaps {
     @extend %alpimaps;
+}
+
+// Phosphor, the icon set of the design: `ph-name` regular, `phf-name` fill
+.ph {
+    font-family: var(--phFontFamily);
+}
+
+.phf {
+    font-family: var(--phFillFontFamily);
 }
 
 slider {

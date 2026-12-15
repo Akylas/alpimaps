@@ -146,6 +146,7 @@
         "@nativescript/android-quickjs-ng": "9.0.0-alpha.5",
         "@nativescript/core": "9.1.4",
         "@nativescript/ios": "9.1.1",
+        "@phosphor-icons/web": "2.1.2",
         "@sentry/cli": "3.8.2",
         "@swc/core": "1.16.1",
         "@types/geojson": "^7946.0.16",
