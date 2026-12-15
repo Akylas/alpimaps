@@ -10,16 +10,15 @@ One place per concern, so a new screen is assembled, not styled.
 | Css | `styles/_controls.scss` | shapes, sizes, states, per platform: `.ns-ios`, `.ns-android`, `.ns-eink` |
 | Components | `components/ui/*.svelte` | which class and which state, and the behaviour |
 
-A component never reads the colors store to paint itself: it picks classes, the css reads the variables. The one
-exception is a native tint the system needs as a value (`Surface` `tint`).
+A component never reads the colors store to paint itself: it picks classes, the css reads the variables.
 
 ## Components
 
 | Component | For | Notes |
 | --- | --- | --- |
-| `Surface` | `card`, `floating`, `sheet` | `floating` is the system glass on iOS 26+ (`isGlass`), the container fill elsewhere. `shape` `round` / `capsule`, `tint` for the one main action |
+| `Surface` | `card`, `floating`, `sheet` | `floating` is the system glass on iOS 26+ (`isGlass`), the container fill elsewhere. `shape` `round` / `capsule`. The glass is a static material: no touch effect. Pressable glass is `RoundButton` |
 | `Button` | `filled` `tonal` `outline` `text` `danger`, `size` | A label, not an `mdbutton`: a sheet's pan gesture swallows native button touches. `disabled` dims, never hides |
-| `RoundButton` | icon buttons: map (44), bar (40), compact (32), large (48) | `floating` puts it on a `Surface`. `selected`, `prominent`, `rotation` |
+| `RoundButton` | icon buttons: map (44), bar (40), compact (32), large (48) | `floating`: on iOS 26+ a system glass `mdbutton` (`glass`, `prominentGlass`), with the system's touch effect; elsewhere a `Surface`. `selected`, `prominent`, `rotation` |
 | `Segmented` | two to four short choices | value + `onChange`, no store. Android: connected button group |
 | `Section` + `Row` | a page: label over a group of rows | `Row`: icon, title, subtitle, value chip (`menu` for a caret), slot = a control, `chevron` = opens a page (never both). Pass `position={rowPosition(index, count)}` |
 | `Progress` | linear progress | wavy on Android, a 4 bar on iOS |

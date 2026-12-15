@@ -1,7 +1,9 @@
 <script lang="ts">
-    // An icon button: 44 on the map, 40 in a bar, 32 compact. `floating` puts it on its own surface (glass on
-    // iOS 26+), as the map buttons are. The icon is the label's text in the icon font.
-    import { colors, fonts } from '~/variables';
+    // An icon button: 44 on the map, 40 in a bar, 32 compact. `floating` puts it on its own surface, as the map
+    // buttons are: on iOS 26+ a system glass button (it reacts to touch as the system's do), elsewhere a label on
+    // a `Surface`. The icon is the text, in the icon font.
+    import { isGlass } from '~/helpers/theme';
+    import { fonts } from '~/variables';
     import Surface from './Surface.svelte';
     import { classes } from './classes';
 
@@ -23,8 +25,20 @@
     $: buttonClass = classes('ui-iconbtn', size !== 'normal' && size, selected && 'selected', prominent && 'prominent', disabled && 'disabled', floating && 'round');
 </script>
 
-{#if floating}
-    <Surface class={className} interactive={true} kind="floating" shape="round" tint={prominent ? $colors.colorPrimary : null} {...$$restProps}>
+{#if floating && isGlass}
+    <mdbutton
+        class={classes(buttonClass, className)}
+        fontFamily={$fonts.mdi}
+        isEnabled={!disabled}
+        padding={0}
+        rotate={rotation}
+        text={icon}
+        variant={prominent ? 'prominentGlass' : 'glass'}
+        {...$$restProps}
+        on:tap={(event) => onTap?.(event)}
+        on:longPress={(event) => onLongPress?.(event)} />
+{:else if floating}
+    <Surface class={className} kind="floating" shape="round" {...$$restProps}>
         <label
             class={buttonClass}
             fontFamily={$fonts.mdi}

@@ -10,10 +10,6 @@
     export let kind: 'card' | 'floating' | 'sheet' = 'card';
     /** floating only: `round` for a button, `capsule` for a bar */
     export let shape: 'round' | 'capsule' = null;
-    /** the one main action of a surface tints its glass */
-    export let tint: string = null;
-    /** glass reacts to touch: buttons yes, a bar of content no */
-    export let interactive = false;
     let className: string = null;
     export { className as class };
 
@@ -21,7 +17,7 @@
 
     $: glass = kind === 'floating' && isGlass;
     $: surfaceClass = classes(`ui-${kind}`, kind === 'floating' && shape, glass && 'glass', className);
-    $: glassProps = glass ? { iosGlassEffect: { variant: 'regular', interactive, tint } } : {};
+    $: glassProps = glass ? { iosGlassEffect: 'regular' } : {};
 
     // the glass view of the system only follows the width of its surface: when the content grows, it is told
     function fitGlass() {
