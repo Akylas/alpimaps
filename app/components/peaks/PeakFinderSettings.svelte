@@ -25,7 +25,7 @@
     <!-- the inset goes on the content: the collectionview scrolls under it -->
     <collectionview {itemTemplateSelector} items={rows} paddingBottom={10 + (__ANDROID__ ? $windowInset.bottom : 0)} ios:contentInsetAdjustmentBehavior={2} iosOverflowSafeArea={true}>
         <Template key="sectionheader" let:item>
-            <label class="ui-section-label" text={item.title} />
+            <label class="ui-sheet-label" text={item.title} />
         </Template>
         <Template key="switch" let:item>
             <StoreSwitch class={sheetRowClass(item.position)} description={item.description} store={item.store} title={item.title} />

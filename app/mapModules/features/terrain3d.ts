@@ -1,5 +1,4 @@
-import { settingsSheetOptions } from '~/components/ui/sheetOptions';
-import { showBottomSheet } from '@nativescript-community/ui-bottomsheet/svelte';
+import { showSettingsSheet } from '~/components/ui/sheetOptions';
 import { showError } from '@shared/utils/showError';
 import { tryCatchFunction } from '@shared/utils/ui';
 import { destroy as unregisterObject } from '@nativescript-community/ui-massifmaps/api';
@@ -606,7 +605,7 @@ function onMapDestroyed() {
 
 const show3DSettings = tryCatchFunction(async () => {
     const component = (await import('~/components/map/Terrain3DSettings.svelte')).default;
-    await showBottomSheet({ view: component, skipCollapsedState: true, ...settingsSheetOptions });
+    await showSettingsSheet({ view: component });
 });
 
 /** Guarded on attachment: these subscriptions fire at import time, before there is a map. */
