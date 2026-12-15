@@ -2,9 +2,10 @@
     // A row of a group (UX rules 13, 16, 18): icon, title, one line saying what is inside, the current value as a
     // chip, and at the end a control in the slot (a switch) or a chevron, not both on a plain page. `carded`: the row draws
     // its own part of the card, for the rows of a list (a collection view) that cannot sit in a `Section`. The taps are
-    // forwarded as they are (`on:tap`, `on:longPress`): the forward must be the only listener of its event on the element.
+    // forwarded (`on:tap`, `on:longPress`), and the row listens to the view only for those its parent listens to.
     import { fonts } from '~/variables';
     import { type RowPosition, classes } from './classes';
+    import { forwardEvents } from './forwardEvents';
 
     export let title: string;
     export let subtitle: string = null;
@@ -21,11 +22,13 @@
     let className: string = null;
     export { className as class };
 
+    const forward = forwardEvents('tap', 'longPress');
+
     $: rowClass = classes('ui-row', position, carded && 'carded', icon && 'iconed', className);
     $: separated = position === 'first' || position === 'middle';
 </script>
 
-<gridlayout class={rowClass} columns="auto,*,auto,auto" {...$$restProps} on:tap on:longPress>
+<gridlayout class={rowClass} columns="auto,*,auto,auto" {...$$restProps} use:forward>
     <!-- always there, collapsed when empty: a row in a list template keeps its structure from one item to the next -->
     <label class="ui-row-icon" fontFamily={iconFontFamily ?? $fonts.ph} text={icon ?? ''} visibility={icon ? 'visible' : 'collapse'} />
     <stacklayout col={1} verticalAlignment="middle">

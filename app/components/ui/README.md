@@ -53,8 +53,9 @@ These components are still Svelte 4 (svelte-native pins it) but use only what po
 | `$$restProps` on the root only | `...rest` |
 | logic that is more than a line in a `.ts` next to the component, with a test | unchanged |
 
-`Row` forwards `on:tap` and `on:longPress` as they are (svelte-native gives its events a `type`, so a bare forward works). One rule, checked on
-Android: a bare `on:tap` must be the only listener of that event on its element. With a handler beside it, the handler runs and the forward is lost.
+`Row` forwards `on:tap` and `on:longPress` with `forwardEvents` (an action over the parent's `on:` listeners): the native listener exists only
+when the parent uses the event. A bare `on:tap` would always add one, and it must be the only listener of its event on the element
+(with a handler beside it the forward is lost). A component that wraps `Row` forwards with a bare `on:tap` as before.
 
 Do not: put side effects in `$:`, use `createEventDispatcher`, `$$props`, `$$slots`, named slots, or two-way `bind:` between
 components. `on:tap` / `on:longPress` on a native element stay at the leaf: that is svelte-native's own event syntax.
