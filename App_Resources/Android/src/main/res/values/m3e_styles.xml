@@ -76,4 +76,13 @@
         <item name="android:insetBottom">0dp</item>
     </style>
 
+    <!-- the toast: inverse colours (the material default), round, with a margin around it -->
+    <style name="ShapeAppearance.App.Toast" parent="ShapeAppearance.Material3.Corner.Medium">
+        <item name="cornerSize">18dp</item>
+    </style>
+    <style name="Widget.App.Snackbar" parent="Widget.Material3.Snackbar">
+        <item name="shapeAppearance">@style/ShapeAppearance.App.Toast</item>
+        <item name="android:layout_margin">8dp</item>
+    </style>
+
 </resources>
