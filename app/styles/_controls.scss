@@ -607,6 +607,75 @@
     }
 }
 
+// ---------------------------------------------------------------- the choice bar (travel mode)
+
+// iOS: the capsule of `.ui-floating` (glass on iOS 26) holding the choices. Android: no container, a connected button group
+.ui-choicebar {
+    height: 48;
+    margin: 0 16;
+    padding: 3;
+
+    .ns-android & {
+        padding: 0;
+        margin: 0 16;
+        elevation: 0;
+        background-color: transparent;
+    }
+}
+
+.ui-choice {
+    margin: 0 1;
+    border-radius: 21;
+    font-size: 20;
+    text-align: center;
+    vertical-text-alignment: center;
+    color: var(--colorOnSurfaceVariant);
+    ripple-color: var(--colorPrimary);
+
+    .ns-android & {
+        height: 48;
+        border-radius: 8;
+        background-color: var(--colorPrimaryContainer);
+        color: var(--colorOnPrimaryContainer);
+
+        &.first {
+            border-top-left-radius: 24;
+            border-bottom-left-radius: 24;
+        }
+
+        &.last {
+            border-top-right-radius: 24;
+            border-bottom-right-radius: 24;
+        }
+    }
+
+    .ns-eink & {
+        border-width: 1.5;
+        border-color: black;
+        border-radius: 10;
+        color: black;
+    }
+
+    // the chosen one: its name next to the icon, filled
+    &.selected {
+        font-size: 15;
+        font-weight: 600;
+        color: var(--colorPrimary);
+        background-color: var(--colorPrimaryContainer);
+
+        .ns-android & {
+            border-radius: 24;
+            background-color: var(--colorPrimary);
+            color: var(--colorOnPrimary);
+        }
+
+        .ns-eink & {
+            background-color: black;
+            color: white;
+        }
+    }
+}
+
 // ---------------------------------------------------------------- pages: labels over groups, rows
 
 // every block of a page is a label over one group (UX rule 17)
@@ -840,44 +909,6 @@
 // ---------------------------------------------------------------- tiles and soft rows
 
 // a compact on/off tile: icon and one line. On: a fill, a thicker outline and a bold label, never the hue alone
-.ui-tile {
-    height: 40;
-    margin: 4;
-    padding: 0 6;
-    border-width: 1;
-    border-color: var(--colorOutlineVariant);
-    border-radius: 12;
-    background-color: var(--colorCard);
-    color: var(--colorOnSurface);
-    ripple-color: var(--colorPrimary);
-    font-size: 12;
-    text-align: center;
-    vertical-text-alignment: center;
-
-    .ns-android & {
-        border-radius: 16;
-    }
-
-    &.selected {
-        border-width: 1.5;
-        border-color: var(--colorPrimary);
-        background-color: var(--colorPrimaryContainer);
-        color: var(--colorOnPrimaryContainer);
-        font-weight: bold;
-    }
-
-    .ns-eink & {
-        border-color: black;
-        background-color: white;
-        color: black;
-
-        &.selected {
-            background-color: black;
-            color: white;
-        }
-    }
-}
-
 // a soft rounded row of an options sheet: a control or a slider with its title
 .ui-cardrow {
     margin: 3 12;

@@ -9,7 +9,7 @@
     import SegmentBar from '~/components/common/SegmentBar.svelte';
     import SettingsSheet from '~/components/ui/SettingsSheet.svelte';
     import { sheetListPadding } from '~/components/ui/metrics';
-    import TileToggle from '~/components/common/TileToggle.svelte';
+    import StoreToggles from '~/components/ui/StoreToggles.svelte';
     import ZoomStepper from '~/components/common/ZoomStepper.svelte';
     import { MAP_OPTION_PLACEMENT, type MapOptionBase, type MapOptionItem, type MapOptionTabId, ZOOM_GROUP, itemsChange, tabItems, visibleTabs } from '~/components/map/mapOptionRows';
     import StoreSlider from '~/components/settings/StoreSlider.svelte';
@@ -297,11 +297,7 @@
             <label class="ui-sheet-label" text={lc(item.title)} />
         </Template>
         <Template key="tiles" let:item>
-            <gridlayout columns="*,*,*" padding="0 8">
-                <TileToggle col={0} option={item.options[0]} />
-                <TileToggle col={1} option={item.options[1]} />
-                <TileToggle col={2} option={item.options[2]} />
-            </gridlayout>
+            <StoreToggles options={item.options} />
         </Template>
         <Template key="switch" let:item>
             <SwitchRow
@@ -329,12 +325,17 @@
             </CardRow>
         </Template>
         <Template key="segment" let:item>
-            <CardRow description={item.option.description} expanded={item.expanded} icon={item.icon} onInfo={() => toggleInfo(item.option.key)}>
-                <gridlayout col={1} padding="10 0" rows="auto,auto">
-                    <label color={colorOnSurface} fontSize={16} marginBottom={6} text={item.option.title} />
-                    <SegmentBar options={item.option.options} row={1} store={item.option.store} />
-                </gridlayout>
-            </CardRow>
+            {#if item.option.options[0]?.icon}
+                <!-- a choice of icons (travel mode): the bar under its section label, no card -->
+                <SegmentBar options={item.option.options} store={item.option.store} />
+            {:else}
+                <CardRow description={item.option.description} expanded={item.expanded} icon={item.icon} onInfo={() => toggleInfo(item.option.key)}>
+                    <gridlayout col={1} padding="10 0" rows="auto,auto">
+                        <label color={colorOnSurface} fontSize={16} marginBottom={6} text={item.option.title} />
+                        <SegmentBar options={item.option.options} row={1} store={item.option.store} />
+                    </gridlayout>
+                </CardRow>
+            {/if}
         </Template>
         <Template key="zoom" let:item>
             <CardRow description={item.option.description} expanded={item.expanded} icon={item.icon} onInfo={() => toggleInfo(item.option.key)}>

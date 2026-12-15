@@ -74,7 +74,6 @@ export interface MapOptionBase {
     styleOwned?: boolean;
 }
 
-export const TILES_PER_ROW = 3;
 
 /**
  * A tile is a plain show/hide that means what its title says on any tile source and costs nothing.
@@ -99,7 +98,7 @@ export type MapOptionItem<T extends MapOptionBase> =
     | { type: 'accordion'; title: string; options: T[]; open: boolean };
 
 /**
- * The list of a tab: per group a header, its tiles as rows of three, then its other options.
+ * The list of a tab: per group a header, its tiles as one item (the quick switches wrap them), then its other options.
  * `isOn` tells whether a parent option is on, to list its children.
  */
 export function tabItems<T extends MapOptionBase & { key: string; icon?: string }>(tab: MapOptionTabId, resolve: Resolve<T>, isOn: (key: string) => boolean, zoomOpen: boolean): MapOptionItem<T>[] {
@@ -126,8 +125,8 @@ export function tabItems<T extends MapOptionBase & { key: string; icon?: string 
             }
             continue;
         }
-        for (let index = 0; index < tiles.length; index += TILES_PER_ROW) {
-            items.push({ type: 'tiles', options: tiles.slice(index, index + TILES_PER_ROW) });
+        if (tiles.length) {
+            items.push({ type: 'tiles', options: tiles });
         }
         rows.forEach((option) => items.push({ type: 'row', option, icon: option.icon }));
     }
