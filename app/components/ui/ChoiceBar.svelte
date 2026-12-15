@@ -13,8 +13,8 @@
     let className: string = null;
     export { className as class };
 
-    // the lit glass of the chosen choice: the tint of the primary colour at 30 % (a Color takes #AARRGGBB)
-    $: litGlass = { variant: 'regular', interactive: true, tint: '#4D' + ($colors.colorPrimary ?? '#2457F5').replace('#', '').slice(-6) };
+    // the lit glass of the chosen choice: the tint of the primary colour at 15 % (a Color takes #AARRGGBB)
+    $: litGlass = { variant: 'regular', interactive: true, tint: '#26' + ($colors.colorPrimary ?? '#2457F5').replace('#', '').slice(-6) };
     const noGlass = { variant: 'none' };
 </script>
 
