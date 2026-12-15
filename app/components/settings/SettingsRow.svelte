@@ -4,7 +4,6 @@
     // description is the value), one that opens a page has `options`, a `page` or a `chevron`.
     import type { ListItem } from '~/components/common/ListItem';
     import Row from '~/components/ui/Row.svelte';
-    import { fonts } from '~/variables';
 
     export let item: ListItem;
     /** a glyph in the shared row: here it only says the row opens a page */
@@ -20,6 +19,6 @@
     $: opensPage = !!chevron || !!item.asValue || !!item.options || !!item.page;
 </script>
 
-<Row carded chevron={opensPage} icon={item.icon} iconFontFamily={$fonts.mdi} position={item.position} {subtitle} title={item.title || item.name} {value} {...rowProps} on:tap on:longPress>
+<Row carded chevron={opensPage} icon={item.icon} position={item.position} {subtitle} title={item.title || item.name} {value} {...rowProps} on:tap on:longPress>
     <slot />
 </Row>

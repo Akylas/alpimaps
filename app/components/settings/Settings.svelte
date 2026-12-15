@@ -85,8 +85,8 @@
     export let title = null;
     export let id = 'settingsPage';
     export let actionBarButtons = [
-        { icon: 'mdi-share-variant', id: 'share' },
-        { icon: 'mdi-github', id: 'github' }
+        { icon: 'ph-share-network', id: 'share' },
+        { icon: 'ph-github-logo', id: 'github' }
     ];
     export let subSettingsOptions: string = null;
     export let searchable: boolean = null;
@@ -145,45 +145,51 @@
     }
     // sub page rows' icon tiles, by setting key (or row id when it has none)
     const SUB_SETTING_ICONS: Record<string, string> = {
-        theme: 'mdi-theme-light-dark',
-        color_theme: 'mdi-palette',
-        auto_black: 'mdi-brightness-2',
-        clock_24: 'mdi-clock-outline',
-        [SETTINGS_IMPERIAL]: 'mdi-ruler',
-        [UNIT_FAMILIES.Distance]: 'mdi-map-marker-distance',
-        [UNIT_FAMILIES.Speed]: 'mdi-speedometer',
-        url_use_inapp_browser: 'mdi-web',
-        list_longpress_camera: 'mdi-camera-outline',
-        immersive: 'mdi-fullscreen',
-        osmItemDetails: 'mdi-store-clock-outline',
-        useSystemGeocodeAddress: 'mdi-cellphone-marker',
-        startDirDest: 'mdi-directions',
-        [SETTINGS_VALHALLA_ONLINE_URL]: 'mdi-link-variant',
-        location_distance_from_route: 'mdi-map-marker-path',
-        [SETTINGS_VALHALLA_MAX_DISTANCE_PEDESTRIAN]: 'mdi-walk',
-        [SETTINGS_VALHALLA_MAX_DISTANCE_BICYCLE]: 'mdi-bike',
-        [SETTINGS_VALHALLA_MAX_DISTANCE_AUTO]: 'mdi-car',
-        [SETTINGS_VALHALLA_MAX_DISTANCE_TRACE]: 'mdi-vector-polyline',
-        chart_max_filter: 'mdi-filter-outline',
-        chart_elevation_min_range: 'mdi-arrow-expand-vertical',
-        elevation_profile_smooth_window: 'mdi-chart-bell-curve-cumulative',
-        elevation_profile_filter_step: 'mdi-stairs',
-        data_path: 'mdi-folder-outline',
-        items_data_path: 'mdi-folder-marker-outline',
-        [SETTINGS_TILE_SERVER_AUTO_START]: 'mdi-server',
-        [SETTINGS_TILE_SERVER_PORT]: 'mdi-lan',
-        route_image_capture: 'mdi-image-outline',
-        clickHandlerLayerFilter: 'mdi-cursor-default-click-outline',
-        clickRadius: 'mdi-radius-outline',
-        stop_gps_background: 'mdi-crosshairs-off',
-        gps_update_distance: 'mdi-map-marker-radius-outline',
-        gps_desired_accuracy: 'mdi-crosshairs-gps',
-        show_accuracy_marker: 'mdi-target',
-        draw_onroute_live_data: 'mdi-map-marker-path',
-        a9_background_location_screenrefresh: 'mdi-monitor-screenshot',
-        a9_background_location_screenrefresh_delay: 'mdi-timer-outline',
-        token: 'mdi-key-variant',
-        [SETTINGS_ENABLE_CRASH_REPORT]: 'mdi-bug-outline'
+        theme: 'ph-circle-half',
+        color_theme: 'ph-palette',
+        auto_black: 'ph-moon',
+        clock_24: 'ph-clock',
+        [SETTINGS_IMPERIAL]: 'ph-ruler',
+        [UNIT_FAMILIES.Distance]: 'ph-arrows-left-right',
+        [UNIT_FAMILIES.Speed]: 'ph-gauge',
+        url_use_inapp_browser: 'ph-globe',
+        list_longpress_camera: 'ph-camera',
+        immersive: 'ph-arrows-out-simple',
+        osmItemDetails: 'ph-storefront',
+        useSystemGeocodeAddress: 'ph-device-mobile',
+        startDirDest: 'ph-signpost',
+        [SETTINGS_VALHALLA_ONLINE_URL]: 'ph-link',
+        location_distance_from_route: 'ph-path',
+        [SETTINGS_VALHALLA_MAX_DISTANCE_PEDESTRIAN]: 'ph-person-simple-walk',
+        [SETTINGS_VALHALLA_MAX_DISTANCE_BICYCLE]: 'ph-bicycle',
+        [SETTINGS_VALHALLA_MAX_DISTANCE_AUTO]: 'ph-car',
+        [SETTINGS_VALHALLA_MAX_DISTANCE_TRACE]: 'ph-line-segments',
+        chart_max_filter: 'ph-funnel',
+        chart_elevation_min_range: 'ph-arrows-vertical',
+        elevation_profile_smooth_window: 'ph-wave-sine',
+        elevation_profile_filter_step: 'ph-stairs',
+        data_path: 'ph-folder',
+        items_data_path: 'ph-folder-simple',
+        [SETTINGS_TILE_SERVER_AUTO_START]: 'ph-hard-drives',
+        [SETTINGS_TILE_SERVER_PORT]: 'ph-plugs',
+        route_image_capture: 'ph-image',
+        clickHandlerLayerFilter: 'ph-cursor-click',
+        clickRadius: 'ph-circle-dashed',
+        stop_gps_background: 'ph-crosshair-simple',
+        gps_update_distance: 'ph-map-pin-area',
+        gps_desired_accuracy: 'ph-crosshair',
+        show_accuracy_marker: 'ph-target',
+        draw_onroute_live_data: 'ph-path',
+        a9_background_location_screenrefresh: 'ph-monitor',
+        a9_background_location_screenrefresh_delay: 'ph-timer',
+        token: 'ph-key',
+        [SETTINGS_ENABLE_CRASH_REPORT]: 'ph-bug',
+        gestures: 'ph-hand-tap',
+        third_party: 'ph-package',
+        feedback: 'ph-chat-circle-text',
+        review: 'ph-star',
+        export_settings: 'ph-export',
+        import_settings: 'ph-download-simple'
     };
     function withIcons<T extends { type?: string; icon?: string; key?: string; id?: string }>(rows: T[]): T[] {
         return rows.map((row) => {
@@ -422,10 +428,10 @@
                         )
                 ];
             case 'terrain_3d':
-                return [{ ...storeSwitch(terrain3dEnabled, lc('terrain_3d'), lc('terrain_3d_settings')), icon: 'mdi-terrain' }, ...terrain3dSettingRows(undefined, get(routeSunLight) !== null).map(sharedSettingItem).filter(Boolean)];
+                return [{ ...storeSwitch(terrain3dEnabled, lc('terrain_3d'), lc('terrain_3d_settings')), icon: 'ph-cube' }, ...terrain3dSettingRows(undefined, get(routeSunLight) !== null).map(sharedSettingItem).filter(Boolean)];
             case 'peak_finder':
                 return [
-                    { ...storeSwitch(peakFinderEnabled, lc('peak_finder'), lc('peak_finder_settings')), icon: 'mdi-image-filter-hdr' },
+                    { ...storeSwitch(peakFinderEnabled, lc('peak_finder'), lc('peak_finder_settings')), icon: 'ph-mountains' },
                     ...peakFinderSettingRows().map(sharedSettingItem).filter(Boolean)
                 ];
             case 'map_data':
@@ -624,27 +630,27 @@
                     {
                         id: 'language',
                         asValue: true,
-                        icon: 'mdi-translate',
+                        icon: 'ph-translate',
                         description: () => getLocaleDisplayName(),
                         title: lc('language')
                     },
                     {
                         id: 'sub_settings',
-                        icon: 'mdi-palette',
+                        icon: 'ph-palette',
                         title: lc('appearance'),
                         description: lc('appearance_settings'),
                         options: () => getSubSettings('appearance')
                     },
                     {
                         id: 'sub_settings',
-                        icon: 'mdi-ruler',
+                        icon: 'ph-ruler',
                         title: lc('units'),
                         description: lc('units_settings'),
                         options: () => getSubSettings('units')
                     },
                     {
                         id: 'sub_settings',
-                        icon: 'mdi-cards-outline',
+                        icon: 'ph-cards',
                         title: lc('behavior'),
                         description: lc('behavior_settings'),
                         options: () => getSubSettings('behavior')
@@ -656,41 +662,41 @@
                     {
                         id: 'map_language',
                         asValue: true,
-                        icon: 'mdi-translate-variant',
+                        icon: 'ph-globe-hemisphere-west',
                         description: () => getLocaleDisplayName(ApplicationSettings.getString('map_language')),
                         title: lc('map_language')
                     },
                     {
                         id: 'sub_settings',
-                        icon: 'mdi-database',
+                        icon: 'ph-database',
                         title: lc('map_data'),
                         description: lc('map_data_settings'),
                         options: () => getSubSettings('map_data')
                     },
                     {
                         id: 'sub_settings',
-                        icon: 'mdi-video-3d',
+                        icon: 'ph-cube',
                         title: lc('terrain_3d'),
                         description: lc('terrain_3d_settings'),
                         options: () => getSubSettings('terrain_3d')
                     },
                     {
                         id: 'sub_settings',
-                        icon: 'mdi-summit',
+                        icon: 'ph-mountains',
                         title: lc('peak_finder'),
                         description: lc('peak_finder_settings'),
                         options: () => getSubSettings('peak_finder')
                     },
                     {
                         id: 'sub_settings',
-                        icon: 'mdi-map-marker',
+                        icon: 'ph-map-pin',
                         title: lc('address'),
                         description: lc('address_settings'),
                         options: () => getSubSettings('address')
                     },
                     {
                         id: 'sub_settings',
-                        icon: 'mdi-key',
+                        icon: 'ph-key',
                         title: lc('api_keys'),
                         description: lc('api_keys_settings'),
                         options: () => getSubSettings('api_keys')
@@ -701,14 +707,14 @@
                     },
                     {
                         id: 'sub_settings',
-                        icon: 'mdi-directions',
+                        icon: 'ph-signpost',
                         title: lc('directions'),
                         description: lc('directions_settings'),
                         options: () => getSubSettings('directions')
                     },
                     {
                         id: 'sub_settings',
-                        icon: 'mdi-navigation',
+                        icon: 'ph-navigation-arrow',
                         title: lc('navigation'),
                         description: lc('navigation_settings'),
                         options: () => getSubSettings('navigation')
@@ -720,7 +726,7 @@
                         ? [
                               {
                                   id: 'sub_settings',
-                                  icon: 'mdi-routes',
+                                  icon: 'ph-path',
                                   title: lc('offline_routing'),
                                   description: lc('offline_routing_settings'),
                                   options: () => getSubSettings('valhalla')
@@ -731,7 +737,7 @@
                 .concat([
                     {
                         id: 'sub_settings',
-                        icon: 'mdi-chart-timeline-variant',
+                        icon: 'ph-chart-line',
                         title: lc('route_analysis'),
                         description: lc('route_analysis_settings'),
                         options: () => getSubSettings('route_analysis')
@@ -742,7 +748,7 @@
                     },
                     {
                         id: 'sub_settings',
-                        icon: 'mdi-crosshairs-gps',
+                        icon: 'ph-crosshair',
                         title: lc('geolocation'),
                         description: lc('geolocation_settings'),
                         options: () => getSubSettings('geolocation')
@@ -753,7 +759,7 @@
                         ? [
                               {
                                   id: 'sub_settings',
-                                  icon: 'mdi-watch',
+                                  icon: 'ph-watch',
                                   title: lc('a9_settings'),
                                   description: lc('a9_settings_desc'),
                                   options: () => getSubSettings('a9')
@@ -766,7 +772,7 @@
                         ? [
                               {
                                   id: 'sub_settings',
-                                  icon: 'mdi-monitor',
+                                  icon: 'ph-monitor',
                                   title: lc('hibreak_settings'),
                                   description: lc('hibreak_settings_desc'),
                                   options: () => getSubSettings('hibreak')
@@ -785,7 +791,7 @@
                         ? [
                               {
                                   id: 'sub_settings',
-                                  icon: 'mdi-bug-outline',
+                                  icon: 'ph-bug',
                                   title: lc('debugging'),
                                   description: lc('debugging_settings_desc'),
                                   options: () => getSubSettings('debugging')
@@ -1266,14 +1272,12 @@
             <navigationButton android.systemIcon="ic_menu_back" on:tap={() => goBack()} />
         {/if}
         {#each actionBarButtons as button (button.id)}
-            <appBarItem android.position="actionBar" ios.position="right">
-                <mdbutton class="actionBarButton" text={button.icon} variant="text" on:tap={(event) => onTap({ id: button.id }, event)} />
-            </appBarItem>
+            <appBarItem android.position="actionBar" icon="font://{button.icon}" style="font-family: {$fonts.ph}; font-size: 24; color: {$colors.colorOnSurface}" ios.position="right" on:tap={(event) => onTap({ id: button.id }, event)} />
         {/each}
     </appBar>
 
     <Template key="featureswitch" let:item>
-        <SettingsRow chevron="mdi-chevron-right" {item} on:tap={() => showSettings({ title: item.title, id: `settings[${item.page}]`, subSettingsOptions: item.page })}>
+        <SettingsRow chevron="ph-caret-right" {item} on:tap={() => showSettings({ title: item.title, id: `settings[${item.page}]`, subSettingsOptions: item.page })}>
             <stacklayout orientation="horizontal" verticalAlignment="center">
                 <checkbox checked={item.value} verticalAlignment="center" on:checkedChange={(event) => onFeatureSwitch(item, event.value)} />
                 <absolutelayout backgroundColor={$colors.colorOutlineVariant} height={26} marginLeft={12} marginRight={4} verticalAlignment="center" width={1} />
@@ -1292,7 +1296,7 @@
                     rippleColor="white"
                     verticalAlignment="center"
                     on:tap={(event) => onTap({ id: 'sponsor' }, event)}>
-                    <label color="white" fontFamily={$fonts.mdi} fontSize={26} marginRight={10} text="mdi-heart" verticalAlignment="center" />
+                    <label color="white" fontFamily={$fonts.phf} fontSize={26} marginRight={10} text="phf-heart" verticalAlignment="center" />
                     <label color="white" fontSize={12} text={item.title} textWrap={true} verticalAlignment="center" />
                 </stacklayout>
                 {#if __ANDROID__}
