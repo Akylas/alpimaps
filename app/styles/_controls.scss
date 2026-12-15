@@ -292,7 +292,11 @@
     }
 }
 
-// the tabs of a page: icon over a label, the selected one underlined
+// the tabs of a page: icon over a label, the selected one underlined (Android; iOS draws a segmented control)
+.ui-tabs-segments {
+    margin: 8 12;
+}
+
 .ui-tab {
     height: 54;
     ripple-color: var(--colorPrimary);
