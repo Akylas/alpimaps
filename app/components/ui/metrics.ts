@@ -13,4 +13,4 @@ export const MAP_CAPSULE_MODE_HEIGHT = 34;
 /** Room around a surface for the shadow it draws outside itself: a parent clips what is outside its own bounds. */
 export const MAP_SHADOW = 6;
 /** The height of a `TabStrip`, for the page that pads its content under it (keep in step with `.ui-tab`). */
-export const TAB_BAR_HEIGHT = 60;
+export const TAB_BAR_HEIGHT = 64;

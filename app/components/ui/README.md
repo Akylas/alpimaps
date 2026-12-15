@@ -20,7 +20,9 @@ A component never reads the colors store to paint itself: it picks classes, the 
 | `Button` | `filled` `tonal` `outline` `text` `danger`, `size` | A label, not an `mdbutton`: a sheet's pan gesture swallows native button touches. `disabled` dims, never hides |
 | `RoundButton` | icon buttons: map (44), bar (40), compact (32), large (48) | `floating`: on iOS 26+ a system glass `mdbutton` (`glass`, `prominentGlass`), with the system's touch effect; elsewhere a `Surface`. `selected`, `prominent`, `rotation` |
 | `Segmented` | two to four short choices | value + `onChange`, no store. The native bar (`ui-segmentedbar`): iOS segmented control, Android connected button group |
-| `TabStrip` | four or five panels of one page | `tabs` (`id`, `title`, `icon`), `selected`, `onSelect`. Equal width, never scrolling, icon over label. iOS: a glass capsule with a pill on the selected tab; Android: a connected button group, the selected tab filled. The caller swaps the content. `TAB_BAR_HEIGHT` for the padding under it |
+| `SettingsSheet` | the docked sheet of the settings of a view: peak finder, map options, 3D terrain, navigation | optional header (`title`, `subtitle`, `icon`, `onClose`), `tabs` + `selected` + `onSelect`, optional `toggles`, then the default slot for the sections (a collectionview). Tabs and switches stay pinned. No `title` = no header. The handle is the host's |
+| `QuickToggles` | the switches under the tabs | `toggles` (`id`, `icon`, `title`, `on`, `onToggle`): up to 4 in a row, more wrap into balanced rows (`toggleLayout`) |
+| `TabStrip` | the icon tabs of a sheet | `tabs` (`id`, `title`, `icon`), `selected`, `onSelect`. Icon over label, the selected one filled (Android: a pill behind the icon). The caller swaps the content |
 | `Section` + `Row` | a page: label over a group of rows | `Row`: icon, title, subtitle, value chip (`menu` for a caret), slot = a control, `chevron` = opens a page (never both). Pass `position={rowPosition(index, count)}` |
 | `Progress` | linear progress | wavy on Android, a 4 bar on iOS |
 

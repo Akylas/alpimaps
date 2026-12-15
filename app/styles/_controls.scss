@@ -292,66 +292,98 @@
     }
 }
 
-// the tabs of a page, the icon over a label. iOS: a capsule (the glass of `.ui-floating`) holding a pill for the selected
-// tab. Android: a connected button group, the selected tab filled and fully rounded, the others with small inner corners
-.ui-tabs {
-    margin: 6 12;
-    padding: 3;
+// ---------------------------------------------------------------- the tabbed settings sheet
 
-    .ns-android & {
-        margin: 6 12;
-        padding: 0;
-        background-color: transparent;
-        border-radius: 0;
-        elevation: 0;
-    }
+// header (optional), icon tabs, quick switches: 16 at the sides, 8 between the parts
+.ui-sheet-header {
+    height: 52;
+    padding: 0 8 0 16;
+}
+
+.ui-sheet-header-icon {
+    width: 26;
+    margin-right: 12;
+    font-size: 26;
+    color: var(--colorPrimary);
+    vertical-alignment: middle;
 
     .ns-eink & {
-        padding: 0;
+        color: black;
     }
 }
 
+.ui-sheet-header-title {
+    font-size: 18;
+    font-weight: 600;
+    color: var(--colorOnSurface);
+
+    .ns-android & {
+        font-weight: 500;
+    }
+}
+
+.ui-sheet-header-subtitle {
+    font-size: 13;
+    color: var(--colorOnSurfaceVariant);
+
+    .ns-eink & {
+        color: black;
+    }
+}
+
+// no header: the screen under the sheet says what it is
+.ui-sheet-spacer {
+    height: 6;
+}
+
+.ui-sheet-part {
+    margin: 0 12 8 12;
+}
+
+// the icon tabs: the icon over a label, the selected one filled. iOS and e-ink fill the whole tab, Android a pill behind the icon
 .ui-tab {
-    height: 46;
-    margin: 0 1;
-    border-radius: 23;
+    height: 56;
+    margin: 0 2;
+    border-radius: 14;
     ripple-color: var(--colorPrimary);
 
     .ns-android & {
-        height: 48;
-        background-color: var(--colorPrimaryContainer);
-        border-radius: 8;
-
-        &.first {
-            border-top-left-radius: 24;
-            border-bottom-left-radius: 24;
-        }
-
-        &.last {
-            border-top-right-radius: 24;
-            border-bottom-right-radius: 24;
-        }
-    }
-
-    .ns-eink & {
-        border-radius: 8;
+        border-radius: 16;
     }
 }
 
-.ui-tab-label {
+.ui-tab-icon {
+    font-size: 22;
     color: var(--colorOnSurfaceVariant);
+    text-align: center;
+    vertical-text-alignment: center;
+    height: 32;
+    margin-top: 4;
 
     .ns-android & {
-        color: var(--colorOnPrimaryContainer);
+        width: 56;
+        border-radius: 16;
+    }
+
+    .ns-eink & {
+        color: black;
+    }
+}
+
+.ui-tab-title {
+    font-size: 11;
+    color: var(--colorOnSurfaceVariant);
+
+    .ns-eink & {
+        color: black;
     }
 }
 
 .ui-tab.active {
-    background-color: var(--colorSurface);
+    background-color: var(--colorPrimaryContainer);
 
     .ns-android & {
-        background-color: var(--colorPrimary);
-        border-radius: 24;
+        background-color: transparent;
     }
 
     .ns-eink & {
@@ -359,8 +391,94 @@
     }
 }
 
-.ui-tab.active .ui-tab-label {
+.ui-tab.active .ui-tab-icon {
     color: var(--colorPrimary);
+
+    .ns-android & {
+        background-color: var(--colorPrimaryContainer);
+        color: var(--colorOnPrimaryContainer);
+    }
+
+    .ns-eink & {
+        color: white;
+    }
+}
+
+.ui-tab.active .ui-tab-title {
+    color: var(--colorPrimary);
+    font-weight: bold;
+
+    .ns-android & {
+        color: var(--colorOnSurface);
+    }
+
+    .ns-eink & {
+        color: white;
+    }
+}
+
+// the quick switches: 56 high, the icon above one word, on = filled and bold (never colour alone)
+.ui-qtoggles {
+    margin-left: 12;
+    margin-right: 12;
+}
+
+.ui-qtile {
+    height: 56;
+    margin: 4;
+    border-radius: 16;
+    background-color: var(--colorCard);
+    ripple-color: var(--colorPrimary);
+
+    .ns-android & {
+        border-radius: 22;
+        background-color: var(--colorSurfaceContainerHigh);
+    }
+
+    .ns-eink & {
+        border-width: 1.5;
+        border-color: black;
+        background-color: white;
+        border-radius: 10;
+    }
+}
+
+.ui-qtile-icon {
+    font-size: 20;
+    color: var(--colorOnSurfaceVariant);
+
+    .ns-eink & {
+        color: black;
+    }
+}
+
+.ui-qtile-title {
+    font-size: 11;
+    margin-bottom: 6;
+    color: var(--colorOnSurfaceVariant);
+
+    .ns-eink & {
+        color: black;
+    }
+}
+
+.ui-qtile.on {
+    background-color: var(--colorPrimaryContainer);
+
+    .ns-android & {
+        background-color: var(--colorPrimary);
+        border-radius: 16;
+    }
+
+    .ns-eink & {
+        background-color: black;
+    }
+}
+
+.ui-qtile.on .ui-qtile-icon,
+.ui-qtile.on .ui-qtile-title {
+    color: var(--colorPrimary);
+    font-weight: bold;
 
     .ns-android & {
         color: var(--colorOnPrimary);

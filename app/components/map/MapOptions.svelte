@@ -363,7 +363,7 @@
     </collectionview>
     {#if tabs.length > 1}
         <gridlayout bind:this={barHolder} backgroundColor={__IOS__ ? colorBackground : colorSurface} height={TAB_BAR_HEIGHT} verticalAlignment="top">
-            <TabStrip onSelect={(id) => (selectedTab = tabs.find((tab) => tab.id === id)?.id)} selected={selectedTab} tabs={tabs.map((tab) => ({ ...tab, title: lc(tab.title) }))} />
+            <TabStrip class="ui-sheet-part" onSelect={(id) => (selectedTab = tabs.find((tab) => tab.id === id)?.id)} selected={selectedTab} tabs={tabs.map((tab) => ({ ...tab, title: lc(tab.title) }))} />
         </gridlayout>
     {/if}
 </gesturerootview>
