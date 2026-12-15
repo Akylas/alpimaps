@@ -562,7 +562,11 @@
 }
 
 .ui-qtile-icon {
-    font-size: 20;
+    height: 26;
+    margin-top: 8;
+    font-size: 24;
+    text-align: center;
+    vertical-text-alignment: center;
     color: var(--colorOnSurfaceVariant);
 
     .ns-eink & {
@@ -572,7 +576,7 @@
 
 .ui-qtile-title {
     font-size: 11;
-    margin-bottom: 6;
+    margin-bottom: 7;
     color: var(--colorOnSurfaceVariant);
 
     .ns-eink & {
@@ -609,80 +613,107 @@
 
 // ---------------------------------------------------------------- the choice bar (travel mode)
 
-// iOS: the capsule of `.ui-floating` (glass on iOS 26) holding the choices. Android: no container, a connected button group
+// iOS 26: a glass capsule like the system tab bar (icon over a label) with a lens of glass under the chosen one.
+// Elsewhere (Android): a connected button group, the chosen one filled and opened to show its name
 .ui-choicebar {
-    height: 48;
     margin: 0 16;
-    padding: 3;
+    padding: 4;
 
     .ns-android & {
         padding: 0;
-        margin: 0 16;
         elevation: 0;
         background-color: transparent;
     }
 }
 
-.ui-choice-label {
+.ui-choice-track {
+    border-radius: 28;
+    background-color: var(--colorSurfaceVariant);
+    opacity: 0.7;
+}
+
+.ui-choice-lens {
+    height: 56;
+    border-radius: 24;
+}
+
+.ui-choice-tab {
+    height: 56;
+    padding-top: 8;
+    border-radius: 24;
+}
+
+.ui-choice-icon {
+    height: 26;
+    font-size: 24;
     text-align: center;
     vertical-text-alignment: center;
+    color: var(--colorOnSurface);
+}
+
+.ui-choice-title {
+    margin-top: 2;
+    font-size: 12;
+    color: var(--colorOnSurface);
+}
+
+.ui-choice-tab.selected .ui-choice-icon,
+.ui-choice-tab.selected .ui-choice-title {
+    color: var(--colorPrimary);
 }
 
 .ui-choice {
+    height: 48;
     margin: 0 1;
-    border-radius: 21;
-    font-size: 20;
-    text-align: center;
-    vertical-text-alignment: center;
-    color: var(--colorOnSurfaceVariant);
+    border-radius: 8;
+    background-color: var(--colorPrimaryContainer);
     ripple-color: var(--colorPrimary);
 
-    .ns-android & {
-        height: 48;
-        border-radius: 8;
-        background-color: var(--colorPrimaryContainer);
-        color: var(--colorOnPrimaryContainer);
+    &.first {
+        border-top-left-radius: 24;
+        border-bottom-left-radius: 24;
+    }
 
-        &.first {
-            border-top-left-radius: 24;
-            border-bottom-left-radius: 24;
-        }
-
-        &.last {
-            border-top-right-radius: 24;
-            border-bottom-right-radius: 24;
-        }
+    &.last {
+        border-top-right-radius: 24;
+        border-bottom-right-radius: 24;
     }
 
     .ns-eink & {
         border-width: 1.5;
         border-color: black;
         border-radius: 10;
-        color: black;
+        background-color: white;
     }
 
-    // the system glass of iOS 26 is the pill: nothing painted behind it
-    &.glass.selected {
-        background-color: transparent;
-    }
-
-    // the chosen one: its name next to the icon, filled
     &.selected {
-        font-size: 15;
-        font-weight: 600;
-        color: var(--colorPrimary);
-        background-color: var(--colorPrimaryContainer);
-
-        .ns-android & {
-            border-radius: 24;
-            background-color: var(--colorPrimary);
-            color: var(--colorOnPrimary);
-        }
+        border-radius: 24;
+        background-color: var(--colorPrimary);
 
         .ns-eink & {
             background-color: black;
-            color: white;
         }
+    }
+}
+
+.ui-choice-label {
+    font-size: 20;
+    text-align: center;
+    vertical-text-alignment: center;
+    color: var(--colorOnPrimaryContainer);
+
+    .ns-eink & {
+        color: black;
+    }
+}
+
+.ui-choice.selected .ui-choice-label {
+    font-size: 15;
+    font-weight: 600;
+    color: var(--colorOnPrimary);
+
+    .ns-eink & {
+        color: white;
     }
 }
 

@@ -15,7 +15,7 @@
 <gridlayout class={classes('ui-qtoggles', className)} columns={Array(columns).fill('*').join(',')} rows={Array(rows).fill('auto').join(',')} {...$$restProps}>
     {#each toggles as toggle, index (toggle.id)}
         <gridlayout class={classes('ui-qtile', toggle.on && 'on')} col={index % columns} row={Math.floor(index / columns)} rows="*,auto" on:tap={() => toggle.onToggle()} on:longPress={() => toggle.onLongPress?.()}>
-            <label class="ui-qtile-icon" fontFamily={$fonts.ph} horizontalAlignment="center" text={toggle.icon} verticalAlignment="bottom" />
+            <label class="ui-qtile-icon" fontFamily={$fonts.ph} horizontalAlignment="center" text={toggle.icon} verticalAlignment="top" />
             <label class="ui-qtile-title" horizontalAlignment="center" lineBreak="end" maxLines={1} row={1} text={toggle.title} />
         </gridlayout>
     {/each}
