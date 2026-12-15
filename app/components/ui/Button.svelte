@@ -33,9 +33,7 @@
     maxLines={1}
     {...$$restProps}
     on:tap={(event) => onTap?.(event)}
-    on:longPress={(event) => onLongPress?.(event)}
-    on:tap
-    on:longPress>
+    on:longPress={(event) => onLongPress?.(event)}>
     <span fontFamily={$fonts.ph} text={checked ? 'ph-check ' : ''} />
     <span fontFamily={iconFontFamily ?? $fonts.ph} text={icon ? icon + (label ? ' ' : '') : ''} />
     <span text={label ?? ''} />

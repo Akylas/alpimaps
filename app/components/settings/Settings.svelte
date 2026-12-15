@@ -3,7 +3,6 @@
     import { isPermResultAuthorized, request } from '@nativescript-community/perms';
     import { SDK_VERSION } from '@nativescript-community/sentry';
     import { Template } from '@nativescript-community/svelte-native/components';
-    import ListItemAutoSize from '@shared/components/ListItemAutoSize.svelte';
     import { openFilePicker, pickFolder, saveFile } from '@nativescript-community/ui-document-picker';
     import { showBottomSheet } from '@nativescript-community/ui-bottomsheet/svelte';
     import { alert, confirm, prompt } from '@nativescript-community/ui-dialogs';
@@ -50,7 +49,7 @@
         SETTINGS_VALHALLA_MAX_DISTANCE_TRACE,
         SETTINGS_VALHALLA_ONLINE_URL
     } from '~/utils/constants';
-    import { CARD_INSET, CARD_PADDING, groupRows } from '~/components/settings/groupedRows';
+    import SettingsRow from '~/components/settings/SettingsRow.svelte';
     import { DEFAULT_HIBREAK_REFRESH_DELAY, isHibreakAvailable } from '~/utils/screen';
     import { panelPopoverStyle, showSettings, showSnack } from '~/utils/ui';
     import { confirmRestartApp, createView, hideLoading, openLink, showLoading } from '~/utils/ui/index.common';
@@ -622,6 +621,7 @@
                     },
                     {
                         id: 'language',
+                        asValue: true,
                         icon: 'mdi-translate',
                         description: () => getLocaleDisplayName(),
                         title: lc('language')
@@ -653,6 +653,7 @@
                     },
                     {
                         id: 'map_language',
+                        asValue: true,
                         icon: 'mdi-translate-variant',
                         description: () => getLocaleDisplayName(ApplicationSettings.getString('map_language')),
                         title: lc('map_language')
@@ -1221,8 +1222,6 @@
         }
     }
 
-    $: itemProps = { backgroundColor: $colors.colorCard, fontSize: 17, subtitleFontSize: 14, padding: `0 ${CARD_INSET + CARD_PADDING}` };
-
     onMapLanguageChanged(() => refresh?.());
     $: refresh?.();
     $: if ($routeFeatures && options?.[0]?.dynamic === 'route_analysis') {
@@ -1237,13 +1236,15 @@
     collectionViewProps={{ backgroundColor: $colors.colorCanvas }}
     {getDescription}
     {getTitle}
-    {itemProps}
-    leftIconClass="listIcon"
+    groupRows={true}
+    iconInRow={true}
+    itemComponent={SettingsRow}
     {onCheckBox}
     onItemLongPress={onLongPress}
     onItemTap={onTap}
-    optionsProvider={() => groupRows(withIcons(getAvailableOptions()))}
+    optionsProvider={() => withIcons(getAvailableOptions())}
     {searchEnabled}
+    sectionHeaderClass="ui-section-label"
     sliderPopoverStyle={panelPopoverStyle($colors)}
     title={title || $slc('settings')}
     bind:refresh>
@@ -1254,12 +1255,12 @@
     </svelte:fragment>
 
     <Template key="featureswitch" let:item>
-        <ListItemAutoSize chevron="mdi-chevron-right" {item} {...itemProps} on:tap={() => showSettings({ title: item.title, id: `settings[${item.page}]`, subSettingsOptions: item.page })}>
-            <stacklayout col={1} marginRight={36} orientation="horizontal" verticalAlignment="center">
+        <SettingsRow chevron="mdi-chevron-right" {item} on:tap={() => showSettings({ title: item.title, id: `settings[${item.page}]`, subSettingsOptions: item.page })}>
+            <stacklayout orientation="horizontal" verticalAlignment="center">
                 <checkbox checked={item.value} verticalAlignment="center" on:checkedChange={(event) => onFeatureSwitch(item, event.value)} />
-                <absolutelayout backgroundColor={$colors.colorOutlineVariant} height={26} marginLeft={12} verticalAlignment="center" width={1} />
+                <absolutelayout backgroundColor={$colors.colorOutlineVariant} height={26} marginLeft={12} marginRight={4} verticalAlignment="center" width={1} />
             </stacklayout>
-        </ListItemAutoSize>
+        </SettingsRow>
     </Template>
 
     <Template key="header" let:item>

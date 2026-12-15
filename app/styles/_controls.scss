@@ -428,10 +428,70 @@
     }
 }
 
+// the rows of a list (a collection view) cannot sit in a `Section`: each draws its part of the card
+.ui-row.carded {
+    margin: 0 12;
+    background-color: var(--colorCard);
+
+    &.first,
+    &.only {
+        border-top-left-radius: 24;
+        border-top-right-radius: 24;
+    }
+
+    &.last,
+    &.only {
+        border-bottom-left-radius: 24;
+        border-bottom-right-radius: 24;
+    }
+
+    .ns-android & {
+        margin: 2 12 0 12;
+        border-radius: 6;
+
+        &.first,
+        &.only {
+            border-top-left-radius: 28;
+            border-top-right-radius: 28;
+        }
+
+        &.last,
+        &.only {
+            border-bottom-left-radius: 28;
+            border-bottom-right-radius: 28;
+        }
+    }
+
+    // the outline of the card, a side at a time: the rows are separate views
+    .ns-eink & {
+        background-color: white;
+        border-left-width: 1.5;
+        border-right-width: 1.5;
+        border-color: black;
+        border-radius: 0;
+
+        &.first,
+        &.only {
+            border-top-width: 1.5;
+            border-top-left-radius: 12;
+            border-top-right-radius: 12;
+        }
+
+        &.last,
+        &.only {
+            border-bottom-width: 1.5;
+            border-bottom-left-radius: 12;
+            border-bottom-right-radius: 12;
+        }
+    }
+}
+
 // inset hairline between the rows of an iOS card
 .ui-row-separator {
     height: 0.5;
     margin-left: 16;
+    // the row's padding is inside: the line sits on its bottom edge
+    margin-bottom: -11;
     vertical-alignment: bottom;
     background-color: var(--colorOutlineVariant);
 
@@ -442,6 +502,7 @@
     .ns-eink & {
         height: 1.5;
         margin-left: 0;
+        margin-bottom: -12;
         background-color: black;
     }
 }
@@ -620,5 +681,14 @@
 
     .ns-eink & {
         color: black;
+    }
+}
+
+// the line starts at the text, after the icon tile
+.ui-row.iconed .ui-row-separator {
+    margin-left: 60;
+
+    .ns-eink & {
+        margin-left: 0;
     }
 }
