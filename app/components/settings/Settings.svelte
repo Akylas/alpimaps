@@ -50,6 +50,8 @@
         SETTINGS_VALHALLA_ONLINE_URL
     } from '~/utils/constants';
     import SettingsRow from '~/components/settings/SettingsRow.svelte';
+    import AppPage from '~/components/ui/AppPage.svelte';
+    import { goBack } from '@shared/utils/svelte/ui';
     import { DEFAULT_HIBREAK_REFRESH_DELAY, isHibreakAvailable } from '~/utils/screen';
     import { panelPopoverStyle, showSettings, showSnack } from '~/utils/ui';
     import { confirmRestartApp, createView, hideLoading, openLink, showLoading } from '~/utils/ui/index.common';
@@ -1239,6 +1241,7 @@
     groupRows={true}
     iconInRow={true}
     itemComponent={SettingsRow}
+    pageComponent={AppPage}
     {onCheckBox}
     onItemLongPress={onLongPress}
     onItemTap={onTap}
@@ -1248,11 +1251,26 @@
     sliderPopoverStyle={panelPopoverStyle($colors)}
     title={title || $slc('settings')}
     bind:refresh>
-    <svelte:fragment slot="actionBarButtons">
+    <appBar
+        slot="appBar"
+        bottomItems={__IOS__ && searchEnabled ? [{ search: true }] : null}
+        scrollBehavior="lift"
+        scrollTargetId="settingsCollectionView"
+        searchPlacement="integrated"
+        searchable={searchEnabled}
+        title={title || $slc('settings')}
+        translucent={__IOS__}
+        on:searchChange={(event) => settingsPage.refresh(true, event.text)}
+        on:searchCancel={() => settingsPage.refresh(true, null)}>
+        {#if __ANDROID__}
+            <navigationButton android.systemIcon="ic_menu_back" on:tap={() => goBack()} />
+        {/if}
         {#each actionBarButtons as button (button.id)}
-            <mdbutton class="actionBarButton" text={button.icon} variant="text" on:tap={(event) => onTap({ id: button.id }, event)} />
+            <appBarItem android.position="actionBar" ios.position="right">
+                <mdbutton class="actionBarButton" text={button.icon} variant="text" on:tap={(event) => onTap({ id: button.id }, event)} />
+            </appBarItem>
         {/each}
-    </svelte:fragment>
+    </appBar>
 
     <Template key="featureswitch" let:item>
         <SettingsRow chevron="mdi-chevron-right" {item} on:tap={() => showSettings({ title: item.title, id: `settings[${item.page}]`, subSettingsOptions: item.page })}>

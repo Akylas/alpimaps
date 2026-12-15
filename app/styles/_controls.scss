@@ -515,7 +515,8 @@
     font-size: 18;
     text-align: center;
     vertical-text-alignment: center;
-    vertical-alignment: middle;
+    // top of the row, under its padding: a row of several lines keeps the icon by its first one
+    vertical-alignment: top;
     background-color: var(--colorPrimary);
     color: var(--colorOnPrimary);
 
