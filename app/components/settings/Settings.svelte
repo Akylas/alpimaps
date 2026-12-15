@@ -85,8 +85,8 @@
     export let title = null;
     export let id = 'settingsPage';
     export let actionBarButtons = [
-        { icon: 'ph-share-network', id: 'share' },
-        { icon: 'ph-github-logo', id: 'github' }
+        { icon: 'res://ph_share_network', id: 'share' },
+        { icon: 'res://ph_github_logo', id: 'github' }
     ];
     export let subSettingsOptions: string = null;
     export let searchable: boolean = null;
@@ -1272,7 +1272,7 @@
             <navigationButton android.systemIcon="ic_menu_back" on:tap={() => goBack()} />
         {/if}
         {#each actionBarButtons as button (button.id)}
-            <appBarItem android.position="actionBar" icon="font://{button.icon}" style="font-family: {$fonts.ph}; font-size: 24; color: {$colors.colorOnSurface}" ios.position="right" on:tap={(event) => onTap({ id: button.id }, event)} />
+            <appBarItem android.position="actionBar" icon={button.icon} ios.position="right" on:tap={(event) => onTap({ id: button.id }, event)} />
         {/each}
     </appBar>
 

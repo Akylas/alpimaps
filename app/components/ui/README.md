@@ -33,6 +33,11 @@ time like `mdi-name`. The components here draw them with the `ph` font by defaul
 `$fonts.phf`). The legacy wrappers (`Pill`, `SegmentBar`) keep Material icons until their callers move. Names are those of
 phosphoricons.com. Do not mix the two weights of one icon in a row of states: the state is the fill.
 
+What the system draws itself (an `appBarItem`, a menu, a bottom bar item) takes a native image, not a glyph: write
+`res://ph_share_network` (`phf_` fill, `phx_` extra; underscores, so the build's `ph-` replacement leaves it alone), then run
+`python3 scripts/native-icons/build.py`. It scans the code for those names and writes an Android vector drawable (tinted by the theme)
+and an iOS template image set (asset catalog). The generated files are committed.
+
 ## Adding a control
 
 1. Spec it in `COMPONENTS.md` first. 2. Its looks go in `_controls.scss` under a `.ui-` class, with the three platform
