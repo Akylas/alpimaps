@@ -10,6 +10,8 @@
     export let kind: 'card' | 'floating' | 'sheet' = 'card';
     /** floating only: `round` for a button, `capsule` for a bar */
     export let shape: 'round' | 'capsule' = null;
+    /** `clear` shows the map through: for what floats over it. `regular` is for what carries content */
+    export let material: 'regular' | 'clear' = 'clear';
     let className: string = null;
     export { className as class };
 
@@ -17,7 +19,7 @@
 
     $: glass = kind === 'floating' && isGlass;
     $: surfaceClass = classes(`ui-${kind}`, kind === 'floating' && shape, glass && 'glass', className);
-    $: glassProps = glass ? { iosGlassEffect: 'regular' } : {};
+    $: glassProps = glass ? { iosGlassEffect: material } : {};
 
     // the glass view of the system only follows the width of its surface: when the content grows, it is told
     function fitGlass() {

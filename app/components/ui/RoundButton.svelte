@@ -33,7 +33,7 @@
         padding={0}
         rotate={rotation}
         text={icon}
-        variant={prominent ? 'prominentGlass' : 'glass'}
+        variant={prominent ? 'prominentClearGlass' : 'clearGlass'}
         {...$$restProps}
         on:tap={(event) => onTap?.(event)}
         on:longPress={(event) => onLongPress?.(event)} />
