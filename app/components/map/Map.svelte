@@ -25,6 +25,7 @@
     import BottomSheetInner from '~/components/bottomsheet/BottomSheetInner.svelte';
     import ButtonBar from '~/components/common/ButtonBar.svelte';
     import RoundButton from '~/components/ui/RoundButton.svelte';
+    import { MAP_BAR_WIDTH, MAP_BUTTON, MAP_GAP, MAP_TOP_ROW } from '~/components/ui/metrics';
     import Surface from '~/components/ui/Surface.svelte';
     import DirectionsPanel from '~/components/directions/DirectionsPanel.svelte';
     import RouteDragOverlay from '~/components/directions/RouteDragOverlay.svelte';
@@ -2336,12 +2337,13 @@
                     shape="capsule"
                     horizontalAlignment="left"
                     isUserInteractionEnabled={!$isNavigating || scrollingWidgetsOpacity > 0.3}
-                    marginLeft={landscapeNavigation ? windowInsetLeft + 5 : 5}
+                    marginLeft={landscapeNavigation ? windowInsetLeft + MAP_GAP : MAP_GAP}
                     opacity={$isNavigating ? scrollingWidgetsOpacity : 1}
+                    padding="0 4"
                     verticalAlignment="top"
                     visibility={$peakFinderActive ? 'collapse' : 'visible'}
-                    android:marginTop={($isNavigating ? navigationRailTop : 66 + Math.max(topTranslationY - 90, 0)) + windowInsetTop}
-                    ios:marginTop={$isNavigating ? navigationRailTop : 66 + windowInsetTop + Math.max(topTranslationY - 90, 0)}>
+                    android:marginTop={($isNavigating ? navigationRailTop : MAP_TOP_ROW + Math.max(topTranslationY - 90, 0)) + windowInsetTop}
+                    ios:marginTop={$isNavigating ? navigationRailTop : MAP_TOP_ROW + windowInsetTop + Math.max(topTranslationY - 90, 0)}>
                     <ButtonBar buttonSize={40} buttons={sideButtons} color={isEInk ? '#aaa' : colorOnSurfaceVariant} gray={true} separatorColor={isGlass ? null : colorOutlineSoft} />
                 </Surface>
 
@@ -2350,8 +2352,8 @@
                     hidden={$isNavigating || $peakFinderActive}
                     horizontalAlignment="left"
                     isUserInteractionEnabled={scrollingWidgetsOpacity > 0.3}
-                    marginLeft={53}
-                    marginTop={66 + windowInsetTop + Math.max(topTranslationY - 90, 0)}
+                    marginLeft={MAP_GAP * 2 + MAP_BAR_WIDTH}
+                    marginTop={MAP_TOP_ROW + windowInsetTop + Math.max(topTranslationY - 90, 0)}
                     verticalAlignment="top" />
                 <Search
                     bind:this={searchView}
@@ -2359,10 +2361,10 @@
                     defaultElevation={0}
                     isUserInteractionEnabled={scrollingWidgetsOpacity > 0.3}
                     item={$selectedItem}
-                    margin={10}
+                    margin={MAP_GAP}
                     verticalAlignment="top"
                     visibility={hideChromeForNavigation || hideChromeForPeakFinder || directionsPanelVisible ? 'collapse' : 'visible'}
-                    android:marginTop={windowInsetTop + 10} />
+                    android:marginTop={windowInsetTop + MAP_GAP} />
                 {#if maneuverViewComponent}
                     <!-- in landscape the expanded sheet runs up into it, so it fades with the sheet like the map buttons -->
                     <svelte:component
@@ -2401,10 +2403,10 @@
                     opacity={landscapeNavigation && $isNavigating ? scrollingWidgetsOpacity : 1}
                     verticalAlignment="top"
                     width={landscapeNavigation && $isNavigating ? navigationColumnWidth - 20 : 'auto'}
-                    android:marginLeft={$isNavigating ? (landscapeNavigation ? navigationColumnLeft : windowInsetLeft) + 10 : windowInsetLeft + 60}
-                    ios:marginLeft={$isNavigating ? (landscapeNavigation ? navigationColumnLeft - windowInsetLeft : 0) + 10 : 60}
-                    android:marginTop={windowInsetTop + ($isNavigating ? 10 + Math.round((MANEUVER_VIEW_HEIGHT + 66) * $navigationScale) + 8 : 60)}
-                    ios:marginTop={$isNavigating ? 10 + Math.round((MANEUVER_VIEW_HEIGHT + 66) * $navigationScale) + 8 : 60} />
+                    android:marginLeft={$isNavigating ? (landscapeNavigation ? navigationColumnLeft : windowInsetLeft) + 10 : windowInsetLeft + MAP_GAP * 2 + MAP_BAR_WIDTH}
+                    ios:marginLeft={$isNavigating ? (landscapeNavigation ? navigationColumnLeft - windowInsetLeft : 0) + 10 : MAP_GAP * 2 + MAP_BAR_WIDTH}
+                    android:marginTop={windowInsetTop + ($isNavigating ? 10 + Math.round((MANEUVER_VIEW_HEIGHT + 66) * $navigationScale) + 8 : MAP_TOP_ROW)}
+                    ios:marginTop={$isNavigating ? 10 + Math.round((MANEUVER_VIEW_HEIGHT + 66) * $navigationScale) + 8 : MAP_TOP_ROW} />
                 {#if navigationRailComponent}
                     <svelte:component
                         this={navigationRailComponent}
@@ -2444,12 +2446,13 @@
                     icon="mdi-navigation"
                     floating={true}
                     horizontalAlignment="right"
+                    marginRight={MAP_GAP}
                     rotation={currentMapRotation}
                     selected={true}
                     verticalAlignment="top"
                     visibility={currentMapRotation !== 0 && !$peakFinderActive && !$isNavigating ? 'visible' : 'collapse'}
-                    android:marginTop={66 + windowInsetTop + Math.max(topTranslationY - 90, 0)}
-                    ios:marginTop={66 + Math.max(topTranslationY - 90, 0)}
+                    android:marginTop={MAP_TOP_ROW + windowInsetTop + Math.max(topTranslationY - 90, 0)}
+                    ios:marginTop={MAP_TOP_ROW + Math.max(topTranslationY - 90, 0)}
                     onTap={resetBearing} />
                 <!-- <mdbutton
 
@@ -2466,8 +2469,8 @@
                     <!-- below the compass, under half the screen: the map stays there to compare -->
                     <MapLegend
                         horizontalAlignment="right"
-                        marginRight={5}
-                        marginTop={116 + windowInsetTop + Math.max(topTranslationY - 90, 0)}
+                        marginRight={MAP_GAP}
+                        marginTop={MAP_TOP_ROW + MAP_BUTTON + MAP_GAP + windowInsetTop + Math.max(topTranslationY - 90, 0)}
                         maxHeight={$windowSize.height * 0.45}
                         verticalAlignment="top" />
                 {/if}

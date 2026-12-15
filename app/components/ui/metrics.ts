@@ -1,0 +1,8 @@
+/** The gap of a floating map control to the screen edge and to its neighbours (UX rule 10). */
+export const MAP_GAP = 8;
+/** The side of a round map button: also the height of the search row. */
+export const MAP_BUTTON = __ANDROID__ ? 48 : 44;
+/** The width of the tools bar: 40 high buttons with 4 of air on each side. */
+export const MAP_BAR_WIDTH = 48;
+/** Where the controls under the search row start. */
+export const MAP_TOP_ROW = MAP_GAP * 2 + MAP_BUTTON;

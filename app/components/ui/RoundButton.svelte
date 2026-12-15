@@ -38,7 +38,7 @@
         on:tap={(event) => onTap?.(event)}
         on:longPress={(event) => onLongPress?.(event)} />
 {:else if floating}
-    <Surface class={className} kind="floating" shape="round" {...$$restProps}>
+    <Surface class={className} horizontalAlignment="center" kind="floating" shape="round" verticalAlignment="middle" {...$$restProps}>
         <label
             class={buttonClass}
             fontFamily={$fonts.mdi}
