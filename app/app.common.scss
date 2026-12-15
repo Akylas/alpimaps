@@ -41,6 +41,7 @@
     --mdiFontFamily: #{$mdiFontFamily};
     --phFontFamily: #{$phFontFamily};
     --phFillFontFamily: #{$phFillFontFamily};
+    --phxFontFamily: #{$phxFontFamily};
     --appFontFamily: #{$appFontFamily};
 
     --actionBarButtonHeight: 50;
@@ -79,6 +80,11 @@
 
 .phf {
     font-family: var(--phFillFontFamily);
+}
+
+// the icons Phosphor has not got, `phx-name`
+.phx {
+    font-family: var(--phxFontFamily);
 }
 
 slider {

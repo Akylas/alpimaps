@@ -491,6 +491,8 @@ module.exports = (env, params = {}) => {
         }
         return icons;
     }
+    // the icons Phosphor has not got: scripts/icons-extra, `phx-name`
+    const phExtraIcons = JSON.parse(readFileSync(resolve(projectRoot, 'css/phosphor-extra.json')).toString());
     const phIcons = phosphorIcons('regular', '\\.ph');
     const phFillIcons = phosphorIcons('fill', '\\.ph-fill');
     const appIcons = {};
@@ -505,6 +507,7 @@ module.exports = (env, params = {}) => {
     $mdiFontFamily: ${platform === 'android' ? 'materialdesignicons-webfont' : 'Material Design Icons'};
     $phFontFamily: Phosphor;
     $phFillFontFamily: Phosphor-Fill;
+    $phxFontFamily: PhosphorExtra;
     `;
     const scssLoaderRuleIndex = config.module.rules.findIndex((r) => r.test && r.test.toString().indexOf('scss') !== -1);
     config.module.rules.splice(scssLoaderRuleIndex, 1, {
@@ -591,6 +594,14 @@ module.exports = (env, params = {}) => {
                     // not inside another word (`graph-x`, `ph-` of an id): only a name that is a glyph is replaced
                     search: '(?<![A-Za-z0-9_-])ph(f?)-([a-z0-9-]+)',
                     replace: (match, fill, name) => (fill ? phFillIcons : phIcons)[name] || match,
+                    flags: 'g'
+                }
+            },
+            {
+                loader: 'string-replace-loader',
+                options: {
+                    search: '(?<![A-Za-z0-9_-])phx-([a-z0-9-]+)',
+                    replace: (match, name) => phExtraIcons[name] || match,
                     flags: 'g'
                 }
             },
