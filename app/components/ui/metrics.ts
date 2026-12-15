@@ -10,3 +10,5 @@ export const MAP_TOP_ROW = MAP_GAP * 2 + MAP_BUTTON;
 export const MAP_CAPSULE_WIDTH = MAP_BUTTON + 4;
 /** The travel mode half of the capsule, over the location half (a square). */
 export const MAP_CAPSULE_MODE_HEIGHT = 34;
+/** Room around a surface for the shadow it draws outside itself: a parent clips what is outside its own bounds. */
+export const MAP_SHADOW = 6;

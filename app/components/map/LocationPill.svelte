@@ -27,7 +27,7 @@
     });
 
     $: mode = pillMode($queryingLocation, $watchingLocation, settled);
-    $: text = mode ? lc(mode === 'locating' ? 'locating_accuracy' : 'following_accuracy', accuracyText($userAccuracy, formatDistance)) : '';
+    $: text = mode ? [lc(mode === 'locating' ? 'locating_status' : 'following_status'), accuracyText($userAccuracy, formatDistance)].filter(Boolean).join(' ') : '';
 </script>
 
 <Surface class="ui-status-pill" kind="floating" shape="capsule" visibility={mode ? 'visible' : 'collapse'} {...$$restProps}>

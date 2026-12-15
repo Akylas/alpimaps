@@ -2333,13 +2333,13 @@
             <gridlayout bind:this={widgetsHolder} height="100%" isPassThroughParentEnabled={true} width="100%">
                 <!-- the surface is a layer behind the canvas: glass on the canvas view itself would cover the icons it draws -->
                 <Surface
-                    kind="floating"
-                    shape="capsule"
                     horizontalAlignment="left"
                     isUserInteractionEnabled={!$isNavigating || scrollingWidgetsOpacity > 0.3}
+                    kind="floating"
                     marginLeft={landscapeNavigation ? windowInsetLeft + MAP_GAP : MAP_GAP}
                     opacity={$isNavigating ? scrollingWidgetsOpacity : 1}
                     padding="0 4"
+                    shape="capsule"
                     verticalAlignment="top"
                     visibility={$peakFinderActive ? 'collapse' : 'visible'}
                     android:marginTop={($isNavigating ? navigationRailTop : MAP_TOP_ROW + Math.max(topTranslationY - 90, 0)) + windowInsetTop}
@@ -2443,17 +2443,17 @@
                 </canvaslabel>
                 <RoundButton
                     id="orientation"
-                    icon="mdi-navigation"
                     floating={true}
                     horizontalAlignment="right"
+                    icon="mdi-navigation"
                     marginRight={MAP_GAP}
+                    onTap={resetBearing}
                     rotation={currentMapRotation}
                     selected={true}
                     verticalAlignment="top"
                     visibility={currentMapRotation !== 0 && !$peakFinderActive && !$isNavigating ? 'visible' : 'collapse'}
                     android:marginTop={MAP_TOP_ROW + windowInsetTop + Math.max(topTranslationY - 90, 0)}
-                    ios:marginTop={MAP_TOP_ROW + Math.max(topTranslationY - 90, 0)}
-                    onTap={resetBearing} />
+                    ios:marginTop={MAP_TOP_ROW + Math.max(topTranslationY - 90, 0)} />
                 <!-- <mdbutton
 
 

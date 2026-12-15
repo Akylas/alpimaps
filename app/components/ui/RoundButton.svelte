@@ -15,6 +15,8 @@
     /** the one main action of the surface: tinted */
     export let prominent = false;
     export let disabled = false;
+    /** the glyph's colour when it says something (a red record dot); the css gives the default */
+    export let color: string = null;
     /** degrees: the compass needle turns with the map */
     export let rotation = 0;
     export let onTap: (event) => void = null;
@@ -22,6 +24,7 @@
     let className: string = null;
     export { className as class };
 
+    $: colorProps = color ? { color } : {};
     $: buttonClass = classes('ui-iconbtn', size !== 'normal' && size, selected && 'selected', prominent && 'prominent', disabled && 'disabled', floating && 'round');
 </script>
 
@@ -31,6 +34,7 @@
         fontFamily={$fonts.mdi}
         isEnabled={!disabled}
         padding={0}
+        {...colorProps}
         rotate={rotation}
         text={icon}
         variant={prominent ? 'prominentGlass' : 'glass'}
@@ -45,6 +49,7 @@
             isUserInteractionEnabled={!disabled}
             rotate={rotation}
             text={icon}
+            {...colorProps}
             on:tap={(event) => onTap?.(event)}
             on:longPress={(event) => onLongPress?.(event)} />
     </Surface>
@@ -55,6 +60,7 @@
         isUserInteractionEnabled={!disabled}
         rotate={rotation}
         text={icon}
+        {...colorProps}
         {...$$restProps}
         on:tap={(event) => onTap?.(event)}
         on:longPress={(event) => onLongPress?.(event)} />

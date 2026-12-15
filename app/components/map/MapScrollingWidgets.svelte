@@ -1,14 +1,17 @@
 <script lang="ts">
     import RoundButton from '~/components/ui/RoundButton.svelte';
     import Surface from '~/components/ui/Surface.svelte';
+    import { reducedMotion, setShown } from '~/components/ui/motion';
     import LocationPill from './LocationPill.svelte';
-    import { MAP_CAPSULE_MODE_HEIGHT, MAP_CAPSULE_WIDTH, MAP_GAP } from '~/components/ui/metrics';
+    import LocationPulse from './LocationPulse.svelte';
+    import LocationRing from './LocationRing.svelte';
+    import { MAP_CAPSULE_MODE_HEIGHT, MAP_CAPSULE_WIDTH, MAP_GAP, MAP_SHADOW } from '~/components/ui/metrics';
     import { lc } from '@nativescript-community/l';
     import { Label } from '@nativescript-community/ui-label';
     import { showBottomSheet } from '@nativescript-community/ui-bottomsheet/svelte';
     import { HorizontalPosition, VerticalPosition } from '@nativescript-community/ui-popover';
     import { alert } from '@nativescript-community/ui-dialogs';
-    import { ApplicationSettings, GridLayout, Utils, View } from '@nativescript/core';
+    import { ApplicationSettings, GridLayout, StackLayout, Utils, View } from '@nativescript/core';
     import { showError } from '@shared/utils/showError';
     import { navigate } from '@shared/utils/svelte/ui';
     import type { Point } from 'geojson';
@@ -50,7 +53,7 @@
     // let lastSuggestionKey: string;
     let gridLayout: NativeViewElementNode<GridLayout>;
 
-    let locationButtonLabelClass: string = '';
+    const locationButtonLabelClass: string = '';
     let selectedItemHasPosition = false;
 
     export function getNativeView() {
@@ -67,7 +70,6 @@
         // userLocationModule.on('location', onNewLocation);
     });
     $: watchingLocationActive = !$queryingLocation && $watchingLocation;
-    $: locationButtonLabelClass = $queryingLocation ? 'fade-blink' : '';
     $: selectedItemHasPosition = selectedItem && !selectedItem.route && selectedItem.geometry.type === 'Point';
     export function onSelectedItem(item: IItem, oldItem: IItem) {
         selectedItem = item;
@@ -101,19 +103,39 @@
     // while navigating, only needed to bring the camera back after a pan
     $: locationButtonVisible = !$isNavigating || !$userFollowStore;
 
-    // watching fills the location half with the accent
+    // starting to watch fills the location half with the accent, pulses out of it and brings the buttons that
+    // only make sense while watching; stopping takes it all back
     let locationFill: NativeViewElementNode<GridLayout>;
-    let fillShown: boolean = null;
-    $: if (locationFill) {
-        showLocationFill(watchingLocationActive);
+    let watchingButtons: NativeViewElementNode<StackLayout>;
+    let pulse: LocationPulse;
+    let watchedBefore: boolean = null;
+    $: watchingButtonsShown = watchingLocationActive && !$isNavigating;
+    $: if (locationFill && watchingButtons) {
+        updateWatching(watchingLocationActive, watchingButtonsShown);
     }
-    function showLocationFill(shown: boolean) {
-        const first = fillShown === null;
-        fillShown = shown;
-        if (first || isEInk) {
-            locationFill.nativeView.opacity = shown ? 1 : 0;
+    function updateWatching(active: boolean, buttonsShown: boolean) {
+        const animated = watchedBefore !== null && !isEInk;
+        const changed = watchedBefore !== active;
+        watchedBefore = active;
+        void setShown(watchingButtons.nativeView, buttonsShown, { animated });
+        if (changed) {
+            fillLocation(active, animated);
+            if (active && animated) {
+                void pulse?.play();
+            }
+        }
+    }
+    function fillLocation(shown: boolean, animated: boolean) {
+        const view = locationFill.nativeView;
+        if (!animated || reducedMotion()) {
+            view.opacity = shown ? 1 : 0;
+            view.scaleX = view.scaleY = 1;
+        } else if (shown) {
+            view.scaleX = view.scaleY = 0.5;
+            view.opacity = 0;
+            void view.animate({ opacity: 1, scale: { x: 1, y: 1 }, duration: 260, curve: 'easeOut' });
         } else {
-            void locationFill.nativeView.animate({ opacity: shown ? 1 : 0, duration: 200 });
+            void view.animate({ opacity: 0, scale: { x: 0.5, y: 0.5 }, duration: 200, curve: 'easeIn' }).then(() => (view.scaleX = view.scaleY = 1));
         }
     }
 
@@ -285,24 +307,25 @@
             onTap={startDirections}
             selected={true}
             visibility={!$isNavigating && selectedItemHasPosition ? 'visible' : 'hidden'} />
-        <RecordButtons shown={$watchingLocation && !$queryingLocation && !$isNavigating} />
-        <!-- the shape the position dot takes: the arrow of the heading-up map -->
-        <RoundButton
-            floating={true}
-            icon={$navigationModeStore ? 'mdi-navigation' : 'mdi-navigation-outline'}
-            margin={`0 ${MAP_GAP} ${MAP_GAP} ${MAP_GAP}`}
-            onTap={() => (userLocationModule.navigationMode = !$navigationModeStore)}
-            selected={$navigationModeStore}
-            visibility={$watchingLocation && !$queryingLocation && !$isNavigating ? 'visible' : 'collapse'} />
+        <stacklayout bind:this={watchingButtons} visibility="collapse">
+            <RecordButtons />
+            <!-- the shape the position dot takes: the arrow of the heading-up map -->
+            <RoundButton
+                floating={true}
+                icon={$navigationModeStore ? 'mdi-navigation' : 'mdi-navigation-outline'}
+                margin={`0 ${MAP_GAP} ${MAP_GAP} ${MAP_GAP}`}
+                onTap={() => (userLocationModule.navigationMode = !$navigationModeStore)}
+                selected={$navigationModeStore} />
+        </stacklayout>
         <!-- one capsule: the mode half above the location half, which fills with the accent while watching -->
-        <!-- a shadow is drawn outside its view: this one must not clip it -->
+        <!-- the padding is the room of the shadow, which is drawn outside the surface and clipped by what holds it -->
         <gridlayout
             id="location"
-            clipToBounds={false}
-            height={MAP_CAPSULE_WIDTH + MAP_CAPSULE_MODE_HEIGHT}
-            margin={`0 ${MAP_GAP} ${MAP_GAP} ${MAP_GAP}`}
+            height={MAP_CAPSULE_WIDTH + MAP_CAPSULE_MODE_HEIGHT + MAP_SHADOW * 2}
+            margin={`0 ${MAP_GAP - MAP_SHADOW} ${MAP_GAP - MAP_SHADOW} ${MAP_GAP - MAP_SHADOW}`}
+            padding={MAP_SHADOW}
             visibility={locationButtonVisible ? 'visible' : 'collapse'}
-            width={MAP_CAPSULE_WIDTH}>
+            width={MAP_CAPSULE_WIDTH + MAP_SHADOW * 2}>
             <Surface kind="floating" shape="capsule">
                 <gridlayout rows={`*,${MAP_CAPSULE_WIDTH}`}>
                     <gridlayout id="travelMode" on:longPress={() => showSnack({ message: lc('travel_mode_desc'), maxLines: 5 })} on:tap={onTravelModeTap}>
@@ -346,7 +369,7 @@
                             width={MAP_CAPSULE_WIDTH - 8} />
                         <label
                             ios:iosAccessibilityAdjustsFontSize={false}
-                            class={`mdi ${locationButtonLabelClass}`}
+                            class="mdi"
                             color={watchingLocationActive ? colorOnPrimary : colorPrimary}
                             fontSize={24 * $fontScaleMaxed}
                             text="mdi-crosshairs-gps"
@@ -364,8 +387,21 @@
         <RoundButton id="layers" floating={true} icon="mdi-layers" margin={`0 ${MAP_GAP} ${MAP_GAP} ${MAP_GAP}`} onLongPress={() => mapContext.selectStyle()} onTap={showMapRightMenu} />
     </stacklayout>
 
+    <!-- centred on the locate half of the capsule: the spinner until the fix, the pulses when watching starts -->
+    <gridlayout colSpan={3} isUserInteractionEnabled={false} row={2}>
+        <gridlayout
+            height={MAP_CAPSULE_WIDTH + 24}
+            horizontalAlignment="right"
+            isUserInteractionEnabled={false}
+            margin={`0 ${MAP_GAP + MAP_CAPSULE_WIDTH / 2 - (MAP_CAPSULE_WIDTH + 24) / 2} ${MAP_GAP + MAP_CAPSULE_WIDTH / 2 - (MAP_CAPSULE_WIDTH + 24) / 2} 0`}
+            verticalAlignment="bottom"
+            width={MAP_CAPSULE_WIDTH + 24}>
+            <LocationRing color={colorPrimary} horizontalAlignment="center" size={MAP_CAPSULE_WIDTH - 8} spinning={$queryingLocation} verticalAlignment="middle" />
+            <LocationPulse bind:this={pulse} color={colorPrimary} size={MAP_CAPSULE_WIDTH - 8} />
+        </gridlayout>
+    </gridlayout>
     <!-- grows to the left of the capsule, level with its location half: the button under the thumb never moves -->
-    <LocationPill col={1} horizontalAlignment="right" marginBottom={MAP_GAP + (MAP_CAPSULE_WIDTH - 32) / 2} marginRight={MAP_GAP * 2 + MAP_CAPSULE_WIDTH} row={2} verticalAlignment="bottom" />
+    <LocationPill col={1} horizontalAlignment="right" marginBottom={MAP_GAP + (MAP_CAPSULE_WIDTH - 32) / 2} row={2} verticalAlignment="bottom" />
     <ScaleView col={1} horizontalAlignment={$isNavigating ? 'left' : 'right'} marginBottom={8} marginLeft={8 + leftInset} row={2} verticalAlignment="bottom" />
     <IconButton
         col={1}
