@@ -3,6 +3,7 @@
     import { Template } from '@nativescript-community/svelte-native/components';
     import { showBottomSheet } from '@nativescript-community/ui-bottomsheet/svelte';
     import SettingsSheet from '~/components/ui/SettingsSheet.svelte';
+    import { sheetListPadding } from '~/components/ui/metrics';
     import { sheetRowClass, withPositions } from '~/components/ui/sections';
     import { NAVIGATION_TABS, type NavigationSettingRow, navigationTabRows, navigationTabTitle } from '~/components/navigation/navigationSettingRows';
     import StoreSegment from '~/components/settings/StoreSegment.svelte';
@@ -50,8 +51,8 @@
         <collectionview
             {itemTemplateSelector}
             items={rows}
-            paddingBottom={10 + (__ANDROID__ ? $windowInset.bottom : 0)}
-            ios:contentInsetAdjustmentBehavior={2} iosOverflowSafeArea={true}
+            paddingBottom={sheetListPadding($windowInset.bottom)}
+            ios:contentInsetAdjustmentBehavior={2}
         >
             <Template key="switch" let:item>
                 <StoreSwitch class={sheetRowClass(item.position)} description={item.description} store={item.store} title={item.title} />

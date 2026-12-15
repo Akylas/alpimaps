@@ -6,6 +6,7 @@
     import StoreSlider from '~/components/settings/StoreSlider.svelte';
     import StoreSwitch from '~/components/settings/StoreSwitch.svelte';
     import SettingsSheet from '~/components/ui/SettingsSheet.svelte';
+    import { sheetListPadding } from '~/components/ui/metrics';
     import { sheetRowClass, withPositions } from '~/components/ui/sections';
     import { lc } from '~/helpers/locale';
     import PeakFinderSkyTime from '~/components/peaks/PeakFinderSkyTime.svelte';
@@ -23,7 +24,7 @@
 
 <SettingsSheet heightRatio={0.3} icon="ph-mountains" title={lc('peak_finder')}>
     <!-- the inset goes on the content: the collectionview scrolls under it -->
-    <collectionview {itemTemplateSelector} items={rows} paddingBottom={10 + (__ANDROID__ ? $windowInset.bottom : 0)} ios:contentInsetAdjustmentBehavior={2} iosOverflowSafeArea={true}>
+    <collectionview {itemTemplateSelector} items={rows} paddingBottom={sheetListPadding($windowInset.bottom)} ios:contentInsetAdjustmentBehavior={2}>
         <Template key="sectionheader" let:item>
             <label class="ui-sheet-label" text={item.title} />
         </Template>

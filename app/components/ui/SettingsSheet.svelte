@@ -7,6 +7,7 @@
     // `showSettingsSheet` (`ui/sheetOptions`) so the system sheet is glass, and this view paints nothing behind the content.
     import { isGlass } from '~/helpers/theme';
     import { fonts, screenHeightDips } from '~/variables';
+    import { bottomSafeInset } from './metrics';
     import { classes } from './classes';
     import QuickToggles from './QuickToggles.svelte';
     import TabStrip from './TabStrip.svelte';
@@ -45,7 +46,8 @@
     {#if toggles?.length}
         <QuickToggles class="ui-sheet-part" row={2} {toggles} />
     {/if}
-    <gridlayout iosOverflowSafeArea={true} row={3}>
+    <!-- iOS: the list reaches under the home indicator -->
+    <gridlayout marginBottom={-bottomSafeInset()} row={3}>
         <slot />
     </gridlayout>
 </gesturerootview>

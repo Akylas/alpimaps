@@ -2,14 +2,13 @@
     import type { CollectionView } from '@nativescript-community/ui-collectionview';
     import { Template } from '@nativescript-community/svelte-native/components';
     import type { NativeViewElementNode } from '@nativescript-community/svelte-native/dom';
-    import { type GridLayout, ObservableArray } from '@nativescript/core';
+    import { ObservableArray } from '@nativescript/core';
     import { type Readable, type Writable, derived, get } from 'svelte/store';
     import CardRow from '~/components/common/CardRow.svelte';
     import StoreValue from '~/components/common/StoreValue.svelte';
     import SegmentBar from '~/components/common/SegmentBar.svelte';
-    import TabStrip from '~/components/ui/TabStrip.svelte';
-    import { TAB_BAR_HEIGHT } from '~/components/ui/metrics';
-    import { quickReturn } from '~/components/common/quickReturn';
+    import SettingsSheet from '~/components/ui/SettingsSheet.svelte';
+    import { sheetListPadding } from '~/components/ui/metrics';
     import TileToggle from '~/components/common/TileToggle.svelte';
     import ZoomStepper from '~/components/common/ZoomStepper.svelte';
     import { MAP_OPTION_PLACEMENT, type MapOptionBase, type MapOptionItem, type MapOptionTabId, ZOOM_GROUP, itemsChange, tabItems, visibleTabs } from '~/components/map/mapOptionRows';
@@ -35,7 +34,7 @@
     import { showSnack } from '~/utils/ui';
     import { activeTravelProfile, travelMode, travelModeLocked } from '~/stores/travelModeStore';
     import { massifVariant } from '~/utils/massif';
-    import { colors, fonts, screenHeightDips, windowInset } from '~/variables';
+    import { colors, fonts, windowInset } from '~/variables';
 
     type OptionStore = Writable<any> & { overridden?: Readable<boolean>; reset?: () => void };
     interface Option extends MapOptionBase {
@@ -229,10 +228,8 @@
 <script lang="ts">
     import { tick } from 'svelte';
 
-    // the sheet goes under the home indicator: its view stops above it, so the list takes the inset back
-    const bottomInset = __IOS__ ? (UIApplication.sharedApplication.keyWindow?.safeAreaInsets.bottom ?? 0) : 0;
-    let { colorBackground, colorOnSurface, colorSurface } = $colors;
-    $: ({ colorBackground, colorOnSurface, colorSurface } = $colors);
+    let { colorOnSurface } = $colors;
+    $: ({ colorOnSurface } = $colors);
     let tabs = visibleTabs(resolveOption);
     let selectedTab: MapOptionTabId = tabs[0]?.id;
     let zoomOpen = false;
@@ -242,7 +239,6 @@
     let itemsTab: MapOptionTabId;
     let collectionView: NativeViewElementNode<CollectionView>;
 
-    let barHolder: NativeViewElementNode<GridLayout>;
 
     // the layout changes with the style, a parent option or the tab, not with a value: a slider drag leaves the list alone
     // eslint-disable-next-line no-unused-expressions
@@ -287,18 +283,18 @@
     }
 </script>
 
-<gesturerootview class="bottomsheet" height={Math.round(screenHeightDips * 0.4)}>
+<SettingsSheet
+    onSelect={(id) => (selectedTab = tabs.find((tab) => tab.id === id)?.id)}
+    selected={selectedTab}
+    tabs={tabs.length > 1 ? tabs.map((tab) => ({ ...tab, title: lc(tab.title) })) : null}>
     <collectionview
         bind:this={collectionView}
         id="collectionView"
         {itemTemplateSelector}
         {items}
-        marginBottom={-bottomInset}
-        paddingBottom={10 + (__ANDROID__ ? $windowInset.bottom : 0)}
-        paddingTop={tabs.length > 1 ? TAB_BAR_HEIGHT : 0}
-        use:quickReturn={{ bar: () => barHolder?.nativeView, height: TAB_BAR_HEIGHT }}>
+        paddingBottom={sheetListPadding($windowInset.bottom)}>
         <Template key="sectionheader" let:item>
-            <label class="sectionHeader" text={lc(item.title).toLocaleUpperCase()} />
+            <label class="ui-sheet-label" text={lc(item.title)} />
         </Template>
         <Template key="tiles" let:item>
             <gridlayout columns="*,*,*" padding="0 8">
@@ -361,9 +357,4 @@
             </CardRow>
         </Template>
     </collectionview>
-    {#if tabs.length > 1}
-        <gridlayout bind:this={barHolder} backgroundColor={__IOS__ ? colorBackground : colorSurface} height={TAB_BAR_HEIGHT} verticalAlignment="top">
-            <TabStrip class="ui-sheet-part" onSelect={(id) => (selectedTab = tabs.find((tab) => tab.id === id)?.id)} selected={selectedTab} tabs={tabs.map((tab) => ({ ...tab, title: lc(tab.title) }))} />
-        </gridlayout>
-    {/if}
-</gesturerootview>
+</SettingsSheet>

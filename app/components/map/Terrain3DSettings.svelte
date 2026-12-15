@@ -2,6 +2,7 @@
     // a collectionview so rows aren't all built while the sheet opens (the sheet is the shared `SettingsSheet`)
     import { Template } from '@nativescript-community/svelte-native/components';
     import SettingsSheet from '~/components/ui/SettingsSheet.svelte';
+    import { sheetListPadding } from '~/components/ui/metrics';
     import { sheetRowClass, withPositions } from '~/components/ui/sections';
     import { TERRAIN_3D_TABS, type Terrain3DTabId, terrain3dTabRows } from '~/components/map/terrain3dSettingRows';
     import type { PeakFinderSettingRow as SettingRow } from '~/components/peaks/peakFinderSettingRows';
@@ -31,8 +32,8 @@
         <collectionview
             {itemTemplateSelector}
             items={rows}
-            paddingBottom={10 + (__ANDROID__ ? $windowInset.bottom : 0)}
-            ios:contentInsetAdjustmentBehavior={2} iosOverflowSafeArea={true}
+            paddingBottom={sheetListPadding($windowInset.bottom)}
+            ios:contentInsetAdjustmentBehavior={2}
         >
             <Template key="sectionheader" let:item>
                 <label class="ui-sheet-label" text={item.title} />

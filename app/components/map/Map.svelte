@@ -6,6 +6,7 @@
     import type { MassifMap as MassifMapView } from '@nativescript-community/ui-massifmaps/ui';
     import { openFilePicker } from '@nativescript-community/ui-document-picker';
     import { isBottomSheetOpened, showBottomSheet } from '@nativescript-community/ui-bottomsheet/svelte';
+    import { showSettingsSheet } from '~/components/ui/sheetOptions';
     import { prompt } from '@nativescript-community/ui-dialogs';
     import { HorizontalPosition, VerticalPosition } from '@nativescript-community/ui-popover';
     import { closePopover } from '@nativescript-community/ui-popover/svelte';
@@ -2117,13 +2118,13 @@
     const showMapOptions = tryCatchFunction(async () => {
         const MapOptions = (await import('~/components/map/MapOptions.svelte')).default;
         // one detent, the height of the view: no peek to drag open before the list scrolls. iOS: the sheet goes under the home indicator
-        return showBottomSheet({
+        return showSettingsSheet({
             view: MapOptions,
             detents: ['content'],
+            skipCollapsedState: undefined,
             // no dim: the map stays readable while an option changes it, a tap on it closes the sheet
             disableDimBackground: true,
             dismissOnBackgroundTap: true,
-            ignoreBottomSafeArea: true,
             trackingScrollView: 'collectionView'
         });
     });

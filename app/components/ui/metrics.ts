@@ -14,3 +14,13 @@ export const MAP_CAPSULE_MODE_HEIGHT = 34;
 export const MAP_SHADOW = 6;
 /** The height of a `TabStrip`, for the page that pads its content under it (keep in step with `.ui-tab`). */
 export const TAB_BAR_HEIGHT = 64;
+
+/** The home indicator of iOS: a settings sheet reaches under it, so its list takes the inset back as padding. */
+export function bottomSafeInset(): number {
+    return __IOS__ ? (UIApplication.sharedApplication.keyWindow?.safeAreaInsets.bottom ?? 0) : 0;
+}
+
+/** The bottom padding of the list of a settings sheet: 10 and the system inset, so the last row clears the home indicator or the gesture bar. */
+export function sheetListPadding(androidInset: number): number {
+    return 10 + (__ANDROID__ ? androidInset : bottomSafeInset());
+}
