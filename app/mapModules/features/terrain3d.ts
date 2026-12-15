@@ -737,7 +737,7 @@ registerMapFeature({
         {
             id: 'terrain3d',
             order: 15,
-            text: 'ph-cube',
+            text: 'ph-three-d',
             fontFamily: get(fonts).ph,
             tooltip: lc('threed_map'),
             isSelected: $terrain3dActive,

@@ -1,7 +1,7 @@
 <script lang="ts">
     // The ring that turns around the locate button until the fix arrives: a track and a quarter of an arc.
     // It runs only while `spinning`, nothing animates once the fix is there.
-    import { Canvas, CanvasView, Paint, RectF, Style } from '@nativescript-community/ui-canvas';
+    import { Canvas, CanvasView, Paint, RectF, Style, parseCap } from '@nativescript-community/ui-canvas';
     import { Color } from '@nativescript/core';
     import type { NativeViewElementNode } from '@nativescript-community/svelte-native/dom';
     import { reducedMotion } from '~/components/ui/motion';
@@ -20,7 +20,7 @@
         paint.setStyle(Style.STROKE);
         paint.strokeWidth = STROKE;
     }
-    arc.strokeCap = 'round';
+    arc.strokeCap = parseCap('round');
 
     function onDraw({ canvas }: { canvas: Canvas }) {
         track.color = new Color(color).setAlpha(56);
