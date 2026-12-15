@@ -360,14 +360,12 @@ export function updateThemeColors(theme: Themes, colorTheme: ColorThemes = Appli
             if (theme === 'black') {
                 currentColors.colorBackground = '#000000';
             }
-            if (theme === 'dark') {
-                currentColors.colorSurfaceTint = new Color(currentColors.colorPrimary).lighten(10).hex;
-                currentColors.colorSurfaceContainerHigh = new Color(currentColors.colorSurfaceContainer).lighten(10).hex;
-                currentColors.colorSurfaceContainerHighest = new Color(currentColors.colorSurfaceContainer).lighten(20).hex;
-            } else {
-                currentColors.colorSurfaceTint = new Color(currentColors.colorPrimary).darken(10).hex;
-                currentColors.colorSurfaceContainerHigh = new Color(currentColors.colorSurfaceContainer).darken(10).hex;
-                currentColors.colorSurfaceContainerHighest = new Color(currentColors.colorSurfaceContainer).darken(20).hex;
+            const darkTheme = theme === 'dark';
+            currentColors.colorSurfaceTint = new Color(currentColors.colorPrimary)[darkTheme ? 'lighten' : 'darken'](10).hex;
+            // the default palettes define their own container steps: only the dynamic ones are derived
+            if (useDynamicColors) {
+                currentColors.colorSurfaceContainerHigh = new Color(currentColors.colorSurfaceContainer)[darkTheme ? 'lighten' : 'darken'](10).hex;
+                currentColors.colorSurfaceContainerHighest = new Color(currentColors.colorSurfaceContainer)[darkTheme ? 'lighten' : 'darken'](20).hex;
             }
         }
 
@@ -385,7 +383,8 @@ export function updateThemeColors(theme: Themes, colorTheme: ColorThemes = Appli
         } else {
             const dark = theme === 'dark' || theme === 'black';
             currentColors.colorPanel = new Color(currentColors.colorSurface).setAlpha(247).hex;
-            currentColors.colorMapControl = new Color(currentColors.colorSurface).setAlpha(200).hex;
+            // M3 expressive: map buttons are opaque container_high; iOS keeps a see-through fill under the glass fallback
+            currentColors.colorMapControl = __ANDROID__ ? currentColors.colorSurfaceContainerHigh : new Color(currentColors.colorSurface).setAlpha(200).hex;
             // a tile a step off the sheet it sits on
             currentColors.colorSurfaceFill = new Color(currentColors.colorOnSurface).setAlpha(8).hex;
             currentColors.colorHairline = new Color(currentColors.colorOnSurface).setAlpha(31).hex;
@@ -399,9 +398,9 @@ export function updateThemeColors(theme: Themes, colorTheme: ColorThemes = Appli
                 return new Color(255, mix(from.r, to.r), mix(from.g, to.g), mix(from.b, to.b)).hex;
             };
             currentColors.colorAccentContainerSolid = blend(currentColors.colorSurface, currentColors.colorPrimary, (dark ? 41 : 31) / 255);
-            // grouped lists: cards lifted off a dimmer page, lighter than it in both themes
-            currentColors.colorCanvas = dark ? currentColors.colorBackground : blend(currentColors.colorBackground, currentColors.colorOnSurface, 0.06);
-            currentColors.colorCard = dark ? blend(currentColors.colorBackground, currentColors.colorOnSurface, 0.08) : '#ffffff';
+            // grouped lists: the flat page colour, cards a container step above it
+            currentColors.colorCanvas = currentColors.colorBackground;
+            currentColors.colorCard = __IOS__ ? currentColors.colorSurfaceContainer : currentColors.colorSurfaceContainerLow;
         }
         currentColors.colorOnSurfaceVariant2 = new Color(currentColors.colorOnSurfaceVariant).setAlpha(170).hex;
         currentColors.colorOnSurfaceDisabled = new Color(currentColors.colorOnSurface).setAlpha(50).hex;

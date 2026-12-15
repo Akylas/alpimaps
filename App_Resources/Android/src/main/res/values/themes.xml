@@ -25,8 +25,8 @@
 
         <item name="bottomSheetDialogTheme">@style/ThemeOverlay.App.BottomSheetDialog</item>
         <item name="materialAlertDialogTheme">@style/ThemeOverlay.App.MaterialAlertDialog</item>
-        <!-- a 4dp track and a round thumb: the default material 1.13 slider is a 16dp bar -->
-        <item name="sliderStyle">@style/Widget.Material3.Slider.Legacy</item>
+        <!-- the extra small expressive slider: a 16dp track, a 4dp handle bar with a gap, an end stop dot -->
+        <item name="sliderStyle">@style/Widget.Material3Expressive.Slider.Xsmall</item>
         <item name="android:windowTranslucentStatus">false</item>
         <!-- <item name="android:navigationBarColor">@color/md_theme_background</item>
         <item name="android:windowLightNavigationBar">true</item> -->
@@ -53,7 +53,10 @@
         <item name="android:colorBackground">@color/md_theme_background</item>
         <item name="colorOnBackground">@color/md_theme_onBackground</item>
         <item name="colorSurface">@color/md_theme_surface</item>
-        <item name="colorSurfaceContainer">@color/md_theme_surface</item>
+        <item name="colorSurfaceContainerLow">@color/md_theme_surfaceContainerLow</item>
+        <item name="colorSurfaceContainer">@color/md_theme_surfaceContainer</item>
+        <item name="colorSurfaceContainerHigh">@color/md_theme_surfaceContainerHigh</item>
+        <item name="colorSurfaceContainerHighest">@color/md_theme_surfaceContainerHighest</item>
         <item name="colorOnSurface">@color/md_theme_onSurface</item>
         <item name="colorSurfaceVariant">@color/md_theme_surfaceVariant</item>
         <item name="colorOnSurfaceVariant">@color/md_theme_onSurfaceVariant</item>
