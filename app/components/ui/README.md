@@ -16,9 +16,9 @@ A component never reads the colors store to paint itself: it picks classes, the 
 
 | Component | For | Notes |
 | --- | --- | --- |
-| `Surface` | `card`, `floating`, `sheet` | `floating` is the system glass on iOS 26+ (`isGlass`), the container fill elsewhere. `shape` `round` / `capsule`, `material` `clear` (default, over the map) / `regular`. The glass is a static material: no touch effect. Pressable glass is `RoundButton` |
+| `Surface` | `card`, `floating`, `sheet` | `floating` is the system glass on iOS 26+ (`isGlass`), the container fill elsewhere. `shape` `round` / `capsule`. The glass is a static material: no touch effect. Pressable glass is `RoundButton` |
 | `Button` | `filled` `tonal` `outline` `text` `danger`, `size` | A label, not an `mdbutton`: a sheet's pan gesture swallows native button touches. `disabled` dims, never hides |
-| `RoundButton` | icon buttons: map (44), bar (40), compact (32), large (48) | `floating`: on iOS 26+ a system glass `mdbutton` (`clearGlass`, `prominentClearGlass`), with the system's touch effect; elsewhere a `Surface`. `selected`, `prominent`, `rotation` |
+| `RoundButton` | icon buttons: map (44), bar (40), compact (32), large (48) | `floating`: on iOS 26+ a system glass `mdbutton` (`glass`, `prominentGlass`), with the system's touch effect; elsewhere a `Surface`. `selected`, `prominent`, `rotation` |
 | `Segmented` | two to four short choices | value + `onChange`, no store. Android: connected button group |
 | `Section` + `Row` | a page: label over a group of rows | `Row`: icon, title, subtitle, value chip (`menu` for a caret), slot = a control, `chevron` = opens a page (never both). Pass `position={rowPosition(index, count)}` |
 | `Progress` | linear progress | wavy on Android, a 4 bar on iOS |
