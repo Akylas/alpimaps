@@ -32,6 +32,7 @@ export let useDynamicColors = colorTheme === 'dynamic';
 export let isEInk = colorTheme === 'eink';
 // iOS 26+: the surfaces floating over the map use the system glass and drop their own fill
 export let isGlass = __IOS__ && !isEInk && supportsGlass();
+DEV_LOG && __IOS__ && console.log('glass', isGlass, SDK_VERSION);
 
 let started = false;
 let autoDarkToBlack = getBoolean('auto_black', false);
