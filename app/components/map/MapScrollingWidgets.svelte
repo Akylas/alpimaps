@@ -1,7 +1,8 @@
 <script lang="ts">
     import RoundButton from '~/components/ui/RoundButton.svelte';
     import Surface from '~/components/ui/Surface.svelte';
-    import { MAP_CAPSULE_WIDTH, MAP_GAP } from '~/components/ui/metrics';
+    import LocationPill from './LocationPill.svelte';
+    import { MAP_CAPSULE_MODE_HEIGHT, MAP_CAPSULE_WIDTH, MAP_GAP } from '~/components/ui/metrics';
     import { lc } from '@nativescript-community/l';
     import { Label } from '@nativescript-community/ui-label';
     import { showBottomSheet } from '@nativescript-community/ui-bottomsheet/svelte';
@@ -100,30 +101,19 @@
     // while navigating, only needed to bring the camera back after a pan
     $: locationButtonVisible = !$isNavigating || !$userFollowStore;
 
-    // the mode half is small until watching starts, then grows and the location half fills with the accent
-    const COMPACT = { width: MAP_CAPSULE_WIDTH, height: MAP_CAPSULE_WIDTH + 28, iconScale: 0.65 };
-    const FULL = { width: MAP_CAPSULE_WIDTH, height: MAP_CAPSULE_WIDTH * 2, iconScale: 1 };
-    let capsule: NativeViewElementNode<View>;
+    // watching fills the location half with the accent
     let locationFill: NativeViewElementNode<GridLayout>;
-    let modeContent: NativeViewElementNode<GridLayout>;
-    let capsuleFull: boolean = null;
-    $: if (capsule && locationFill && modeContent) {
-        growCapsule(watchingLocationActive);
+    let fillShown: boolean = null;
+    $: if (locationFill) {
+        showLocationFill(watchingLocationActive);
     }
-    function growCapsule(full: boolean) {
-        const size = full ? FULL : COMPACT;
-        const opacity = full ? 1 : 0;
-        const first = capsuleFull === null;
-        capsuleFull = full;
+    function showLocationFill(shown: boolean) {
+        const first = fillShown === null;
+        fillShown = shown;
         if (first || isEInk) {
-            capsule.nativeView.width = size.width;
-            capsule.nativeView.height = size.height;
-            locationFill.nativeView.opacity = opacity;
-            modeContent.nativeView.scaleX = modeContent.nativeView.scaleY = size.iconScale;
+            locationFill.nativeView.opacity = shown ? 1 : 0;
         } else {
-            void capsule.nativeView.animate({ width: size.width, height: size.height, duration: 200 });
-            void locationFill.nativeView.animate({ opacity, duration: 200 });
-            void modeContent.nativeView.animate({ scale: { x: size.iconScale, y: size.iconScale }, duration: 200 });
+            void locationFill.nativeView.animate({ opacity: shown ? 1 : 0, duration: 200 });
         }
     }
 
@@ -305,16 +295,22 @@
             selected={$navigationModeStore}
             visibility={$watchingLocation && !$queryingLocation && !$isNavigating ? 'visible' : 'collapse'} />
         <!-- one capsule: the mode half above the location half, which fills with the accent while watching -->
-        <!-- the wrapper is what grows: the surface follows its size -->
-        <gridlayout bind:this={capsule} id="location" margin={`0 ${MAP_GAP} ${MAP_GAP} ${MAP_GAP}`} visibility={locationButtonVisible ? 'visible' : 'collapse'}>
+        <!-- a shadow is drawn outside its view: this one must not clip it -->
+        <gridlayout
+            id="location"
+            clipToBounds={false}
+            height={MAP_CAPSULE_WIDTH + MAP_CAPSULE_MODE_HEIGHT}
+            margin={`0 ${MAP_GAP} ${MAP_GAP} ${MAP_GAP}`}
+            visibility={locationButtonVisible ? 'visible' : 'collapse'}
+            width={MAP_CAPSULE_WIDTH}>
             <Surface kind="floating" shape="capsule">
                 <gridlayout rows={`*,${MAP_CAPSULE_WIDTH}`}>
                     <gridlayout id="travelMode" on:longPress={() => showSnack({ message: lc('travel_mode_desc'), maxLines: 5 })} on:tap={onTravelModeTap}>
-                        <gridlayout bind:this={modeContent}>
+                        <gridlayout>
                             <label
                                 color={colorOnSurface}
                                 fontFamily={Profiles[$activeTravelProfile].fontFamily ? $fonts[Profiles[$activeTravelProfile].fontFamily] : $fonts.mdi}
-                                fontSize={24 * $fontScaleMaxed}
+                                fontSize={20 * $fontScaleMaxed}
                                 text={Profiles[$activeTravelProfile].icon}
                                 textAlignment="center"
                                 verticalAlignment="middle" />
@@ -357,6 +353,7 @@
                             textAlignment="center"
                             verticalAlignment="middle" />
                     </gridlayout>
+                    <absolutelayout class="ui-capsule-separator" row={1} />
                 </gridlayout>
             </Surface>
         </gridlayout>
@@ -367,6 +364,8 @@
         <RoundButton id="layers" floating={true} icon="mdi-layers" margin={`0 ${MAP_GAP} ${MAP_GAP} ${MAP_GAP}`} onLongPress={() => mapContext.selectStyle()} onTap={showMapRightMenu} />
     </stacklayout>
 
+    <!-- grows to the left of the capsule, level with its location half: the button under the thumb never moves -->
+    <LocationPill col={1} horizontalAlignment="right" marginBottom={MAP_GAP + (MAP_CAPSULE_WIDTH - 32) / 2} marginRight={MAP_GAP * 2 + MAP_CAPSULE_WIDTH} row={2} verticalAlignment="bottom" />
     <ScaleView col={1} horizontalAlignment={$isNavigating ? 'left' : 'right'} marginBottom={8} marginLeft={8 + leftInset} row={2} verticalAlignment="bottom" />
     <IconButton
         col={1}

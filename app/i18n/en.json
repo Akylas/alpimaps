@@ -582,6 +582,8 @@
     "location_distance_from_route": "current location max distance from route",
     "location_distance_from_route_desc": "when looking if your current location is on the route, this is the max possible distance. Using high values result in less precise position in chart",
     "location_error": "there was an error while getting your location: %1$s",
+    "locating_accuracy": "locating… ±%1$s",
+    "following_accuracy": "following ±%1$s",
     "location_info": "location info",
     "menu_location": "location",
     "location_notification": "GPS search",

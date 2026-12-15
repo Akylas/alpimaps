@@ -8,3 +8,5 @@ export const MAP_BAR_WIDTH = 48;
 export const MAP_TOP_ROW = MAP_GAP * 2 + MAP_BUTTON;
 /** The locate capsule: as wide as a round button, with 4 of air for the glass. */
 export const MAP_CAPSULE_WIDTH = MAP_BUTTON + 4;
+/** The travel mode half of the capsule, over the location half (a square). */
+export const MAP_CAPSULE_MODE_HEIGHT = 34;

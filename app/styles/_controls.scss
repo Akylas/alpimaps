@@ -590,3 +590,35 @@
         border-radius: 12;
     }
 }
+
+// the line between the two halves of the locate capsule
+.ui-capsule-separator {
+    height: 1;
+    margin: 0 10;
+    vertical-alignment: top;
+    background-color: var(--colorOutlineVariant);
+    opacity: 0.7;
+
+    .ns-eink & {
+        background-color: black;
+        opacity: 1;
+    }
+}
+
+// a status beside a map control: what it is doing, in a few words
+.ui-status-pill {
+    height: 32;
+    border-radius: 16;
+    padding: 0 12;
+}
+
+.ui-status-pill-text {
+    font-size: 13;
+    font-weight: 600;
+    vertical-alignment: middle;
+    color: var(--colorOnSurface);
+
+    .ns-eink & {
+        color: black;
+    }
+}
