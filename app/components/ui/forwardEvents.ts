@@ -1,4 +1,3 @@
-import type { View } from '@nativescript/core';
 // the only way to read what the parent listens to; goes with this file when the events become callback props (Svelte 5)
 // eslint-disable-next-line svelte/no-svelte-internal
 import { get_current_component } from 'svelte/internal';
@@ -10,7 +9,8 @@ import { get_current_component } from 'svelte/internal';
  */
 export function forwardEvents(...eventNames: string[]) {
     const component = get_current_component();
-    return (view: View) => {
+    // `use:` gives the svelte-native element, not the view
+    return (element: { addEventListener(name: string, handler: (event: unknown) => void): void; removeEventListener(name: string, handler: (event: unknown) => void): void }) => {
         const handlers = new Map<string, (event: unknown) => void>();
         for (const eventName of eventNames) {
             // the parent registers its `on:` right after creating the component, before the view is mounted
@@ -19,11 +19,11 @@ export function forwardEvents(...eventNames: string[]) {
             }
             const handler = (event: unknown) => component.$$.callbacks[eventName]?.slice().forEach((callback: (event: unknown) => void) => callback(event));
             handlers.set(eventName, handler);
-            view.on(eventName, handler);
+            element.addEventListener(eventName, handler);
         }
         return {
             destroy() {
-                handlers.forEach((handler, eventName) => view.off(eventName, handler));
+                handlers.forEach((handler, eventName) => element.removeEventListener(eventName, handler));
             }
         };
     };

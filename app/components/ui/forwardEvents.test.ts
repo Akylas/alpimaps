@@ -8,8 +8,8 @@ function fakeView() {
     const listeners = new Map<string, (event: unknown) => void>();
     return {
         listeners,
-        on: (name: string, handler: (event: unknown) => void) => listeners.set(name, handler),
-        off: (name: string) => listeners.delete(name)
+        addEventListener: (name: string, handler: (event: unknown) => void) => listeners.set(name, handler),
+        removeEventListener: (name: string) => listeners.delete(name)
     };
 }
 
