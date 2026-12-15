@@ -26,6 +26,13 @@ A component never reads the colors store to paint itself: it picks classes, the 
 iOS `switch` and `slider` stay the native elements: only their colours come from the css. The Android slider is the
 extra small expressive one (theme `sliderStyle`).
 
+## Icons
+
+The icon set of the design is Phosphor: `ph-name` (regular) and `phf-name` (fill) in a string, replaced by the glyph at build
+time like `mdi-name`. The components here draw them with the `ph` font by default (`iconFontFamily` for another one; fill is
+`$fonts.phf`). The legacy wrappers (`Pill`, `SegmentBar`) keep Material icons until their callers move. Names are those of
+phosphoricons.com. Do not mix the two weights of one icon in a row of states: the state is the fill.
+
 ## Adding a control
 
 1. Spec it in `COMPONENTS.md` first. 2. Its looks go in `_controls.scss` under a `.ui-` class, with the three platform
