@@ -1,8 +1,8 @@
 <script lang="ts">
     // A row of a group (UX rules 13, 16, 18): icon, title, one line saying what is inside, the current value as a
     // chip, and at the end a control in the slot (a switch) or a chevron, not both on a plain page. `carded`: the row draws
-    // its own part of the card, for the rows of a list (a collection view) that cannot sit in a `Section`.
-    import { createEventDispatcher } from '@shared/utils/svelte/ui';
+    // its own part of the card, for the rows of a list (a collection view) that cannot sit in a `Section`. The taps are
+    // forwarded as they are (`on:tap`, `on:longPress`): the forward must be the only listener of its event on the element.
     import { fonts } from '~/variables';
     import { type RowPosition, classes } from './classes';
 
@@ -18,27 +18,14 @@
     /** from `rowPosition`: Android rounds the ends of a group, iOS drops the separator under the last row */
     export let position: RowPosition = 'middle';
     export let carded = false;
-    export let onTap: (event) => void = null;
-    export let onLongPress: (event) => void = null;
     let className: string = null;
     export { className as class };
-
-    // a native event cannot be forwarded with a bare `on:tap`: the legacy callers listen to the dispatcher
-    const dispatch = createEventDispatcher();
-    function handleTap(event) {
-        onTap?.(event);
-        dispatch('tap', event);
-    }
-    function handleLongPress(event) {
-        onLongPress?.(event);
-        dispatch('longPress', event);
-    }
 
     $: rowClass = classes('ui-row', position, carded && 'carded', icon && 'iconed', className);
     $: separated = position === 'first' || position === 'middle';
 </script>
 
-<gridlayout class={rowClass} columns="auto,*,auto,auto" {...$$restProps} on:tap={(event) => handleTap(event)} on:longPress={(event) => handleLongPress(event)}>
+<gridlayout class={rowClass} columns="auto,*,auto,auto" {...$$restProps} on:tap on:longPress>
     <!-- always there, collapsed when empty: a row in a list template keeps its structure from one item to the next -->
     <label class="ui-row-icon" fontFamily={iconFontFamily ?? $fonts.ph} text={icon ?? ''} visibility={icon ? 'visible' : 'collapse'} />
     <stacklayout col={1} verticalAlignment="middle">
