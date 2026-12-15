@@ -25,13 +25,21 @@
 
 {#if floating}
     <Surface class={className} interactive={true} kind="floating" shape="round" tint={prominent ? $colors.colorPrimary : null} {...$$restProps}>
-        <label class={buttonClass} fontFamily={$fonts.mdi} isUserInteractionEnabled={!disabled} rotate={rotation} text={icon} on:tap={(event) => onTap?.(event)} on:longPress={(event) => onLongPress?.(event)} />
+        <label
+            class={buttonClass}
+            fontFamily={$fonts.mdi}
+            isUserInteractionEnabled={!disabled}
+            rotate={rotation}
+            text={icon}
+            on:tap={(event) => onTap?.(event)}
+            on:longPress={(event) => onLongPress?.(event)} />
     </Surface>
 {:else}
     <label
         class={classes(buttonClass, className)}
         fontFamily={$fonts.mdi}
-        isUserInteractionEnabled={!disabled} rotate={rotation}
+        isUserInteractionEnabled={!disabled}
+        rotate={rotation}
         text={icon}
         {...$$restProps}
         on:tap={(event) => onTap?.(event)}

@@ -1,4 +1,5 @@
 <script lang="ts">
+    import RoundButton from '~/components/ui/RoundButton.svelte';
     import { lc } from '@nativescript-community/l';
     import { Label } from '@nativescript-community/ui-label';
     import { showBottomSheet } from '@nativescript-community/ui-bottomsheet/svelte';
@@ -283,16 +284,15 @@
 
 <gridlayout bind:this={gridLayout} id="scrollingWidgets" {...$$restProps} columns="auto,*,auto" isPassThroughParentEnabled={true} {isUserInteractionEnabled} rows="auto,*,auto,auto">
     <stacklayout id="stack1" col={2} padding={2} row={2} verticalAlignment="bottom">
-        <mdbutton
+        <RoundButton
             id="directions"
-            class="small-floating-btn"
-            col={2}
-            color={colorPrimary}
+            floating={true}
             horizontalAlignment="center"
-            rowSpan={2}
-            text="mdi-directions"
-            visibility={!$isNavigating && selectedItemHasPosition ? 'visible' : 'hidden'}
-            on:tap={startDirections} />
+            icon="mdi-directions"
+            margin={6}
+            onTap={startDirections}
+            selected={true}
+            visibility={!$isNavigating && selectedItemHasPosition ? 'visible' : 'hidden'} />
         <!-- one capsule: the mode half above the location half, which fills with the accent while watching -->
         <!-- the iOS card ignores `shape: round` (16 dp corners by default): the capsule is as wide as a round button -->
         <mdcardview bind:this={capsule} id="location" class="buttontext floating-btn" borderRadius={27} visibility={locationButtonVisible ? 'visible' : 'collapse'}>
@@ -351,17 +351,11 @@
         text={$navigationModeStore ? 'mdi-navigation' : 'mdi-navigation-outline'}
         verticalAlignment="bottom"
         on:tap={() => (userLocationModule.navigationMode = !$navigationModeStore)} />
-    <RecordButtons
-        col={1}
-        horizontalAlignment="right"
-        marginBottom={72}
-        row={2}
-        shown={$watchingLocation && !$queryingLocation && !$isNavigating}
-        verticalAlignment="bottom" />
+    <RecordButtons col={1} horizontalAlignment="right" marginBottom={72} row={2} shown={$watchingLocation && !$queryingLocation && !$isNavigating} verticalAlignment="bottom" />
     <stacklayout id="stack2" horizontalAlignment="left" marginTop={80} row={2} verticalAlignment="bottom" visibility={$isNavigating ? 'collapse' : 'visible'}>
         <!-- <mdbutton on:tap={open3DMap} class="small-floating-btn" color={colorPrimary} text="mdi-video-3d" /> -->
-        <mdbutton id="list" class="small-floating-btn" text="mdi-format-list-checkbox" on:tap={showItemsList} on:longPress={onListItemLongPress} />
-        <mdbutton id="layers" class="small-floating-btn" text="mdi-layers" on:tap={showMapRightMenu} on:longPress={() => mapContext.selectStyle()} />
+        <RoundButton id="list" floating={true} icon="mdi-format-list-checkbox" margin={6} onLongPress={onListItemLongPress} onTap={showItemsList} />
+        <RoundButton id="layers" floating={true} icon="mdi-layers" margin={6} onLongPress={() => mapContext.selectStyle()} onTap={showMapRightMenu} />
     </stacklayout>
 
     <ScaleView col={1} horizontalAlignment={$isNavigating ? 'left' : 'right'} marginBottom={8} marginLeft={8 + leftInset} row={2} verticalAlignment="bottom" />

@@ -18,7 +18,8 @@
 </script>
 
 <gridlayout class={classes('ui-segments', className)} columns={options.map(() => '*').join(',')} {...$$restProps}>
-    {#each options as option, index (option.value)}
+    <!-- not keyed: in a recycled list template the segments are updated in place -->
+    {#each options as option, index}
         <label
             class={classes('ui-segment', index === 0 && 'first', index === options.length - 1 && 'last', option.value === value && 'selected')}
             col={index}

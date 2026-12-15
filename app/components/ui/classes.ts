@@ -1,3 +1,4 @@
+export type ButtonKind = 'filled' | 'tonal' | 'outline' | 'text' | 'danger';
 export type RowPosition = 'first' | 'middle' | 'last' | 'only';
 
 /** Joins the class names that are set: `classes('ui-btn', selected && 'selected')`. */
