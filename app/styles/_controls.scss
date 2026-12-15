@@ -341,7 +341,7 @@
 }
 
 // the iOS 26 sheet is glass: the content paints nothing behind it
-.bottomsheet.glass {
+.ns-ios .bottomsheet.glass {
     background-color: transparent;
 }
 

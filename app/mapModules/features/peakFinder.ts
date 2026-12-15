@@ -1,3 +1,4 @@
+import { settingsSheetOptions } from '~/components/ui/sheetOptions';
 import * as api from '@nativescript-community/ui-massifmaps/api';
 import type { MassifLayer, MassifMap, MassifSource, Position } from '@nativescript-community/ui-massifmaps/api';
 import type { MassifMap as MassifMapView } from '@nativescript-community/ui-massifmaps/ui';
@@ -1597,7 +1598,7 @@ export function panoramaPosition(): Position {
 
 export const showPeakFinderSettings = tryCatchFunction(async () => {
     const component = (await import('~/components/peaks/PeakFinderSettings.svelte')).default;
-    await showBottomSheet({ view: component, skipCollapsedState: true });
+    await showBottomSheet({ view: component, skipCollapsedState: true, ...settingsSheetOptions });
 });
 
 /** The look changes that are live property writes. The label ones rebuild the decoder instead. */

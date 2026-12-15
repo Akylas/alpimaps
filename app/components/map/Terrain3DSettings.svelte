@@ -32,7 +32,7 @@
             {itemTemplateSelector}
             items={rows}
             paddingBottom={10 + (__ANDROID__ ? $windowInset.bottom : 0)}
-            ios:contentInsetAdjustmentBehavior={2}
+            ios:contentInsetAdjustmentBehavior={2} iosOverflowSafeArea={true}
         >
             <Template key="sectionheader" let:item>
                 <label class="ui-section-label" text={item.title} />

@@ -51,7 +51,7 @@
             {itemTemplateSelector}
             items={rows}
             paddingBottom={10 + (__ANDROID__ ? $windowInset.bottom : 0)}
-            ios:contentInsetAdjustmentBehavior={2}
+            ios:contentInsetAdjustmentBehavior={2} iosOverflowSafeArea={true}
         >
             <Template key="switch" let:item>
                 <StoreSwitch class={sheetRowClass(item.position)} description={item.description} store={item.store} title={item.title} />

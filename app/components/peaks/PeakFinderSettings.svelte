@@ -23,7 +23,7 @@
 
 <SettingsSheet heightRatio={0.3} icon="ph-mountains" title={lc('peak_finder')}>
     <!-- the inset goes on the content: the collectionview scrolls under it -->
-    <collectionview {itemTemplateSelector} items={rows} paddingBottom={10 + (__ANDROID__ ? $windowInset.bottom : 0)} ios:contentInsetAdjustmentBehavior={2}>
+    <collectionview {itemTemplateSelector} items={rows} paddingBottom={10 + (__ANDROID__ ? $windowInset.bottom : 0)} ios:contentInsetAdjustmentBehavior={2} iosOverflowSafeArea={true}>
         <Template key="sectionheader" let:item>
             <label class="ui-section-label" text={item.title} />
         </Template>

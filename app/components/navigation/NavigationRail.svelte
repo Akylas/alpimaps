@@ -1,4 +1,5 @@
 <script lang="ts">
+    import { settingsSheetOptions } from '~/components/ui/sheetOptions';
     import { lc } from '@nativescript-community/l';
     import { HorizontalPosition, VerticalPosition } from '@nativescript-community/ui-popover';
     import { showBottomSheet } from '@nativescript-community/ui-bottomsheet/svelte';
@@ -35,7 +36,7 @@
 
     async function showNavigationSettings() {
         const component = (await import('~/components/navigation/NavigationSettings.svelte')).default;
-        await showBottomSheet({ view: component, skipCollapsedState: true, disableDimBackground: true });
+        await showBottomSheet({ view: component, skipCollapsedState: true, disableDimBackground: true, ...settingsSheetOptions });
     }
 
     // dev only, so not translated: the simulator's own panel takes it from there

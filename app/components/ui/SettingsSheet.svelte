@@ -3,7 +3,8 @@
     // 3D terrain. Top to bottom: an optional header, icon tabs, optional quick switches, then the default slot, which holds the
     // sections (a collectionview, so the rows are not all built while the sheet opens). The tabs and switches stay pinned.
     // Without a `title` the sheet has no header: the screen under it already says what it is, and a 6 spacer sits under the handle.
-    // The handle itself is the host's (the native sheet on Android, the system sheet on iOS).
+    // The handle itself is the host's (the native sheet on Android, the system sheet on iOS). iOS 26: open it with
+    // `settingsSheetOptions` (`ui/sheetOptions`) so the system sheet is glass, and this view paints nothing behind the content.
     import { isGlass } from '~/helpers/theme';
     import { fonts, screenHeightDips } from '~/variables';
     import { classes } from './classes';
@@ -44,7 +45,7 @@
     {#if toggles?.length}
         <QuickToggles class="ui-sheet-part" row={2} {toggles} />
     {/if}
-    <gridlayout row={3}>
+    <gridlayout iosOverflowSafeArea={true} row={3}>
         <slot />
     </gridlayout>
 </gesturerootview>

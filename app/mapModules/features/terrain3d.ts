@@ -1,3 +1,4 @@
+import { settingsSheetOptions } from '~/components/ui/sheetOptions';
 import { showBottomSheet } from '@nativescript-community/ui-bottomsheet/svelte';
 import { showError } from '@shared/utils/showError';
 import { tryCatchFunction } from '@shared/utils/ui';
@@ -605,7 +606,7 @@ function onMapDestroyed() {
 
 const show3DSettings = tryCatchFunction(async () => {
     const component = (await import('~/components/map/Terrain3DSettings.svelte')).default;
-    await showBottomSheet({ view: component, skipCollapsedState: true });
+    await showBottomSheet({ view: component, skipCollapsedState: true, ...settingsSheetOptions });
 });
 
 /** Guarded on attachment: these subscriptions fire at import time, before there is a map. */
