@@ -1269,7 +1269,7 @@
         on:searchChange={(event) => settingsPage.refresh(true, event.text)}
         on:searchCancel={() => settingsPage.refresh(true, null)}>
         {#if __ANDROID__}
-            <navigationButton android.systemIcon="ic_menu_back" on:tap={() => goBack()} />
+            <navigationButton icon="res://ph_arrow_left" on:tap={() => goBack()} />
         {/if}
         {#each actionBarButtons as button (button.id)}
             <appBarItem android.position="actionBar" icon={button.icon} ios.position="right" on:tap={(event) => onTap({ id: button.id }, event)} />

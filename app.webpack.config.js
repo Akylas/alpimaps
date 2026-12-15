@@ -504,7 +504,8 @@ module.exports = (env, params = {}) => {
         });
 
     const scssPrepend = `$appFontFamily: alpimaps;
-    $mdiFontFamily: ${platform === 'android' ? 'materialdesignicons-webfont' : 'Material Design Icons'};
+    $mdiFontFamily: Phosphor;
+    $mdiDataFontFamily: ${platform === 'android' ? 'materialdesignicons-webfont' : 'Material Design Icons'};
     $phFontFamily: Phosphor;
     $phFillFontFamily: Phosphor-Fill;
     $phxFontFamily: PhosphorExtra;
@@ -566,6 +567,22 @@ module.exports = (env, params = {}) => {
     });
 
     const usedMDIICons = [];
+    // `mdi-name` in the code is a UI icon: drawn as the Phosphor icon `scripts/icons/mdi-to-ph.json` says (the same name when
+    // Phosphor has it), so the legacy names keep working while the code moves to `ph-name`. `mdid-name` is real Material
+    // Design Icons data: the icons a user picks for an item are stored as MDI glyphs (font `fonts.mdiData`).
+    const mdiToPh = JSON.parse(readFileSync(resolve(projectRoot, 'scripts/icons/mdi-to-ph.json')).toString());
+    const unmappedMdi = new Set();
+    function mdiUiIcon(name) {
+        const phName = name in mdiToPh ? mdiToPh[name] : phIcons[name] ? name : phIcons[name.replace(/-outline$/, '')] ? name.replace(/-outline$/, '') : null;
+        if (!phName) {
+            if (mdiIcons[name] && !unmappedMdi.has(name)) {
+                unmappedMdi.add(name);
+                console.warn(`mdi-${name} has no Phosphor icon: add it to scripts/icons/mdi-to-ph.json`);
+            }
+            return null;
+        }
+        return phIcons[phName] || null;
+    }
     config.module.rules.push({
         // rules to replace mdi icons and not use nativescript-font-icon
         test: /\.(ts|js|scss|css|svelte)$/,
@@ -574,17 +591,23 @@ module.exports = (env, params = {}) => {
             {
                 loader: 'string-replace-loader',
                 options: {
-                    search: 'mdi-([a-z0-9-_]+)',
-                    replace: (match, p1, offset, str) => {
-                        if (mdiIcons[p1]) {
-                            const unicodeHex = mdiIcons[p1];
-                            const numericValue = parseInt(unicodeHex, 16);
-                            const character = fixedFromCharCode(numericValue);
+                    search: '(?<![A-Za-z0-9_-])mdid-([a-z0-9-_]+)',
+                    replace: (match, name) => {
+                        if (mdiIcons[name]) {
+                            const numericValue = parseInt(mdiIcons[name], 16);
                             usedMDIICons.push(numericValue);
-                            return character;
+                            return fixedFromCharCode(numericValue);
                         }
                         return match;
                     },
+                    flags: 'g'
+                }
+            },
+            {
+                loader: 'string-replace-loader',
+                options: {
+                    search: '(?<![A-Za-z0-9_-])mdi-([a-z0-9-_]+)',
+                    replace: (match, name) => mdiUiIcon(name) || match,
                     flags: 'g'
                 }
             },

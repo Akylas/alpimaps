@@ -531,7 +531,7 @@ export default class ItemsModule extends MapModule {
         };
     }
     async saveItem(item: Mutable<IItem>, onMap = true) {
-        const { mdi } = get(fonts);
+        const { mdiData: mdi } = get(fonts);
         let properties = item.properties;
         if (item.route) {
             // console.log('saveItem', properties.route.osmid, item.geometry);
@@ -550,7 +550,7 @@ export default class ItemsModule extends MapModule {
             item.properties.style = {
                 fontFamily: mdi,
                 mapFontFamily: MATERIAL_MAP_FONT_FAMILY,
-                icon: 'mdi-map-marker'
+                icon: 'mdid-map-marker'
             };
         }
         const style = (properties.style = properties.style || {});

@@ -16,15 +16,12 @@
     let className: string = null;
     export { className as class };
 
-    // the bar takes its items as a property: its children are added one at a time, which its item list does not support
-    $: items = options.map((option) => {
-        const item = new SegmentedBarItem();
-        item.title = option.title ?? '';
-        if (option.icon) {
-            item.src = option.icon;
-        }
-        return item;
-    });
+    // the bar takes its items as a property: its children are added one at a time, which its item list does not support.
+    // The plugin's item class is not the core one the element is typed with
+    function createItem(option: Option): any {
+        return Object.assign(new SegmentedBarItem(), { title: option.title ?? '', src: option.icon ?? undefined });
+    }
+    $: items = options.map(createItem);
     $: selectedIndex = Math.max(
         0,
         options.findIndex((option) => option.value === value)

@@ -62,7 +62,9 @@ export const colors = writable({
 });
 // the views built before the root view (iOS) can't read the css variables yet: same values as app.common.scss
 export const fonts = writable({
-    mdi: __ANDROID__ ? 'materialdesignicons-webfont' : 'Material Design Icons',
+    // `mdi-name` icons of the UI are drawn with Phosphor (scripts/icons); `mdiData` is the real Material Design Icons font, for the icons users picked
+    mdi: 'Phosphor',
+    mdiData: __ANDROID__ ? 'materialdesignicons-webfont' : 'Material Design Icons',
     app: 'alpimaps',
     ph: 'Phosphor',
     phf: 'Phosphor-Fill',
@@ -201,6 +203,7 @@ export function onInitRootView(force = false) {
         }
         fonts.set({
             mdi: rootViewStyle.getCssVariable('--mdiFontFamily'),
+            mdiData: rootViewStyle.getCssVariable('--mdiDataFontFamily'),
             app: rootViewStyle.getCssVariable('--appFontFamily'),
             ph: rootViewStyle.getCssVariable('--phFontFamily'),
             phf: rootViewStyle.getCssVariable('--phFillFontFamily'),
@@ -235,6 +238,7 @@ export function onInitRootView(force = false) {
         DEV_LOG && console.log('initRootView', rootView);
         fonts.set({
             mdi: rootViewStyle.getCssVariable('--mdiFontFamily'),
+            mdiData: rootViewStyle.getCssVariable('--mdiDataFontFamily'),
             app: rootViewStyle.getCssVariable('--appFontFamily'),
             ph: rootViewStyle.getCssVariable('--phFontFamily'),
             phf: rootViewStyle.getCssVariable('--phFillFontFamily'),

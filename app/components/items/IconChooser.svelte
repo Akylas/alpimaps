@@ -32,7 +32,7 @@
     if (!items) {
         items = Object.keys(osmIcons)
             .map((k) => ({ fontFamily: 'osm', icon: osmIcons[k], name: k }))
-            .concat(Object.keys(materialIcons).map((k) => ({ fontFamily: $fonts.mdi, icon: materialIcons[k], name: k })))
+            .concat(Object.keys(materialIcons).map((k) => ({ fontFamily: $fonts.mdiData, icon: materialIcons[k], name: k })))
             .sort((a, b) => (a.name > b.name ? 1 : b.name > a.name ? -1 : 0));
     }
     export let elevation = 0;

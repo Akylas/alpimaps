@@ -34,6 +34,11 @@ time like `mdi-name`. The components here draw them with the `ph` font by defaul
 `$fonts.phf`). The legacy wrappers (`Pill`, `SegmentBar`) keep Material icons until their callers move. Names are those of
 phosphoricons.com. Do not mix the two weights of one icon in a row of states: the state is the fill.
 
+The legacy `mdi-name` (and `$fonts.mdi`) of the rest of the app is drawn with Phosphor too: the build maps each name through
+`scripts/icons/mdi-to-ph.json` (a name Phosphor has under the same name needs no entry; a new unmapped name warns in the build), so a
+screen moves to `ph-name` when it is touched, with no big bang. `mdid-name` and `$fonts.mdiData` stay the real Material Design Icons,
+for the icons users pick for their items (stored as MDI glyphs). Do not use them for anything else.
+
 What the system draws itself (an `appBarItem`, a menu, a bottom bar item) takes a native image, not a glyph: write
 `res://ph_share_network` (`phf_` fill, `phx_` extra; underscores, so the build's `ph-` replacement leaves it alone), then run
 `python3 scripts/native-icons/build.py`. It scans the code for those names and writes an Android vector drawable (tinted by the theme)
