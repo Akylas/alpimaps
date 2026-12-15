@@ -3,7 +3,7 @@ import Theme from '@nativescript-community/css-theme';
 import { closePopover } from '@nativescript-community/ui-popover/svelte';
 import { Application, ApplicationSettings, SystemAppearanceChangedEventData, Utils } from '@nativescript/core';
 import { getBoolean, getString, setString } from '@nativescript/core/application-settings';
-import { SDK_VERSION } from '@nativescript/core/utils';
+import { SDK_VERSION, supportsGlass } from '@nativescript/core/utils';
 import { showError } from '@shared/utils/showError';
 import { createGlobalEventListener, globalObservable } from '@shared/utils/svelte/ui';
 import { get, writable } from 'svelte/store';
@@ -30,6 +30,8 @@ DEV_LOG && console.log('theme', 'start', colorTheme);
 
 export let useDynamicColors = colorTheme === 'dynamic';
 export let isEInk = colorTheme === 'eink';
+// iOS 26+: the surfaces floating over the map use the system glass and drop their own fill
+export let isGlass = __IOS__ && !isEInk && supportsGlass();
 
 let started = false;
 let autoDarkToBlack = getBoolean('auto_black', false);
@@ -280,6 +282,7 @@ export function start() {
         colorTheme = newColorTheme;
         useDynamicColors = colorTheme === 'dynamic';
         isEInk = colorTheme === 'eink';
+        isGlass = __IOS__ && !isEInk && supportsGlass();
         currentColorTheme.set(colorTheme);
         if (__ANDROID__) {
             if (colorTheme !== DEFAULT_COLOR_THEME) {

@@ -1,0 +1,51 @@
+# `components/ui` — the controls of the v8 design
+
+Spec: [`docs/design/redesign-v8`](../../../docs/design/redesign-v8) (`COMPONENTS.md`, `UX-RULES.md`, `tokens.json`).
+One place per concern, so a new screen is assembled, not styled.
+
+| Layer | Where | Owns |
+| --- | --- | --- |
+| Palette | `themes/default.json` (iOS), `App_Resources/Android/.../colors.xml` + `values-night` | every colour, as `--color*` css variables at runtime |
+| Native Android styles | `App_Resources/Android/.../m3e_styles.xml`, `themes.xml` | Material 3 Expressive look of the native views the ns plugins inflate (buttons, slider). Wavy progress is the plugin's `wavy` |
+| Css | `styles/_controls.scss` | shapes, sizes, states, per platform: `.ns-ios`, `.ns-android`, `.ns-eink` |
+| Components | `components/ui/*.svelte` | which class and which state, and the behaviour |
+
+A component never reads the colors store to paint itself: it picks classes, the css reads the variables. The one
+exception is a native tint the system needs as a value (`Surface` `tint`).
+
+## Components
+
+| Component | For | Notes |
+| --- | --- | --- |
+| `Surface` | `card`, `floating`, `sheet` | `floating` is the system glass on iOS 26+ (`isGlass`), the container fill elsewhere. `shape` `round` / `capsule`, `tint` for the one main action |
+| `Button` | `filled` `tonal` `outline` `text` `danger`, `size` | A label, not an `mdbutton`: a sheet's pan gesture swallows native button touches. `disabled` dims, never hides |
+| `RoundButton` | icon buttons: map (44), bar (40), compact (32), large (48) | `floating` puts it on a `Surface`. `selected`, `prominent`, `rotation` |
+| `Segmented` | two to four short choices | value + `onChange`, no store. Android: connected button group |
+| `Section` + `Row` | a page: label over a group of rows | `Row`: icon, title, subtitle, value chip (`menu` for a caret), slot = a control, `chevron` = opens a page (never both). Pass `position={rowPosition(index, count)}` |
+| `Progress` | linear progress | wavy on Android, a 4 bar on iOS |
+
+iOS `switch` and `slider` stay the native elements: only their colours come from the css. The Android slider is the
+extra small expressive one (theme `sliderStyle`).
+
+## Adding a control
+
+1. Spec it in `COMPONENTS.md` first. 2. Its looks go in `_controls.scss` under a `.ui-` class, with the three platform
+blocks. 3. The component only maps props to classes. 4. A new colour is a palette entry in both platform files, never a hex in a component.
+
+## Written for Svelte 5
+
+These components are still Svelte 4 (svelte-native pins it) but use only what ports without a rewrite:
+
+| Do | Becomes in Svelte 5 |
+| --- | --- |
+| `export let` props, typed, one block at the top | `let { ... } = $props()` |
+| callback props `onTap`, `onChange` | the same; `on:` is gone |
+| `export { className as class }` | `let { class: className } = $props()` |
+| `$: x = f(a, b)` for derived values only, one expression each | `$derived` |
+| local `let` for state | `$state` |
+| the default slot for content, props for everything else (`icon`, `title`) | `{@render children?.()}` |
+| `$$restProps` on the root only | `...rest` |
+| logic that is more than a line in a `.ts` next to the component, with a test | unchanged |
+
+Do not: put side effects in `$:`, use `createEventDispatcher`, `$$props`, `$$slots`, named slots, or two-way `bind:` between
+components. `on:tap` / `on:longPress` on a native element stay at the leaf: that is svelte-native's own event syntax.

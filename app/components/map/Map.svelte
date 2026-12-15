@@ -24,6 +24,8 @@
     import { NativeViewElementNode } from '@nativescript-community/svelte-native/dom';
     import BottomSheetInner from '~/components/bottomsheet/BottomSheetInner.svelte';
     import ButtonBar from '~/components/common/ButtonBar.svelte';
+    import RoundButton from '~/components/ui/RoundButton.svelte';
+    import Surface from '~/components/ui/Surface.svelte';
     import DirectionsPanel from '~/components/directions/DirectionsPanel.svelte';
     import RouteDragOverlay from '~/components/directions/RouteDragOverlay.svelte';
     import LocationInfoPanel from '~/components/map/LocationInfoPanel.svelte';
@@ -31,7 +33,7 @@
     import Search from '~/components/search/Search.svelte';
     import { GeoHandler } from '~/handlers/GeoHandler';
     import { l, lc, onLanguageChanged, onMapLanguageChanged } from '~/helpers/locale';
-    import { currentRealTheme, forceDarkMode, isDarkTheme, isEInk, theme, toggleForceDarkMode } from '~/helpers/theme';
+    import { currentRealTheme, forceDarkMode, isDarkTheme, isEInk, isGlass, theme, toggleForceDarkMode } from '~/helpers/theme';
     import watcher from '~/helpers/watcher';
     import CustomLayersModule, { mapCapabilities } from '~/mapModules/CustomLayersModule';
     import ItemsModule from '~/mapModules/ItemsModule';
@@ -2328,22 +2330,20 @@
             <!-- the map overlays live outside both sheets: neither owns them, so either sheet can come and
              go with the mode without taking the widgets down with it -->
             <gridlayout bind:this={widgetsHolder} height="100%" isPassThroughParentEnabled={true} width="100%">
-                <ButtonBar
-                    class="panel mapControl"
-                    borderRadius={20}
-                    buttonSize={40}
-                    buttons={sideButtons}
-                    color={isEInk ? '#aaa' : colorOnSurfaceVariant}
-                    gray={true}
+                <!-- the surface is a layer behind the canvas: glass on the canvas view itself would cover the icons it draws -->
+                <Surface
+                    kind="floating"
+                    shape="capsule"
                     horizontalAlignment="left"
                     isUserInteractionEnabled={!$isNavigating || scrollingWidgetsOpacity > 0.3}
                     marginLeft={landscapeNavigation ? windowInsetLeft + 5 : 5}
                     opacity={$isNavigating ? scrollingWidgetsOpacity : 1}
-                    separatorColor={colorOutlineSoft}
                     verticalAlignment="top"
                     visibility={$peakFinderActive ? 'collapse' : 'visible'}
                     android:marginTop={($isNavigating ? navigationRailTop : 66 + Math.max(topTranslationY - 90, 0)) + windowInsetTop}
-                    ios:marginTop={$isNavigating ? navigationRailTop : 66 + windowInsetTop + Math.max(topTranslationY - 90, 0)} />
+                    ios:marginTop={$isNavigating ? navigationRailTop : 66 + windowInsetTop + Math.max(topTranslationY - 90, 0)}>
+                    <ButtonBar buttonSize={40} buttons={sideButtons} color={isEInk ? '#aaa' : colorOnSurfaceVariant} gray={true} separatorColor={isGlass ? null : colorOutlineSoft} />
+                </Surface>
 
                 <LocationInfoPanel
                     bind:this={locationInfoPanel}
@@ -2439,18 +2439,18 @@
                     width={20}>
                     <cspan text="mdi-access-point-network-off" textAlignment="left" verticalTextAlignment="top" visibility={networkConnected ? 'collapse' : 'visible'} />
                 </canvaslabel>
-                <mdcardview
+                <RoundButton
                     id="orientation"
-                    class="small-floating-btn"
+                    icon="mdi-navigation"
+                    floating={true}
                     horizontalAlignment="right"
-                    android:marginTop={66 + windowInsetTop + Math.max(topTranslationY - 90, 0)}
-                    ios:marginTop={66 + Math.max(topTranslationY - 90, 0)}
-                    shape="round"
+                    rotation={currentMapRotation}
+                    selected={true}
                     verticalAlignment="top"
                     visibility={currentMapRotation !== 0 && !$peakFinderActive && !$isNavigating ? 'visible' : 'collapse'}
-                    on:tap={resetBearing}>
-                    <label class="mdi" color={colorPrimary} rotate={currentMapRotation} text="mdi-navigation" textAlignment="center" verticalAlignment="middle" />
-                </mdcardview>
+                    android:marginTop={66 + windowInsetTop + Math.max(topTranslationY - 90, 0)}
+                    ios:marginTop={66 + Math.max(topTranslationY - 90, 0)}
+                    onTap={resetBearing} />
                 <!-- <mdbutton
 
 

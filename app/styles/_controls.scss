@@ -1,0 +1,531 @@
+// The shared control classes of the v8 design (docs/design/redesign-v8). Components in `components/ui` only pick
+// classes and states: every colour is a `--color*` variable, set at runtime from the palette, so none of them
+// subscribes to the colors store. Platform looks live here and nowhere else:
+//   .ns-ios      Liquid Glass on what floats, plain system-like surfaces elsewhere
+//   .ns-android  Material 3 Expressive: rounder shapes, container colours
+//   .ns-eink     black on white, outlined, no alpha
+
+// ---------------------------------------------------------------- surfaces
+
+// a plain grouped card: lists, option groups
+.ui-card {
+    background-color: var(--colorCard);
+    border-radius: 24;
+
+    .ns-android & {
+        border-radius: 28;
+    }
+
+    .ns-eink & {
+        background-color: white;
+        border-width: 1.5;
+        border-color: black;
+        border-radius: 12;
+    }
+}
+
+// a surface floating over the map: buttons, bars, pills. `.glass` is added when the system draws the material
+.ui-floating {
+    background-color: var(--colorMapControl);
+    border-radius: 22;
+
+    .ns-android & {
+        elevation: 2;
+        border-radius: 16;
+    }
+
+    .ns-eink & {
+        background-color: white;
+        border-width: 1.5;
+        border-color: black;
+        border-radius: 10;
+        elevation: 0;
+    }
+
+    &.glass {
+        background-color: transparent;
+    }
+
+    &.round {
+        border-radius: 999;
+    }
+
+    &.capsule {
+        border-radius: 28;
+    }
+}
+
+// the docked sheet: radius on the free side only, no side or bottom margin
+.ui-sheet {
+    background-color: var(--colorBackground);
+    border-top-left-radius: 38;
+    border-top-right-radius: 38;
+
+    .ns-android & {
+        background-color: var(--colorSurfaceContainerLow);
+        border-top-left-radius: 36;
+        border-top-right-radius: 36;
+    }
+
+    .ns-eink & {
+        background-color: white;
+        border-top-left-radius: 16;
+        border-top-right-radius: 16;
+        border-width: 1.5;
+        border-color: black;
+    }
+}
+
+.ui-grabber {
+    width: 40;
+    height: 4;
+    border-radius: 2;
+    background-color: var(--colorOutlineVariant);
+    horizontal-alignment: center;
+
+    .ns-android & {
+        width: 32;
+    }
+
+    .ns-eink & {
+        background-color: black;
+    }
+}
+
+// ---------------------------------------------------------------- buttons
+
+// pill, 40 high; the kinds say how much it asks for. One filled button per surface (UX rule 7)
+.ui-btn {
+    height: 40;
+    min-width: 48;
+    padding: 0 16;
+    border-radius: 20;
+    border-width: 0;
+    font-size: 16;
+    font-weight: 600;
+    text-align: center;
+    vertical-text-alignment: center;
+    white-space: nowrap;
+    background-color: var(--colorPrimary);
+    color: var(--colorOnPrimary);
+    ripple-color: var(--colorOnPrimary);
+
+    // the selected or pressed shape morphs from pill to a rounded square
+    .ns-android &.selected {
+        border-radius: 16;
+    }
+
+    &.small {
+        height: 32;
+        padding: 0 12;
+        font-size: 14;
+        border-radius: 16;
+    }
+
+    &.tonal {
+        background-color: var(--colorPrimaryContainer);
+        color: var(--colorOnPrimaryContainer);
+        ripple-color: var(--colorPrimary);
+    }
+
+    &.outline {
+        background-color: transparent;
+        border-width: 1;
+        border-color: var(--colorOutlineVariant);
+        color: var(--colorPrimary);
+        ripple-color: var(--colorPrimary);
+
+        .ns-android & {
+            border-width: 2;
+            border-color: var(--colorOutline);
+        }
+    }
+
+    &.text {
+        background-color: transparent;
+        color: var(--colorPrimary);
+        ripple-color: var(--colorPrimary);
+    }
+
+    &.danger {
+        background-color: var(--colorErrorContainer);
+        color: var(--colorOnErrorContainer);
+        ripple-color: var(--colorError);
+    }
+
+    // unavailable is dimmed, not hidden (UX rule 9)
+    &.disabled {
+        opacity: 0.38;
+    }
+
+    .ns-eink & {
+        background-color: black;
+        color: white;
+        border-radius: 10;
+        font-weight: bold;
+
+        &.tonal,
+        &.outline,
+        &.text,
+        &.danger {
+            background-color: white;
+            color: black;
+            border-width: 1.5;
+            border-color: black;
+        }
+
+        &.text {
+            border-width: 0;
+        }
+
+        &.selected {
+            background-color: black;
+            color: white;
+        }
+    }
+}
+
+// a round icon button: 44 on the map, 40 in bars, 32 compact. Icon fonts come from `.mdi`
+.ui-iconbtn {
+    width: 44;
+    height: 44;
+    border-radius: 22;
+    font-size: 22;
+    text-align: center;
+    vertical-text-alignment: center;
+    color: var(--colorOnSurface);
+    ripple-color: var(--colorPrimary);
+
+    .ns-android & {
+        border-radius: 16;
+    }
+
+    &.bar {
+        width: 40;
+        height: 40;
+        border-radius: 20;
+    }
+
+    &.compact {
+        width: 32;
+        height: 32;
+        border-radius: 16;
+        font-size: 18;
+    }
+
+    // a bigger target on Android and e-ink, as drawn
+    &.large {
+        width: 48;
+        height: 48;
+        border-radius: 24;
+    }
+
+    &.round {
+        border-radius: 999;
+    }
+
+    // on: a fill and a bold glyph, never the colour alone (UX rule 4)
+    &.selected {
+        background-color: var(--colorPrimaryContainer);
+        color: var(--colorPrimary);
+        font-weight: bold;
+    }
+
+    // the one main action of the surface: locate on the map
+    &.prominent {
+        background-color: var(--colorPrimary);
+        color: var(--colorOnPrimary);
+        ripple-color: var(--colorOnPrimary);
+    }
+
+    &.disabled {
+        opacity: 0.38;
+    }
+
+    .ns-eink & {
+        color: black;
+        border-radius: 10;
+
+        &.selected,
+        &.prominent {
+            background-color: black;
+            color: white;
+        }
+    }
+}
+
+// ---------------------------------------------------------------- chips and segments
+
+// a small value or filter: plain, not glass
+.ui-chip {
+    height: 32;
+    padding: 0 12;
+    border-radius: 999;
+    font-size: 13;
+    text-align: center;
+    vertical-text-alignment: center;
+    background-color: var(--colorSurfaceVariant);
+    color: var(--colorOnSurface);
+    ripple-color: var(--colorPrimary);
+
+    .ns-android & {
+        border-radius: 12;
+    }
+
+    &.selected {
+        background-color: var(--colorPrimaryContainer);
+        color: var(--colorPrimary);
+        font-weight: bold;
+    }
+
+    .ns-eink & {
+        background-color: white;
+        border-width: 1.5;
+        border-color: black;
+        border-radius: 8;
+        color: black;
+
+        &.selected {
+            background-color: black;
+            color: white;
+        }
+    }
+}
+
+// two or three short choices, or a connected button group on Android
+.ui-segments {
+    height: 36;
+    padding: 2;
+    border-radius: 18;
+    background-color: var(--colorSurfaceVariant);
+
+    .ns-android & {
+        height: 40;
+        padding: 0;
+        background-color: transparent;
+    }
+
+    .ns-eink & {
+        background-color: white;
+        border-width: 1.5;
+        border-color: black;
+        border-radius: 10;
+    }
+}
+
+.ui-segment {
+    border-radius: 16;
+    font-size: 13;
+    text-align: center;
+    vertical-text-alignment: center;
+    color: var(--colorOnSurface);
+    ripple-color: var(--colorPrimary);
+
+    .ns-android & {
+        border-radius: 6;
+        margin: 0 1;
+        background-color: var(--colorPrimaryContainer);
+        color: var(--colorOnPrimaryContainer);
+        font-size: 14;
+
+        &.first {
+            border-top-left-radius: 20;
+            border-bottom-left-radius: 20;
+        }
+
+        &.last {
+            border-top-right-radius: 20;
+            border-bottom-right-radius: 20;
+        }
+    }
+
+    &.selected {
+        font-weight: bold;
+        background-color: var(--colorSurface);
+
+        .ns-android & {
+            border-radius: 20;
+            background-color: var(--colorPrimary);
+            color: var(--colorOnPrimary);
+        }
+    }
+
+    .ns-eink & {
+        background-color: white;
+        color: black;
+        border-radius: 8;
+
+        &.selected {
+            background-color: black;
+            color: white;
+        }
+    }
+}
+
+// ---------------------------------------------------------------- pages: labels over groups, rows
+
+// every block of a page is a label over one group (UX rule 17)
+.ui-section-label {
+    font-size: 13;
+    font-weight: 600;
+    color: var(--colorOnSurfaceVariant);
+    padding: 14 28 6 28;
+
+    .ns-android & {
+        padding: 18 28 6 28;
+        color: var(--colorPrimary);
+    }
+
+    .ns-eink & {
+        color: black;
+        font-weight: bold;
+    }
+}
+
+// the group of rows: one card on iOS and e-ink. On Android each row is its own segment on the page
+.ui-group {
+    margin: 0 12;
+    background-color: var(--colorCard);
+    border-radius: 24;
+
+    .ns-android & {
+        background-color: transparent;
+    }
+
+    .ns-eink & {
+        background-color: white;
+        border-width: 1.5;
+        border-color: black;
+        border-radius: 12;
+    }
+}
+
+// a row keeps its padding and grows with its text (UX rule 16)
+.ui-row {
+    min-height: 44;
+    padding: 11 16;
+    ripple-color: var(--colorPrimary);
+
+    // Android: segments with 2 gaps; the ends 28, the ones between 6
+    .ns-android & {
+        min-height: 56;
+        padding: 12 16;
+        margin-top: 2;
+        border-radius: 6;
+        background-color: var(--colorCard);
+
+        &.first,
+        &.only {
+            border-top-left-radius: 28;
+            border-top-right-radius: 28;
+        }
+
+        &.last,
+        &.only {
+            border-bottom-left-radius: 28;
+            border-bottom-right-radius: 28;
+        }
+    }
+}
+
+// inset hairline between the rows of an iOS card
+.ui-row-separator {
+    height: 0.5;
+    margin-left: 16;
+    vertical-alignment: bottom;
+    background-color: var(--colorOutlineVariant);
+
+    .ns-android & {
+        visibility: collapse;
+    }
+
+    .ns-eink & {
+        height: 1.5;
+        margin-left: 0;
+        background-color: black;
+    }
+}
+
+.ui-row-icon {
+    width: 32;
+    height: 32;
+    margin-right: 12;
+    border-radius: 9;
+    font-size: 18;
+    text-align: center;
+    vertical-text-alignment: center;
+    vertical-alignment: middle;
+    background-color: var(--colorPrimary);
+    color: var(--colorOnPrimary);
+
+    .ns-android & {
+        width: 40;
+        height: 40;
+        border-radius: 14;
+        font-size: 22;
+        background-color: var(--colorPrimaryContainer);
+        color: var(--colorOnPrimaryContainer);
+    }
+
+    .ns-eink & {
+        background-color: white;
+        color: black;
+        border-width: 1.5;
+        border-color: black;
+    }
+}
+
+.ui-row-title {
+    font-size: 16;
+    color: var(--colorOnSurface);
+    text-wrap: true;
+}
+
+// says what is inside the page, or what a setting does (UX rule 13)
+.ui-row-subtitle {
+    font-size: 13;
+    color: var(--colorOnSurfaceVariant);
+    text-wrap: true;
+
+    .ns-eink & {
+        color: black;
+    }
+}
+
+// the current value, at the end of its row (UX rule 18)
+.ui-row-value {
+    @extend .ui-chip;
+    margin-left: 12;
+    vertical-alignment: middle;
+}
+
+.ui-row-chevron {
+    font-size: 20;
+    margin-left: 8;
+    vertical-alignment: middle;
+    color: var(--colorOutline);
+
+    .ns-eink & {
+        color: black;
+    }
+}
+
+// ---------------------------------------------------------------- progress
+
+// iOS: a 4 bar. Android: the wavy indicator, drawn by the native view (`wavy`)
+.ui-progress {
+    height: 4;
+    color: var(--colorPrimary);
+    background-color: var(--colorSurfaceVariant);
+
+    .ns-android & {
+        background-color: var(--colorPrimaryContainer);
+    }
+
+    .ns-eink & {
+        color: black;
+        background-color: white;
+        border-width: 1;
+        border-color: black;
+    }
+}
