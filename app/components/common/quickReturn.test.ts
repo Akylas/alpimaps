@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { barTarget, quickReturn, scrollPosition } from './quickReturn';
+import { SLIDE_DURATION, barTarget, quickReturn, scrollPosition } from './quickReturn';
 
 const HEIGHT = 50;
 
@@ -40,14 +40,14 @@ describe('quickReturn', () => {
     const scroll = (offset: number, dy: number, scrollSize = 1000) => listeners.scroll({ scrollOffset: offset, scrollSize, dy });
     const slidesTo = () => bar.animate.mock.calls.map(([options]) => options.translate.y);
 
-    function mount(android: boolean) {
+    function mount(android: boolean, extra: { height?: number | (() => number); onTop?: (atTop: boolean) => void; onSlide?: (translation: number, duration: number) => void; hideWhenGone?: boolean } = {}) {
         vi.stubGlobal('__ANDROID__', android);
         listeners = {};
         const node = {
             addEventListener: (name: string, listener: (event: any) => void) => (listeners[name] = listener),
             removeEventListener: (name: string) => delete listeners[name]
         };
-        return quickReturn(node as any, { bar: () => bar as any, height: HEIGHT });
+        return quickReturn(node as any, { bar: () => bar as any, height: HEIGHT, ...extra });
     }
 
     beforeEach(() => {
@@ -137,6 +137,43 @@ describe('quickReturn', () => {
         await Promise.resolve();
         expect(bar.visibility).toBe('hidden');
         scroll(5, -5);
+        expect(bar.visibility).toBe('visible');
+    });
+
+    it('asks the height of the bar when it slides: it is known once laid out', () => {
+        let height = 10;
+        mount(true, { height: () => height });
+        height = 80;
+        scroll(10, 5);
+        expect(slidesTo()).toEqual([-80]);
+    });
+
+    it('tells when the list leaves and comes back to its top, once each', () => {
+        const onTop = vi.fn();
+        mount(true, { onTop });
+        scroll(0, 0);
+        scroll(10, 10);
+        scroll(20, 10);
+        scroll(0, -20);
+        expect(onTop.mock.calls).toEqual([[true], [false], [true]]);
+    });
+
+    it('tells where the bar goes and how long it takes, for what slides with it', () => {
+        const onSlide = vi.fn();
+        mount(true, { onSlide });
+        scroll(10, 5);
+        scroll(5, -5);
+        expect(onSlide.mock.calls).toEqual([
+            [-HEIGHT, SLIDE_DURATION],
+            [0, SLIDE_DURATION]
+        ]);
+    });
+
+    it('leaves the view visible once gone when it carries more than the bar', async () => {
+        mount(true, { hideWhenGone: false });
+        scroll(10, 5);
+        finish();
+        await Promise.resolve();
         expect(bar.visibility).toBe('visible');
     });
 

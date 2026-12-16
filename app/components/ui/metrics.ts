@@ -24,3 +24,9 @@ export function bottomSafeInset(): number {
 export function sheetListPadding(androidInset: number): number {
     return 10 + (__ANDROID__ ? androidInset : bottomSafeInset());
 }
+
+/** The room the native Android sheet keeps for its handle above the content: a sheet without header takes it back for its list. */
+export const SHEET_HANDLE_ANDROID = 24;
+
+/** The room under the handle of a settings sheet without a header, for its tabs (keep in step with `.bottomsheet.ui-settings-sheet`). */
+export const SHEET_HANDLE_SPACE = __IOS__ ? 15 : 1 + 2 * SHEET_HANDLE_ANDROID;

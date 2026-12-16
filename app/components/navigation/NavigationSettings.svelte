@@ -42,15 +42,17 @@
 </script>
 
 <SettingsSheet
+    let:scrollBar
     onSelect={(id) => (selectedTab = NAVIGATION_TABS.find((tab) => tab.id === id)?.id)}
     selected={selectedTab}
-    tabs={NAVIGATION_TABS.map((tab) => ({ id: tab.id, icon: tab.icon, title: navigationTabTitle(tab.id) }))}>
+    tabs={NAVIGATION_TABS.map((tab) => ({ id: tab.id, icon: tab.icon, activeIcon: tab.activeIcon, title: navigationTabTitle(tab.id) }))}>
     <!-- a key: each tab starts at the top of its own list -->
     {#key selectedTab}
         <!-- the inset goes on the content: the collectionview scrolls under it -->
         <collectionview
             {itemTemplateSelector}
             items={rows}
+            use:scrollBar
             paddingBottom={sheetListPadding($windowInset.bottom)}
             ios:contentInsetAdjustmentBehavior={2}
         >

@@ -25,13 +25,14 @@
     }
 </script>
 
-<SettingsSheet onSelect={(id) => (selectedTab = TERRAIN_3D_TABS.find((tab) => tab.id === id)?.id)} selected={selectedTab} tabs={TERRAIN_3D_TABS.map((tab) => ({ ...tab, title: lc(tab.title) }))}>
+<SettingsSheet let:scrollBar onSelect={(id) => (selectedTab = TERRAIN_3D_TABS.find((tab) => tab.id === id)?.id)} selected={selectedTab} tabs={TERRAIN_3D_TABS.map((tab) => ({ ...tab, title: lc(tab.title) }))}>
     <!-- a key: each tab starts at the top of its own list -->
     {#key selectedTab}
         <!-- the inset goes on the content: the collectionview scrolls under it -->
         <collectionview
             {itemTemplateSelector}
             items={rows}
+            use:scrollBar
             paddingBottom={sheetListPadding($windowInset.bottom)}
             ios:contentInsetAdjustmentBehavior={2}
         >

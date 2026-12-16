@@ -18,6 +18,9 @@
         <!-- the sheet is surface container low (design COMPONENTS.md): the sections sit one tone above it -->
         <item name="backgroundTint">?attr/colorSurfaceContainerLow</item>
         <item name="shapeAppearance">@style/ShapeAppearance.App.Panel</item>
+        <!-- the content reaches the screen edge: the lists pad their own bottom for the gesture area -->
+        <item name="paddingBottomSystemWindowInsets">false</item>
+        <item name="gestureInsetBottomIgnored">true</item>
     </style>
     <style name="ModalBottomSheetDialogEInk" parent="Widget.Material3.BottomSheet.Modal">
         <item name="backgroundTint">?android:attr/colorBackground</item>

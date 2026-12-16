@@ -52,14 +52,16 @@ export interface Terrain3DTab {
     /** the locale key: the tab's title, and its section header on the settings screen */
     title: string;
     icon: string;
+    /** the filled glyph of the chosen tab */
+    activeIcon: string;
 }
 
 export const TERRAIN_3D_TABS: Terrain3DTab[] = [
-    { id: 'relief', title: 'terrain_3d_relief', icon: 'ph-mountains' },
-    { id: 'quality', title: 'terrain_3d_quality', icon: 'ph-gauge' },
-    { id: 'camera', title: 'terrain_3d_camera', icon: 'ph-video-camera' },
-    { id: 'atmosphere', title: 'terrain_3d_atmosphere', icon: 'ph-cloud-fog' },
-    { id: 'light', title: 'terrain_3d_light', icon: 'ph-sun' }
+    { id: 'relief', title: 'terrain_3d_relief', icon: 'ph-mountains', activeIcon: 'phf-mountains' },
+    { id: 'quality', title: 'terrain_3d_quality', icon: 'ph-gauge', activeIcon: 'phf-gauge' },
+    { id: 'camera', title: 'terrain_3d_camera', icon: 'ph-video-camera', activeIcon: 'phf-video-camera' },
+    { id: 'atmosphere', title: 'terrain_3d_atmosphere', icon: 'ph-cloud-fog', activeIcon: 'phf-cloud-fog' },
+    { id: 'light', title: 'terrain_3d_light', icon: 'ph-sun', activeIcon: 'phf-sun' }
 ];
 
 export interface Terrain3DShow {

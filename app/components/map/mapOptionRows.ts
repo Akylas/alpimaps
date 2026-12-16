@@ -7,14 +7,16 @@ export interface MapOptionTab {
     id: MapOptionTabId;
     title: string;
     icon: string;
+    /** the glyph of the chosen tab: filled */
+    activeIcon: string;
 }
 
 export const MAP_OPTION_TABS: MapOptionTab[] = [
-    { id: 'layers', title: 'map_options_layers', icon: 'ph-stack' },
-    { id: 'labels', title: 'map_options_labels', icon: 'ph-text-t' },
-    { id: 'features', title: 'map_options_features', icon: 'ph-line-segments' },
-    { id: '3d', title: 'map_options_3d', icon: 'ph-buildings' },
-    { id: 'display', title: 'map_options_display', icon: 'ph-monitor' }
+    { id: 'layers', title: 'map_options_layers', icon: 'ph-stack', activeIcon: 'phf-stack' },
+    { id: 'labels', title: 'map_options_labels', icon: 'ph-text-t', activeIcon: 'phf-text-t' },
+    { id: 'features', title: 'map_options_features', icon: 'ph-line-segments', activeIcon: 'phf-line-segments' },
+    { id: '3d', title: 'map_options_3d', icon: 'ph-cube', activeIcon: 'phf-cube' },
+    { id: 'display', title: 'map_options_display', icon: 'ph-device-mobile', activeIcon: 'phf-device-mobile' }
 ];
 
 export interface MapOptionPlacement {

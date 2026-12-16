@@ -22,9 +22,9 @@
     }
 </script>
 
-<SettingsSheet heightRatio={0.3} icon="ph-mountains" title={lc('peak_finder')}>
+<SettingsSheet let:scrollBar heightRatio={0.3} icon="ph-mountains" title={lc('peak_finder')}>
     <!-- the inset goes on the content: the collectionview scrolls under it -->
-    <collectionview {itemTemplateSelector} items={rows} paddingBottom={sheetListPadding($windowInset.bottom)} ios:contentInsetAdjustmentBehavior={2}>
+    <collectionview {itemTemplateSelector} items={rows} use:scrollBar paddingBottom={sheetListPadding($windowInset.bottom)} ios:contentInsetAdjustmentBehavior={2}>
         <Template key="sectionheader" let:item>
             <label class="ui-sheet-label" text={item.title} />
         </Template>
