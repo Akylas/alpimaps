@@ -26,7 +26,7 @@ export function sheetListPadding(androidInset: number): number {
 }
 
 /** The room the native Android sheet keeps for its handle above the content: a sheet without header takes it back for its list. */
-export const SHEET_HANDLE_ANDROID = 24;
+export const SHEET_HANDLE_ANDROID = 28;
 
 /** The room under the handle of a settings sheet without a header, for its tabs (keep in step with `.bottomsheet.ui-settings-sheet`). */
-export const SHEET_HANDLE_SPACE = __IOS__ ? 15 : 1 + 2 * SHEET_HANDLE_ANDROID;
+export const SHEET_HANDLE_SPACE = __IOS__ ? 15 : SHEET_HANDLE_ANDROID;

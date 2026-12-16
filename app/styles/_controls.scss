@@ -331,9 +331,13 @@
     }
 }
 
-// room under the handle: the Android sheet has its own, the iOS one draws its grabber over the content (17 to the tabs)
+// room under the handle: both draw it over the content (17 to the tabs on iOS, SHEET_HANDLE_ANDROID on Android)
 .bottomsheet.ui-settings-sheet {
     padding-top: 0;
+
+    .ns-android & {
+        padding-top: 28;
+    }
 
     .ns-ios & {
         padding-top: 14;

@@ -9,7 +9,7 @@
     import { quickReturn } from '~/components/common/quickReturn';
     import { isGlass } from '~/helpers/theme';
     import { colors, fonts, screenHeightDips, windowInset } from '~/variables';
-    import { SHEET_HANDLE_ANDROID, SHEET_HANDLE_SPACE, bottomSafeInset } from './metrics';
+    import { SHEET_HANDLE_SPACE, bottomSafeInset } from './metrics';
     import { classes } from './classes';
     import QuickToggles from './QuickToggles.svelte';
     import TabStrip from './TabStrip.svelte';
@@ -95,7 +95,7 @@
 </script>
 
 <!-- the gesturerootview lets a slider drag reach the slider instead of the sheet's pan gesture -->
-<gesturerootview class={classes('bottomsheet', 'ui-settings-sheet', !title && 'no-header', isGlass && 'glass')} height={Math.round(screenHeightDips * heightRatio)} marginTop={__ANDROID__ && !title ? -SHEET_HANDLE_ANDROID : 0} rows="auto,*" {...$$restProps}>
+<gesturerootview class={classes('bottomsheet', 'ui-settings-sheet', !title && 'no-header', isGlass && 'glass')} height={Math.round(screenHeightDips * heightRatio)} rows="auto,*" {...$$restProps}>
     {#if title}
         <gridlayout class="ui-sheet-header" columns="auto,*,auto">
             <label class="ui-sheet-header-icon" fontFamily={$fonts.ph} text={icon ?? ''} visibility={icon ? 'visible' : 'collapse'} />
