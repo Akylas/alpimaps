@@ -1,12 +1,12 @@
-import { Utils, type View } from '@nativescript/core';
+import type { View } from '@nativescript/core';
 
 /** The system asks for no motion: states are shown at once, nothing pulses. */
 export function reducedMotion(): boolean {
     if (__IOS__) {
         return UIAccessibilityIsReduceMotionEnabled();
     }
-    const resolver = Utils.android.getApplicationContext().getContentResolver();
-    return android.provider.Settings.Global.getFloat(resolver, 'animator_duration_scale', 1) === 0;
+    // the animator scale is 0 when the system animations are off
+    return !android.animation.ValueAnimator.areAnimatorsEnabled();
 }
 
 const generations = new WeakMap<View, number>();
