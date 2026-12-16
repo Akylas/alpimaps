@@ -13,6 +13,7 @@ import { EARTH_RADIUS, type MapPos, TO_RAD, computeDistanceBetween, fromPosition
 const toLngLat = (positions: MapPos[]): [number, number][] => positions.map((p) => [p.lon, p.lat]);
 import { type GradeOptions, buildGradeSections, computeGrades } from '~/utils/grade';
 import { projectOnRoute } from '~/utils/navigation';
+import { createGainAccumulator } from '~/routeFeatures/profile/gain';
 import { type RawInstruction, type ValhallaProfile, instructionsFromResult } from '~/utils/routing';
 import { type Junction, type LookAhead, parseLookAhead } from '~/routeFeatures/junctions/junctions';
 import { TRACE_JUNCTION_ATTRIBUTES, junctionsFromTrace } from '~/routeFeatures/junctions/traceJunctions';
@@ -618,9 +619,9 @@ class PackageService extends Observable {
                 tmpElevation: altitudeFilter.filter(elevations[i])
             });
         }
+        const gain = createGainAccumulator(filterStep);
         let ascent = 0;
         let descent = 0;
-        let lastAlt;
         /** smoothed altitudes, kept unrounded: the grade is differentiated from these */
         const smoothedElevations: number[] = [];
 
@@ -637,19 +638,7 @@ class PackageService extends Observable {
             const deltaDistance = last ? computeDistanceBetween(last, sample) : 0;
             currentDistance += deltaDistance;
 
-            if (i >= 1) {
-                const diff = sample.tmpElevation - lastAlt;
-                const rdiff = Math.round(diff);
-                if (rdiff > filterStep) {
-                    ascent += rdiff;
-                    lastAlt = sample.tmpElevation;
-                } else if (rdiff < -filterStep) {
-                    descent -= rdiff;
-                    lastAlt = sample.tmpElevation;
-                }
-            } else {
-                lastAlt = sample.tmpElevation;
-            }
+            ({ ascent, descent } = gain.add(sample.tmpElevation));
             currentHeight = Math.round(sample.altitude);
 
             function getElevation(index) {
