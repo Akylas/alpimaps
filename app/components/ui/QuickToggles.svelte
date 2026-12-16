@@ -19,12 +19,12 @@
         <gridlayout class={classes('ui-qtile', toggle.on && 'on')} col={index % columns} row={Math.floor(index / columns)} rows={compact ? '*' : '*,auto'} on:tap={() => toggle.onToggle()} on:longPress={() => toggle.onLongPress?.()}>
             {#if compact}
                 <stacklayout horizontalAlignment="center" orientation="horizontal" verticalAlignment="middle">
-                    <label class="ui-qtile-line" fontFamily={$fonts.ph} fontSize={20} marginRight={8} text={toggle.icon} verticalAlignment="middle" />
-                    <label class="ui-qtile-line" lineBreak="end" maxLines={1} text={toggle.title} verticalAlignment="middle" />
+                    <label class={classes('ui-qtile-line', toggle.on && 'on')} fontFamily={$fonts.ph} fontSize={20} marginRight={8} text={toggle.icon} verticalAlignment="middle" />
+                    <label class={classes('ui-qtile-line', toggle.on && 'on')} lineBreak="end" maxLines={1} text={toggle.title} verticalAlignment="middle" />
                 </stacklayout>
             {:else}
-                <label class="ui-qtile-icon" fontFamily={$fonts.ph} horizontalAlignment="center" text={toggle.icon} verticalAlignment="top" />
-                <label class="ui-qtile-title" horizontalAlignment="center" lineBreak="end" maxLines={1} row={1} text={toggle.title} />
+                <label class={classes('ui-qtile-icon', toggle.on && 'on')} fontFamily={$fonts.ph} horizontalAlignment="center" text={toggle.icon} verticalAlignment="top" />
+                <label class={classes('ui-qtile-title', toggle.on && 'on')} horizontalAlignment="center" lineBreak="end" maxLines={1} row={1} text={toggle.title} />
             {/if}
         </gridlayout>
     {/each}

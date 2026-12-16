@@ -613,7 +613,7 @@
     }
 }
 
-.ui-qtile.on .ui-qtile-line {
+.ui-qtile-line.on {
     font-weight: bold;
     color: var(--colorPrimary);
 
@@ -662,8 +662,8 @@
     }
 }
 
-.ui-qtile.on .ui-qtile-icon,
-.ui-qtile.on .ui-qtile-title {
+.ui-qtile-icon.on,
+.ui-qtile-title.on {
     color: var(--colorPrimary);
     font-weight: bold;
 
