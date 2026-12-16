@@ -3,6 +3,7 @@
     import { showError } from '@shared/utils/showError';
     import RoundButton from '~/components/ui/RoundButton.svelte';
     import { MAP_GAP } from '~/components/ui/metrics';
+    import { isEInk } from '~/helpers/theme';
     import { colors, fonts } from '~/variables';
     import { recordingState } from '~/handlers/GeoHandler';
     import { lc } from '~/helpers/locale';
@@ -20,5 +21,6 @@
 </script>
 
 <stacklayout {...$$restProps} visibility={shown && $recordingState === null ? 'visible' : 'collapse'}>
-    <RoundButton color={$colors.colorError} floating={true} icon="phf-record" iconFontFamily={$fonts.phf} margin={`0 ${MAP_GAP} ${MAP_GAP} ${MAP_GAP}`} onTap={start} />
+    <!-- the red dot; e-ink has only black -->
+    <RoundButton color={isEInk ? null : $colors.colorError} floating={true} horizontalAlignment="center" icon="phf-record" iconFontFamily={$fonts.phf} margin={`0 ${MAP_GAP} ${MAP_GAP} ${MAP_GAP}`} size="bar" onTap={start} />
 </stacklayout>

@@ -1,11 +1,12 @@
 <script context="module" lang="ts">
     import { getAirportPressureAtLocation, getAltitude, isSensorAvailable, startListeningForSensor, stopListeningForSensor } from '@nativescript-community/sensors';
     import { prompt } from '@nativescript-community/ui-dialogs';
-    import type { ApplicationEventData, GridLayout } from '@nativescript/core';
+    import type { ApplicationEventData, GridLayout, Label } from '@nativescript/core';
     import { Application } from '@nativescript/core';
     import { onDestroy, onMount } from 'svelte';
     import type { NativeViewElementNode } from '@nativescript-community/svelte-native/dom';
-    import IconButton from '~/components/common/IconButton.svelte';
+    import RoundButton from '~/components/ui/RoundButton.svelte';
+    import Surface from '~/components/ui/Surface.svelte';
     import type { GeoHandler, GeoLocation, UserLocationdEventData } from '~/handlers/GeoHandler';
     import { UNITS, convertValueToUnit } from '~/helpers/formatter';
     import { l, lc } from '~/helpers/locale';
@@ -18,10 +19,12 @@
 </script>
 
 <script lang="ts">
-    $: ({ colorHairline, colorOnSurface, colorOnSurfaceVariant, colorPrimary, colorSurfaceFill } = $colors);
+    $: ({ colorOnSurface, colorOnSurfaceVariant } = $colors);
+    $: iconColor = isEInk ? colorOnSurface : colorOnSurfaceVariant;
+    $: unitColor = iconColor;
     let geoHandler: GeoHandler;
     let gridLayout: NativeViewElementNode<GridLayout>;
-    let firstCanvas: NativeViewElementNode<GridLayout>;
+    let firstCell: NativeViewElementNode<Label>;
 
     let showLocationInfo = false;
     /** forced off whatever the user toggled, eg while navigating: a passed `visibility` would lose to the one below */
@@ -226,7 +229,7 @@
         }
     }
     $: {
-        if (firstCanvas) {
+        if (firstCell) {
             loadedListeners.forEach((listener) => listener());
         }
     }
@@ -234,50 +237,39 @@
     $: altitudeFormatted = convertValueToUnit(shownAltitude, UNITS.Meters);
 </script>
 
-<!-- speed and altitude as the route sheet's stat tiles: an icon and caption over the value -->
+<!-- one floating row, 44 high: speed and altitude, an icon before each value. The wrapper has the margins and takes the taps; it does not clip, or on Android it would cut the shadow of the surface -->
 <gridlayout
     {...$$restProps}
     bind:this={gridLayout}
     id="locationInfo"
-    class="panel mapControl"
-    borderRadius={20}
-    columns="104,104,auto"
-    height={64}
-    padding="6 3"
+    clipToBounds={false}
     visibility={showLocationInfo && !hidden ? 'visible' : 'collapse'}
     on:tap={moveToUserLocation}
-    on:swipe={switchLocationInfo}>
-    {#if loaded}
-        <gridlayout bind:this={firstCanvas} backgroundColor={colorSurfaceFill} borderColor={colorHairline} borderRadius={14} borderWidth={isEInk ? 1 : 0} margin="0 3" padding="4 12" rows="auto,*">
-            <canvaslabel color={colorOnSurfaceVariant} fontSize={11} height={16}>
-                <cspan color={isEInk ? colorOnSurface : colorPrimary} fontFamily={$fonts.mdi} fontSize={13} text="mdi-speedometer" verticalAlignment="middle" />
-                <cspan paddingLeft={17} text={lc('speed')} verticalAlignment="middle" />
-            </canvaslabel>
-            <canvaslabel color={colorOnSurface} row={1}>
-                <cgroup verticalAlignment="middle">
-                    <cspan fontSize={20} fontWeight="bold" text={speedFormatted[0] || '-'} />
-                    <cspan color={colorOnSurfaceVariant} fontSize={12} text={` ${speedFormatted[1]}`} />
-                </cgroup>
-            </canvaslabel>
-        </gridlayout>
-        <gridlayout backgroundColor={colorSurfaceFill} borderColor={colorHairline} borderRadius={14} borderWidth={isEInk ? 1 : 0} col={1} margin="0 3" padding="4 12" rows="auto,*">
-            <canvaslabel color={colorOnSurfaceVariant} fontSize={11} height={16}>
-                <cspan color={isEInk ? colorOnSurface : colorPrimary} fontFamily={$fonts.mdi} fontSize={13} text={listeningForBarometer ? 'mdi-gauge' : 'mdi-altimeter'} verticalAlignment="middle" />
-                <cspan paddingLeft={17} text={listeningForBarometer ? lc('barometer') : lc('altitude')} verticalAlignment="middle" />
-            </canvaslabel>
-            <canvaslabel color={colorOnSurface} row={1}>
-                <cgroup verticalAlignment="middle">
-                    <cspan fontSize={20} fontWeight="bold" text={altitudeFormatted[0] || '-'} />
-                    <cspan color={colorOnSurfaceVariant} fontSize={12} text={` ${altitudeFormatted[1]}`} />
-                </cgroup>
-                <cspan fontSize={9} text={listeningForBarometer ? airportRefName : null} textAlignment="right" verticalAlignment="bottom" />
-            </canvaslabel>
-        </gridlayout>
-        {#if hasBarometer}
-            <stacklayout col={2} verticalAlignment="middle">
-                <IconButton color={colorOnSurfaceVariant} isSelected={listeningForBarometer} small={true} text="mdi-gauge" tooltip={lc('barometer')} on:tap={switchBarometer} />
-                <IconButton color={colorOnSurfaceVariant} isVisible={listeningForBarometer} small={true} text="mdi-reflect-vertical" on:tap={getNearestAirportPressure} />
-            </stacklayout>
+    on:swipe={switchLocationInfo}
+>
+    <Surface class="map-readout" kind="floating">
+        {#if loaded}
+            <gridlayout columns="auto,auto,auto" height={44} padding="0 14">
+                <label bind:this={firstCell} class="map-readout-cell">
+                    <span color={iconColor} fontFamily={$fonts.ph} fontSize={18} text="ph-speedometer " />
+                    <span text={String(speedFormatted[0] || '-')} />
+                    <span color={unitColor} fontSize={11} fontWeight="normal" text={` ${speedFormatted[1]}`} />
+                </label>
+                <label class="map-readout-cell" col={1} marginLeft={16}>
+                    <span color={iconColor} fontFamily={$fonts.ph} fontSize={18} text={listeningForBarometer ? 'ph-gauge ' : 'ph-mountains '} />
+                    <span text={String(altitudeFormatted[0] || '-')} />
+                    <span color={unitColor} fontSize={11} fontWeight="normal" text={` ${altitudeFormatted[1]}`} />
+                    <span color={unitColor} fontSize={9} fontWeight="normal" text={listeningForBarometer && airportRefName ? `  ${airportRefName}` : ''} />
+                </label>
+                {#if hasBarometer}
+                    <stacklayout col={2} marginLeft={8} orientation="horizontal" verticalAlignment="middle">
+                        <RoundButton accessibilityLabel={lc('barometer')} icon="ph-gauge" selected={listeningForBarometer} size="compact" onTap={switchBarometer} />
+                        {#if listeningForBarometer}
+                            <RoundButton icon="ph-flip-vertical" size="compact" onTap={getNearestAirportPressure} />
+                        {/if}
+                    </stacklayout>
+                {/if}
+            </gridlayout>
         {/if}
-    {/if}
+    </Surface>
 </gridlayout>

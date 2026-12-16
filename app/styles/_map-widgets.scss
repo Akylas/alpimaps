@@ -1,0 +1,121 @@
+// v8 map-widgets: styles of this screen only (shared controls stay in _controls.scss)
+// iOS: glass, Android: tonal container, e-ink: outlined. See docs/design/redesign-v8/MAP-AND-NAVIGATION.md
+
+// ---------------------------------------------------------------- directions
+
+// a turn arrow in a tinted diamond: a 34 square turned by 45, the glyph turned back
+.map-directions-diamond {
+    width: 34;
+    height: 34;
+    border-radius: 9;
+    rotate: 45;
+    horizontal-alignment: center;
+    vertical-alignment: middle;
+    background-color: var(--colorPrimary);
+
+    .ns-android & {
+        elevation: 3;
+    }
+
+    .ns-ios & {
+        box-shadow: 0 2 6 rgba(0, 0, 0, 0.28);
+    }
+
+    .ns-eink & {
+        background-color: black;
+        elevation: 0;
+        box-shadow: none;
+    }
+}
+
+.map-directions-icon {
+    rotate: -45;
+    font-size: 22;
+    text-align: center;
+    vertical-text-alignment: center;
+    color: var(--colorOnPrimary);
+
+    .ns-eink & {
+        color: white;
+    }
+}
+
+// ---------------------------------------------------------------- the locate capsule
+
+// the accent disc of the locate half while watching. E-ink draws a ring around it instead of a glow:
+// the disc is the ring's inside, 3 of white between
+.map-locate-fill {
+    horizontal-alignment: center;
+    vertical-alignment: middle;
+    border-radius: 999;
+
+    .ns-eink & {
+        border-width: 1.5;
+        border-color: black;
+    }
+}
+
+.map-locate-disc {
+    border-radius: 999;
+    background-color: var(--colorPrimary);
+
+    // the system draws the (tinted) glass itself
+    &.glass {
+        background-color: transparent;
+    }
+
+    .ns-eink & {
+        margin: 3;
+        background-color: black;
+    }
+}
+
+// ---------------------------------------------------------------- the status pill
+
+// the dot before the words, with the halo it is drawn with (the halo's tint is set by the pill: it needs an alpha)
+.map-pill-halo {
+    width: 14;
+    height: 14;
+    margin-right: 8;
+    border-radius: 7;
+    vertical-alignment: middle;
+
+    .ns-eink & {
+        background-color: #dddddd;
+    }
+}
+
+.map-pill-dot {
+    width: 8;
+    height: 8;
+    border-radius: 4;
+    horizontal-alignment: center;
+    vertical-alignment: middle;
+    background-color: var(--colorPrimary);
+
+    .ns-eink & {
+        background-color: black;
+    }
+}
+
+// ---------------------------------------------------------------- the speed and altitude panel
+
+// one floating row, 44 high: a little less round than a button
+.ui-floating.map-readout {
+    border-radius: 16;
+
+    .ns-eink & {
+        border-radius: 12;
+    }
+}
+
+.map-readout-cell {
+    font-size: 16;
+    font-weight: bold;
+    vertical-alignment: middle;
+    color: var(--colorOnSurface);
+
+    .ns-eink & {
+        color: black;
+    }
+}
