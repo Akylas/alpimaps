@@ -10,6 +10,7 @@
     import { isGlass } from '~/helpers/theme';
     import { colors, fonts, screenHeightDips, windowInset } from '~/variables';
     import { SHEET_HANDLE_SPACE, bottomSafeInset } from './metrics';
+    import { blurBackground } from './blurBackground';
     import { classes } from './classes';
     import QuickToggles from './QuickToggles.svelte';
     import TabStrip from './TabStrip.svelte';
@@ -59,26 +60,6 @@
             holder.translateY = 0;
             holder.visibility = 'visible';
         }
-    }
-
-    // iOS: a plain system blur behind the bar, so the rows under it do not show through
-    function blurBackground(node: NativeViewElementNode<GridLayout>) {
-        if (!__IOS__) {
-            return;
-        }
-        const addBlur = () => {
-            const view = node.nativeView.ios as UIView;
-            const blur = UIVisualEffectView.alloc().initWithEffect(UIBlurEffect.effectWithStyle(UIBlurEffectStyle.SystemUltraThinMaterial));
-            blur.autoresizingMask = UIViewAutoresizing.FlexibleWidth | UIViewAutoresizing.FlexibleHeight;
-            blur.frame = view.bounds;
-            view.insertSubviewAtIndex(blur, 0);
-        };
-        node.nativeView.on('loaded', addBlur);
-        return {
-            destroy() {
-                node.nativeView?.off('loaded', addBlur);
-            }
-        };
     }
 
     function scrollBar(node: NativeViewElementNode<CollectionView>) {

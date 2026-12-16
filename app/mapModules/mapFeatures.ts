@@ -35,6 +35,8 @@ export interface MapMenuItem {
     section?: 'map' | 'tools' | 'data' | 'app';
     /** Lower sorts earlier; the built-in entries sit at 0. */
     order?: number;
+    /** A switch at the end of the row, on when true. A tap still runs the item. */
+    checked?: boolean;
     run: () => void | Promise<void>;
     onLongPress?: () => void | Promise<void>;
 }

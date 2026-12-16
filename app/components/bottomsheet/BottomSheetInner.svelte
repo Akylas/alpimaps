@@ -16,9 +16,13 @@
     import { onDestroy, onMount, tick } from 'svelte';
     import { NativeViewElementNode } from '@nativescript-community/svelte-native/dom';
     import { Writable, get } from 'svelte/store';
-    import BottomSheetInfoView from '~/components/bottomsheet/BottomSheetInfoView.svelte';
     import { type HeaderCollapse, collapseAt, planCollapse } from '~/components/bottomsheet/bottomSheetCollapse';
+    import ItemSheetHeader from '~/components/bottomsheet/ItemSheetHeader.svelte';
     import RouteStatTiles from '~/components/bottomsheet/RouteStatTiles.svelte';
+    import Button from '~/components/ui/Button.svelte';
+    import RoundButton from '~/components/ui/RoundButton.svelte';
+    import Surface from '~/components/ui/Surface.svelte';
+    import { classes } from '~/components/ui/classes';
     import { showRoutePage } from '~/routeFeatures/page/index';
     import { beginNavigation } from '~/routeFeatures/ride/start';
     import { navigationService } from '~/services/NavigationService';
@@ -69,25 +73,29 @@
     import { type RouteSheetCardLayout, lazyComponents, liveRouteFeatures, routeFeatures, routeSheetCards } from '~/routeFeatures/registry';
     import { screenWidthDips } from '~/variables';
 
-    $: ({ colorAccentContainer, colorBackground, colorError, colorHairline, colorOnPrimary, colorOnSurface, colorOnSurfaceVariant, colorOutlineSoft, colorPanel, colorPrimary } = $colors);
+    $: ({ colorError, colorPrimary } = $colors);
     const WEB_HEIGHT = 400;
-    // the title block over a band for the stats and the open state chip
-    const INFOVIEW_HEIGHT = 90;
-    // the route header's stat tiles, under its title band
-    const ROUTE_TILES_HEIGHT = 48;
-    // a route's title band: the icon tile with its option icons below; the title takes the height beside
-    const ROUTE_TITLE_HEIGHT = 70;
+    // the title block: the grabber, the title and its line (the sheet's top is the grabber's 8 over a 22 padding)
+    const INFOVIEW_HEIGHT = 76;
+    // the route header's stat tiles, under its title block: 4 of air over and under the 44 high tiles
+    const ROUTE_TILES_HEIGHT = 52;
+    const ROUTE_TITLE_HEIGHT = 76;
+    // what is left of the header at the top of the sheet once it has faded: the grabber's room
+    const COLLAPSED_TOP = 20;
+    // the clip of the swipe menu around the header, which draws nothing of its own
     const CARD_RADIUS = 20;
     const CARD_MARGIN = 6;
     /** the space above each card after the first, part of its row so the steps stay exact */
     const CARD_GAP = 4;
     // the actions row: a filled main button and a tonal one with their label, then round icon buttons
-    const ACTION_BUTTON_HEIGHT = 36;
+    const ACTION_BUTTON_HEIGHT = 40;
     const ACTION_BUTTON_GAP = 8;
-    const ACTION_ROW_PADDING = 12;
-    const ACTION_LABEL_PADDING = 14;
-    // the row's 10 over and under the buttons, under the card gap
-    const ACTIONS_HEIGHT = CARD_GAP + ACTION_BUTTON_HEIGHT + 20;
+    const ACTION_ROW_PADDING = 16;
+    const ACTION_LABEL_PADDING = 16;
+    // the round buttons of Android are wider than high, as drawn (keep in step with `.info-action`)
+    const ACTION_ROUND_WIDTH = __ANDROID__ ? 48 : 40;
+    // the buttons' 6 over and under
+    const ACTIONS_HEIGHT = ACTION_BUTTON_HEIGHT + 12;
     const OVERFLOW_ID = '__overflow';
     // the words of the labelled buttons; the others fall back on their own label, then their tooltip
     const ACTION_LABELS: Record<string, () => string> = {
@@ -101,17 +109,17 @@
     function actionLabel(action: { id: string; label?: string; tooltip?: string }) {
         return action.label ?? ACTION_LABELS[action.id]?.() ?? action.tooltip;
     }
-    // an estimate of the button's width: its icon, 6 of room and the label's text
+    // an estimate of the button's width: its icon, a space and the label's text
     function labelledWidth(action: { id: string; label?: string; tooltip?: string }, scale: number) {
-        return ACTION_LABEL_PADDING * 2 + 18 + 6 + Math.ceil(actionLabel(action).length * 8 * scale);
+        return ACTION_LABEL_PADDING * 2 + 20 + 6 + Math.ceil(actionLabel(action).length * 9 * scale);
     }
     function layoutActions(actions: typeof itemActions, mainId: string, width: number, scale: number) {
         const main = actions.find((action) => action.id === mainId);
         // a route's is its page, a place's its address or information
         let tonal = actions.find((action) => action.id === 'plan') ?? actions.find((action) => action.id === 'address') ?? actions.find((action) => action.id === 'information');
         // every button takes its gap, so the row is one gap wider than its room
-        const room = width - CARD_MARGIN * 2 - ACTION_ROW_PADDING * 2 + ACTION_BUTTON_GAP;
-        const slot = ACTION_BUTTON_HEIGHT + ACTION_BUTTON_GAP;
+        const room = width - ACTION_ROW_PADDING * 2 + ACTION_BUTTON_GAP;
+        const slot = ACTION_ROUND_WIDTH + ACTION_BUTTON_GAP;
         // too narrow for both words and the "…": the tonal one goes round
         if (tonal && (main ? labelledWidth(main, scale) + ACTION_BUTTON_GAP : 0) + labelledWidth(tonal, scale) + ACTION_BUTTON_GAP + slot > room) {
             tonal = undefined;
@@ -149,7 +157,7 @@
     // the components load the first time a card has a height
     const cardComponents = lazyComponents();
     let chartLoadHighlightData = null;
-    let infoView: BottomSheetInfoView;
+    let infoView: ItemSheetHeader;
     let swipemenu: NativeViewElementNode<SwipeMenu>;
     let content: NativeViewElementNode<View>;
     let collapse: HeaderCollapse = null;
@@ -498,6 +506,8 @@
     export let innerWidth = null;
     export let innerHorizontalAlignment = null;
     export let steps;
+    /** the room under the last card for the home indicator or the gesture bar: the sheet reaches the screen edge and its steps include it */
+    export let bottomInset = 0;
     /** the sheet's current step */
     export let stepIndex = 0;
     export let navigationInstructions: {
@@ -537,6 +547,12 @@
         }
     }
 
+    let plannedInset = bottomInset;
+    $: if (bottomInset !== plannedInset) {
+        plannedInset = bottomInset;
+        updateSteps();
+    }
+
     function updateSteps() {
         if (!item) {
             cards = [];
@@ -552,13 +568,13 @@
         // gets stuck if it is missing
         const result = [0];
         let total = headerHeight(item);
-        result.push(total);
+        result.push(total + bottomInset);
         total += ACTIONS_HEIGHT;
-        result.push(total);
+        result.push(total + bottomInset);
         cards.forEach((layout) => {
             if (layout.height > 0) {
                 total += layout.height;
-                result.push(total);
+                result.push(total + bottomInset);
             }
         });
         // if (listViewAvailable) {
@@ -570,7 +586,7 @@
         //     result.push(total);
         // }
         // the header fades on the way to the profile: the steps from there leave its room to the map
-        const planned = planCollapse(result, cardStepIndex('profile'), headerHeight(item));
+        const planned = planCollapse(result, cardStepIndex('profile'), headerHeight(item) - COLLAPSED_TOP);
         collapse = planned.collapse;
         if (compareArrays(steps, planned.steps) === false) {
             steps = planned.steps;
@@ -992,48 +1008,38 @@
     }
 </script>
 
-<!-- one card per section, each with the sky panel's hairline: a half open sheet ends on a card edge -->
+<!-- one docked sheet: the title block, the actions and the cards sit plain on it. It stays put while the content moves up into the header's room -->
 <gridlayout {...$$restProps} id="bottomSheetInner" isPassThroughParentEnabled={true} width="100%">
+    <Surface class="info-sheet" horizontalAlignment={innerHorizontalAlignment} kind="sheet" visibility={item ? 'visible' : 'collapse'} width={innerWidth}>
+        <absolutelayout class="ui-grabber" marginTop={8} verticalAlignment="top" />
+    </Surface>
     <gridlayout
         bind:this={content}
         horizontalAlignment={innerHorizontalAlignment}
-        rows={[headerHeight(item), ACTIONS_HEIGHT, ...cards.map((layout) => layout.height)].join(',')}
+        rows={[headerHeight(item), ACTIONS_HEIGHT, ...cards.map((layout) => layout.height), bottomInset].join(',')}
         width={innerWidth}
         on:tap={() => {}}>
         {#if loaded}
+            <!-- draws nothing: it only clips the drawers it slides in -->
             <swipemenu
                 bind:this={swipemenu}
-                backgroundColor={colorPanel}
-                borderColor={colorHairline}
                 borderRadius={CARD_RADIUS}
-                borderWidth={1}
                 closeAnimationDuration={100}
                 height={headerHeight(item)}
                 leftSwipeDistance={0}
-                margin={`0 ${CARD_MARGIN}`}
                 openAnimationDuration={100}
                 rightSwipeDistance={0}
                 translationFunction={drawerTranslationFunction}
             >
-                <gridlayout prop:mainContent backgroundColor={colorPanel} borderRadius={CARD_RADIUS} rows={`${itemIsRoute ? ROUTE_TITLE_HEIGHT : INFOVIEW_HEIGHT},*`}>
-                    <BottomSheetInfoView
-                        bind:this={infoView}
-                        hoursChip={!itemIsRoute}
-                        iconLeft={30}
-                        iconTile={true}
-                        {item}
-                        marginBottom={itemIsRoute ? 2 : 36}
-                        marginLeft={62}
-                        propsBottom={30}
-                        showStats={!itemIsRoute}
-                        on:fetch={fetchHours}
-                        on:tap={() => itemIsRoute && zoomToItem()}
-                    >
-                        <activityindicator slot="above" busy={true} height={20} horizontalAlignment="right" verticalAlignment="top" visibility={updatingItem ? 'visible' : 'hidden'} width={20} />
-                    </BottomSheetInfoView>
+                <gridlayout prop:mainContent rows={`${itemIsRoute ? ROUTE_TITLE_HEIGHT : INFOVIEW_HEIGHT},*`}>
+                    <ItemSheetHeader bind:this={infoView} hoursChip={!itemIsRoute} {item} on:fetch={fetchHours} on:tap={() => itemIsRoute && zoomToItem()}>
+                        <activityindicator slot="above" busy={true} height={20} horizontalAlignment="right" marginRight={16} marginTop={12} verticalAlignment="top" visibility={updatingItem ? 'visible' : 'hidden'} width={20} />
+                    </ItemSheetHeader>
                     {#if itemIsRoute}
                         <RouteStatTiles
+                            docked={true}
                             {item}
+                            marginTop={4}
                             omit={collapse ? ['ascent'] : []}
                             row={1}
                             {sheetWidth}
@@ -1078,54 +1084,28 @@
                 </stacklayout>
             </swipemenu>
 
-            <gridlayout class="panel" borderRadius={CARD_RADIUS} colSpan={2} margin={`${CARD_GAP} ${CARD_MARGIN} 0 ${CARD_MARGIN}`} row={1}>
-                <stacklayout id="bottomsheetbuttons" orientation="horizontal" padding={`10 ${ACTION_ROW_PADDING}`} verticalAlignment="middle">
+            <gridlayout class="info-actions" row={1}>
+                <stacklayout id="bottomsheetbuttons" orientation="horizontal" verticalAlignment="middle">
                     {#each labelledActions as action (action.id)}
-                        {@const filled = action.id === mainActionId}
-                        {@const contentColor = filled ? (isEInk ? 'white' : colorOnPrimary) : isEInk ? colorOnSurface : colorPrimary}
-                        <gridlayout
+                        <Button
                             id={action.id}
-                            backgroundColor={filled ? (isEInk ? 'black' : colorPrimary) : isEInk ? null : colorAccentContainer}
-                            borderColor={colorOnSurface}
-                            borderRadius={ACTION_BUTTON_HEIGHT / 2}
-                            borderWidth={isEInk && !filled ? 1 : 0}
-                            height={ACTION_BUTTON_HEIGHT}
-                            horizontalAlignment="left"
-                            marginRight={ACTION_BUTTON_GAP}
-                            rippleColor={filled ? colorOnPrimary : colorPrimary}
-                            verticalAlignment="middle"
-                            on:tap={(event) => runAction(action, event)}
-                            on:longPress={(event) => longPressAction(action, event)}
-                        >
-                            <stacklayout horizontalAlignment="center" orientation="horizontal" padding={`0 ${ACTION_LABEL_PADDING}`} verticalAlignment="middle">
-                                <label color={contentColor} fontFamily={$fonts.mdi} fontSize={18} text={action.text} verticalAlignment="middle" />
-                                <label color={contentColor} fontSize={14 * labelScale} fontWeight="500" maxLines={1} paddingLeft={6} text={actionLabel(action)} verticalAlignment="middle" />
-                            </stacklayout>
-                        </gridlayout>
+                            class="info-action-label"
+                            icon={action.text}
+                            iconFontFamily={$fonts.mdi}
+                            kind={action.id === mainActionId ? 'filled' : 'tonal'}
+                            label={actionLabel(action)}
+                            onLongPress={(event) => longPressAction(action, event)}
+                            onTap={(event) => runAction(action, event)} />
                     {/each}
                     {#each roundButtons as action (action.id)}
-                        <gridlayout
+                        <RoundButton
                             id={action.id}
-                            borderColor={colorOutlineSoft}
-                            borderRadius={ACTION_BUTTON_HEIGHT / 2}
-                            borderWidth={1}
-                            height={ACTION_BUTTON_HEIGHT}
-                            marginRight={ACTION_BUTTON_GAP}
-                            rippleColor={colorPrimary}
-                            verticalAlignment="middle"
-                            width={ACTION_BUTTON_HEIGHT}
-                            on:tap={(event) => runAction(action, event)}
-                            on:longPress={(event) => longPressAction(action, event)}
-                        >
-                            <label
-                                color={isEInk ? colorOnSurface : colorOnSurfaceVariant}
-                                fontFamily={$fonts.mdi}
-                                fontSize={20}
-                                horizontalAlignment="center"
-                                text={action.text}
-                                verticalAlignment="middle"
-                            />
-                        </gridlayout>
+                            class={classes('info-action', itemIsRoute && 'plain')}
+                            icon={action.text}
+                            iconFontFamily={$fonts.mdi}
+                            size="bar"
+                            onLongPress={(event) => longPressAction(action, event)}
+                            onTap={(event) => runAction(action, event)} />
                     {/each}
                 </stacklayout>
             </gridlayout>
@@ -1134,8 +1114,7 @@
                     <svelte:component
                         this={$cardComponents[layout.id]}
                         bind:this={cardRefs[layout.id]}
-                        class="panel"
-                        borderRadius={CARD_RADIUS}
+                        class="info-card"
                         colSpan={2}
                         height={layout.height > 0 ? layout.height - CARD_GAP : 0}
                         {item}

@@ -10,6 +10,8 @@ export const MAP_TOP_ROW = MAP_GAP * 2 + MAP_BUTTON;
 export const MAP_CAPSULE_WIDTH = MAP_BUTTON + 4;
 /** The travel mode half of the capsule, over the location half (a square). */
 export const MAP_CAPSULE_MODE_HEIGHT = 34;
+/** The box of the directions diamond: the diamond itself is 10 smaller, turned by 45. */
+export const MAP_DIRECTIONS_BUTTON = 44;
 /** Room around a surface for the shadow it draws outside itself: a parent clips what is outside its own bounds. */
 export const MAP_SHADOW = 6;
 /** The height of a `TabStrip`, for the page that pads its content under it (keep in step with `.ui-tab`). */

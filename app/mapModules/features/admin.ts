@@ -6,7 +6,6 @@ import { mapCapabilities } from '~/mapModules/CustomLayersModule';
 import { createTileDecoder, getMapContext } from '~/mapModules/MapModule';
 import { registerMapFeature } from '~/mapModules/mapFeatures';
 import { preloading } from '~/stores/mapStore';
-import { colors } from '~/variables';
 
 const showAdmins = writable(false);
 
@@ -69,16 +68,16 @@ showAdmins.subscribe(applyVisibility);
 
 registerMapFeature({
     id: 'admin',
-    menuItems: derived([showAdmins, mapCapabilities, colors], ([$showAdmins, $capabilities, $colors]) =>
+    menuItems: derived([showAdmins, mapCapabilities], ([$showAdmins, $capabilities]) =>
         // the boundaries live in the offline package, so there is nothing to show without it
         $capabilities.hasLocalData
             ? [
                   {
                       id: 'show_admin_regions',
-                      title: lc('show_admin_regions'),
-                      icon: 'mdi-vector-polygon',
-                      menu: 'overflow' as const,
-                      color: $showAdmins ? $colors.colorPrimary : undefined,
+                      title: lc('menu_admin_regions'),
+                      icon: 'ph-polygon',
+                      section: 'map' as const,
+                      checked: $showAdmins,
                       run: () => showAdmins.set(!get(showAdmins))
                   }
               ]

@@ -185,6 +185,17 @@
     }
 }
 
+// iOS 26: the system glass (tinted) is the fill, the label on it draws the words
+.ui-btn.glass,
+.ui-btn.glass.tonal,
+.ui-btn.glass.danger {
+    background-color: transparent;
+}
+
+.ui-btn.glass.tonal {
+    color: var(--colorPrimary);
+}
+
 // a round icon button: 44 on the map, 40 in bars, 32 compact. Icon fonts come from `.mdi`
 .ui-iconbtn {
     width: 44;
@@ -678,6 +689,12 @@
     .ns-eink & {
         color: white;
     }
+}
+
+// iOS 26: the glass of the system is the fill, tinted when on
+.ui-qtile.glass,
+.ui-qtile.glass.on {
+    background-color: transparent;
 }
 
 // ---------------------------------------------------------------- the choice bar (travel mode)

@@ -66,7 +66,7 @@ registerMapFeature({
                   {
                       id: 'web_server',
                       title: $running ? lc('stop_tile_server') : lc('start_tile_server'),
-                      icon: 'mdi-server',
+                      icon: 'ph-database',
                       order: 100,
                       run: startStopWebServer,
                       onLongPress: () => copyTextToClipboard(`http://127.0.0.1:${serverPort()}?source=data&x={x}&y={y}&z={z}`)
