@@ -14,6 +14,12 @@
     export let max: number;
     export let step = 1;
     export let format: (value: number) => string = null;
+    /** the leading icon of the title line: a Phosphor glyph */
+    export let icon: string = null;
+    /** an info glyph follows the title, which then calls this */
+    export let onInfo: () => void = null;
+    /** a settings button after the value chip */
+    export let onSettings: () => void = null;
     /** Whether the value is not the default: a glyph goes back to it, while the long press always does. */
     export let overridden: Readable<boolean> = null;
     let className: string = null;
@@ -64,13 +70,21 @@
     }
 </script>
 
-<gridlayout class={classes('ui-srow', className)} columns="*,auto,auto" rows="auto,auto,auto" {...$$restProps}>
-    <label class="ui-srow-title" text={title} verticalAlignment="middle" on:longPress={resetValue} />
+<!-- nothing gets a column of its own below the title line: the slider spans the full width, under the icon too (COMPONENTS.md, Slider row) -->
+<gridlayout class={classes('ui-srow', className)} columns="auto,*,auto,auto,auto" rows="auto,auto,auto" {...$$restProps}>
+    <label class="listIcon" text={icon ?? ''} verticalAlignment="top" visibility={icon ? 'visible' : 'collapse'} />
+    <!-- the info glyph is right after the last word of the title and is about it: the title opens the explanation -->
+    <label class="ui-srow-title" col={1} on:longPress={resetValue} on:tap={() => onInfo?.()}>
+        <span text={title} />
+        <span class="ui-srow-info" fontFamily={$fonts.ph} text={onInfo ? ' ph-info' : ''} />
+    </label>
     <!-- always there: a row in a list template keeps its structure from one item to the next -->
-    <label class="ui-srow-reset" col={1} fontFamily={$fonts.ph} text="ph-arrow-counter-clockwise" visibility={$overridden ? 'visible' : 'collapse'} on:tap={resetValue} />
-    <label class="ui-chip ui-srow-value" col={2} text={displayed} on:longPress={resetValue} on:tap={promptForValue} />
+    <label class="ui-srow-reset" col={2} fontFamily={$fonts.ph} text="ph-arrow-counter-clockwise" visibility={$overridden ? 'visible' : 'collapse'} on:tap={resetValue} />
+    <label class="ui-chip ui-srow-value" col={3} text={displayed} on:longPress={resetValue} on:tap={promptForValue} />
+    <!-- acts on the value, so it is after the chip -->
+    <label class="ui-srow-settings" col={4} fontFamily={$fonts.ph} text="ph-sliders-horizontal" visibility={onSettings ? 'visible' : 'collapse'} on:tap={() => onSettings?.()} />
     {#if description}
-        <label class="ui-srow-description" colSpan={3} row={1} text={description} textWrap={true} on:longPress={resetValue} />
+        <label class="ui-srow-description" col={1} colSpan={4} row={1} text={description} textWrap={true} on:longPress={resetValue} />
     {/if}
-    <slider colSpan={3} maxValue={scaledMax} minValue={scaledMin} row={2} stepSize={scaledStep} value={sliderValue} on:valueChange={onValueChange} />
+    <slider colSpan={5} maxValue={scaledMax} minValue={scaledMin} row={2} stepSize={scaledStep} value={sliderValue} on:valueChange={onValueChange} />
 </gridlayout>

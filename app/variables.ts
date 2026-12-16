@@ -53,6 +53,7 @@ export const colors = writable({
     colorSurfaceFill: '',
     colorCanvas: '',
     colorCard: '',
+    colorFill: '',
     colorHairline: '',
     colorOutlineSoft: '',
     colorAccentContainer: '',
@@ -395,6 +396,7 @@ export function updateThemeColors(theme: Themes, colorTheme: ColorThemes = Appli
             currentColors.colorSurfaceFill = currentColors.colorSurface;
             currentColors.colorCanvas = currentColors.colorBackground;
             currentColors.colorCard = currentColors.colorBackground;
+            currentColors.colorFill = currentColors.colorBackground;
             currentColors.colorHairline = currentColors.colorOnSurface;
             currentColors.colorOutlineSoft = currentColors.colorOnSurface;
             currentColors.colorAccentContainer = currentColors.colorSurface;
@@ -419,6 +421,8 @@ export function updateThemeColors(theme: Themes, colorTheme: ColorThemes = Appli
             currentColors.colorAccentContainerSolid = blend(currentColors.colorSurface, currentColors.colorPrimary, (dark ? 41 : 31) / 255);
             // grouped lists: the flat page colour, cards a container step above it
             currentColors.colorCanvas = currentColors.colorBackground;
+            // iOS system fill: a tile on glass, grey whatever is under it
+            currentColors.colorFill = new Color(255, 118, 118, 128).setAlpha(dark ? 77 : 31).hex;
             currentColors.colorCard = __IOS__ ? currentColors.colorSurfaceContainer : currentColors.colorSurfaceContainerLow;
         }
         currentColors.colorOnSurfaceVariant2 = new Color(currentColors.colorOnSurfaceVariant).setAlpha(170).hex;

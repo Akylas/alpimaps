@@ -284,6 +284,7 @@
 </script>
 
 <SettingsSheet
+    let:scrollBar
     onSelect={(id) => (selectedTab = tabs.find((tab) => tab.id === id)?.id)}
     selected={selectedTab}
     tabs={tabs.length > 1 ? tabs.map((tab) => ({ ...tab, title: lc(tab.title) })) : null}>
@@ -292,12 +293,13 @@
         id="collectionView"
         {itemTemplateSelector}
         {items}
+        use:scrollBar
         paddingBottom={sheetListPadding($windowInset.bottom)}>
         <Template key="sectionheader" let:item>
             <label class="ui-sheet-label" text={lc(item.title)} />
         </Template>
         <Template key="tiles" let:item>
-            <StoreToggles options={item.options} />
+            <StoreToggles compact options={item.options} />
         </Template>
         <Template key="switch" let:item>
             <SwitchRow
@@ -311,22 +313,22 @@
                 title={item.option.title} />
         </Template>
         <Template key="slider" let:item>
-            <CardRow description={item.option.description} expanded={item.expanded} icon={item.icon} onInfo={() => toggleInfo(item.option.key)}>
-                <StoreSlider
-                    col={1}
-                    format={item.option.format}
-                    max={item.option.max}
-                    min={item.option.min}
-                    overridden={item.option.store.overridden}
-                    padding="6 0 0 0"
-                    step={item.option.step}
-                    store={item.option.store}
-                    title={item.option.title} />
-            </CardRow>
+            <StoreSlider
+                class="ui-cardrow static"
+                description={item.expanded ? item.option.description : null}
+                format={item.option.format}
+                icon={item.icon}
+                max={item.option.max}
+                min={item.option.min}
+                onInfo={item.option.description ? () => toggleInfo(item.option.key) : null}
+                overridden={item.option.store.overridden}
+                step={item.option.step}
+                store={item.option.store}
+                title={item.option.title} />
         </Template>
         <Template key="segment" let:item>
             {#if item.option.options[0]?.icon}
-                <!-- a choice of icons (travel mode): the bar under its section label, no card -->
+                <!-- a choice of icons (travel mode): the bar in a card of its own, under its section label -->
                 <SegmentBar options={item.option.options} store={item.option.store} />
             {:else}
                 <CardRow description={item.option.description} expanded={item.expanded} icon={item.icon} onInfo={() => toggleInfo(item.option.key)}>

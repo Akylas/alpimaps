@@ -3,14 +3,18 @@
     // on iOS, a connected button group on Android. A value and a callback, no store: the caller decides where the value lives.
     // An option is a title, an icon (a Phosphor glyph, `ph-name`) or both: both are one rich text, which iOS draws into an
     // image because a segment there only shows plain text.
-    import { SegmentedBarItem } from '@nativescript-community/ui-segmentedbar';
-    import { Color, FormattedString, Span } from '@nativescript/core';
+    import type { NativeViewElementNode } from '@nativescript-community/svelte-native/dom';
+    import { SegmentedBar, SegmentedBarItem } from '@nativescript-community/ui-segmentedbar';
+    import { tick } from 'svelte';
+    import { Color, FormattedString, ImageSource, Span } from '@nativescript/core';
     import { colors, fonts } from '~/variables';
 
     interface Option {
         value: string | number;
         title?: string;
         icon?: string;
+        /** iOS: the native image (`res://ph_…`) of an icon-only segment, a template the control tints (no rendering) */
+        image?: string;
     }
 
     export let options: Option[];
@@ -18,6 +22,8 @@
     export let onChange: (value: string | number) => void = null;
     /** the icon over the title instead of before it */
     export let stacked = false;
+    /** icon and title only on the chosen one, the others keep the icon (travel mode) */
+    export let titleOnSelected = false;
     let className: string = null;
     export { className as class };
 
@@ -38,12 +44,14 @@
 
     // the arguments after the option only make the item be made again when they change
     // eslint-disable-next-line @typescript-eslint/no-explicit-any, @typescript-eslint/no-unused-vars
-    function createItem(option: Option, ..._dependencies: unknown[]): any {
+    function createItem(option: Option, chosen: boolean, ..._dependencies: unknown[]): any {
         const item = new SegmentedBarItem();
-        if (option.icon && option.title) {
+        if (option.icon && option.title && (!titleOnSelected || chosen)) {
             const formatted = new FormattedString();
             formatted.spans.push(span(option.icon, stacked ? 22 : 18, $fonts.ph), span((stacked ? '\n' : '  ') + option.title, stacked ? 12 : 14));
             item.formattedText = formatted;
+        } else if (option.icon && __IOS__ && option.image) {
+            Object.assign(item, { image: ImageSource.fromFileOrResourceSync(option.image) });
         } else if (option.icon) {
             const formatted = new FormattedString();
             formatted.spans.push(span(option.icon, 20, $fonts.ph));
@@ -56,11 +64,22 @@
 
     // the bar takes its items as a property: its children are added one at a time, which its item list does not support.
     // The plugin's item class is not the core one the element is typed with
-    $: items = options.map((option) => createItem(option, $colors, stacked));
+    $: items = options.map((option) => createItem(option, titleOnSelected && option.value === value, $colors, stacked));
     $: selectedIndex = Math.max(
         0,
         options.findIndex((option) => option.value === value)
     );
+
+    // new items (the chosen one shows its title) clear the native selection while the bar still thinks it has one
+    let bar: NativeViewElementNode<SegmentedBar>;
+    $: if (__IOS__ && items && bar) {
+        void tick().then(() => {
+            const control = bar?.nativeView?.ios;
+            if (control && control.selectedSegmentIndex !== selectedIndex) {
+                control.selectedSegmentIndex = selectedIndex;
+            }
+        });
+    }
 
     function handleSelected(event: { value: number }) {
         const option = options[event.value];
@@ -70,4 +89,4 @@
     }
 </script>
 
-<segmentedbar class={className} {items} {selectedIndex} {...$$restProps} on:selectedIndexChange={handleSelected} />
+<segmentedbar bind:this={bar} class={className} {items} {selectedIndex} {...$$restProps} on:selectedIndexChange={handleSelected} />

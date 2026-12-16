@@ -331,11 +331,6 @@
     }
 }
 
-// no header: the screen under the sheet says what it is
-.ui-sheet-spacer {
-    height: 1;
-}
-
 // room under the handle: the Android sheet has its own, the iOS one draws its grabber over the content (17 to the tabs)
 .bottomsheet.ui-settings-sheet {
     padding-top: 0;
@@ -345,8 +340,21 @@
     }
 }
 
+// no header: the list reaches under the handle, the bar below it has the room (SHEET_HANDLE_SPACE)
+.bottomsheet.ui-settings-sheet.no-header {
+    padding-top: 0;
+}
+
 .ui-sheet-part {
     margin: 0 16 8 16;
+}
+
+// the bar over the list follows the corners of the sheet (the native Android sheet does not clip its content)
+.ui-sheet-bar-tone {
+    .ns-android & {
+        border-top-left-radius: 24;
+        border-top-right-radius: 24;
+    }
 }
 
 // the iOS 26 sheet is glass: the content paints nothing behind it
@@ -379,6 +387,19 @@
     vertical-alignment: middle;
 }
 
+.ui-srow-info {
+    font-size: 17;
+    color: var(--colorOutline);
+}
+
+.ui-srow-settings {
+    margin-left: 2;
+    padding: 10;
+    font-size: 21;
+    color: var(--colorOnSurfaceVariant);
+    vertical-alignment: middle;
+}
+
 .ui-srow-description {
     margin-top: 2;
     font-size: 13;
@@ -405,13 +426,16 @@
     vertical-alignment: middle;
 }
 
-// one part of a section card (the section runs up to the next section label): iOS a plain grouped card with hairline dividers,
+// one part of a section card (the section runs up to the next section label): iOS the grey fill of the quick switches on the glass with hairline dividers,
 // Android a container one tone above the sheet with 2 between the rows, e-ink an outline
 .ui-sheet-row {
     margin: 0 16;
     background-color: var(--colorCard);
 
+    // on the glass the card is the grey fill of the quick switches, which stays visible with the transparency reduced
+    // a hairline between the rows of a section
     .ns-ios & {
+        background-color: var(--colorFill);
         border-bottom-width: 0.5;
         border-color: var(--colorOutlineVariant);
     }
@@ -545,7 +569,7 @@
     height: 56;
     margin: 4;
     border-radius: 16;
-    background-color: var(--colorCard);
+    background-color: var(--colorFill);
     ripple-color: var(--colorPrimary);
 
     .ns-android & {
@@ -561,13 +585,54 @@
     }
 }
 
+// the small tile: 40 high, the icon and the title on one line
+.ui-qtoggles.compact .ui-qtile {
+    height: 40;
+    border-radius: 14;
+
+    .ns-android & {
+        border-radius: 20;
+    }
+
+    &.on {
+        .ns-android & {
+            border-radius: 14;
+        }
+    }
+}
+
+.ui-qtile-line {
+    font-size: 14;
+    font-weight: 500;
+    text-align: center;
+    vertical-text-alignment: center;
+    color: var(--colorOnSurface);
+
+    .ns-eink & {
+        color: black;
+    }
+}
+
+.ui-qtile.on .ui-qtile-line {
+    font-weight: bold;
+    color: var(--colorPrimary);
+
+    .ns-android & {
+        color: var(--colorOnPrimary);
+    }
+
+    .ns-eink & {
+        color: white;
+    }
+}
+
 .ui-qtile-icon {
     height: 26;
     margin-top: 8;
     font-size: 24;
     text-align: center;
     vertical-text-alignment: center;
-    color: var(--colorOnSurfaceVariant);
+    color: var(--colorOnSurface);
 
     .ns-eink & {
         color: black;
@@ -577,7 +642,7 @@
 .ui-qtile-title {
     font-size: 11;
     margin-bottom: 7;
-    color: var(--colorOnSurfaceVariant);
+    color: var(--colorOnSurface);
 
     .ns-eink & {
         color: black;
@@ -585,7 +650,7 @@
 }
 
 .ui-qtile.on {
-    background-color: var(--colorPrimaryContainer);
+    background-color: var(--colorAccentContainer);
 
     .ns-android & {
         background-color: var(--colorPrimary);
@@ -616,7 +681,6 @@
 // iOS 26: a glass capsule like the system tab bar (icon over a label) with a lens of glass under the chosen one.
 // Elsewhere (Android): a connected button group, the chosen one filled and opened to show its name
 .ui-choicebar {
-    margin: 0 16;
     padding: 4;
 
     .ns-android & {
@@ -627,8 +691,8 @@
 }
 
 .ui-choicebar-system {
-    margin: 0 16;
-    height: 64;
+    margin: 0 -10;
+    height: 48;
 }
 
 .ui-choice {
@@ -919,11 +983,17 @@
 // a compact on/off tile: icon and one line. On: a fill, a thicker outline and a bold label, never the hue alone
 // a soft rounded row of an options sheet: a control or a slider with its title
 .ui-cardrow {
-    margin: 3 12;
+    margin: 3 16;
     padding: 8 14;
     border-radius: 20;
     background-color: var(--colorSurfaceContainer);
     ripple-color: var(--colorPrimary);
+
+    // like the cards of the sections: the grey fill of the quick switches on the glass
+    .ns-ios & {
+        border-radius: 24;
+        background-color: var(--colorFill);
+    }
 
     .ns-android & {
         border-radius: 16;
@@ -935,6 +1005,11 @@
         border-color: black;
         border-radius: 12;
     }
+}
+
+// a row that does nothing on a tap: no ripple, which would say it does
+.ui-cardrow.static {
+    ripple-color: transparent;
 }
 
 // the line between the two halves of the locate capsule

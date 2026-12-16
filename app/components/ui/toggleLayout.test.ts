@@ -16,6 +16,13 @@ describe('toggleLayout', () => {
         expect(toggleLayout(9)).toEqual({ rows: 3, columns: 3 });
     });
 
+    it('small tiles (the title beside the icon) share a row three at most', () => {
+        expect(toggleLayout(3, 3)).toEqual({ rows: 1, columns: 3 });
+        expect(toggleLayout(4, 3)).toEqual({ rows: 2, columns: 2 });
+        expect(toggleLayout(5, 3)).toEqual({ rows: 2, columns: 3 });
+        expect(toggleLayout(7, 3)).toEqual({ rows: 3, columns: 3 });
+    });
+
     it('has no row for no tile', () => {
         expect(toggleLayout(0)).toEqual({ rows: 0, columns: 0 });
     });

@@ -128,7 +128,7 @@
 </script>
 
 <script lang="ts">
-    $: ({ colorBackground, colorError, colorOnSurfaceVariant, colorOutlineSoft, colorPrimary } = $colors);
+    $: ({ colorBackground, colorError, colorOnSurface, colorPrimary } = $colors);
     $: ({ bottom: windowInsetBottom, left: windowInsetLeft, right: windowInsetRight, top: windowInsetTop } = $windowInset);
 
     let defaultLiveSync = global.__onLiveSync;
@@ -2346,7 +2346,7 @@
                     visibility={$peakFinderActive ? 'collapse' : 'visible'}
                     android:marginTop={($isNavigating ? navigationRailTop : MAP_TOP_ROW + Math.max(topTranslationY - 90, 0)) + windowInsetTop}
                     ios:marginTop={$isNavigating ? navigationRailTop : MAP_TOP_ROW + windowInsetTop + Math.max(topTranslationY - 90, 0)}>
-                    <ButtonBar buttonSize={40} buttons={sideButtons} color={isEInk ? '#aaa' : colorOnSurfaceVariant} gray={true} separatorColor={isGlass ? null : colorOutlineSoft} />
+                    <ButtonBar buttonSize={40} buttons={sideButtons} color={isEInk ? '#aaa' : colorOnSurface} gray={true} />
                 </Surface>
 
                 <LocationInfoPanel

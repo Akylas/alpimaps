@@ -6,17 +6,26 @@
     import { toggleLayout } from './toggleLayout';
 
     export let toggles: { id: string; icon: string; title: string; on: boolean; onToggle: () => void; onLongPress?: () => void }[];
+    /** a small tile with the title beside the icon, as in the settings sheet of the design */
+    export let compact = false;
     let className: string = null;
     export { className as class };
 
-    $: ({ rows, columns } = toggleLayout(toggles.length));
+    $: ({ rows, columns } = toggleLayout(toggles.length, compact ? 3 : 4));
 </script>
 
-<gridlayout class={classes('ui-qtoggles', className)} columns={Array(columns).fill('*').join(',')} rows={Array(rows).fill('auto').join(',')} {...$$restProps}>
+<gridlayout class={classes('ui-qtoggles', compact && 'compact', className)} columns={Array(columns).fill('*').join(',')} rows={Array(rows).fill('auto').join(',')} {...$$restProps}>
     {#each toggles as toggle, index (toggle.id)}
-        <gridlayout class={classes('ui-qtile', toggle.on && 'on')} col={index % columns} row={Math.floor(index / columns)} rows="*,auto" on:tap={() => toggle.onToggle()} on:longPress={() => toggle.onLongPress?.()}>
-            <label class="ui-qtile-icon" fontFamily={$fonts.ph} horizontalAlignment="center" text={toggle.icon} verticalAlignment="top" />
-            <label class="ui-qtile-title" horizontalAlignment="center" lineBreak="end" maxLines={1} row={1} text={toggle.title} />
+        <gridlayout class={classes('ui-qtile', toggle.on && 'on')} col={index % columns} row={Math.floor(index / columns)} rows={compact ? '*' : '*,auto'} on:tap={() => toggle.onToggle()} on:longPress={() => toggle.onLongPress?.()}>
+            {#if compact}
+                <stacklayout horizontalAlignment="center" orientation="horizontal" verticalAlignment="middle">
+                    <label class="ui-qtile-line" fontFamily={$fonts.ph} fontSize={20} marginRight={8} text={toggle.icon} verticalAlignment="middle" />
+                    <label class="ui-qtile-line" lineBreak="end" maxLines={1} text={toggle.title} verticalAlignment="middle" />
+                </stacklayout>
+            {:else}
+                <label class="ui-qtile-icon" fontFamily={$fonts.ph} horizontalAlignment="center" text={toggle.icon} verticalAlignment="top" />
+                <label class="ui-qtile-title" horizontalAlignment="center" lineBreak="end" maxLines={1} row={1} text={toggle.title} />
+            {/if}
         </gridlayout>
     {/each}
 </gridlayout>
