@@ -84,7 +84,7 @@
     function scrollBar(node: NativeViewElementNode<CollectionView>) {
         lists.add(node);
         node.nativeView.paddingTop = listPadding;
-        const action = quickReturn(node, { bar: () => barHolder?.nativeView, height: () => barHeight });
+        const action = quickReturn(node, { bar: () => barHolder?.nativeView, height: () => barHeight, hideAfter: () => barHeight / 2 });
         return {
             destroy() {
                 lists.delete(node);

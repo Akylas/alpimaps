@@ -10,12 +10,12 @@ interface ScrollEvent extends EventData {
 
 export const SLIDE_DURATION = 150;
 
-/** Where the bar goes for a scroll of `delta` (positive: down the list): `-height` (gone) down, 0 (shown) up and at the top, else where it is. */
-export function barTarget(current: number, delta: number, atTop: boolean, height: number) {
+/** Where the bar goes for a scroll of `delta` (positive: down the list): `-height` (gone) down once `canHide`, 0 (shown) up and at the top, else where it is. */
+export function barTarget(current: number, delta: number, atTop: boolean, height: number, canHide = true) {
     if (atTop || delta < 0) {
         return 0;
     }
-    return delta > 0 ? -height : current;
+    return delta > 0 && canHide ? -height : current;
 }
 
 /** The offset of a list, the bounce past the top and past the end left out. */
@@ -25,17 +25,19 @@ export function scrollPosition(offset: number, scrollSize: number) {
 
 /**
  * Action for a list, like Material's HideViewOnScrollBehavior: the bar is over the list, which keeps room for it at its top.
- * It slides away when the list scrolls down and back when it scrolls up or is at the top.
+ * It slides away when the list scrolls down, once it has scrolled past `hideAfter` (the room the list keeps for the bar: hidden sooner, it
+ * would leave a gap), and back when it scrolls up or is at the top.
  */
 export function quickReturn(
     node: NativeViewElementNode<CollectionView>,
-    { bar, height, onTop, onSlide, hideWhenGone = true }: { bar: () => View | undefined; height: number | (() => number); onTop?: (atTop: boolean) => void; onSlide?: (translation: number, duration: number) => void; hideWhenGone?: boolean }
+    { bar, height, hideAfter = 0, onTop, onSlide, hideWhenGone = true }: { bar: () => View | undefined; height: number | (() => number); hideAfter?: number | (() => number); onTop?: (atTop: boolean) => void; onSlide?: (translation: number, duration: number) => void; hideWhenGone?: boolean }
 ) {
     let target = 0;
     let wasAtTop: boolean;
     let lastPosition: number;
 
     const barHeight = () => (typeof height === 'function' ? height() : height);
+    const hideFrom = () => (typeof hideAfter === 'function' ? hideAfter() : hideAfter);
 
     function slideTo(view: View, translation: number) {
         const hiddenAt = -barHeight();
@@ -72,7 +74,8 @@ export function quickReturn(
             wasAtTop = atTop;
             onTop?.(atTop);
         }
-        const next = barTarget(target, delta, atTop, barHeight());
+        const canHide = scrollPosition(event.scrollOffset, event.scrollSize) >= hideFrom();
+        const next = barTarget(target, delta, atTop, barHeight(), canHide);
         if (next !== target) {
             target = next;
             slideTo(view, next);

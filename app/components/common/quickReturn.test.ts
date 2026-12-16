@@ -17,6 +17,12 @@ describe('barTarget', () => {
         expect(barTarget(-HEIGHT, 0, false, HEIGHT)).toBe(-HEIGHT);
         expect(barTarget(0, 0, false, HEIGHT)).toBe(0);
     });
+    it('stays while it may not hide yet', () => {
+        expect(barTarget(0, 5, false, HEIGHT, false)).toBe(0);
+    });
+    it('is shown on a scroll up even if it may not hide yet', () => {
+        expect(barTarget(-HEIGHT, -5, false, HEIGHT, false)).toBe(0);
+    });
 });
 
 describe('scrollPosition', () => {
@@ -40,7 +46,7 @@ describe('quickReturn', () => {
     const scroll = (offset: number, dy: number, scrollSize = 1000) => listeners.scroll({ scrollOffset: offset, scrollSize, dy });
     const slidesTo = () => bar.animate.mock.calls.map(([options]) => options.translate.y);
 
-    function mount(android: boolean, extra: { height?: number | (() => number); onTop?: (atTop: boolean) => void; onSlide?: (translation: number, duration: number) => void; hideWhenGone?: boolean } = {}) {
+    function mount(android: boolean, extra: { hideAfter?: number | (() => number); height?: number | (() => number); onTop?: (atTop: boolean) => void; onSlide?: (translation: number, duration: number) => void; hideWhenGone?: boolean } = {}) {
         vi.stubGlobal('__ANDROID__', android);
         listeners = {};
         const node = {
@@ -103,6 +109,26 @@ describe('quickReturn', () => {
             scroll(1000, 0);
             expect(slidesTo()).toEqual([]);
         });
+    });
+
+    it('keeps the bar until the list has scrolled past `hideAfter`, so no gap shows where it was', () => {
+        mount(true, { hideAfter: 40 });
+        scroll(10, 10);
+        scroll(30, 20);
+        expect(slidesTo()).toEqual([]);
+        scroll(45, 15);
+        expect(slidesTo()).toEqual([-HEIGHT]);
+    });
+
+    it('takes `hideAfter` from a function, the bar height is known once laid out', () => {
+        let after = 100;
+        mount(false, { hideAfter: () => after });
+        scroll(0, 0);
+        scroll(60, 0);
+        expect(slidesTo()).toEqual([]);
+        after = 50;
+        scroll(70, 0);
+        expect(slidesTo()).toEqual([-HEIGHT]);
     });
 
     it('slides once for a scroll that goes on the same way', () => {
