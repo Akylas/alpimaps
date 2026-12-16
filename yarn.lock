@@ -1591,6 +1591,15 @@ __metadata:
   languageName: node
   linkType: hard
 
+"@nativescript-community/ui-bottomnavigationbar@npm:1.9.0":
+  version: 1.9.0
+  resolution: "@nativescript-community/ui-bottomnavigationbar@npm:1.9.0"
+  dependencies:
+    "@nativescript-community/ui-core": "npm:^1.9.0"
+  checksum: 10/a4d5020dd389ae30f4c9c7a9fdfead148a6a554d17dfde03215c12c50f2dfb2d71a37f8d6543ccd474f3266499c15a8dc9a14bd076b3b308ed0821f1bc8a073b
+  languageName: node
+  linkType: hard
+
 "@nativescript-community/ui-bottomsheet@npm:1.8.0":
   version: 1.8.0
   resolution: "@nativescript-community/ui-bottomsheet@npm:1.8.0"
@@ -10368,6 +10377,7 @@ __metadata:
     "@nativescript-community/text": "npm:1.6.25"
     "@nativescript-community/ui-activityindicator": "npm:1.8.0"
     "@nativescript-community/ui-appbar": "npm:1.8.0"
+    "@nativescript-community/ui-bottomnavigationbar": "npm:1.9.0"
     "@nativescript-community/ui-bottomsheet": "npm:1.8.0"
     "@nativescript-community/ui-button": "npm:1.8.0"
     "@nativescript-community/ui-cameraview": "npm:0.9.1"

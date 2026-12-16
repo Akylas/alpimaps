@@ -626,29 +626,9 @@
     }
 }
 
-.ui-choice-track {
-    border-radius: 28;
-    background-color: var(--colorSurfaceVariant);
-    opacity: 0.7;
-}
-
-.ui-choice-lens {
-    height: 48;
-    border-radius: 24;
-}
-
-.ui-choice-tab {
-    height: 48;
-    border-radius: 24;
-}
-
-.ui-choice-tab .ui-choice-label {
-    color: var(--colorOnSurface);
-}
-
-.ui-choice-tab.selected .ui-choice-label {
-    color: var(--colorPrimary);
-    font-weight: 600;
+.ui-choicebar-system {
+    margin: 0 16;
+    height: 64;
 }
 
 .ui-choice {

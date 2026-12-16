@@ -81,6 +81,7 @@
         "@nativescript-community/text": "1.6.25",
         "@nativescript-community/ui-activityindicator": "1.8.0",
         "@nativescript-community/ui-appbar": "1.8.0",
+        "@nativescript-community/ui-bottomnavigationbar": "1.9.0",
         "@nativescript-community/ui-bottomsheet": "1.8.0",
         "@nativescript-community/ui-button": "1.8.0",
         "@nativescript-community/ui-cameraview": "0.9.1",

@@ -46,7 +46,7 @@
         max?: number;
         step?: number;
         format?: (value: number) => string;
-        options?: { value: string | number; title: string; icon?: string }[];
+        options?: { value: string | number; title: string; icon?: string; image?: string }[];
         onLongPress?: (event) => unknown;
     }
 
@@ -160,10 +160,10 @@
     }
 
     const travelModes: Option['options'] = [
-        { value: 'walk', title: lc('walk'), icon: 'ph-person-simple-walk' },
-        { value: 'bike', title: lc('bicycle'), icon: 'ph-bicycle' },
-        { value: 'car', title: lc('car'), icon: 'ph-car' },
-        { value: 'auto', title: lc('auto'), icon: 'ph-path' }
+        { value: 'walk', title: lc('walk'), icon: 'ph-person-simple-walk', image: 'res://ph_person_simple_walk' },
+        { value: 'bike', title: lc('bicycle'), icon: 'ph-bicycle', image: 'res://ph_bicycle' },
+        { value: 'car', title: lc('car'), icon: 'ph-car', image: 'res://ph_car' },
+        { value: 'auto', title: lc('auto'), icon: 'ph-path', image: 'res://ph_path' }
     ];
     // a route fixes the mode while navigating, as on the map's own button
     const travelStore: OptionStore = {

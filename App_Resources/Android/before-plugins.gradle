@@ -24,7 +24,7 @@ ext {
     licenseReporterVersion = "2.4"
     sentryVersion = "8.52.0"
     sentryGradleVersion = "6.18.0"
-    massifSDKVersion = "6.4.0"
+    massifSDKVersion = "6.5.4"
     // The local surface-only AAR built from massif-sdk; remove both lines to use the published one.
     // massifAar = "massif-release"
     // massifAarDir = "/Volumes/dev/massif/massif-sdk/scripts/android-dev/massif/build/outputs/aar"
