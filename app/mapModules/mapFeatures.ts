@@ -1,3 +1,4 @@
+import type { View } from '@nativescript/core';
 import type { ComponentType } from 'svelte';
 import { type Readable, derived, readable } from 'svelte/store';
 import type { IItem } from '~/models/Item';
@@ -18,7 +19,8 @@ export interface MapSideButton {
     color?: string;
     gray?: boolean;
     fontFamily?: string;
-    onTap?: (event?, button?) => void;
+    /** `anchor` is the view over the tapped button, for a popover */
+    onTap?: (event?, button?, anchor?: View) => void;
     onLongPress?: (event?, button?) => void;
 }
 
