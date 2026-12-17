@@ -171,6 +171,6 @@ Code today (`layers/LayersMenu.svelte`): opening the settings of a layer, Offlin
 - **Page header** (52): back arrow, title 20, one grey line under it (cache size, folder), actions on the right only where the page has one (Add on the root page).
 - **Pages**: Layers (toggles, Offline data row, layer stack); Add a layer (search, thumbnails, added ones dimmed and marked, picking one adds it and slides back); Layer settings (Download, Cache only, Tile filter on top, rows like the profile popover, Clear cache and Remove layer in a footer); Offline data (Rescan, Change folder, archives with a switch each). Change source of an imagery layer pushes the Add page. The Hybrid imagery row opens the settings page like a layer row.
 - A row of the stack opens its settings on tap; its long press keeps the action menu (to be drawn with the popover menu of `Popover menus`).
-- Implementation idea: one `showBottomSheet` whose view is a svelte-native `frame` and `navigate` with a slide transition, or two stacked views moved with `translateX`. Not tried.
+- Built: one `showSettingsSheet` whose view (`layers/LayersSheet.svelte`) is a `ui/PageStack`: stacked views moved with `translateX` (a `frame` would need a native navigation controller inside the sheet), no waiting between pages. A swipe back (iOS) starts in the first 44 pt of the sheet, which floats a few points off the screen edge, so the screen edge itself never reaches it.
 - Other sheets with the same problem to check: item info to edit item, route options.
 

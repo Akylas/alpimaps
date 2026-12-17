@@ -1230,7 +1230,7 @@
     "gesture_reorder_title": "Réordonner les couches",
     "gesture_reorder_desc": "Dans la liste des couches, appuyez longuement sur une couche puis glissez-la pour changer son ordre.",
     "gesture_layer_options_title": "Afficher, masquer ou retirer une couche",
-    "gesture_layer_options_desc": "Dans la liste des couches, touchez le bouton réglages d'une couche pour ses options ; un appui long permet de la masquer ou l'afficher, télécharger une zone, vider son cache ou la retirer.",
+    "gesture_layer_options_desc": "Dans la liste des couches, touchez une couche pour ses réglages ; un appui long permet de la masquer ou l'afficher, télécharger une zone, vider son cache ou la retirer.",
     "gesture_waypoint_title": "Ajouter une étape",
     "gesture_waypoint_desc": "Pendant la préparation d'un itinéraire, un appui long sur la carte ajoute une étape.",
     "gesture_map_press_title": "Appuyer sur la carte",
@@ -1606,5 +1606,10 @@
     "add_waypoint_between": "entre les étapes %1$s et %2$s · +%3$s",
     "waypoint_added": "étape ajoutée",
     "remove_waypoint": "supprimer l'étape",
-    "undo": "annuler"
+    "undo": "annuler",
+    "add_layer": "Ajouter une couche",
+    "add_layer_marked": "Les couches déjà ajoutées sont marquées",
+    "added": "Ajoutée",
+    "search_source": "Rechercher une source",
+    "cache_size": "Cache · %s"
 }

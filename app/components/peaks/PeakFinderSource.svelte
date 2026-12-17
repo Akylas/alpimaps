@@ -1,7 +1,8 @@
 <script lang="ts">
     // the realistic look's imagery: tap to pick the provider, the button opens its layer options
-    import { closeBottomSheet, showBottomSheet } from '@nativescript-community/ui-bottomsheet/svelte';
+    import { closeBottomSheet } from '@nativescript-community/ui-bottomsheet/svelte';
     import { showError } from '@shared/utils/showError';
+    import { showLayersSheet } from '~/components/layers/showLayersSheet';
     import { panoramaImagery } from '~/mapModules/CustomLayersModule';
     import { getMapContext } from '~/mapModules/MapModule';
     import { peakFinderSource } from '~/stores/terrainStore';
@@ -26,14 +27,9 @@
             if (!item) {
                 return;
             }
-            const LayerOptionsBottomSheet = (await import('~/components/layers/LayerOptionsBottomSheet.svelte')).default;
             closeBottomSheet();
-            setTimeout(
-                () => {
-                    showBottomSheet({ view: LayerOptionsBottomSheet, skipCollapsedState: true, dismissOnBackgroundTap: true, disableDimBackground: true, props: { item } });
-                },
-                __IOS__ ? 500 : 0
-            );
+            // the peak finder's own sheet is the one being closed: iOS presents one sheet at a time
+            setTimeout(() => showLayersSheet(item), __IOS__ ? 500 : 0);
         } catch (error) {
             showError(error);
         }

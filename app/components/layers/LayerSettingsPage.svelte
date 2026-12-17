@@ -1,32 +1,36 @@
 <script lang="ts">
-    import { closeBottomSheet } from '@nativescript-community/ui-bottomsheet/svelte';
+    // The settings page of a layer (COMPONENTS.md, "Sheet with pages"): what it can do as chips (download, cache only, tile filter, change source of an
+    // imagery), its options as rows like the ones of the profile popover, and Clear cache and Remove layer in a footer. Its header says the size of its cache.
     import { ApplicationSettings } from '@nativescript/core';
     import { showError } from '@shared/utils/showError';
     import { onDestroy } from 'svelte';
-    import { type Writable, writable } from 'svelte/store';
-    import Pill from '~/components/common/Pill.svelte';
-    import PanelHeader from '~/components/common/PanelHeader.svelte';
+    import { writable } from 'svelte/store';
+    import Button from '~/components/ui/Button.svelte';
+    import Chip from '~/components/ui/Chip.svelte';
+    import PageHeader from '~/components/ui/PageHeader.svelte';
+    import SliderRow from '~/components/ui/SliderRow.svelte';
+    import { sheetListPadding } from '~/components/ui/metrics';
     import { type LayerAction, layerCacheSize, layerCapabilities, layerTitle, runLayerAction } from '~/components/layers/layerActions';
     import { lc } from '~/helpers/locale';
     import type { LayerOption, SourceItem } from '~/mapModules/CustomLayersModule';
     import { getMapContext } from '~/mapModules/MapModule';
-    import StoreColor from '~/components/settings/StoreColor.svelte';
-    import StoreSegment from '~/components/settings/StoreSegment.svelte';
-    import StoreSlider from '~/components/settings/StoreSlider.svelte';
-    import StoreSwitch from '~/components/settings/StoreSwitch.svelte';
     import { localMapOnlineFallback, localTerrainOnlineFallback } from '~/mapModules/localData/scan';
+    import { windowInset } from '~/variables';
+    import LayerOptionRow from './LayerOptionRow.svelte';
+    import type { OptionStore } from './layerSettings';
 
     export let item: SourceItem;
+    /** the Add page, to change the source of an imagery */
+    export let push: (page: { id: string; [prop: string]: unknown }) => Promise<void>;
+    /** the page is done (the layer is gone, the download started): back to the page below, or the sheet closes */
+    export let done: () => void;
+    /** the arrow of the header: none when the sheet opens on this page */
+    export let back: () => void = null;
 
-    let scrollView;
     let capabilities = layerCapabilities(item);
     // a Local item's tiles can come from the matching online source where no archive has them
-    const onlineFallback = item.local
-        ? item.terrain
-            ? { store: localTerrainOnlineFallback, title: lc('local_terrain_online_fallback') }
-            : { store: localMapOnlineFallback, title: lc('local_map_online_fallback') }
-        : null;
-    const cacheSize = layerCacheSize(item);
+    const onlineFallback = item.local ? (item.terrain ? localTerrainOnlineFallback : localMapOnlineFallback) : null;
+    let cacheSize = layerCacheSize(item);
 
     // the style's raw parameter names, readable where they are known
     const OPTION_LABELS: Record<string, string> = {
@@ -48,7 +52,6 @@
         return OPTION_LABELS[name] ? lc(OPTION_LABELS[name]) : name;
     }
 
-    type OptionStore = Writable<any> & { reset: () => void };
     const customLayers = getMapContext().mapModule('customLayers');
     // after a reset to the style, the layer only has the style's value once it has drawn
     const STYLE_SETTLE_DELAY = 700;
@@ -80,13 +83,14 @@
             ApplicationSettings.setNumber(key, value);
         }
     }
-    // the same shape as a `settingsStore`, so the shared setting rows can reset it
     function createOptionStore(name: string, option: LayerOption): OptionStore {
         const store = writable(readOption(name, option));
+        const overridden = writable(ApplicationSettings.hasKey(`${item.name}_${name}`));
         let silent = true;
         store.subscribe((value) => {
             if (!silent) {
                 persistOption(name, option, value);
+                overridden.set(ApplicationSettings.hasKey(`${item.name}_${name}`));
                 customLayers.applyLayerOption(item, name, option, value);
             }
         });
@@ -100,8 +104,10 @@
             subscribe: store.subscribe,
             set: store.set,
             update: store.update,
+            overridden: { subscribe: overridden.subscribe },
             reset() {
                 customLayers.resetLayerOption(item, name);
+                overridden.set(false);
                 if (isStyleDriven(option)) {
                     clearTimeout(settleTimer);
                     settleTimer = setTimeout(() => setSilently(readOption(name, option)), STYLE_SETTLE_DELAY);
@@ -116,15 +122,6 @@
     const renderingOptions = optionRows.filter(({ option }) => option.type !== 'color');
     const colorOptions = optionRows.filter(({ option }) => option.type === 'color');
 
-    function optionChoices(option: LayerOption) {
-        return option.values.map((value) => ({ value, title: value.toLowerCase() }));
-    }
-    function optionFormat(name: string, option: LayerOption) {
-        if (name === 'illuminationDirection') {
-            return (value: number) => `${Math.round(value)}°`;
-        }
-        return option.step < 1 ? (value: number) => value.toFixed(2) : null;
-    }
     async function handleAction(layerAction: LayerAction) {
         try {
             await runLayerAction(item, layerAction);
@@ -132,61 +129,74 @@
                 capabilities = layerCapabilities(item);
                 return;
             }
-            closeBottomSheet();
+            done();
         } catch (error) {
             showError(error);
         }
     }
 </script>
 
-<gesturerootview class="bottomsheet" {...$$restProps} height={420} rows="auto,auto,*,auto">
-    <PanelHeader icon={item.imagery ? 'mdi-satellite-variant' : 'mdi-tune-variant'} subtitle={cacheSize} title={layerTitle(item)} />
-    <wraplayout padding="0 12" row={1}>
+<gridlayout rows="auto,auto,*,auto">
+    <PageHeader onBack={back} subtitle={cacheSize ? lc('cache_size', cacheSize) : null} title={layerTitle(item)} />
+    <wraplayout class="layer-chips" row={1}>
         {#if item.imagery}
-            <Pill icon="mdi-swap-horizontal" label={lc('change_source')} on:tap={() => handleAction('change_source')} />
+            <Chip icon="ph-swap" label={lc('change_source')} onTap={() => push({ id: 'add', mode: item.panorama ? 'panorama' : 'hybrid' })} />
         {/if}
         {#if capabilities.downloadable}
-            <Pill icon="mdi-download" label={lc('download')} on:tap={() => handleAction('download_area')} />
+            <Chip icon="ph-download-simple" label={lc('download')} onTap={() => handleAction('download_area')} />
         {/if}
         {#if capabilities.canCacheOnly}
-            <Pill icon="mdi-cloud-off-outline" label={lc('cache_only_mode')} selected={capabilities.cacheOnlyMode} on:tap={() => handleAction('cache_only_mode')} />
+            <Chip icon="ph-cloud-slash" label={lc('cache_only_mode')} selected={capabilities.cacheOnlyMode} onTap={() => handleAction('cache_only_mode')} />
         {/if}
         {#if capabilities.filterable}
-            <Pill icon="mdi-filter-cog" label={lc('tile_filter_mode')} on:tap={() => handleAction('tile_filter_mode')} />
+            <Chip icon="ph-funnel" label={lc('tile_filter_mode')} onTap={() => handleAction('tile_filter_mode')} />
         {/if}
     </wraplayout>
-    <scrollview bind:this={scrollView} id="scrollView" row={2}>
-        <stacklayout padding="0 4">
+    <scrollview id="scrollView" row={2}>
+        <stacklayout>
             {#if onlineFallback}
-                <label class="sectionHeader" text={lc('online_fallback')} />
-                <StoreSwitch description={lc('online_fallback_description')} store={onlineFallback.store} title={onlineFallback.title} />
+                <label class="ui-sheet-label" text={lc('online_fallback')} />
+                <SliderRow
+                    checked={$onlineFallback}
+                    subtitle={lc('online_fallback_description')}
+                    title={lc(item.terrain ? 'local_terrain_online_fallback' : 'local_map_online_fallback')}
+                    onSwitch={(checked) => onlineFallback.set(checked)}
+                />
             {/if}
             {#if renderingOptions.length}
-                <label class="sectionHeader" text={lc('rendering')} />
+                <label class="ui-sheet-label" text={lc('rendering')} />
             {/if}
             {#each renderingOptions as { name, option, store } (name)}
-                {#if option.type === 'enum'}
-                    <StoreSegment options={optionChoices(option)} {store} title={optionLabel(name)} />
-                {:else if option.type === 'switch'}
-                    <StoreSwitch {store} title={optionLabel(name)} />
-                {:else}
-                    <StoreSlider format={optionFormat(name, option)} max={option.max} min={option.min} step={option.step ?? 0.01} {store} title={optionLabel(name)} />
-                {/if}
+                <LayerOptionRow {name} {option} {store} title={optionLabel(name)} />
             {/each}
             {#if colorOptions.length}
-                <label class="sectionHeader" text={lc('colors')} />
+                <label class="ui-sheet-label" text={lc('colors')} />
             {/if}
-            {#each colorOptions as { name, store } (name)}
-                <StoreColor {store} title={optionLabel(name)} />
+            {#each colorOptions as { name, option, store } (name)}
+                <LayerOptionRow {name} {option} {store} title={optionLabel(name)} />
             {/each}
         </stacklayout>
     </scrollview>
-    <wraplayout padding="4 12 8 12" row={3}>
-        {#if capabilities.cacheable}
-            <Pill icon="mdi-clock-remove-outline" label={lc('clear_cache')} on:tap={() => handleAction('clear_cache')} />
-        {/if}
-        {#if capabilities.removable}
-            <Pill danger={true} icon="mdi-delete" label={lc('remove_layer')} on:tap={() => handleAction('delete')} />
-        {/if}
-    </wraplayout>
-</gesturerootview>
+    <!-- out of the scroll: they stay in reach while the options scroll -->
+    <gridlayout class="layer-footer" columns="*,*" paddingBottom={sheetListPadding($windowInset.bottom)} row={3}>
+        <Button
+            horizontalAlignment="stretch"
+            icon="ph-clock-countdown"
+            kind="tonal"
+            label={lc('clear_cache')}
+            marginRight={4}
+            visibility={capabilities.cacheable ? 'visible' : 'collapse'}
+            onTap={() => handleAction('clear_cache')}
+        />
+        <Button
+            col={1}
+            horizontalAlignment="stretch"
+            icon="ph-trash"
+            kind="danger"
+            label={lc('remove_layer')}
+            marginLeft={4}
+            visibility={capabilities.removable ? 'visible' : 'collapse'}
+            onTap={() => handleAction('delete')}
+        />
+    </gridlayout>
+</gridlayout>

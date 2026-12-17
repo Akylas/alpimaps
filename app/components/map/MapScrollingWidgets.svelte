@@ -1,4 +1,5 @@
 <script lang="ts">
+    import { showLayersSheet } from '~/components/layers/showLayersSheet';
     import RoundButton from '~/components/ui/RoundButton.svelte';
     import Surface from '~/components/ui/Surface.svelte';
     import { reducedMotion, setShown } from '~/components/ui/motion';
@@ -8,7 +9,6 @@
     import { MAP_CAPSULE_MODE_HEIGHT, MAP_CAPSULE_WIDTH, MAP_DIRECTIONS_BUTTON, MAP_GAP, MAP_SHADOW } from '~/components/ui/metrics';
     import { lc } from '@nativescript-community/l';
     import { Label } from '@nativescript-community/ui-label';
-    import { showBottomSheet } from '@nativescript-community/ui-bottomsheet/svelte';
     import { HorizontalPosition, VerticalPosition } from '@nativescript-community/ui-popover';
     import { alert } from '@nativescript-community/ui-dialogs';
     import { ApplicationSettings, GridLayout, StackLayout, Utils, View } from '@nativescript/core';
@@ -234,11 +234,7 @@
         //     showError(error);
         // }
         try {
-            const LayersMenu = (await import('~/components/layers/LayersMenu.svelte')).default;
-            return showBottomSheet({
-                skipCollapsedState: true,
-                view: LayersMenu
-            });
+            return showLayersSheet();
         } catch (error) {
             showError(error);
         }

@@ -127,7 +127,7 @@ export const tutorialPages: TutorialPage[] = [
         zones: [
             zone('map_options', 'longPress', 10, 148, 278, 36),
             zone('reorder', 'drag', 12, 206, 40, 52, () => __ANDROID__),
-            zone('layer_options', 'longPress', 244, 212, 44, 44),
+            zone('layer_options', 'longPress', 56, 200, 184, 64),
             zone('layer_swipe', 'swipe', 10, 278, 280, 72)
         ]
     },

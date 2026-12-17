@@ -1352,3 +1352,145 @@
         margin-left: 0;
     }
 }
+
+// ---------------------------------------------------------------- pages that slide inside a sheet
+
+// the header of a page (`PageHeader`): the 40 round back arrow, the title, one grey line under it, the page's actions at the right
+.ui-page-header {
+    height: 52;
+    padding: 0 12 0 8;
+}
+
+.ui-page-titles {
+    margin-left: 8;
+
+    &.back {
+        margin-left: 10;
+    }
+}
+
+.ui-page-title {
+    font-size: 20;
+    font-weight: 600;
+    color: var(--colorOnSurface);
+
+    .ns-eink & {
+        color: black;
+        font-weight: bold;
+    }
+}
+
+.ui-page-subtitle {
+    font-size: 12;
+    color: var(--colorOnSurfaceVariant);
+
+    .ns-eink & {
+        color: black;
+    }
+}
+
+// ---------------------------------------------------------------- filter chips (`Chip`)
+
+// a glyph and a word, 32 high. On is a fill and a bold label; Android fills it with the primary and rounds it to a pill
+.ui-fchip {
+    height: 32;
+    margin: 0 8 6 0;
+    padding: 0 12;
+    border-radius: 16;
+    font-size: 13;
+    font-weight: 500;
+    text-align: center;
+    vertical-text-alignment: center;
+    color: var(--colorOnSurface);
+    background-color: var(--colorFill);
+    ripple-color: var(--colorPrimary);
+
+    .ns-android & {
+        border-radius: 12;
+        font-weight: 600;
+        background-color: var(--colorSurfaceContainerHigh);
+    }
+
+    &.selected {
+        font-weight: bold;
+        color: var(--colorPrimary);
+        background-color: var(--colorAccentContainer);
+
+        .ns-android & {
+            border-radius: 16;
+            color: var(--colorOnPrimary);
+            background-color: var(--colorPrimary);
+        }
+    }
+
+    &.disabled {
+        opacity: 0.38;
+    }
+
+    .ns-eink & {
+        border-width: 1.5;
+        border-color: black;
+        border-radius: 8;
+        color: black;
+        background-color: white;
+        font-weight: bold;
+
+        &.selected {
+            color: white;
+            background-color: black;
+        }
+    }
+}
+
+// ---------------------------------------------------------------- the search field of a sheet (`SearchField`)
+
+.ui-searchfield {
+    height: 48;
+    border-radius: 24;
+    background-color: var(--colorFill);
+
+    .ns-android & {
+        height: 56;
+        border-radius: 28;
+        background-color: var(--colorSurfaceContainerHigh);
+    }
+
+    .ns-eink & {
+        border-width: 1.5;
+        border-color: black;
+        border-radius: 10;
+        background-color: white;
+    }
+}
+
+.ui-searchfield-icon {
+    width: 40;
+    font-size: 20;
+    text-align: center;
+    vertical-text-alignment: center;
+    color: var(--colorOnSurfaceVariant);
+
+    .ns-android & {
+        font-size: 24;
+    }
+
+    .ns-eink & {
+        color: black;
+    }
+}
+
+.ui-searchfield-text {
+    padding: 0;
+    font-size: 17;
+    color: var(--colorOnSurface);
+    background-color: transparent;
+
+    .ns-android & {
+        font-size: 16;
+    }
+
+    .ns-eink & {
+        color: black;
+        font-weight: 600;
+    }
+}

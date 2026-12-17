@@ -5,7 +5,8 @@
     // keeps room for them: they slide away while it scrolls down and back as soon as it scrolls up (the list takes `use:scrollBar`).
     import type { NativeViewElementNode } from '@nativescript-community/svelte-native/dom';
     import type { CollectionView } from '@nativescript-community/ui-collectionview';
-    import { Color, type GridLayout } from '@nativescript/core';
+    import { Color, type EventData, type GridLayout } from '@nativescript/core';
+    import { onMount } from 'svelte';
     import { quickReturn } from '~/components/common/quickReturn';
     import { isGlass } from '~/helpers/theme';
     import { colors, fonts, screenHeightDips, windowInset } from '~/variables';
@@ -28,6 +29,8 @@
     export let toggles: { id: string; icon: string; title: string; on: boolean; onToggle: () => void; onLongPress?: () => void }[] = null;
     /** a part of the screen height */
     export let heightRatio = 0.4;
+    /** the system back (Android) goes here first: true when it went back inside the sheet, which then stays open */
+    export let onBack: () => boolean = null;
 
     // the tone of the sheet: solid on Android, just the blur on iOS
     $: sheetTone = new Color($colors.colorSurfaceContainerLow);
@@ -63,6 +66,19 @@
         }
     }
 
+    // Android: the bottom sheet raises the system back on its view
+    let sheet: NativeViewElementNode<GridLayout>;
+    function handleBackPressed(event: EventData & { cancel?: boolean }) {
+        if (onBack?.()) {
+            event.cancel = true;
+        }
+    }
+    onMount(() => {
+        const view = sheet.nativeView;
+        view.on('activityBackPressed', handleBackPressed);
+        return () => view.off('activityBackPressed', handleBackPressed);
+    });
+
     function scrollBar(node: NativeViewElementNode<CollectionView>) {
         lists.add(node);
         node.nativeView.paddingTop = listPadding;
@@ -77,7 +93,13 @@
 </script>
 
 <!-- the gesturerootview lets a slider drag reach the slider instead of the sheet's pan gesture -->
-<gesturerootview class={classes('bottomsheet', 'ui-settings-sheet', !title && 'no-header', isGlass && 'glass')} height={Math.round(screenHeightDips * heightRatio)} rows="auto,*" {...$$restProps}>
+<gesturerootview
+    class={classes('bottomsheet', 'ui-settings-sheet', !title && 'no-header', isGlass && 'glass')}
+    height={Math.round(screenHeightDips * heightRatio)}
+    rows="auto,*"
+    bind:this={sheet}
+    {...$$restProps}
+>
     {#if title}
         <gridlayout class="ui-sheet-header" columns="auto,*,auto">
             <label class="ui-sheet-header-icon" fontFamily={$fonts.ph} text={icon ?? ''} visibility={icon ? 'visible' : 'collapse'} />

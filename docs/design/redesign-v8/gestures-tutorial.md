@@ -33,7 +33,7 @@ Per the repo's working agreement: adding or changing a non-obvious interaction u
 | --- | --- | --- | --- |
 | `map_options` | longPress | Toggles and their settings | In the layers and map options sheets, long-press slopes, contours or routes for their settings. In map options, long-press a switch to reset it to the style default. |
 | `reorder` | drag | Reorder layers | In the layers list, long-press a layer then drag it to change its order. |
-| `layer_options` | longPress | Show, hide or remove a layer | In the layers list, tap a layer's settings button for its options; long-press it to hide or show the layer, download an area, clear its cache or remove it. |
+| `layer_options` | longPress | Show, hide or remove a layer | In the layers list, tap a layer for its settings; long-press it to hide or show the layer, download an area, clear its cache or remove it. |
 | `layer_swipe` | swipe | Remove a layer | In the layers list, swipe a layer you added sideways to reveal its remove button. |
 
 ### Selected place (`place`)
