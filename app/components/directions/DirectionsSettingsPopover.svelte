@@ -82,7 +82,9 @@
         relayout();
     }
     function chooseActivity(value: string | number) {
-        onActivity?.(String(value));
+        // the chosen one is this popover's prop: the planner keeps its own copy
+        activity = String(value);
+        onActivity?.(activity);
         revision++;
         relayout();
     }

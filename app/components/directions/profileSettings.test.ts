@@ -25,7 +25,9 @@ describe('the slider of a setting', () => {
     it('draws a factor or a penalty reversed: the right end is the more wanted one', () => {
         expect(settingPosition('driveway_factor', 20)).toBe(0);
         expect(settingPosition('driveway_factor', 0)).toBe(1);
-        expect(settingPosition('step_penalty', 10)).toBe(0.5);
+        // a penalty too, away from the middle of its range where reversed or not gives the same
+        expect(settingPosition('step_penalty', 5)).toBe(0.75);
+        expect(settingPosition('non_network_penalty', 15)).toBe(0.25);
         expect(settingPosition('use_roads', 0.25)).toBe(0.25);
     });
 
