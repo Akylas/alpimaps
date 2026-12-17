@@ -30,8 +30,10 @@
     let scroller: NativeViewElementNode<ScrollView>;
     const chips: Record<string, NativeViewElementNode<GridLayout>> = {};
 
-    // the chip of the lens in use is brought to the middle of the row; a row not laid out yet is tried again
+    // the chip of the lens in use is brought to the middle of the row, smoothly once the row is on screen; a row not laid out yet is
+    // tried again
     const REVEAL_RETRIES = 5;
+    let revealed = false;
     async function revealSelected(retries = REVEAL_RETRIES) {
         await tick();
         const scrollView = scroller?.nativeView;
@@ -44,7 +46,8 @@
             return;
         }
         const middle = chip.getLocationRelativeTo(scrollView.content).x + chip.getActualSize().width / 2;
-        scrollView.scrollToHorizontalOffset(Math.max(0, middle - scrollView.getActualSize().width / 2), false);
+        scrollView.scrollToHorizontalOffset(Math.max(0, middle - scrollView.getActualSize().width / 2), revealed);
+        revealed = true;
     }
     // `entries` is a new array on every refresh of the card, and would bring the chip back after the user scrolled the row:
     // a lens that comes or goes moves the chips

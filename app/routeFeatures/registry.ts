@@ -279,7 +279,8 @@ export interface RouteLens {
     /** A lens a route cannot show is not in the bar. */
     available: (ctx: RouteCtx) => boolean;
     chip: (ctx: RouteCtx) => LensChip;
-    headline: (ctx: RouteCtx) => LensHeadline;
+    /** The facts under the lens bar. None: the lens has nothing to add there and the row is not shown. */
+    headline?: (ctx: RouteCtx) => LensHeadline;
     /** What the lens says of the route vertex under the cursor, next to the figures every lens shows. */
     readout?: (ctx: RouteCtx & { index: number }) => string | undefined;
     profile?: (ctx: RouteCtx) => LensProfile;

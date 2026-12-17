@@ -30,8 +30,9 @@
     import { colors } from '~/variables';
     import IconButton from '~/components/common/IconButton.svelte';
     import { shadeGrey } from '~/routeFeatures/lens/shades';
+    import { routeLensStore } from '~/routeFeatures/lens/routeLensStore';
     import { STATS_LEGEND_ROW, STATS_LEGEND_TOP, surfaceShade } from '~/routeFeatures/stats/surfaces';
-    import { liveRouteFeatures, routeStatViews } from '~/routeFeatures/registry';
+    import { type LensId, liveRouteFeatures, routeStatViews } from '~/routeFeatures/registry';
 
     export let item: IItem;
 
@@ -55,6 +56,14 @@
     function setStatsKey(value: string) {
         statsViewKey.set(value);
         statsCanvas?.nativeView?.invalidate();
+    }
+
+    // the surface lens reads the surfaces: the card shows them with it. A route without surfaces has no such lens
+    $: showSurfacesOfLens($routeLensStore);
+    function showSurfacesOfLens(lens: LensId) {
+        if (lens === 'surface' && item?.stats?.surfaces?.length) {
+            setStatsKey('surfaces');
+        }
     }
 
     /** a line of the view being read: the way types and surfaces carry their id, a feature's view the whole of it */
@@ -81,6 +90,20 @@
     const LEGEND_TOP = STATS_LEGEND_TOP;
     const LEGEND_ROW = STATS_LEGEND_ROW;
     const PADDING = 16;
+
+    const LABEL_INSET = 15;
+    const LABEL_GAP = 6;
+    /** `text` cut with an ellipsis to fit `width` in the text paint: the value next to it is never covered */
+    function fitText(text: string, width: number) {
+        if (textPaint.measureText(text) <= width) {
+            return text;
+        }
+        let length = text.length - 1;
+        while (length > 1 && textPaint.measureText(text.slice(0, length) + '…') > width) {
+            length--;
+        }
+        return text.slice(0, length) + '…';
+    }
 
     // a stacked bar with a gap between segments, then a two column legend read in rows: dot, name, length
     function drawStats({ canvas }: { canvas: Canvas; object: CanvasView }) {
@@ -124,6 +147,8 @@
                 const left = PADDING + column * columnWidth + (column ? 12 : 0);
                 const right = PADDING + (column + 1) * columnWidth - (column ? 0 : 12);
                 const baseline = LEGEND_TOP + row * LEGEND_ROW + 13;
+                const value = `${formatDistance(stat.dist * 1000)} · ${Math.round(stat.perc * 100)} %`;
+                const labelWidth = right - (left + LABEL_INSET) - valuePaint.measureText(value) - LABEL_GAP;
                 barPaint.color = greys ? stat.eink : stat.color;
                 canvas.drawCircle(left + 4.5, baseline - 4.5, 4.5, barPaint);
                 if (greys) {
@@ -132,9 +157,9 @@
                     canvas.drawCircle(left + 4.5, baseline - 4.5, 4.5, outlinePaint);
                 }
                 textPaint.color = colorOnSurfaceVariant;
-                canvas.drawText(stat.label, left + 15, baseline, textPaint);
+                canvas.drawText(fitText(stat.label, labelWidth), left + LABEL_INSET, baseline, textPaint);
                 valuePaint.color = colorOnSurface;
-                canvas.drawText(formatDistance(stat.dist * 1000), right, baseline, valuePaint);
+                canvas.drawText(value, right, baseline, valuePaint);
             });
         } catch (error) {
             console.error(error, error.stack);
