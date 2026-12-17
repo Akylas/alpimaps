@@ -202,12 +202,12 @@ export function applyTheme(theme: Themes) {
 }
 
 function getSystemAppearance() {
-    const appearance = typeof Application.systemAppearance === 'function' ? Application.systemAppearance() : Application.systemAppearance;
-    if (appearance || !__IOS__) {
-        return appearance;
+    if (__IOS__) {
+        // Application.systemAppearance() reads the root view controller, which follows the window override set by applyTheme:
+        // once forced dark it would keep reporting dark. The screen trait is the real system appearance.
+        return UIScreen.mainScreen.traitCollection.userInterfaceStyle === UIUserInterfaceStyle.Dark ? 'dark' : 'light';
     }
-    // null on iOS until the window has a root view controller, which is after the launch event
-    return UIScreen.mainScreen.traitCollection.userInterfaceStyle === UIUserInterfaceStyle.Dark ? 'dark' : 'light';
+    return typeof Application.systemAppearance === 'function' ? Application.systemAppearance() : Application.systemAppearance;
 }
 
 export function getRealTheme(th = theme) {
@@ -237,10 +237,12 @@ export function getRealThemeAndUpdateColors() {
 }
 
 export function toggleForceDarkMode() {
-    forceDarkMode.set(!get(forceDarkMode));
-    // DEV_LOG && console.log('toggleForceDarkMode', get(forceDarkMode));
+    const forced = !get(forceDarkMode);
+    forceDarkMode.set(forced);
+    // DEV_LOG && console.log('toggleForceDarkMode', forced);
     const realTheme = getRealTheme(theme);
-    applyTheme(realTheme);
+    // back to the user's theme (not its resolved value), so 'auto' follows the system again
+    applyTheme(forced ? realTheme : theme);
     updateThemeColors(realTheme);
     globalObservable.notify({ eventName: 'theme', data: realTheme });
 }
