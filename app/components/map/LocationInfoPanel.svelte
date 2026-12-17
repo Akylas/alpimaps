@@ -247,9 +247,9 @@
     on:tap={moveToUserLocation}
     on:swipe={switchLocationInfo}
 >
-    <Surface class="map-readout" kind="floating">
+    <Surface class="map-readout" horizontalAlignment="left" kind="floating" verticalAlignment="top">
         {#if loaded}
-            <gridlayout columns="auto,auto,auto" height={44} padding="0 14">
+            <gridlayout columns="auto,auto,auto" height={44} horizontalAlignment="left" padding="0 14">
                 <label bind:this={firstCell} class="map-readout-cell">
                     <span color={iconColor} fontFamily={$fonts.ph} fontSize={18} text="ph-speedometer " />
                     <span text={String(speedFormatted[0] || '-')} />

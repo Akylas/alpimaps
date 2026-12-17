@@ -6,11 +6,14 @@ export function interactiveGlass(tint?: string | Color) {
     return { variant: 'regular', interactive: true, ...(tint ? { tint: typeof tint === 'string' ? tint : tint.hex } : {}) } as const;
 }
 
-// the glass view of the system only follows the width of its view: when the content grows, it is told
-export function fitGlass(view: object) {
-    const nativeView = __IOS__ ? Reflect.get(view, 'nativeView') : null;
-    const effectView = nativeView ? Reflect.get(nativeView, '_glassEffectView') : null;
-    if (effectView) {
-        effectView.frame = nativeView.ios.bounds;
+// the glass view of the system only follows the width of its view: when the content grows, it is told.
+// `view` is the NativeScript view: it is the one that owns the effect view, not its native view
+export function fitGlass(view: object, interactive = false) {
+    const effectView = __IOS__ ? Reflect.get(view, '_glassEffectView') : null;
+    const nativeView = effectView ? Reflect.get(view, 'nativeViewProtected') : null;
+    if (nativeView) {
+        effectView.frame = nativeView.bounds;
+        // the system lifts an interactive glass under the finger only when its effect view is the one touched
+        effectView.userInteractionEnabled = interactive;
     }
 }

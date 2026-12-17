@@ -6,11 +6,13 @@
     import type { GridLayout } from '@nativescript/core';
     import { isGlass } from '~/helpers/theme';
     import { classes } from './classes';
-    import { fitGlass } from './glass';
+    import { fitGlass, interactiveGlass } from './glass';
 
     export let kind: 'card' | 'floating' | 'sheet' = 'card';
     /** floating only: `round` for a button, `capsule` for a bar */
     export let shape: 'round' | 'capsule' = null;
+    /** iOS 26: the glass reacts to touch like the system's buttons. The taps are the parent's: the content must not take the touches */
+    export let interactive = false;
     let className: string = null;
     export { className as class };
 
@@ -18,9 +20,9 @@
 
     $: glass = kind !== 'card' && isGlass;
     $: surfaceClass = classes(`ui-${kind}`, kind === 'floating' && shape, glass && 'glass', className);
-    $: glassProps = glass ? { iosGlassEffect: 'regular' } : {};
+    $: glassProps = glass ? { iosGlassEffect: interactive ? interactiveGlass() : 'regular' } : {};
 </script>
 
-<gridlayout bind:this={surface} class={surfaceClass} {...$$restProps} {...glassProps} on:layoutChanged={() => glass && fitGlass(surface.nativeView)}>
+<gridlayout bind:this={surface} class={surfaceClass} {...$$restProps} {...glassProps} on:layoutChanged={() => glass && fitGlass(surface.nativeView, interactive)}>
     <slot />
 </gridlayout>

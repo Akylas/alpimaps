@@ -1,7 +1,6 @@
 <script lang="ts">
-    // An icon button: 44 on the map, 40 in a bar, 32 compact. `floating` puts it on its own surface, as the map
-    // buttons are: on iOS 26+ a system glass button (it reacts to touch as the system's do), elsewhere a label on
-    // a `Surface`. The icon is the text, in the icon font.
+    // An icon button: 44 on the map, 40 in a bar, 32 compact. On iOS 26+ it is a system glass button (it reacts to
+    // touch as the system's do); elsewhere `floating` puts it on its own `Surface`. The icon is the text, in the icon font.
     import { isGlass } from '~/helpers/theme';
     import { fonts } from '~/variables';
     import Surface from './Surface.svelte';
@@ -29,7 +28,7 @@
     $: buttonClass = classes('ui-iconbtn', size !== 'normal' && size, selected && 'selected', prominent && 'prominent', disabled && 'disabled', floating && 'round');
 </script>
 
-{#if floating && isGlass}
+{#if isGlass}
     <mdbutton
         class={classes(buttonClass, className)}
         fontFamily={iconFontFamily ?? $fonts.ph}

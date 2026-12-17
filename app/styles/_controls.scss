@@ -196,6 +196,25 @@
     color: var(--colorPrimary);
 }
 
+// the label does not inherit the view's colour or font: filled on-primary, tonal primary, danger on-error
+.ui-btn.glass .ui-btn-text {
+    font-size: 16;
+    font-weight: 600;
+    color: var(--colorOnPrimary);
+}
+
+.ui-btn.glass.small .ui-btn-text {
+    font-size: 14;
+}
+
+.ui-btn.glass.tonal .ui-btn-text {
+    color: var(--colorPrimary);
+}
+
+.ui-btn.glass.danger .ui-btn-text {
+    color: var(--colorOnError);
+}
+
 // a round icon button: 44 on the map, 40 in bars, 32 compact. Icon fonts come from `.mdi`
 .ui-iconbtn {
     width: 44;
@@ -584,6 +603,9 @@
     height: 56;
     margin: 4;
     border-radius: 16;
+    // the title of the system button on iOS 26: the glyph span keeps its own font
+    font-size: 11;
+    padding: 0;
     background-color: var(--colorFill);
     ripple-color: var(--colorPrimary);
 
@@ -604,6 +626,7 @@
 .ui-qtoggles.compact .ui-qtile {
     height: 40;
     border-radius: 14;
+    font-size: 14;
 
     .ns-android & {
         border-radius: 20;
@@ -689,12 +712,6 @@
     .ns-eink & {
         color: white;
     }
-}
-
-// iOS 26: the glass of the system is the fill, tinted when on
-.ui-qtile.glass,
-.ui-qtile.glass.on {
-    background-color: transparent;
 }
 
 // ---------------------------------------------------------------- the choice bar (travel mode)

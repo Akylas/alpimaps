@@ -1,13 +1,9 @@
 <script lang="ts">
-    // The button of the design. A label and not an `mdbutton`: inside a sheet the sheet's pan gesture swallows
-    // a native button's touches. Looks, per platform, are all in `.ui-btn`.
-    import { Color } from '@nativescript/core';
-    import type { NativeViewElementNode } from '@nativescript-community/svelte-native/dom';
-    import type { GridLayout } from '@nativescript/core';
+    // The button of the design. iOS 26: the system's glass `mdbutton` (it reacts to the touch). Elsewhere a label: on Android
+    // the sheet's pan gesture swallows a native button's touches. Looks, per platform, are all in `.ui-btn`.
     import { isGlass } from '~/helpers/theme';
-    import { colors, fonts } from '~/variables';
+    import { fonts } from '~/variables';
     import { type ButtonKind, classes } from './classes';
-    import { fitGlass, interactiveGlass } from './glass';
 
     export let kind: ButtonKind = 'filled';
     export let size: 'normal' | 'small' = 'normal';
@@ -25,33 +21,27 @@
     let className: string = null;
     export { className as class };
 
-    let wrapper: NativeViewElementNode<GridLayout>;
-    // iOS 26: the glass of the system, which reacts to the touch. Filled and tonal are tinted, the others stay flat
+    // iOS 26: the glass button of the system, which reacts to the touch. Filled, tonal and danger are tinted, the others stay flat
     $: glass = isGlass && (kind === 'filled' || kind === 'tonal' || kind === 'danger');
-    $: tint = kind === 'tonal' ? new Color($colors.colorPrimary).setAlpha(70) : new Color(kind === 'danger' ? $colors.colorError : $colors.colorPrimary);
     $: checked = check && selected && __ANDROID__;
-    $: buttonClass = classes('ui-btn', kind !== 'filled' && kind, size === 'small' && 'small', selected && 'selected', disabled && 'disabled', glass && 'glass', className);
+    $: buttonClass = classes('ui-btn', kind !== 'filled' && kind, size === 'small' && 'small', selected && 'selected', disabled && 'disabled', className);
 </script>
 
 <!-- always the same spans: a formatted string whose children come and go breaks the update -->
 {#if glass}
-    <!-- the glass is the view's own, the label on it draws the words -->
-    <gridlayout
-        bind:this={wrapper}
+    <!-- the system's glass button: its fill is the css background (the tint), the words the css colour -->
+    <mdbutton
         class={buttonClass}
         horizontalAlignment="left"
-        isUserInteractionEnabled={!disabled}
-        {...{ iosGlassEffect: interactiveGlass(tint) }}
+        isEnabled={!disabled}
+        variant={kind === 'filled' ? 'prominentGlass' : 'glass'}
         {...$$restProps}
-        on:layoutChanged={() => fitGlass(wrapper.nativeView)}
         on:tap={(event) => onTap?.(event)}
         on:longPress={(event) => onLongPress?.(event)}>
-        <label class="ui-btn-text" horizontalAlignment="center" lineBreak="end" maxLines={1} verticalAlignment="middle">
-            <span fontFamily={$fonts.ph} text={checked ? 'ph-check ' : ''} />
-            <span fontFamily={iconFontFamily ?? $fonts.ph} text={icon ? icon + (label ? ' ' : '') : ''} />
-            <span text={label ?? ''} />
-        </label>
-    </gridlayout>
+        <span fontFamily={$fonts.ph} text={checked ? 'ph-check ' : ''} />
+        <span fontFamily={iconFontFamily ?? $fonts.ph} text={icon ? icon + (label ? ' ' : '') : ''} />
+        <span text={label ?? ''} />
+    </mdbutton>
 {:else}
     <label
         class={buttonClass}

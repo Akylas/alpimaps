@@ -12,6 +12,7 @@
     import { HorizontalPosition, VerticalPosition } from '@nativescript-community/ui-popover';
     import { alert } from '@nativescript-community/ui-dialogs';
     import { ApplicationSettings, GridLayout, StackLayout, Utils, View } from '@nativescript/core';
+    import type { GestureEventData } from '@nativescript/core';
     import { showError } from '@shared/utils/showError';
     import { navigate } from '@shared/utils/svelte/ui';
     import type { Point } from 'geojson';
@@ -152,6 +153,22 @@
     }
     function onWatchLocation() {
         return userLocationModule?.onWatchLocation();
+    }
+    function showTravelModeHelp() {
+        showSnack({ message: lc('travel_mode_desc'), maxLines: 5 });
+    }
+    // iOS 26: the touch is on the capsule's wrapper, whose top is the room of the shadow and then the mode half
+    let travelModeView: NativeViewElementNode<GridLayout>;
+    const isModeHalf = (event: GestureEventData) => event.ios.locationInView(event.view.nativeView).y < MAP_SHADOW + MAP_CAPSULE_MODE_HEIGHT;
+    function onCapsuleTap(event: GestureEventData) {
+        if (isGlass) {
+            return isModeHalf(event) ? onTravelModeTap({ object: travelModeView.nativeView }) : askUserLocation();
+        }
+    }
+    function onCapsuleLongPress(event: GestureEventData) {
+        if (isGlass) {
+            return isModeHalf(event) ? showTravelModeHelp() : onWatchLocation();
+        }
     }
     async function onTravelModeTap(event) {
         try {
@@ -309,10 +326,17 @@
             margin={`0 ${MAP_GAP - MAP_SHADOW} ${MAP_GAP - MAP_SHADOW} ${MAP_GAP - MAP_SHADOW}`}
             visibility={!$isNavigating && selectedItemHasPosition ? 'visible' : 'hidden'}
             width={MAP_DIRECTIONS_BUTTON + MAP_SHADOW * 2}
-            on:tap={startDirections}>
-            <gridlayout class="map-directions-diamond">
-                <label class="map-directions-icon" fontFamily={$fonts.ph} text="ph-arrow-bend-up-right" />
-            </gridlayout>
+            on:tap={() => !isGlass && startDirections()}>
+            {#if isGlass}
+                <!-- iOS 26: the system's glass button, a square turned by 45 and tinted with the accent (its css background). The arrow is a
+                     label over it that takes no touch: the button is the touched view, so the glass reacts -->
+                <mdbutton class="map-directions-diamond" variant="prominentGlass" on:tap={startDirections} />
+                <label class="map-directions-glyph" fontFamily={$fonts.ph} isUserInteractionEnabled={false} text="ph-arrow-bend-up-right" />
+            {:else}
+                <gridlayout class="map-directions-diamond">
+                    <label class="map-directions-icon" fontFamily={$fonts.ph} text="ph-arrow-bend-up-right" />
+                </gridlayout>
+            {/if}
         </gridlayout>
         <stacklayout bind:this={watchingButtons} visibility="collapse">
             <!-- the shape the position dot takes: the arrow of the heading-up map. The glyph points up-left: 45 sets it upright -->
@@ -337,10 +361,13 @@
             height={MAP_CAPSULE_WIDTH + MAP_CAPSULE_MODE_HEIGHT + MAP_SHADOW * 2}
             margin={`0 ${MAP_GAP - MAP_SHADOW} ${MAP_GAP - MAP_SHADOW} ${MAP_GAP - MAP_SHADOW}`}
             visibility={locationButtonVisible ? 'visible' : 'collapse'}
-            width={MAP_CAPSULE_WIDTH + MAP_SHADOW * 2}>
-            <Surface kind="floating" margin={MAP_SHADOW} shape="capsule">
-                <gridlayout rows={`*,${MAP_CAPSULE_WIDTH}`}>
-                    <gridlayout id="travelMode" on:longPress={() => showSnack({ message: lc('travel_mode_desc'), maxLines: 5 })} on:tap={onTravelModeTap}>
+            width={MAP_CAPSULE_WIDTH + MAP_SHADOW * 2}
+            on:tap={onCapsuleTap}
+            on:longPress={onCapsuleLongPress}>
+            <!-- iOS 26: the glass reacts to the touch only when it is the view touched: the content takes none, the wrapper tells the halves apart -->
+            <Surface interactive={true} kind="floating" margin={MAP_SHADOW} shape="capsule">
+                <gridlayout isUserInteractionEnabled={!isGlass} rows={`*,${MAP_CAPSULE_WIDTH}`}>
+                    <gridlayout bind:this={travelModeView} id="travelMode" on:longPress={showTravelModeHelp} on:tap={onTravelModeTap}>
                         <gridlayout>
                             <label
                                 color={colorOnSurface}

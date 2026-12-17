@@ -28,6 +28,16 @@
     }
 }
 
+// iOS 26: the arrow over the glass button, which is turned and so cannot hold it upright
+.map-directions-glyph {
+    horizontal-alignment: center;
+    vertical-alignment: middle;
+    font-size: 22;
+    text-align: center;
+    vertical-text-alignment: center;
+    color: var(--colorOnPrimary);
+}
+
 .map-directions-icon {
     rotate: -45;
     font-size: 22;
