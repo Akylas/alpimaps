@@ -33,11 +33,10 @@
     import LocationInfoPanel from '~/components/map/LocationInfoPanel.svelte';
     import MapScrollingWidgets from '~/components/map/MapScrollingWidgets.svelte';
     import { featureRows } from '~/components/map/mainMenuState';
-    import { blurBackground } from '~/components/ui/blurBackground';
     import Search from '~/components/search/Search.svelte';
     import { GeoHandler } from '~/handlers/GeoHandler';
     import { l, lc, onLanguageChanged, onMapLanguageChanged } from '~/helpers/locale';
-    import { currentRealTheme, forceDarkMode, isDarkTheme, isEInk, isGlass, theme, toggleForceDarkMode } from '~/helpers/theme';
+    import { currentRealTheme, forceDarkMode, isDarkTheme, isEInk, theme, toggleForceDarkMode } from '~/helpers/theme';
     import watcher from '~/helpers/watcher';
     import CustomLayersModule from '~/mapModules/CustomLayersModule';
     import ItemsModule from '~/mapModules/ItemsModule';
@@ -606,16 +605,18 @@
             const localVectorDataSource = massifMap.source('source.selection', { type: 'local', projection: { type: 'EPSG:4326' } });
 
             // a marker, not a point: drawn without depth, it sits on the terrain instead of above its drape lift
-            const selectionColor = new Color(colorPrimary).setAlpha(178).hex;
+            // a light ring wider than a POI icon, so a selected POI shows through; plain black on e-ink
+            const selectionColor = isEInk ? '#000000' : new Color(colorPrimary).setAlpha(153).hex;
+            const selectionFill = isEInk ? '#00000000' : new Color(colorPrimary).setAlpha(36).hex;
             selectedPosMarker = massifMap.object('element', 'element.selection', {
                 type: 'marker',
                 position: toPosition(position),
                 style: {
                     type: 'marker',
-                    size: 20,
+                    size: 34,
                     clickSize: 0,
-                    bitmap: { type: 'url', url: getUserBitmapUrl('dot', selectionColor, selectionColor) },
-                    // this dot *is* the place, so centred like the user marker
+                    bitmap: { type: 'url', url: getUserBitmapUrl('ring', selectionColor, selectionFill) },
+                    // this ring *is* the place, so centred like the user marker
                     anchorPointX: 0,
                     anchorPointY: 0,
                     causesOverlap: false,
@@ -2519,14 +2520,8 @@
             />
         </bottomsheet>
 
-        <!-- under the home indicator the item sheet's steps leave room for: what scrolls up from the next card is covered, as the sheet's own tone -->
-        <gridlayout
-            class={isGlass ? 'info-sheet-footer glass' : 'info-sheet-footer'}
-            height={sheetBottomInset}
-            isUserInteractionEnabled={false}
-            verticalAlignment="bottom"
-            visibility={sheetFooterShown ? 'visible' : 'collapse'}
-            use:blurBackground />
+        <!-- under the home indicator the item sheet's steps leave room for: what scrolls up from the next card is covered, by the sheet's own surface -->
+        <Surface class="info-sheet info-sheet-footer" height={sheetBottomInset} isUserInteractionEnabled={false} kind="sheet" verticalAlignment="bottom" visibility={sheetFooterShown ? 'visible' : 'collapse'} />
 
         <!-- the live map underneath is only covered: the SDK renders when dirty, so it costs nothing idle -->
         {#if $peakFinderActive && peakFinderMapComponent}

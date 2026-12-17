@@ -125,15 +125,15 @@
             on:tap={() => onTileTap(tile)}
             on:longPress={(event) => (tile.stale ? dispatch('when') : event.object instanceof View && showToolTip(tile.label, event.object))}>
             <!-- the value and the line under it, centred together -->
-            <canvaslabel fontSize={14} height={18} row={1}>
-                <cspan color={colorOnSurfaceVariant} fontFamily={$fonts.mdi} fontSize={14} text={hideIcon ? '' : tile.icon} verticalAlignment="middle" />
-                <cspan color={colorOnSurface} fontWeight="bold" paddingLeft={hideIcon ? 0 : 17} text={tile.value} verticalAlignment="middle" />
-            </canvaslabel>
+            <label fontSize={14} height={18} row={1} textAlignment="center" verticalAlignment="middle">
+                <span color={colorOnSurfaceVariant} fontFamily={$fonts.mdi} text={hideIcon ? '' : tile.icon} />
+                <span color={colorOnSurface} fontWeight="bold" text={(hideIcon ? '' : ' ') + tile.value} />
+            </label>
             <!-- always there, so a cursor showing or leaving does not change what the tile holds -->
-            <canvaslabel fontSize={11} height={15} row={2} visibility={second ? 'visible' : 'collapse'}>
-                <cspan {color} fontFamily={$fonts.mdi} fontSize={11} text={second?.icon ?? ''} verticalAlignment="middle" />
-                <cspan {color} fontWeight={second?.remaining ? 'bold' : 'normal'} paddingLeft={14} text={second?.text ?? ''} verticalAlignment="middle" />
-            </canvaslabel>
+            <label fontSize={11} height={15} row={2} textAlignment="center" verticalAlignment="middle" visibility={second ? 'visible' : 'collapse'}>
+                <span {color} fontFamily={$fonts.mdi} text={second?.icon ?? ''} />
+                <span {color} fontWeight={second?.remaining ? 'bold' : 'normal'} text={' ' + (second?.text ?? '')} />
+            </label>
         </gridlayout>
     {/each}
 </gridlayout>

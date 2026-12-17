@@ -11,21 +11,11 @@
     background-color: transparent;
 }
 
-// the strip under the sheet's steps, over the home indicator: the sheet's tone, a blur on the glass
-.info-sheet-footer {
-    background-color: var(--colorBackground);
-
-    .ns-android & {
-        background-color: var(--colorSurfaceContainerLow);
-    }
-
-    .ns-eink & {
-        background-color: white;
-    }
-
-    &.glass {
-        background-color: transparent;
-    }
+// the strip under the sheet's steps, over the home indicator: the same surface as the sheet, without its corners
+.ui-sheet.info-sheet-footer {
+    border-top-left-radius: 0;
+    border-top-right-radius: 0;
+    border-width: 0;
 }
 
 // ---------------------------------------------------------------- title block
@@ -122,20 +112,20 @@
     padding: 0 16;
 }
 
+// the row is as high as its buttons: top is the middle, and a glass button measured high for a moment does not slide up
 .info-action-label {
     margin-right: 8;
-    vertical-alignment: middle;
+    vertical-alignment: top;
 }
 
-// a round action: a fill a step off the sheet; a route's are bare icons, outlined on e-ink
+// a round action: a bare icon on every item, outlined on e-ink
 .ui-iconbtn.info-action {
-    margin-right: 8;
-    vertical-alignment: middle;
-    background-color: var(--colorFill);
+    margin-right: 4;
+    vertical-alignment: top;
+    background-color: transparent;
 
     .ns-android & {
         width: 48;
-        background-color: var(--colorSurfaceContainerHigh);
     }
 
     .ns-eink & {
@@ -143,14 +133,6 @@
         border-width: 1.5;
         border-color: black;
         border-radius: 10;
-    }
-
-    &.plain {
-        background-color: transparent;
-    }
-
-    .ns-android &.plain {
-        background-color: transparent;
     }
 }
 

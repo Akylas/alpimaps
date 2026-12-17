@@ -41,17 +41,17 @@ export function instructionsFromResult(raw: RawInstruction[], mapIndex?: (pointI
 }
 
 export const valhallaSettingIcon = {
-    driveway_factor: 'mdi-road',
-    use_roads: 'mdi-road',
-    use_hills: 'mdi-chart-areaspline',
-    use_highways: 'mdi-highway',
-    use_tolls: 'mdi-credit-card-marker-outline',
-    non_network_penalty: 'mdi-sign-direction',
-    weight: 'mdi-weight',
-    avoid_bad_surfaces: 'mdi-texture-box',
-    step_penalty: 'mdi-stairs',
-    use_tracks: 'mdi-shoe-print',
-    use_ferry: 'mdi-ferry'
+    driveway_factor: 'ph-road-horizon',
+    use_roads: 'ph-road-horizon',
+    use_hills: 'ph-mountains',
+    use_highways: 'ph-road-horizon',
+    use_tolls: 'ph-coins',
+    non_network_penalty: 'ph-signpost',
+    weight: 'ph-barbell',
+    avoid_bad_surfaces: 'ph-traffic-cone',
+    step_penalty: 'ph-stairs',
+    use_tracks: 'ph-footprints',
+    use_ferry: 'ph-sailboat'
 };
 
 export const Profiles: { [key in 'auto' | 'bicycle' | 'pedestrian' | 'motorcycle']: { icon: string; fontFamily?: string } } = {

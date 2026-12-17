@@ -21,7 +21,7 @@
 "bike": "bicycle", "walk": "person-simple-walk", "hiking": "boot", "ski": "person-simple-ski", "shoe-print": "footprints", "motorbike": "motorcycle", "dog-side": "dog",
 "navigation": "navigation-arrow", "navigation-variant-outline": "navigation-arrow", "crosshairs-gps": "crosshair", "crosshairs-question": "crosshair-simple",
 "magnify": "magnifying-glass", "magnify-plus-outline": "magnifying-glass-plus", "eye-off-outline": "eye-slash", "eye-off": "eye-slash",
-"satellite-variant": "planet", "wikipedia": "wikipedia-logo", "tune-variant": "sliders-horizontal", "tune": "sliders-horizontal", "share-variant": "share-network",
+"satellite-variant": "planet", "wikipedia": "book-open-text", "compass-outline": "compass", "tune-variant": "sliders-horizontal", "tune": "sliders-horizontal", "share-variant": "share-network",
 "rotate-orbit": "arrows-clockwise", "rotate-3d-variant": "arrows-clockwise", "orbit": "planet", "domain": "buildings", "home-city": "buildings", "city-variant-outline": "buildings",
 "delete": "trash", "delete-outline": "trash", "trash-can": "trash", "theme-light-dark": "circle-half", "cog": "gear", "cogs": "gear-six", "filter-cog": "funnel",
 "filter": "funnel", "bell-plus-outline": "bell-ringing", "bell-ring": "bell-ringing", "bell-off-outline": "bell-slash", "video-3d": "cube",

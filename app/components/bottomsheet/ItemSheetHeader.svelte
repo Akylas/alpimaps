@@ -31,6 +31,14 @@
     let symbolColor: string = null;
     let symbol: string = null;
 
+    // the activity a route was computed for, in Phosphor
+    function activityIcon(type: string, subtype: string) {
+        if (type === 'bicycle') {
+            return subtype === 'mountain' || subtype === 'enduro' ? 'ph-mountains' : 'ph-person-simple-bike';
+        }
+        return subtype === 'running' ? 'ph-person-simple-run' : subtype === 'mountainairing' ? 'ph-mountains' : 'ph-person-simple-hike';
+    }
+
     function updateItem(it: Item = item, lang?: string) {
         if (!it) {
             return;
@@ -38,8 +46,8 @@
         const props = it.properties;
         const isRoute = !!it.route;
         if (isRoute && props?.route && (props.route.type === 'pedestrian' || props.route.type === 'bicycle')) {
-            itemIconFontFamily = $fonts.app;
-            itemIcon = formatter.getRouteIcon(props.route.type, props.route.subtype);
+            itemIconFontFamily = $fonts.ph;
+            itemIcon = activityIcon(props.route.type, props.route.subtype);
         } else if (props?.fontFamily) {
             itemIconFontFamily = props.fontFamily;
             itemIcon = props.icon;
@@ -106,7 +114,7 @@
     {:else if options.length}
         <stacklayout class="info-options" col={1} orientation="horizontal" row={1} verticalAlignment="middle">
             {#each options as option (option.key)}
-                <label class="info-option" color={option.color} fontFamily={$fonts.mdi} text={option.icon} />
+                <label class="info-option" color={option.color} fontFamily={$fonts.ph} text={option.icon} />
             {/each}
         </stacklayout>
     {/if}

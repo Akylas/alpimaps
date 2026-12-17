@@ -22,7 +22,6 @@
     import Button from '~/components/ui/Button.svelte';
     import RoundButton from '~/components/ui/RoundButton.svelte';
     import Surface from '~/components/ui/Surface.svelte';
-    import { classes } from '~/components/ui/classes';
     import { showRoutePage } from '~/routeFeatures/page/index';
     import { beginNavigation } from '~/routeFeatures/ride/start';
     import { navigationService } from '~/services/NavigationService';
@@ -92,6 +91,9 @@
     const ACTION_BUTTON_GAP = 8;
     const ACTION_ROW_PADDING = 16;
     const ACTION_LABEL_PADDING = 16;
+    // the glyph of a labelled button and the space after it
+    const ACTION_ICON_WIDTH = 22;
+    const ACTION_ROUND_GAP = 4;
     // the round buttons of Android are wider than high, as drawn (keep in step with `.info-action`)
     const ACTION_ROUND_WIDTH = __ANDROID__ ? 48 : 40;
     // the buttons' 6 over and under
@@ -109,29 +111,34 @@
     function actionLabel(action: { id: string; label?: string; tooltip?: string }) {
         return action.label ?? ACTION_LABELS[action.id]?.() ?? action.tooltip;
     }
-    // an estimate of the button's width: its icon, a space and the label's text
+    // the label as the buttons draw it (16, semibold), measured: the words are not as wide as a letter count says
+    const labelPaint = new Paint();
+    labelPaint.setTextSize(16);
+    labelPaint.setFontWeight('600');
+    // the button's width: its padding, its icon and the space after it, and the label's text
     function labelledWidth(action: { id: string; label?: string; tooltip?: string }, scale: number) {
-        return ACTION_LABEL_PADDING * 2 + 20 + 6 + Math.ceil(actionLabel(action).length * 9 * scale);
+        return ACTION_LABEL_PADDING * 2 + ACTION_ICON_WIDTH + Math.ceil(labelPaint.measureText(actionLabel(action)) * scale);
     }
     function layoutActions(actions: typeof itemActions, mainId: string, width: number, scale: number) {
         const main = actions.find((action) => action.id === mainId);
         // a route's is its page, a place's its address or information
         let tonal = actions.find((action) => action.id === 'plan') ?? actions.find((action) => action.id === 'address') ?? actions.find((action) => action.id === 'information');
-        // every button takes its gap, so the row is one gap wider than its room
-        const room = width - ACTION_ROW_PADDING * 2 + ACTION_BUTTON_GAP;
-        const slot = ACTION_ROUND_WIDTH + ACTION_BUTTON_GAP;
+        // the last button's gap hangs over the padding
+        const room = width - ACTION_ROW_PADDING * 2;
+        const slot = ACTION_ROUND_WIDTH + ACTION_ROUND_GAP;
+        const labelledTotal = (candidates: typeof actions) => candidates.reduce((total, action) => total + labelledWidth(action, scale) + ACTION_BUTTON_GAP, 0);
         // too narrow for both words and the "…": the tonal one goes round
-        if (tonal && (main ? labelledWidth(main, scale) + ACTION_BUTTON_GAP : 0) + labelledWidth(tonal, scale) + ACTION_BUTTON_GAP + slot > room) {
+        if (tonal && labelledTotal([main, tonal].filter((action) => !!action)) + slot - ACTION_ROUND_GAP > room) {
             tonal = undefined;
         }
         const labelled = [main, tonal].filter((action) => !!action);
-        const used = labelled.reduce((total, action) => total + labelledWidth(action, scale) + ACTION_BUTTON_GAP, 0);
+        const used = labelledTotal(labelled);
         const rest = actions.filter((action) => !labelled.includes(action));
-        if (used + rest.length * slot <= room) {
+        if (used + rest.length * slot - ACTION_ROUND_GAP <= room) {
             return { labelled, round: rest, overflow: [] };
         }
         // the last slot is the "…"
-        const count = Math.max(0, Math.floor((room - used) / slot) - 1);
+        const count = Math.max(0, Math.floor((room - used + ACTION_ROUND_GAP) / slot) - 1);
         return { labelled, round: rest.slice(0, count), overflow: rest.slice(count) };
     }
     function headerHeight(it: Item) {
@@ -344,10 +351,10 @@
         { id: 'hide', when: !!item?.id && itemIsRoute, text: 'mdi-eye-off', tooltip: lc('hide') },
         { id: 'edit', when: itemCanBeEdited, text: 'mdi-pencil', tooltip: lc('edit') },
         { id: 'web', when: !!item && (!itemIsRoute || (!!item.properties?.name && item.properties.hasRealName !== false)), text: 'mdi-web', tooltip: lc('search_web') },
-        { id: 'wikipedia', when: !itemIsRoute && !!item?.properties?.name, text: 'mdi-wikipedia', tooltip: lc('wikipedia') },
+        { id: 'wikipedia', when: !itemIsRoute && !!item?.properties?.name, text: 'ph-book-open-text', tooltip: lc('wikipedia') },
         { id: 'weather', when: networkService.canCheckWeather && !itemIsRoute, text: 'mdi-weather-partly-cloudy', tooltip: lc('weather') },
         { id: 'astronomy', when: !itemIsRoute, text: 'mdi-weather-night', tooltip: lc('astronomy') },
-        { id: 'compass', when: (itemIsRoute && !item?.id) || !!currentLocation, text: 'mdi-compass-outline', tooltip: lc('compass') },
+        { id: 'compass', when: (itemIsRoute && !item?.id) || !!currentLocation, text: 'ph-compass', tooltip: lc('compass') },
         { id: 'address', when: !!item && !itemIsRoute && !item.properties?.address, text: 'mdi-home-search-outline', label: lc('address'), tooltip: lc('get_address') },
         { id: 'share', when: true, text: 'mdi-share-variant', tooltip: lc('share') }
     ];
@@ -1100,7 +1107,7 @@
                     {#each roundButtons as action (action.id)}
                         <RoundButton
                             id={action.id}
-                            class={classes('info-action', itemIsRoute && 'plain')}
+                            class="info-action"
                             icon={action.text}
                             iconFontFamily={$fonts.mdi}
                             size="bar"
