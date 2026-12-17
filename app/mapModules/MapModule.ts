@@ -228,6 +228,8 @@ export interface MapContext {
         isFeatureInteresting?: boolean;
         peek?: boolean;
         setSelected?: boolean;
+        /** Off when the place already has its own pin (the results pager): no selection ring under it */
+        showMarker?: boolean;
         minZoom?: number;
         zoom?: number;
         zoomDuration?: number;
@@ -243,7 +245,7 @@ export interface MapContext {
     unselectItem: (updateBottomSheet?: boolean, forceUnlock?: boolean) => void;
     selectStyle: () => Promise<void>;
     unFocusSearch: () => void;
-    showMapResultsPager: (items: IItem<GeoJSONPoint>[]) => void;
+    showMapResultsPager: (items: IItem<GeoJSONPoint>[], query?: string) => void;
     clearSearch: () => void;
     getCurrentLanguage: () => string;
     getSelectedItem: () => IItem;

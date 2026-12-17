@@ -18,10 +18,11 @@
     import { colorTheme, isEInk, onThemeChanged } from '~/helpers/theme';
     import { formatter } from '~/mapModules/ItemFormatter';
     import { getMapContext } from '~/mapModules/MapModule';
+    import { type ItemMenuAction, getItemMenuHeader, getSharePage } from '~/mapModules/itemActions';
     import { Group, Item } from '~/models/Item';
     import { isServiceStarted, onServiceStarted } from '~/services/BgService.common';
     import { onBackButton, showSnack } from '~/utils/ui';
-    import { hideLoading, promptForGroup, showLoading, showPopoverMenu } from '~/utils/ui/index.common';
+    import { hideLoading, promptForGroup, showActionMenu, showLoading } from '~/utils/ui/index.common';
     import { colors, fontScale, fonts, windowInset } from '~/variables';
     import BottomSheetInfoView from '../bottomsheet/BottomSheetInfoView.svelte';
     import CActionBar from '../common/CActionBar.svelte';
@@ -767,54 +768,26 @@ LEFT JOIN  (
     }
     async function showItemMoreMenu(item: CollectionItem, event) {
         try {
-            const actions = [
-                {
-                    icon: item.onMap ? 'mdi-eye-off' : 'mdi-eye',
-                    name: !item.onMap ? lc('show') : lc('hide'),
-                    id: 'show_hide_on_map'
-                },
-                {
-                    icon: 'mdi-share-variant',
-                    name: lc('share'),
-                    id: 'share'
-                },
-                {
-                    color: colorError,
-                    icon: 'mdi-delete',
-                    name: lc('delete'),
-                    id: 'delete'
-                }
+            const actions: ItemMenuAction[] = [
+                ...(item.route ? [{ id: 'edit', icon: 'ph-pencil-simple', name: lc('edit'), group: 0 }] : []),
+                { id: 'show_hide_on_map', icon: item.onMap ? 'ph-eye-slash' : 'ph-eye', name: item.onMap ? lc('hide') : lc('show'), group: 0 },
+                { id: 'share', icon: 'ph-share-network', name: lc('share'), group: 1, page: getSharePage(item) },
+                { id: 'delete', icon: 'ph-trash', name: lc('delete'), danger: true }
             ];
-            if (!!item.route) {
-                actions.splice(actions.length - 2, 0, {
-                    icon: 'mdi-pencil',
-                    name: lc('edit'),
-                    id: 'edit'
-                });
+            const action = await showActionMenu({ ...getItemMenuHeader(item), actions }, { anchor: event.object, vertPos: VerticalPosition.BELOW });
+            switch (action?.id) {
+                case 'delete':
+                    deleteItem(item);
+                    break;
+                case 'show_hide_on_map':
+                    showItemOnMap(item);
+                    break;
+                case 'edit':
+                    startEditingItem(item);
+                    break;
+                default:
+                    await action?.run?.();
             }
-            await showPopoverMenu({
-                options: actions,
-                anchor: event.object,
-                vertPos: VerticalPosition.BELOW,
-                onClose: async (result) => {
-                    if (result) {
-                        switch (result.id) {
-                            case 'delete':
-                                deleteItem(item);
-                                break;
-                            case 'show_hide_on_map':
-                                showItemOnMap(item);
-                                break;
-                            case 'share':
-                                await getMapContext().mapModule('items').shareItemsAsGeoJSON([item]);
-                                break;
-                            case 'edit':
-                                startEditingItem(item);
-                                break;
-                        }
-                    }
-                }
-            });
         } catch (err) {
             showError(err);
         }
@@ -864,7 +837,8 @@ LEFT JOIN  (
             {items}
             row={1}
             android:paddingBottom={windowInsetBottom + keyboardInset}
-            on:swipe={onCollectionSwipe}>
+            on:swipe={onCollectionSwipe}
+        >
             <Template key="group" let:item>
                 <!-- a section header: a folder tile that turns into the check when selected, the name and totals, then the actions -->
                 <gridlayout
@@ -877,7 +851,8 @@ LEFT JOIN  (
                     margin="6 12 2 12"
                     rippleColor={colorPrimary}
                     on:tap={(e) => onItemTap(item, e)}
-                    on:longPress={(e) => onItemLongPress(item, e)}>
+                    on:longPress={(e) => onItemLongPress(item, e)}
+                >
                     <label
                         backgroundColor={item.selected ? colorPrimary : colorAccentContainerSolid || colorSurfaceFill}
                         borderRadius={20}
@@ -891,7 +866,8 @@ LEFT JOIN  (
                         textAlignment="center"
                         verticalAlignment="middle"
                         verticalTextAlignment="middle"
-                        width={40} />
+                        width={40}
+                    />
                     <canvasview id="canvas" col={1} margin="13 0 0 12" on:draw={(e) => onDrawGroup(item, e)} />
                     <IconButton
                         col={2}
@@ -903,7 +879,8 @@ LEFT JOIN  (
                         on:tap={() => {
                             ignoreRowTap();
                             switchGroupOnMap(item);
-                        }} />
+                        }}
+                    />
                     <IconButton
                         id="collapseButton"
                         col={3}
@@ -917,7 +894,8 @@ LEFT JOIN  (
                         on:tap={(e) => {
                             ignoreRowTap();
                             switchGroupCollapsed(item, e);
-                        }} />
+                        }}
+                    />
                 </gridlayout>
             </Template>
             <Template key="route" let:item>
@@ -944,7 +922,8 @@ LEFT JOIN  (
                     subtitleEnabled={false}
                     titleVerticalTextAlignment="middle"
                     on:tap={(e) => onItemTap(item, e)}
-                    on:longPress={(e) => onItemLongPress(item, e)}>
+                    on:longPress={(e) => onItemLongPress(item, e)}
+                >
                     <image
                         backgroundColor={colorSurfaceFill}
                         borderRadius={12}
@@ -954,7 +933,8 @@ LEFT JOIN  (
                         src={item.image_path}
                         stretch="aspectFill"
                         verticalAlignment="middle"
-                        width={64} />
+                        width={64}
+                    />
                     <canvasView on:draw={(event) => onDrawRouteIcon(item, event)} />
                     <SelectedIndicator selected={item.selected} />
                     <!-- a hidden item says so, and shows again in one tap -->
@@ -984,7 +964,8 @@ LEFT JOIN  (
                     rippleColor={colorPrimary}
                     selectable={false}
                     on:tap={(e) => onItemTap(item, e)}
-                    on:longPress={(e) => onItemLongPress(item, e)}>
+                    on:longPress={(e) => onItemLongPress(item, e)}
+                >
                     <SelectedIndicator selected={item.selected} />
                     <!-- a hidden item says so, and shows again in one tap -->
                     <stacklayout slot="above" horizontalAlignment="right" orientation="horizontal" verticalAlignment="middle">
@@ -1000,7 +981,8 @@ LEFT JOIN  (
             text={tabIndex === 1 ? lc('no_marker') : lc('no_route')}
             textAlignment="center"
             verticalTextAlignment="middle"
-            visibility={loading || itemsCount ? 'hidden' : 'visible'} />
+            visibility={loading || itemsCount ? 'hidden' : 'visible'}
+        />
         <activityindicator busy={true} horizontalAlignment="center" row={1} verticalAlignment="middle" visibility={loading ? 'visible' : 'hidden'} />
 
         <CActionBar forceCanGoBack={nbSelected > 0} height={64} onGoBack={nbSelected ? unselectAll : null} paddingBottom={0} title={nbSelected ? lc('selected', nbSelected) : lc('items')}>

@@ -74,9 +74,9 @@ export const tutorialPages: TutorialPage[] = [
         id: 'map',
         parts: [
             ...mapBackground,
-            card(10, 10, 280, 38, 19),
-            icon(22, 18, 'mdi-magnify'),
-            text(50, 19, 150, 'search', { key: true, muted: true }),
+            card(10, 8, 42, 42, 21),
+            icon(20, 18, 'mdi-magnify'),
+            card(248, 8, 42, 42, 21),
             icon(258, 18, 'mdi-dots-vertical'),
             card(10, 58, 36, 144, 18),
             icon(17, 66, 'mdi-fullscreen', 24),
@@ -100,7 +100,8 @@ export const tutorialPages: TutorialPage[] = [
             zone('follow', 'longPress', 250, 338, 44, 44),
             zone('travel_mode', 'tap', 250, 296, 44, 44),
             zone('style', 'longPress', 6, 338, 44, 44),
-            zone('speed_panel', 'swipe', 56, 368, 188, 52)
+            zone('speed_panel', 'swipe', 56, 368, 188, 52),
+            zone('map_press', 'longPress', 100, 180, 100, 80)
         ]
     },
     {
@@ -160,6 +161,21 @@ export const tutorialPages: TutorialPage[] = [
             zone('chart', 'drag', 10, 290, 280, 90),
             zone('contact_copy', 'longPress', 18, 388, 180, 32)
         ]
+    },
+    {
+        id: 'results',
+        parts: [
+            ...mapBackground,
+            { kind: 'icon', x: 70, y: 60, width: 26, height: 26, icon: 'mdi-map-marker' },
+            { kind: 'icon', x: 190, y: 90, width: 26, height: 26, icon: 'mdi-map-marker' },
+            { kind: 'icon', x: 130, y: 140, width: 34, height: 34, icon: 'mdi-map-marker' },
+            card(16, 262, 120, 32, 16),
+            text(28, 270, 100, 'Pizza · 2 / 12', { bold: true }),
+            card(16, 302, 268, 116, 20),
+            text(30, 312, 200, 'Pizza', { bold: true }),
+            pill(30, 366, 90, 38, { icon: 'mdi-bookmark', labelKey: 'save', primary: true })
+        ],
+        zones: [zone('results_pin', 'tap', 52, 40, 70, 64), zone('results_pill', 'tap', 12, 258, 128, 40), zone('results_swipe', 'swipe', 12, 302, 276, 116)]
     },
     {
         id: 'route_sheet',
@@ -223,29 +239,37 @@ export const tutorialPages: TutorialPage[] = [
         id: 'routes',
         parts: [
             ...mapBackground,
-            card(4, 4, 292, 182, 18),
-            icon(14, 12, 'mdi-arrow-left', 24),
-            pill(56, 10, 40, 28, { icon: 'mdi-walk', selected: true }),
-            pill(100, 10, 40, 28, { icon: 'mdi-bike' }),
-            pill(144, 10, 40, 28, { icon: 'mdi-car' }),
-            pill(10, 52, 64, 28, { icon: 'mdi-terrain', selected: true }),
-            pill(80, 52, 64, 28, { icon: 'mdi-road-variant' }),
-            pill(150, 52, 64, 28, { icon: 'mdi-cash' }),
-            pill(220, 52, 64, 28, { icon: 'mdi-weight' }),
-            pill(10, 124, 200, 34, { labelKey: 'get_route', primary: true }),
-            pill(220, 124, 34, 34, { icon: 'mdi-dots-vertical' }),
-            { kind: 'meter', x: 134, y: 172, width: 32, height: 4, value: 1 },
+            card(0, 0, 300, 206, 22),
+            icon(10, 10, 'mdi-arrow-left', 24),
+            pill(46, 8, 34, 30, { icon: 'mdi-car' }),
+            pill(82, 8, 34, 30, { icon: 'mdi-motorbike' }),
+            pill(118, 8, 92, 30, { icon: 'mdi-walk', labelKey: 'walk', selected: true }),
+            pill(212, 8, 34, 30, { icon: 'mdi-bike' }),
+            pill(248, 8, 34, 30, { icon: 'mdi-train' }),
+            icon(6, 50, 'mdi-circle-slice-8', 20),
+            card(30, 48, 214, 26, 13),
+            icon(6, 76, 'mdi-circle-small', 20),
+            card(30, 78, 214, 26, 13),
+            icon(252, 62, 'mdi-swap-vertical', 24),
+            pill(10, 114, 64, 28, { icon: 'mdi-terrain', selected: true }),
+            pill(80, 114, 64, 28, { icon: 'mdi-road-variant' }),
+            pill(150, 114, 64, 28, { icon: 'mdi-cash' }),
+            pill(220, 114, 64, 28, { icon: 'mdi-weight' }),
+            pill(10, 152, 170, 34, { labelKey: 'get_route', primary: true }),
+            pill(186, 152, 34, 34, { icon: 'mdi-undo' }),
+            pill(224, 152, 34, 34, { icon: 'mdi-dots-vertical' }),
+            { kind: 'meter', x: 134, y: 196, width: 32, height: 4, value: 1 },
             road(63, 271, 190, -30),
             icon(62, 322, 'mdi-map-marker', 28),
-            icon(240, 212, 'mdi-flag-checkered', 28)
+            icon(240, 232, 'mdi-flag-checkered', 28)
         ],
         zones: [
-            zone('profile', 'longPress', 52, 6, 136, 36),
-            zone('route_options', 'longPress', 6, 48, 284, 36),
-            zone('recompute', 'longPress', 6, 120, 208, 42),
-            zone('panel_handle', 'swipe', 6, 164, 288, 20),
-            zone('route_drag', 'drag', 110, 243, 100, 60),
-            zone('waypoint', 'longPress', 100, 312, 120, 64)
+            zone('profile', 'longPress', 118, 4, 92, 38),
+            zone('route_options', 'longPress', 6, 110, 284, 36),
+            zone('recompute', 'longPress', 6, 148, 176, 42),
+            zone('panel_handle', 'swipe', 6, 186, 288, 20),
+            zone('route_drag', 'drag', 110, 263, 100, 60),
+            zone('waypoint', 'longPress', 100, 332, 120, 64)
         ]
     },
     {

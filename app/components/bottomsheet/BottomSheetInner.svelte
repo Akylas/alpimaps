@@ -34,13 +34,16 @@
         openItemWeather,
         openItemWeatherAlternate,
         openItemWikipedia,
+        getItemMenuHeader,
+        type ItemMenuAction,
+        getSharePage,
         searchItemOnWeb,
         shareItem,
         shareItemPosition,
         showItemAstronomy,
         showItemInformation
     } from '~/mapModules/itemActions';
-    import { sortItemActions } from '~/mapModules/itemActionOrder';
+    import { itemActionGroup, sortItemActions } from '~/mapModules/itemActionOrder';
     import { type MapItemAction, featureClaimsItem, featureItemActions, featureLeadingActions } from '~/mapModules/mapFeatures';
     import type { Item, RouteInstruction } from '~/models/Item';
     import { networkService } from '~/services/NetworkService';
@@ -50,7 +53,7 @@
     import { navigate } from '@shared/utils/svelte/ui';
     import { showSnack } from '@shared/utils/ui';
     import { surfaceColors } from '~/utils/routing';
-    import { hideLoading, openURL, showActionsGrid, showLoading, showPopoverMenu, showSlidersPopover, showToolTip } from '~/utils/ui/index.common';
+    import { hideLoading, openURL, showActionMenu, showLoading, showPopoverMenu, showSlidersPopover, showToolTip } from '~/utils/ui/index.common';
     import { colors, fontScaleMaxed, fonts } from '~/variables';
     import IconButton from '../common/IconButton.svelte';
     import { compareArrays } from '~/utils/utils';
@@ -399,33 +402,37 @@
         const handler = action['onLongPress'] ?? actionHandlers[action.id]?.long;
         return handler ? handler(event) : showToolTip(action.tooltip);
     }
-    async function showActionsPopover(actions: typeof itemActions, event, position?: { vertPos: VerticalPosition; horizPos: HorizontalPosition }) {
+    async function showActionsPopover(actions: typeof itemActions, event, bigActions: number, position?: { vertPos: VerticalPosition; horizPos: HorizontalPosition }) {
         try {
-            await showActionsGrid(
-                actions.map((action) => ({ id: action.id, name: action.tooltip, icon: action.text })),
+            // the share action opens its own formats in place, which run themselves
+            const picked = await showActionMenu(
                 {
-                    anchor: event.object,
-                    ...position,
-                    onPick: (picked) => {
-                        const action = actions.find((candidate) => candidate.id === picked.id);
-                        if (action) {
-                            runAction(action, event);
-                        }
-                    }
-                }
+                    ...getItemMenuHeader(item),
+                    bigActions,
+                    actions: actions.map<ItemMenuAction>((action) => ({
+                        id: action.id,
+                        name: action.tooltip,
+                        icon: action.text,
+                        order: action.order,
+                        group: itemActionGroup(action),
+                        ...(action.id === 'share' ? { page: getSharePage(item) } : { run: () => runAction(action, event) })
+                    }))
+                },
+                { anchor: event.object, ...position }
             );
+            await picked?.run?.();
         } catch (error) {
             showError(error);
         }
     }
     function showOverflowActions(event) {
-        return showActionsPopover(overflowActions, event, { vertPos: VerticalPosition.ABOVE, horizPos: HorizontalPosition.ALIGN_RIGHT });
+        return showActionsPopover(overflowActions, event, 0, { vertPos: VerticalPosition.ABOVE, horizPos: HorizontalPosition.ALIGN_RIGHT });
     }
     // the Mac right-click menu on the map: every action of the item it just selected
     export async function showActionsMenu(anchor: View) {
         await tick();
         if (itemActions.length) {
-            return showActionsPopover(itemActions, { object: anchor });
+            return showActionsPopover(itemActions, { object: anchor }, 3);
         }
     }
     // while navigating the elevation chart follows the service instead of walking the polyline a second time per fix

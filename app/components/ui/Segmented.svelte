@@ -15,6 +15,10 @@
         icon?: string;
         /** iOS: the native image (`res://ph_…`) of an icon-only segment, a template the control tints (no rendering) */
         image?: string;
+        /** the glyph after the title of the chosen one: it says the segment has a hold (UX rule 2) */
+        hint?: string;
+        /** a dot after the title of the chosen one: what the segment stands for is not at its defaults */
+        marked?: boolean;
     }
 
     export let options: Option[];
@@ -29,15 +33,15 @@
 
     // iOS draws the rich text into an image that keeps the colors of its spans: the only place a component needs a color
     // value. Android colors the text by the state of the segment
-    function span(text: string, fontSize: number, fontFamily?: string) {
+    function span(text: string, fontSize: number, fontFamily?: string, color?: string) {
         const result = new Span();
         result.text = text;
         result.fontSize = fontSize;
         if (fontFamily) {
             result.fontFamily = fontFamily;
         }
-        if (__IOS__) {
-            result.color = new Color($colors.colorOnSurface);
+        if (__IOS__ || color) {
+            result.color = new Color(color ?? $colors.colorOnSurface);
         }
         return result;
     }
@@ -49,6 +53,12 @@
         if (option.icon && option.title && (!titleOnSelected || chosen)) {
             const formatted = new FormattedString();
             formatted.spans.push(span(option.icon, stacked ? 22 : 18, $fonts.ph), span((stacked ? '\n' : '  ') + option.title, stacked ? 12 : 14));
+            if (chosen && option.hint) {
+                formatted.spans.push(span('  ' + option.hint, 14, $fonts.ph));
+            }
+            if (chosen && option.marked) {
+                formatted.spans.push(span(' phf-circle', 7, $fonts.phf, $colors.colorPrimary));
+            }
             item.formattedText = formatted;
         } else if (option.icon && __IOS__ && option.image) {
             Object.assign(item, { image: ImageSource.fromFileOrResourceSync(option.image) });
@@ -64,8 +74,7 @@
 
     // the bar takes its items as a property: its children are added one at a time, which its item list does not support.
     // The plugin's item class is not the core one the element is typed with
-    $: items = options.map((option) => createItem(option, titleOnSelected && option.value === value, $colors, stacked));
-    $: selectedIndex = Math.max(
+    $: items = options.map((option) => createItem(option, titleOnSelected && option.value === value, $colors, stacked));    $: selectedIndex = Math.max(
         0,
         options.findIndex((option) => option.value === value)
     );
@@ -82,8 +91,7 @@
     }
 
     function handleSelected(event: { value: number }) {
-        const option = options[event.value];
-        if (option && option.value !== value) {
+        const option = options[event.value];        if (option && option.value !== value) {
             onChange?.(option.value);
         }
     }

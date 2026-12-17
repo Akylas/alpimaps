@@ -55,6 +55,35 @@
     }
 }
 
+// a card floating over the map, as wide as its page: the place of the results pager. Round, the content sits 14 from the edge
+.ui-floating-card {
+    border-radius: 28;
+
+    .ns-android & {
+        border-radius: 28;
+        background-color: var(--colorSurfaceContainerLow);
+        elevation: 3;
+    }
+
+    .ns-eink & {
+        border-radius: 16;
+        elevation: 0;
+    }
+
+    &.glass {
+        background-color: transparent;
+    }
+}
+
+.ui-floating-card-content {
+    padding: 14;
+}
+
+// iOS 26: the system glass button under an interactive floating surface. Its corners are the configuration's, so always fully round
+.ui-glassbutton {
+    border-radius: 999;
+}
+
 // the docked sheet: radius on the free side only, no side or bottom margin
 .ui-sheet {
     background-color: var(--colorBackground);
@@ -73,6 +102,24 @@
         border-top-right-radius: 16;
         border-width: 1.5;
         border-color: black;
+    }
+}
+
+// a panel hanging from the top of the screen: the same sheet, rounded at the bottom
+.ui-sheet.top {
+    border-top-left-radius: 0;
+    border-top-right-radius: 0;
+    border-bottom-left-radius: 38;
+    border-bottom-right-radius: 38;
+
+    .ns-android & {
+        border-bottom-left-radius: 36;
+        border-bottom-right-radius: 36;
+    }
+
+    .ns-eink & {
+        border-bottom-left-radius: 16;
+        border-bottom-right-radius: 16;
     }
 }
 
@@ -185,34 +232,18 @@
     }
 }
 
-// iOS 26: the system glass (tinted) is the fill, the label on it draws the words
-.ui-btn.glass,
-.ui-btn.glass.tonal,
-.ui-btn.glass.danger {
-    background-color: transparent;
-}
+// iOS 26: the system's button. Its fill is the css background (the tint of the glass), so outline and text keep none: the system
+// draws the edge of the glass, a stroke would double it
+.ui-btn.glass {
+    &.tonal {
+        color: var(--colorPrimary);
+    }
 
-.ui-btn.glass.tonal {
-    color: var(--colorPrimary);
-}
-
-// the label does not inherit the view's colour or font: filled on-primary, tonal primary, danger on-error
-.ui-btn.glass .ui-btn-text {
-    font-size: 16;
-    font-weight: 600;
-    color: var(--colorOnPrimary);
-}
-
-.ui-btn.glass.small .ui-btn-text {
-    font-size: 14;
-}
-
-.ui-btn.glass.tonal .ui-btn-text {
-    color: var(--colorPrimary);
-}
-
-.ui-btn.glass.danger .ui-btn-text {
-    color: var(--colorOnError);
+    &.outline,
+    &.text {
+        background-color: transparent;
+        border-width: 0;
+    }
 }
 
 // a round icon button: 44 on the map, 40 in bars, 32 compact. Icon fonts come from `.mdi`
@@ -261,6 +292,15 @@
         font-weight: bold;
     }
 
+    // a quiet action beside a filled one: the fill of the platform's tonal controls
+    &.tonal {
+        background-color: var(--colorFill);
+
+        .ns-android & {
+            background-color: var(--colorSurfaceContainerHigh);
+        }
+    }
+
     // the one main action of the surface: locate on the map
     &.prominent {
         background-color: var(--colorPrimary);
@@ -275,6 +315,13 @@
     .ns-eink & {
         color: black;
         border-radius: 10;
+
+        &.tonal {
+            background-color: white;
+            border-width: 1.5;
+            border-color: black;
+            border-radius: 999;
+        }
 
         &.selected,
         &.prominent {
@@ -319,6 +366,221 @@
             background-color: black;
             color: white;
         }
+    }
+}
+
+// a setting of a route (the directions panel): glyph, short name and a meter of how far it is turned. Plain, not glass.
+// Quiet fill on iOS, an outline on Android (radius 12) and e-ink; on is the container fill and a bold label
+.ui-optionchip {
+    height: 38;
+    min-width: 72;
+    margin-right: 8;
+    padding: 0 14;
+    border-radius: 19;
+    background-color: var(--colorFill);
+    ripple-color: var(--colorPrimary);
+
+    .ns-android & {
+        border-radius: 12;
+        background-color: transparent;
+        border-width: 1;
+        border-color: var(--colorOutline);
+    }
+
+    .ns-eink & {
+        border-radius: 10;
+        background-color: white;
+        border-width: 1.5;
+        border-color: black;
+    }
+
+    &.on {
+        background-color: var(--colorPrimaryContainer);
+
+        .ns-android & {
+            border-width: 0;
+        }
+
+        .ns-eink & {
+            background-color: black;
+        }
+    }
+}
+
+.ui-optionchip-label {
+    font-size: 14;
+    font-weight: 500;
+    color: var(--colorOnSurface);
+
+    .ns-eink & {
+        color: black;
+        font-weight: bold;
+    }
+}
+
+.ui-optionchip.on .ui-optionchip-label {
+    font-weight: bold;
+    color: var(--colorPrimary);
+
+    .ns-android & {
+        color: var(--colorOnPrimaryContainer);
+    }
+
+    .ns-eink & {
+        color: white;
+    }
+}
+
+// the meter under the name: the shared `Progress`, 3 high, the share of the setting in the ink of the label
+.ui-optionchip .ui-optionchip-meter {
+    height: 3;
+    margin: 0 0 6 0;
+    border-radius: 2;
+    color: var(--colorOnSurface);
+    background-color: var(--colorOutlineVariant);
+
+    .ns-eink & {
+        color: black;
+        background-color: white;
+        border-width: 1;
+        border-color: black;
+    }
+}
+
+.ui-optionchip.on .ui-optionchip-meter {
+    color: var(--colorPrimary);
+
+    .ns-eink & {
+        color: white;
+        background-color: black;
+        border-color: white;
+    }
+}
+
+// ---------------------------------------------------------------- a setting row of a popover (`SliderRow`)
+
+// 96 high (110 on Android, where the slider is taller): the title line, the slider, the tick of the start, a word under each end
+.ui-prow {
+    padding: 6 16 0 16;
+
+    &.slider {
+        min-height: 96;
+
+        .ns-android & {
+            min-height: 110;
+        }
+    }
+
+    &.switch {
+        min-height: 60;
+        padding-bottom: 6;
+    }
+}
+
+.ui-prow-dot {
+    margin-left: -10;
+    margin-top: 11;
+    width: 6;
+    font-size: 6;
+    color: var(--colorPrimary);
+
+    .ns-eink & {
+        color: black;
+    }
+}
+
+.ui-prow-title {
+    font-size: 15;
+    font-weight: 500;
+    color: var(--colorOnSurface);
+
+    .ns-eink & {
+        color: black;
+        font-weight: bold;
+    }
+}
+
+.ui-prow-info {
+    font-size: 16;
+    color: var(--colorOutline);
+
+    .ns-eink & {
+        color: black;
+    }
+}
+
+.ui-prow-subtitle {
+    margin-top: 2;
+    font-size: 12;
+    color: var(--colorOnSurfaceVariant);
+
+    .ns-eink & {
+        color: black;
+    }
+}
+
+.ui-prow-reset {
+    margin-right: 6;
+    font-size: 18;
+    padding: 4;
+    color: var(--colorPrimary);
+
+    .ns-eink & {
+        color: black;
+    }
+}
+
+// the chip is as wide as its text
+.ui-prow-value {
+    height: 28;
+    padding: 0 9;
+    border-radius: 8;
+    font-size: 13;
+    font-weight: 600;
+    background-color: var(--colorSurfaceVariant);
+
+    .ns-android & {
+        font-weight: 500;
+        background-color: var(--colorSurfaceContainerHigh);
+    }
+
+    .ns-eink & {
+        border-width: 1.5;
+        border-color: black;
+        background-color: white;
+        font-weight: bold;
+    }
+}
+
+.ui-prow-ticks {
+    height: 6;
+    margin: 0 14;
+}
+
+.ui-prow-tick {
+    width: 2;
+    height: 6;
+    margin-left: -1;
+    border-radius: 1;
+    background-color: var(--colorOutline);
+
+    .ns-eink & {
+        background-color: black;
+    }
+}
+
+.ui-prow-captions {
+    height: 14;
+    margin: 3 14 0 14;
+}
+
+.ui-prow-caption {
+    font-size: 11;
+    color: var(--colorOnSurfaceVariant);
+
+    .ns-eink & {
+        color: black;
+        font-weight: 600;
     }
 }
 

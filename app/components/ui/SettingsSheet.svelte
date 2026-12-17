@@ -13,6 +13,7 @@
     import { blurBackground } from './blurBackground';
     import { classes } from './classes';
     import QuickToggles from './QuickToggles.svelte';
+    import RoundButton from './RoundButton.svelte';
     import TabStrip from './TabStrip.svelte';
 
     export let title: string = null;
@@ -84,7 +85,7 @@
                 <label class="ui-sheet-header-title" lineBreak="end" maxLines={1} text={title} />
                 <label class="ui-sheet-header-subtitle" lineBreak="end" maxLines={1} text={subtitle ?? ''} visibility={subtitle ? 'visible' : 'collapse'} />
             </stacklayout>
-            <label class="ui-iconbtn" col={2} fontFamily={$fonts.ph} text="ph-x" visibility={onClose ? 'visible' : 'collapse'} on:tap={() => onClose?.()} />
+            <RoundButton col={2} icon="ph-x" onTap={() => onClose?.()} visibility={onClose ? 'visible' : 'collapse'} />
         </gridlayout>
     {/if}
     <!-- the list reaches under the home indicator and the gesture bar; the tabs lie over it and slide away on a scroll down -->

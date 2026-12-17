@@ -30,7 +30,7 @@
     import PanelHeader from '../common/PanelHeader.svelte';
     import { MASSIF_ICON_FONTS, MASSIF_RANKINGS, type MassifIconFont, type MassifRanking, isMassifStyle, massifIconFont, massifLook, rankingFor } from '~/utils/massif';
     import { nutiProps } from '~/stores/mapStore';
-    import { showPopoverMenu } from '~/utils/ui';
+    import { showActionMenu } from '~/utils/ui';
     $: ({ colorOnSurface, colorOnSurfaceVariant, colorOutlineSoft, colorPrimary } = $colors);
 
     export let families: StyleFamily[] = [];
@@ -103,15 +103,13 @@
 
     async function showChipMenu(menu: ChipMenu, event) {
         try {
-            await showPopoverMenu({
-                anchor: event.object,
-                vertPos: VerticalPosition.BELOW,
-                horizPos: HorizontalPosition.ALIGN_LEFT,
-                options: menu.values.map((value) => ({ id: value, name: menu.text(value), icon: value === menu.selected ? 'mdi-radiobox-marked' : 'mdi-radiobox-blank' })),
-                // showPopoverMenu sizes for the rows alone: room for the title too
-                props: { title: menu.label, autoSizeListItem: true, height: Math.min((menu.values.length * 52 + 60) * Math.sqrt($fontScaleMaxed), 400) },
-                onClose: (option) => option && menu.select(option.id)
-            });
+            const option = await showActionMenu(
+                { title: menu.label, icon: menu.icon, actions: menu.values.map((value) => ({ id: value, name: menu.text(value), checked: value === menu.selected })) },
+                { anchor: event.object, vertPos: VerticalPosition.BELOW, horizPos: HorizontalPosition.ALIGN_LEFT }
+            );
+            if (option) {
+                menu.select(option.id);
+            }
         } catch (error) {
             showError(error);
         }
@@ -127,7 +125,8 @@
     class="bottomsheet"
     height={Math.min(families.length * ROW_HEIGHT * $fontScaleMaxed + 64 + (chipMenus.length ? CHIP_ROW : 0), 520)}
     rows={['auto', ...(chipMenus.length ? [CHIP_ROW] : []), '*'].join(',')}
-    {...$$restProps}>
+    {...$$restProps}
+>
     <PanelHeader icon="mdi-map-outline" subtitle={currentName ? `${currentName.f.name} · ${currentName.v.name}` : null} title={lc('select_style')} />
     {#if chipMenus.length}
         <scrollview orientation="horizontal" row={1} scrollBarIndicatorVisible={false}>
@@ -143,7 +142,8 @@
                         marginRight={6}
                         padding="0 8 0 10"
                         verticalTextAlignment="middle"
-                        on:tap={(event) => showChipMenu(menu, event)}>
+                        on:tap={(event) => showChipMenu(menu, event)}
+                    >
                         <cspan color={colorOnSurfaceVariant} fontFamily={$fonts.mdi} fontSize={15} text={menu.icon} />
                         <cspan text={' ' + menu.text(menu.selected) + ' '} />
                         <cspan color={colorOnSurfaceVariant} fontFamily={$fonts.mdi} fontSize={15} text="mdi-chevron-down" />
@@ -168,7 +168,8 @@
                                 borderRadius={12}
                                 borderWidth={variant.selected ? 2.5 : 1}
                                 height={PREVIEW}
-                                width={PREVIEW}>
+                                width={PREVIEW}
+                            >
                                 {#if variant.preview}
                                     <image borderRadius={11} src={variant.preview} stretch="aspectFill" />
                                 {:else}
@@ -183,7 +184,8 @@
                                 maxLines={1}
                                 row={1}
                                 text={variant.name}
-                                textAlignment="center" />
+                                textAlignment="center"
+                            />
                         </gridlayout>
                     </Template>
                 </collectionview>

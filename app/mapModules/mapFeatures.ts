@@ -67,8 +67,10 @@ export interface DirectionsPlace {
  */
 export interface DirectionsMode {
     id: string;
-    /** The icon of the mode's pill. */
+    /** The icon of the mode in the panel's travel mode bar. */
     icon: string;
+    /** Its name, shown on the bar while the mode is the chosen one. */
+    title: string;
     /** Lower sorts earlier. */
     order?: number;
     /** The pills of the options row while the mode is on, loaded the first time. They keep their own state. */

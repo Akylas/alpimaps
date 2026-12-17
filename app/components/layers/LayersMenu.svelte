@@ -21,11 +21,12 @@
     import { archivesSummary } from './offlineData';
     import { getMapContext } from '~/mapModules/MapModule';
     import { nutiProps, pitchEnabled, projectionModeSpherical, styleHasParameter, styleParameterKeys } from '~/stores/mapStore';
-    import { openLink, showPopoverMenu } from '~/utils/ui/index.common';
+    import { openLink, showActionMenu } from '~/utils/ui/index.common';
+    import type { MenuAction } from '~/components/ui/menuLayout';
     import { colors, fontScaleMaxed } from '~/variables';
     import IconButton from '../common/IconButton.svelte';
     import Pill from '../common/Pill.svelte';
-    import { layerCapabilities, layerTitle, runLayerAction } from './layerActions';
+    import { type LayerAction, layerCapabilities, layerTitle, runLayerAction } from './layerActions';
     import { HorizontalPosition, VerticalPosition } from '@nativescript-community/ui-popover';
     import PanelHeader from '../common/PanelHeader.svelte';
     import ReorderLongPressHandler from './ReorderLongPressHandler';
@@ -174,26 +175,18 @@
         try {
             const capabilities = layerCapabilities(item);
             const hidden = item.layer.opacity() === 0;
-            const options = [
-                { id: 'toggle_visible', name: hidden ? lc('show') : lc('hide'), icon: hidden ? 'mdi-eye-off-outline' : 'mdi-eye-outline' },
-                capabilities.downloadable && { id: 'download_area', name: lc('download_area'), icon: 'mdi-download' },
-                capabilities.cacheable && { id: 'clear_cache', name: lc('clear_cache'), icon: 'mdi-clock-remove-outline' },
-                capabilities.removable && { id: 'delete', name: lc('remove_layer'), icon: 'mdi-delete', color: colorError }
-            ].filter(Boolean);
-            await showPopoverMenu({
-                options,
-                anchor: event.object,
-                vertPos: VerticalPosition.BELOW,
-                horizPos: HorizontalPosition.ALIGN_RIGHT,
-                props: { autoSizeListItem: true },
-                onClose: async (option) => {
-                    if (option.id === 'toggle_visible') {
-                        toggleLayerVisible(item);
-                    } else {
-                        await runLayerAction(item, option.id);
-                    }
-                }
-            });
+            const actions: (MenuAction & { id: 'toggle_visible' | LayerAction })[] = [
+                { id: 'toggle_visible', name: hidden ? lc('show') : lc('hide'), icon: hidden ? 'ph-eye' : 'ph-eye-slash' },
+                ...(capabilities.downloadable ? [{ id: 'download_area' as const, name: lc('download_area'), icon: 'ph-download-simple' }] : []),
+                ...(capabilities.cacheable ? [{ id: 'clear_cache' as const, name: lc('clear_cache'), icon: 'ph-clock-countdown' }] : []),
+                ...(capabilities.removable ? [{ id: 'delete' as const, name: lc('remove_layer'), icon: 'ph-trash', danger: true }] : [])
+            ];
+            const option = await showActionMenu({ title: item.name, icon: 'ph-stack', actions }, { anchor: event.object, vertPos: VerticalPosition.BELOW, horizPos: HorizontalPosition.ALIGN_RIGHT });
+            if (option?.id === 'toggle_visible') {
+                toggleLayerVisible(item);
+            } else if (option) {
+                await runLayerAction(item, option.id);
+            }
         } catch (error) {
             showError(error);
         }
@@ -254,7 +247,8 @@
             padding="10 12"
             rippleColor={colorPrimary}
             row={3}
-            on:tap={() => showSourceOptions($hybridImagery)}>
+            on:tap={() => showSourceOptions($hybridImagery)}
+        >
             <label class="panelIcon" text="mdi-satellite-variant" verticalAlignment="middle" />
             <stacklayout col={1} paddingLeft={12} verticalAlignment="middle">
                 <label color={colorOnSurface} fontSize={15} fontWeight="bold" text={lc('hybrid_imagery')} />
@@ -274,7 +268,8 @@
             android:reorderEnabled={true}
             rowHeight={84 * Math.sqrt($fontScaleMaxed)}
             on:itemReordered={onItemReordered}
-            on:itemReorderStarting={onItemReorderStarting}>
+            on:itemReorderStarting={onItemReorderStarting}
+        >
             <Template let:item>
                 <swipemenu
                     id={item.name}
@@ -287,7 +282,8 @@
                     leftSwipeDistance={item.local ? 0.0001 : 130}
                     openAnimationDuration={100}
                     startingSide={item.startingSide}
-                    translationFunction={drawerTranslationFunction}>
+                    translationFunction={drawerTranslationFunction}
+                >
                     <gridlayout prop:mainContent backgroundColor={colorBackground} columns="auto,*,auto" padding="8 0 0 0" rows="auto,*">
                         <!-- drag to reorder -->
                         <IconButton
@@ -297,7 +293,8 @@
                             text="mdi-drag-vertical"
                             tooltip={lc('reorder')}
                             width={40}
-                            on:loaded={onReorderButtonLoaded} />
+                            on:loaded={onReorderButtonLoaded}
+                        />
                         <gridlayout col={1} columns="*,auto">
                             <label
                                 ios:class="ignoreA11yFontScale"
@@ -306,7 +303,8 @@
                                 fontWeight="bold"
                                 lineBreak="end"
                                 maxLines={1}
-                                text={layerTitle(item)} />
+                                text={layerTitle(item)}
+                            />
                             <label col={1} color={colorOnSurfaceVariant} fontSize={13} text={Math.round(item.layer.opacity() * 100) + ' %'} verticalAlignment="top" />
                             <label
                                 colSpan={2}
@@ -318,7 +316,8 @@
                                 marginTop={20 * $fontScaleMaxed}
                                 maxLines={1}
                                 visibility={item.provider.attribution ? 'visible' : 'collapse'}
-                                on:linkTap={onLinkTap} />
+                                on:linkTap={onLinkTap}
+                            />
                         </gridlayout>
                         <slider
                             col={1}
@@ -331,7 +330,8 @@
                             row={1}
                             value={item.layer.opacity()}
                             verticalAlignment="middle"
-                            on:valueChange={(event) => onLayerOpacityChanged(item, event)} />
+                            on:valueChange={(event) => onLayerOpacityChanged(item, event)}
+                        />
                         <IconButton
                             col={2}
                             color={colorOnSurfaceVariant}
@@ -340,7 +340,8 @@
                             text="mdi-tune-variant"
                             tooltip={lc('layer_settings')}
                             width={44}
-                            on:tap={() => showSourceOptions(item)} />
+                            on:tap={() => showSourceOptions(item)}
+                        />
                         <progress col={1} row={1} value={item.downloadProgress} verticalAlignment="bottom" visibility={item.downloading > 0 ? 'visible' : 'collapse'} />
                     </gridlayout>
                     <mdbutton
@@ -356,7 +357,8 @@
                         variant="text"
                         verticalTextAlignment="middle"
                         width={60}
-                        on:tap={() => deleteSource(item)} />
+                        on:tap={() => deleteSource(item)}
+                    />
                 </swipemenu>
             </Template>
         </collectionview>

@@ -1,85 +1,107 @@
-<script context="module" lang="ts">
-    import { Align, LayoutAlignment, Paint, StaticLayout, Style } from '@nativescript-community/ui-canvas';
-
-    import { Pager } from '@nativescript-community/ui-pager';
-    import { Color, GridLayout, ObservableArray } from '@nativescript/core';
-    import { showError } from '@shared/utils/showError';
-
-    import { Template } from '@nativescript-community/svelte-native/components';
-    import { NativeViewElementNode } from '@nativescript-community/svelte-native/dom';
-    import { convertElevation, formatDistance, getAddress } from '~/helpers/formatter';
-    import { formatter } from '~/mapModules/ItemFormatter';
-    import { getMapContext } from '~/mapModules/MapModule';
-    import { colors, fonts } from '~/variables';
-    const PAGER_PEAKING = 60;
-    const PAGER_PAGE_PADDING = 20;
-
-    const ICONS = {
-        wheelchair: 'mdi-wheelchair',
-        toilets: 'mdi-toilet',
-        tents: 'mdi-tent',
-        shower: 'mdi-shower-head',
-        power_supply: 'mdi-flash',
-        // dog: 'mdi-dog-side',
-        // motorhome: 'mdi-van-passenger',
-        static_caravans: 'mdi-caravan'
-    };
-    const ICONS_KEYS = Object.keys(ICONS);
-</script>
-
 <script lang="ts">
-    import { lc } from '@nativescript-community/l';
-    import { createNativeAttributedString } from '@nativescript-community/text';
-    import type { ElementClickData, FeatureClickData } from '~/mapModules/MapModule';
+    // The results of a search shown on the map as one pager of floating cards (UX of the results pager): a pill above them says
+    // what was searched and which page this is, with the button that closes (and clears) the results. A page is a `PlaceCard`
+    // in the shell of a `FloatingCard`: another kind of card (a route) is another content in that shell.
+    import { capitalize, lc } from '@nativescript-community/l';
+    import { Template } from '@nativescript-community/svelte-native/components';
+    import type { NativeViewElementNode } from '@nativescript-community/svelte-native/dom';
+    import { showBottomSheet } from '@nativescript-community/ui-bottomsheet/svelte';
+    import type { Pager } from '@nativescript-community/ui-pager';
+    import { type GridLayout, ObservableArray } from '@nativescript/core';
     import { openUrl } from '@nativescript/core/utils';
     import { compose } from '@nativescript/email';
+    import { showError } from '@shared/utils/showError';
     import { openLink } from '@shared/utils/ui';
-    import { Point } from 'geojson';
-    import { IItem } from '~/models/Item';
-    import { packageService } from '~/services/PackageService';
-    import Pill from '../common/Pill.svelte';
-    import OpenStateChip from '../items/OpenStateChip.svelte';
-    import { showToolTip } from '~/utils/ui';
-    import { showBottomSheet } from '@nativescript-community/ui-bottomsheet/svelte';
-    import { getDistanceSimple } from '~/helpers/geolib';
-    import { isEInk } from '~/helpers/theme';
     import { onDestroy, onMount } from 'svelte';
+    import { getDistanceSimple } from '~/helpers/geolib';
+    import { isEInk, isGlass } from '~/helpers/theme';
+    import { type ElementClickData, type FeatureClickData, getMapContext } from '~/mapModules/MapModule';
     import { registerMapModule, unregisterMapModule } from '~/mapModules/registry';
-
-    $: ({ colorOnSurface, colorOnSurfaceVariant, colorPrimary } = $colors);
+    import { packageService } from '~/services/PackageService';
+    import { geoJSONBounds } from '~/utils/geo';
+    import { showToolTip } from '~/utils/ui';
+    import FloatingCard from '~/components/ui/FloatingCard.svelte';
+    import RoundButton from '~/components/ui/RoundButton.svelte';
+    import Surface from '~/components/ui/Surface.svelte';
+    import { PLACE_CARD_HEIGHT, RESULT_PAGER_GAP, RESULT_PAGER_PEEK, RESULT_PAGER_PILL, RESULT_PAGER_SPACING, resultPagerBottom, resultPagerRise } from '~/components/ui/metrics';
+    import PlaceCard from './PlaceCard.svelte';
+    import type { PlaceAction, ResultItem } from './placeCardContent';
+    import { ResultPins } from './resultPins';
 
     // mounted lazily, after the map registers its modules, so it registers itself;
     // after directionsPanel, which keeps the onVectorTileClicked dispatch order
     onMount(() => registerMapModule('mapResultsPager', { onVectorTileClicked, onVectorElementClicked }));
-    onDestroy(() => unregisterMapModule('mapResultsPager'));
+    const pins = new ResultPins();
+    onDestroy(() => {
+        unregisterMapModule('mapResultsPager');
+        pins.dispose();
+    });
 
-    export let items: IItem<Point>[] = [];
+    export let items: ResultItem[] = [];
+    /** what was searched: the pill says it */
+    export let query = '';
 
     export let selectedPageIndex: number = 0;
 
-    export let stepIndex = 0;
+    let oItems: ObservableArray<ResultItem>;
+    $: oItems = new ObservableArray<ResultItem>(items);
+    // the page whose place the map shows
+    let markedIndex = -1;
+    let hadResults = false;
+    $: if (!items.length) {
+        selectedPageIndex = 0;
+        markedIndex = -1;
+        pins.clear();
+        if (hadResults) {
+            hadResults = false;
+            mapContext.unselectItem();
+        }
+    } else {
+        hadResults = true;
+        showResults(items);
+    }
+    // a swipe, a tap on a pin: the big pin follows the page
+    $: if (items.length) {
+        pins.select(selectedPageIndex);
+    }
 
-    let oItems: ObservableArray<IItem<Point>>;
-    let pendingStepIndex;
-    let clearSearchTextOnHide = true;
-    $: {
-        DEV_LOG && console.log('MapResults changed', items.length);
-        oItems = new ObservableArray<IItem<Point>>(items);
-        if (items.length) {
-            if (!pager) {
-                pendingStepIndex = 1;
-            } else {
-                stepIndex = 1;
-            }
-        } else {
-            clearSearchTextOnHide = false;
-            stepIndex = 0;
+    function showResults(results: ResultItem[]) {
+        pins.show(results, selectedPageIndex);
+        fitAll();
+        markShownPlace(results);
+    }
+
+    // the place of the page shown is the selected one from the start, without moving the camera off the fit of all results
+    function markShownPlace(results: ResultItem[]) {
+        const item = results[selectedPageIndex];
+        if (item) {
+            markedIndex = selectedPageIndex;
+            mapContext.selectItem({ item, isFeatureInteresting: true, setSelected: false, showMarker: false, peek: false });
         }
     }
 
-    $: if (pager && pendingStepIndex) {
-        stepIndex = pendingStepIndex;
+    /** the camera frames every result, above the pager */
+    function fitAll() {
+        const bounds = geoJSONBounds({ type: 'FeatureCollection', features: items.map((item) => ({ type: 'Feature', properties: {}, geometry: item.geometry })) });
+        if (!bounds) {
+            return;
+        }
+        const viewPort = mapContext.getMapViewPort();
+        const screen = {
+            min: { x: viewPort.left, y: viewPort.top },
+            max: { x: viewPort.left + viewPort.width, y: viewPort.top + viewPort.height - resultPagerRise() }
+        };
+        mapContext.getMap().camera().fitBounds(bounds, { screen, duration: 300 });
     }
+
+    // a result picked on the map is the page of the pager, not an item with a sheet of its own
+    function showResultPage(index: number) {
+        mapContext.unselectItem();
+        selectedPageIndex = index;
+    }
+
+    // the page is as wide as the pager less the neighbours' share; Android keeps the spacing out of the peek, iOS inside
+    $: peaking = __ANDROID__ ? RESULT_PAGER_PEEK + RESULT_PAGER_SPACING : RESULT_PAGER_PEEK;
 
     let pager: NativeViewElementNode<Pager>;
     let gridLayout: NativeViewElementNode<GridLayout>;
@@ -88,128 +110,6 @@
         return gridLayout && gridLayout.nativeView;
     }
 
-    // const topProps = ['population', 'wheelchair', 'atm', 'change_machine', 'copy_facility', 'stamping_machine', 'currency', 'ele', 'currency:XLT', 'cuisine'];
-    function getItemSpans(item) {
-        const toDraw = [];
-
-        const itemProperties = item.properties;
-
-        const icons = ICONS_KEYS.filter((k) => itemProperties[k] === 'yes');
-        const fontFamily = $fonts.mdi;
-        if (icons.length) {
-            toDraw.push({
-                text: icons.map((i) => ICONS[i]).join('') + ' ',
-                fontFamily
-            });
-        }
-
-        Object.keys(itemProperties).forEach((k) => {
-            // if (topProps.indexOf(k) !== -1) {
-            switch (k) {
-                case 'ele':
-                    if (item.properties.class === 'natural') {
-                        toDraw.push(
-                            {
-                                text: ' mdi-triangle-outline' + ' ',
-                                fontFamily
-                            },
-                            {
-                                text: convertElevation(itemProperties.ele) + ' '
-                            }
-                        );
-                    }
-                    break;
-                case 'currency:XLT':
-                case 'currency':
-                    toDraw.push(
-                        {
-                            text: ' mdi-currency-eur' + ' ',
-                            fontFamily
-                        },
-                        {
-                            text: (itemProperties[k] + '').toLowerCase()
-                        }
-                    );
-                    break;
-                case 'cuisine':
-                    toDraw.push(
-                        {
-                            text: ' mdi-food' + ' ',
-                            fontFamily
-                        },
-                        {
-                            text: itemProperties[k]
-                        }
-                    );
-                    break;
-                default:
-                    break;
-            }
-            // }
-        });
-        return toDraw;
-    }
-    const textPaint = new Paint();
-    const iconPaint = new Paint();
-    iconPaint.setTextAlign(Align.CENTER);
-    const tilePaint = new Paint();
-    const CARD_PADDING = 14;
-    const TILE_SIZE = 40;
-    // the search list's row, grown into a card: tinted icon tile, title and distance, the address, then
-    // the details and opening hours above the action pills
-    function onDraw(item, { canvas }: { canvas: Canvas; object: CanvasView }) {
-        try {
-            const w = canvas.getWidth();
-            const h = canvas.getHeight();
-            const pad = CARD_PADDING;
-            const itemProps = item.properties;
-            const tint = item.style?.color || colorPrimary;
-            tilePaint.setStyle(isEInk ? Style.STROKE : Style.FILL);
-            tilePaint.color = isEInk ? colorOnSurface : new Color(tint).setAlpha(36).hex;
-            canvas.drawRoundRect(pad, pad, pad + TILE_SIZE, pad + TILE_SIZE, 12, 12, tilePaint);
-            const own = itemProps?.icon || item.icon || item.style?.icon;
-            const { icon, fontFamily } = own ? { icon: own, fontFamily: itemProps?.fontFamily || 'osm' } : formatter.getItemIcon(item);
-            if (icon) {
-                iconPaint.textSize = 20;
-                iconPaint.fontFamily = fontFamily;
-                iconPaint.color = isEInk ? colorOnSurface : tint;
-                const metrics = iconPaint.getFontMetrics();
-                canvas.drawText(icon, pad + TILE_SIZE / 2, pad + TILE_SIZE / 2 - (metrics.ascent + metrics.descent) / 2, iconPaint);
-            }
-
-            textPaint.textSize = 12;
-            textPaint.color = colorOnSurfaceVariant;
-            if (item.distance) {
-                textPaint.setTextAlign(Align.RIGHT);
-                canvas.drawText(formatDistance(item.distance), w - pad, pad + 14, textPaint);
-                textPaint.setTextAlign(Align.LEFT);
-            }
-
-            textPaint.textSize = 13;
-            if (itemProps?.['address']) {
-                const address = getAddress(item);
-                const staticLayout = new StaticLayout(address.join(' '), textPaint, w - 2 * pad, LayoutAlignment.ALIGN_NORMAL, 1, 0, true);
-                canvas.save();
-                canvas.translate(pad, pad + TILE_SIZE + 8);
-                staticLayout.draw(canvas);
-                canvas.restore();
-            }
-
-            // one row above the pills: the open state chip on the left, the details on the right
-            const spans = getItemSpans(item);
-            if (spans.length) {
-                const nString = createNativeAttributedString({ spans });
-                textPaint.color = colorOnSurfaceVariant;
-                const staticLayout = new StaticLayout(nString, textPaint, w - 2 * pad, LayoutAlignment.ALIGN_OPPOSITE, 1, 0, true);
-                canvas.save();
-                canvas.translate(pad, h - 76);
-                staticLayout.draw(canvas);
-                canvas.restore();
-            }
-        } catch (err) {
-            console.error(err, err.stack);
-        }
-    }
     const mapContext = getMapContext();
 
     async function getItemDetails(item) {
@@ -220,97 +120,8 @@
         }
     }
 
-    function getItemActions(item) {
-        const newItems = [
-            {
-                id: 'info',
-                title: lc('save'),
-                icon: 'mdi-information-outline'
-            },
-            {
-                id: 'add_map',
-                icon: 'mdi-map-plus'
-            }
-        ] as any[];
-
-        const itemProperties = item?.properties;
-        if (!itemProperties) {
-            return newItems;
-        }
-
-        Object.keys(itemProperties).forEach((k) => {
-            if (k === 'phone' || k === 'contact:phone') {
-                newItems.push({
-                    id: 'phone',
-                    title: lc('phone'),
-                    subtitle: itemProperties[k],
-                    icon: 'mdi-phone'
-                });
-                newItems.push({
-                    id: 'sms',
-                    title: lc('sms'),
-                    subtitle: itemProperties[k],
-                    icon: 'mdi-message-text'
-                });
-            }
-            if (k === 'email' || k === 'contact:email') {
-                newItems.push({
-                    id: 'email',
-                    title: lc('email'),
-                    subtitle: itemProperties[k],
-                    icon: 'mdi-email'
-                });
-            }
-            if (k === 'website' || k === 'contact:website') {
-                itemProperties[k].split(';').forEach((i) => {
-                    newItems.push({
-                        id: 'website',
-                        title: lc('website'),
-                        subtitle: i,
-                        icon: 'mdi-web'
-                    });
-                });
-            }
-            if (k === 'wikipedia') {
-                newItems.push({
-                    id: 'wikipedia',
-                    title: lc('wikipedia'),
-                    wikipedia: itemProperties[k],
-                    subtitle: itemProperties[k],
-                    icon: 'mdi-wikipedia'
-                });
-            }
-            if (k === 'wikidata') {
-                newItems.push({
-                    id: 'wikidata',
-                    title: lc('wikidata'),
-                    wikidata: itemProperties[k],
-                    subtitle: itemProperties[k],
-                    icon: 'mdi-barcode'
-                });
-            }
-            if (k === 'mapillary') {
-                newItems.push({
-                    id: 'mapillary',
-                    title: lc('mapillary'),
-                    subtitle: itemProperties[k],
-                    icon: 'mdi-navigation-variant-outline'
-                });
-            }
-        });
-
-        const devMode = mapContext.mapModule('customLayers').devMode;
-        if (devMode) {
-            newItems.push({
-                type: 'json',
-                id: 'json',
-                src: JSON.stringify(item, null, 4)
-            });
-        }
-        return newItems;
-    }
-    function onCardTap(item, e) {
-        mapContext.selectItem({ item, isFeatureInteresting: true, minZoom: 17, setSelected: false, preventZoom: false, peek: false });
+    function onCardTap(item) {
+        mapContext.selectItem({ item, isFeatureInteresting: true, minZoom: 17, setSelected: false, showMarker: false, preventZoom: false, peek: false });
         const index = oItems.findIndex((i) => i === item);
         if (index !== -1 && index !== selectedPageIndex) {
             selectedPageIndex = index;
@@ -320,12 +131,15 @@
     async function onPageSelectedChange(e) {
         selectedPageIndex = e['value'];
         const item = oItems.getItem(selectedPageIndex);
-        // DEV_LOG && console.log('onPageSelectedChange', selectedPageIndex, item);
         if (!item) {
             return;
         }
 
-        mapContext.selectItem({ item, isFeatureInteresting: true, minZoom: 10, setSelected: false, preventZoom: false, peek: false });
+        // the pager reports its first page too: the map already shows that place, it must not zoom to it
+        if (selectedPageIndex !== markedIndex) {
+            markedIndex = selectedPageIndex;
+            mapContext.selectItem({ item, isFeatureInteresting: true, minZoom: 10, setSelected: false, showMarker: false, preventZoom: false, peek: false });
+        }
         const itemProperties = item.properties;
         if (!itemProperties.osmid || !itemProperties.address) {
             const itemToChangeIndex = selectedPageIndex;
@@ -339,82 +153,57 @@
                     newItem.properties.address = toUpdate[addressIndex];
                 }
                 oItems.setItem(itemToChangeIndex, newItem);
-
-                const canvasView: CanvasView = pager.nativeView.getViewForItemAtIndex(itemToChangeIndex)?.getViewById('canvas');
-                canvasView?.redraw();
             } catch (error) {
                 console.error(error);
             }
         }
     }
 
-    async function onButtonTap(listItem, item, event) {
-        DEV_LOG && console.log('onButtonTap', listItem);
+    async function onAction(action: PlaceAction, item: ResultItem) {
+        DEV_LOG && console.log('onAction', action);
         try {
-            switch (listItem.id) {
+            switch (action.id) {
                 case 'info':
                     await showInformation(item);
                     break;
-                case 'add_map':
-                    await mapContext.saveItem(item);
-                    break;
                 case 'website':
-                    await openLink(listItem.subtitle);
+                    await openLink(action.value);
                     break;
                 case 'phone':
-                    openUrl('tel:' + listItem.subtitle);
-                    break;
-                case 'opening_hours':
-                    // const data = openingHoursText(item);
-
-                    break;
-                case 'email':
-                    await compose({
-                        to: [listItem.subtitle]
-                    });
-                    break;
-                case 'wikipedia':
-                    await openLink(`https://en.wikipedia.org/wiki/${listItem.subtitle}`);
-                    break;
-                case 'wikidata':
-                    await openLink(`https://www.wikidata.org/wiki/${listItem.subtitle}`);
-                    break;
-                case 'mapillary':
-                    await openLink(`https://www.mapillary.com/app/?pKey=${listItem.subtitle}&focus=photo`);
-                    break;
-                case 'network':
-                case 'operator':
-                    // case 'wikidata':
-                    if (listItem.wikidata) {
-                        await openLink(`https://www.wikidata.org/wiki/${listItem.wikidata}`);
-                    }
+                    openUrl('tel:' + action.value);
                     break;
                 case 'sms':
-                    openUrl('sms:' + listItem.subtitle);
+                    openUrl('sms:' + action.value);
+                    break;
+                case 'email':
+                    await compose({ to: [action.value] });
+                    break;
+                case 'wikipedia':
+                    await openLink(`https://en.wikipedia.org/wiki/${action.value}`);
+                    break;
+                case 'wikidata':
+                    await openLink(`https://www.wikidata.org/wiki/${action.value}`);
+                    break;
+                case 'mapillary':
+                    await openLink(`https://www.mapillary.com/app/?pKey=${action.value}&focus=photo`);
                     break;
             }
         } catch (err) {
             showError(err);
         }
     }
-    function bottomSheetTranslationFunction(translation, maxTranslation, progress) {
-        const result = {
-            bottomSheet: {
-                translateY: translation
-            }
-        };
-        return result;
+
+    async function saveItem(item: ResultItem) {
+        try {
+            await mapContext.saveItem(item);
+        } catch (err) {
+            showError(err);
+        }
     }
-    function onAnimated(e) {
-        DEV_LOG && console.log('onAnimated', e.position);
-        if (!clearSearchTextOnHide) {
-            clearSearchTextOnHide = true;
-            return;
-        }
-        if (e.position === 0) {
-            oItems = new ObservableArray([]);
-            mapContext.clearSearch();
-        }
+
+    // the pager only closes by its button: the search is cleared, which empties the pager
+    function close() {
+        mapContext.clearSearch();
     }
 
     export function onVectorTileClicked(data: FeatureClickData) {
@@ -422,7 +211,7 @@
         const index = oItems.findIndex((i) => getDistanceSimple(i.geometry.coordinates, featurePosition) <= 10);
         DEV_LOG && console.log('onVectorTileClicked', featurePosition, oItems.length, index);
         if (index >= 0) {
-            selectedPageIndex = index;
+            showResultPage(index);
             return true;
         }
     }
@@ -430,27 +219,16 @@
     export function onVectorElementClicked(data: ElementClickData) {
         const { elementPosition } = data;
         const index = oItems.findIndex((i) => getDistanceSimple(i.geometry.coordinates, elementPosition) <= 10);
-        DEV_LOG &&
-            console.log(
-                'onVectorElementClicked',
-                elementPosition,
-                oItems.length,
-                index,
-                oItems.map((i) => getDistanceSimple(i.geometry.coordinates, elementPosition))
-            );
+        DEV_LOG && console.log('onVectorElementClicked', elementPosition, oItems.length, index);
         if (index >= 0) {
-            selectedPageIndex = index;
+            showResultPage(index);
             return true;
         }
     }
 
     async function showInformation(item) {
         try {
-            // if (!item.properties?.osmid && !networkService.connected) {
-            //     throw new NoNetworkError();
-            // }
             const ItemInfo = (await import('~/components/items/ItemInfo.svelte')).default;
-            // const hasOpenHours = !!item.properties?.opening_hours;
             const hasOpenHours = __ANDROID__;
             await showBottomSheet({
                 parent: mapContext.getMainPage(),
@@ -468,59 +246,32 @@
     }
 </script>
 
-<bottomsheet
-    bind:this={gridLayout}
-    id="mapResultsBottomsheet"
-    {...$$restProps}
-    height={200}
-    panGestureOptions={{ failOffsetXStart: -20, failOffsetXEnd: 20, minDist: 40 }}
-    {stepIndex}
-    steps={[0, 200]}
-    translationFunction={bottomSheetTranslationFunction}
-    visibility={oItems.length > 0 ? 'visible' : 'collapse'}
-    on:animated={onAnimated}>
+<gridlayout bind:this={gridLayout} id="mapResultsPager" clipToBounds={false} marginBottom={resultPagerBottom()} rows="auto,auto" visibility={oItems.length > 0 ? 'visible' : 'collapse'} {...$$restProps}>
+    <!-- the buttons draw their touch effect outside themselves: nothing here clips -->
+    <gridlayout clipToBounds={false} columns="auto,*,auto" height={RESULT_PAGER_PILL} margin={`0 16 ${RESULT_PAGER_GAP} 16`}>
+        <!-- tapping the pill frames every result -->
+        <Surface class="ui-status-pill" horizontalAlignment="left" interactive={true} kind="floating" onTap={fitAll} shape="capsule">
+            <gridlayout isUserInteractionEnabled={!isGlass} on:tap={fitAll}>
+                <label class="ui-status-pill-text" text={lc('results_position', capitalize(query), selectedPageIndex + 1, oItems.length)} />
+            </gridlayout>
+        </Surface>
+        <RoundButton col={2} floating={true} icon="ph-x" onTap={close} size="compact" />
+    </gridlayout>
     <pager
         bind:this={pager}
         disableAnimation={isEInk}
-        height={200}
+        height={PLACE_CARD_HEIGHT}
         items={oItems}
-        peaking={PAGER_PEAKING}
+        {peaking}
         preserveIndexOnItemsChange={true}
+        row={1}
         selectedIndex={selectedPageIndex}
-        width="100%"
-        prop:bottomSheet
+        spacing={RESULT_PAGER_SPACING}
         on:selectedIndexChange={onPageSelectedChange}>
-        <Template let:index let:item>
-            <gridlayout padding={PAGER_PAGE_PADDING - 10}>
-                <canvasview id="canvas" class="cardview" borderRadius={20} on:draw={(e) => onDraw(item, e)} on:tap={(e) => onCardTap(item, e)}>
-                    <label
-                        autoFontSize={true}
-                        color={colorOnSurface}
-                        fontSize={16}
-                        fontWeight="bold"
-                        height={TILE_SIZE + 4}
-                        margin={`${CARD_PADDING - 2} 70 0 ${CARD_PADDING + TILE_SIZE + 12}`}
-                        maxFontSize={16}
-                        maxLines={2}
-                        text={item.title}
-                        verticalAlignment="top"
-                        verticalTextAlignment="middle" />
-                    <OpenStateChip checkable={false} horizontalAlignment="left" {item} marginBottom={58} marginLeft={CARD_PADDING} verticalAlignment="bottom" />
-                    <!-- the actions as pills, the save one labelled -->
-                    <scrollview margin="0 8 6 8" orientation="horizontal" scrollBarIndicatorVisible={false} verticalAlignment="bottom">
-                        <stacklayout orientation="horizontal">
-                            {#each getItemActions(item) as buttonItem (buttonItem.id + (buttonItem.subtitle || ''))}
-                                <Pill
-                                    icon={buttonItem.icon}
-                                    label={buttonItem.id === 'add_map' ? lc('save') : null}
-                                    primary={buttonItem.id === 'add_map'}
-                                    on:tap={(e) => onButtonTap(buttonItem, item, e)}
-                                    on:longPress={() => buttonItem.title && showToolTip(buttonItem.title)} />
-                            {/each}
-                        </stacklayout>
-                    </scrollview>
-                </canvasview>
-            </gridlayout>
+        <Template let:item>
+            <FloatingCard height={PLACE_CARD_HEIGHT} onTap={() => onCardTap(item)}>
+                <PlaceCard {item} onAction={(action) => onAction(action, item)} onActionHint={showToolTip} onSave={() => saveItem(item)} />
+            </FloatingCard>
         </Template>
     </pager>
-</bottomsheet>
+</gridlayout>

@@ -12,8 +12,12 @@
     export let floating = false;
     /** on: a fill and a bold glyph */
     export let selected = false;
+    /** a quiet action beside a filled one: the tonal fill, not floating */
+    export let tonal = false;
     /** the one main action of the surface: tinted */
     export let prominent = false;
+    /** the glyph alone, no glass, no fill: a button of a row (iOS draws it as a plain system button) */
+    export let plain = false;
     export let disabled = false;
     /** the glyph's colour when it says something (a red record dot); the css gives the default */
     export let color: string = null;
@@ -25,7 +29,7 @@
     export { className as class };
 
     $: colorProps = color ? { color } : {};
-    $: buttonClass = classes('ui-iconbtn', size !== 'normal' && size, selected && 'selected', prominent && 'prominent', disabled && 'disabled', floating && 'round');
+    $: buttonClass = classes('ui-iconbtn', size !== 'normal' && size, selected && 'selected', tonal && 'tonal', prominent && 'prominent', disabled && 'disabled', floating && 'round');
 </script>
 
 {#if isGlass}
@@ -37,7 +41,7 @@
         {...colorProps}
         rotate={rotation}
         text={icon}
-        variant={prominent ? 'prominentGlass' : 'glass'}
+        variant={prominent ? 'prominentGlass' : plain ? 'plain' : 'glass'}
         {...$$restProps}
         on:tap={(event) => onTap?.(event)}
         on:longPress={(event) => onLongPress?.(event)} />

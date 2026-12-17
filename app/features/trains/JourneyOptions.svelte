@@ -4,7 +4,7 @@
     import dayjs from 'dayjs';
     import { lc } from '~/helpers/locale';
     import { journeyArriveBy, journeyTime } from '~/features/trains/itinerary';
-    import Pill from '~/components/common/Pill.svelte';
+    import OptionChip from '~/components/ui/OptionChip.svelte';
 
     async function pickDepartureTime() {
         try {
@@ -18,5 +18,5 @@
     }
 </script>
 
-<Pill icon="mdi-clock-outline" label={$journeyTime ? dayjs($journeyTime).format('ddd D MMM HH:mm') : lc('now')} on:tap={pickDepartureTime} on:longPress={() => ($journeyTime = null)} />
-<Pill icon={$journeyArriveBy ? 'mdi-clock-end' : 'mdi-clock-start'} label={lc($journeyArriveBy ? 'arrive_by' : 'depart_at')} on:tap={() => ($journeyArriveBy = !$journeyArriveBy)} />
+<OptionChip icon="ph-clock" label={$journeyTime ? dayjs($journeyTime).format('ddd D MMM HH:mm') : lc('now')} onLongPress={() => ($journeyTime = null)} onTap={pickDepartureTime} />
+<OptionChip icon={$journeyArriveBy ? 'ph-clock-clockwise' : 'ph-clock-countdown'} label={lc($journeyArriveBy ? 'arrive_by' : 'depart_at')} onTap={() => ($journeyArriveBy = !$journeyArriveBy)} />

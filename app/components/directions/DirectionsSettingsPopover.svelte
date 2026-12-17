@@ -1,85 +1,157 @@
-<script context="module" lang="ts">
-    import { lc } from '@nativescript-community/l';
-    import { CollectionView } from '@nativescript-community/ui-collectionview';
-    import { Color } from '@nativescript/core';
-    import { Template } from '@nativescript-community/svelte-native/components';
-    import { NativeViewElementNode } from '@nativescript-community/svelte-native/dom';
-    import { onThemeChanged } from '~/helpers/theme';
-    import { colors, fontScaleMaxed, screenHeightDips, screenWidthDips } from '~/variables';
-    import SettingsSlider from '@shared/components/SettingsSlider.svelte';
-    import PanelPopover from '~/components/common/PanelPopover.svelte';
-    import PanelHeader from '~/components/common/PanelHeader.svelte';
-    import Pill from '~/components/common/Pill.svelte';
-    import ListItemAutoSize from '../common/ListItemAutoSize.svelte';
-</script>
-
 <script lang="ts">
-    import SettingsSwitch from '../settings/SettingsSwitch.svelte';
+    // The settings of a travel profile of the route planner, as a popover (COMPONENTS.md, "Profile settings popover"): a fixed header (the profile,
+    // how many settings changed, reset all), the activity row, then the settings in sections, one open at a time. The panel is the system's on
+    // iOS (see `_action-menu.scss`). The values live in the planner: this asks for them and tells it what changed.
+    import type { NativeViewElementNode } from '@nativescript-community/svelte-native/dom';
+    import type { View } from '@nativescript/core';
+    import { tick } from 'svelte';
+    import { l, lc } from '~/helpers/locale';
+    import { screenHeightDips, fonts } from '~/variables';
+    import ChoiceBar from '~/components/ui/ChoiceBar.svelte';
+    import SliderRow from '~/components/ui/SliderRow.svelte';
+    import { MENU_WIDTH_ITEM } from '~/components/ui/menuLayout';
+    import { relayoutPopover } from '~/components/ui/relayoutPopover';
+    import type { ValhallaProfile } from '~/utils/routing';
+    import { type SettingRow, buildSettingRow, fromSliderValue, profileSections, settingCaptions, settingScale } from './profileSettings';
 
-    let { colorHairline, colorOnSurface, colorOnSurfaceVariant } = $colors;
-    $: ({ colorHairline, colorOnSurface, colorOnSurfaceVariant } = $colors);
-    // export let name: string = ull;
-    export let options: { text; value; fontFamily }[] = null;
-    export let settings: any[] = null;
-    export let color = new Color(colorOnSurface);
-    export let currentOption = null;
-    export let inversedColor = new Color(inverse(color.argb)).setAlpha(255).hex;
-    export let onOptionChange: (value) => any[] = null;
-    export let onReset: () => any[] = null;
-    export let onCheckBox: (item, value) => void = null;
-    export let title: string = null;
-    export let titleIcon: string = null;
-    export let titleIconFontFamily: string = null;
-    let collectionView: NativeViewElementNode<CollectionView>;
+    export let profile: ValhallaProfile;
+    export let title: string;
+    /** a Phosphor glyph */
+    export let icon: string;
+    /** the activities of the profile (walk: normal, mountain, running), none for car */
+    export let activities: { value: string; icon: string; title: string }[] = null;
+    export let activity: string = null;
+    export let onActivity: (value: string) => void = null;
+    /** what a setting is at now and where it starts */
+    export let getValues: (key: string) => { value: number | boolean; defaultValue: number | boolean };
+    /** a value, or null to put the setting back where it starts */
+    export let setValue: (key: string, value: number | boolean | null) => void;
+    export let onResetAll: () => void;
+    export let onInfo: (key: string) => void = null;
 
-    function onActualOptionChanged(value) {
-        currentOption = value;
-        if (onOptionChange) {
-            settings = onOptionChange(value);
-        }
-        options = [...options]; // we want svelte to trigger ui change
+    const HEADER = 60;
+    const ACTIVITIES = 52;
+    const SECTION = 48;
+    const ROW_HEIGHT = __ANDROID__ ? 110 : 96;
+    const SWITCH_ROW = 60;
+
+    const sections = profileSections(profile);
+    // asked again when something changed, the planner holds the values
+    let revision = 0;
+    function buildRows(..._dependencies: unknown[]) {
+        return Object.fromEntries(
+            sections.flatMap((section) =>
+                section.keys.map((key) => {
+                    const { value, defaultValue } = getValues(key);
+                    return [key, buildSettingRow(key, value, defaultValue)] as [string, SettingRow];
+                })
+            )
+        );
     }
-    function onActualReset() {
-        if (onReset) {
-            settings = onReset();
-            DEV_LOG && console.log('onActualReset', JSON.stringify(settings));
-        }
-    }
-    $: color = new Color(colorOnSurface);
-    $: inversedColor = new Color(inverse(color.argb)).setAlpha(255).hex;
+    $: rows = buildRows(revision, activity);
+    $: changedCount = Object.values(rows).filter((row) => row.changed).length;
+    $: sectionRows = sections.map((section) => ({ ...section, rows: section.keys.map((key) => rows[key]) }));
 
-    function inverse(figure) {
-        return 0xffffff - figure;
+    // the first section that has something changed is open, else the first
+    let openId = sections.find((section) => section.keys.some((key) => buildRows()[key].changed))?.id ?? sections[0]?.id;
+    let root: NativeViewElementNode<View>;
+    // a popover does not lay its content out again by itself when something changes size (a section that opens, a longer chip): asked for
+    async function relayout() {
+        await tick();
+        relayoutPopover(root?.nativeView);
+    }
+    function toggleSection(id: string) {
+        openId = openId === id ? null : id;
+        relayout();
     }
 
-    onThemeChanged(() => collectionView?.nativeView.refreshVisibleItems());
+    // The body scrolls under the fixed header. A popover keeps the size it opened with, so the body is as high as the tallest section makes it
+    // (up to what the screen leaves): the other sections leave some air at the bottom.
+    const sectionHeights = sections.map((section) => section.keys.reduce((sum, key) => sum + (settingScale(key) ? ROW_HEIGHT : SWITCH_ROW), 0));
+    const contentHeight = SECTION * sections.length + Math.max(...sectionHeights);
+    const bodyHeight = Math.min(contentHeight, screenHeightDips * 0.7 - HEADER - (activities ? ACTIVITIES : 0));
+
+    function change(key: string, value: number | boolean | null) {
+        setValue(key, value);
+        revision++;
+        relayout();
+    }
+    function resetAll() {
+        onResetAll();
+        revision++;
+        relayout();
+    }
+    function chooseActivity(value: string | number) {
+        onActivity?.(String(value));
+        revision++;
+        relayout();
+    }
+    function sectionSummary(section: { keys: string[]; rows: SettingRow[] }) {
+        const changed = section.rows.filter((row) => row.changed).length;
+        return { changed, text: changed ? `${changed} ${l('ps_changed')}` : `${section.keys.length} ${l('ps_settings')}` };
+    }
 </script>
 
-<PanelPopover columns="*" rows="auto,auto,*,auto" width={Math.min(screenWidthDips * 0.7 * $fontScaleMaxed, screenWidthDips * 0.9)} {...$$restProps}>
-    {#if title}
-        <PanelHeader icon={titleIcon} iconFontFamily={titleIconFontFamily} padding="12 0 4 4" {title} />
-    {/if}
-    {#if options}
-        <wraplayout horizontalAlignment="center" margin="0 0 4 0" row={1}>
-            {#each options as option}
-                <Pill icon={option.text} iconFontFamily={option.fontFamily} selected={currentOption === option.value} on:tap={() => onActualOptionChanged(option.value)} />
-            {/each}
-        </wraplayout>
-    {/if}
-    <collectionview
-        bind:this={collectionView}
-        height={Math.min(80 * $fontScaleMaxed * settings.length, screenHeightDips - 200)}
-        itemTemplateSelector={(item) => (item.type === 'switch' ? item.type : 'default')}
-        items={settings}
-        row={2}>
-        <Template let:item>
-            <SettingsSlider borderBottomColor={colorHairline} borderBottomWidth={1} {...item} />
-        </Template>
-        <Template key="switch" let:item>
-            <SettingsSwitch borderBottomColor={colorHairline} borderBottomWidth={1} {item} {onCheckBox} />
-        </Template>
-    </collectionview>
-    {#if onReset}
-        <Pill horizontalAlignment="left" icon="mdi-restore" label={lc('reset_settings')} margin="8 0" row={3} on:tap={onActualReset} />
-    {/if}
-</PanelPopover>
+<gesturerootview bind:this={root} columns="auto" ios:iosIgnoreSafeArea={true} rows="auto">
+    <stacklayout class="ui-menu" width={MENU_WIDTH_ITEM}>
+        <gridlayout class="ui-pmenu-header" columns="auto,*,auto">
+            <label class="ui-menu-tile" fontFamily={$fonts.ph} text={icon} verticalAlignment="middle" />
+            <stacklayout col={1} verticalAlignment="middle">
+                <label class="ui-menu-title" lineBreak="end" maxLines={1} text={title} />
+                <label class={changedCount ? 'ui-menu-subtitle changed' : 'ui-menu-subtitle'} text={changedCount ? `${changedCount} ${l('ps_changed')}` : l('ps_default_settings')} />
+            </stacklayout>
+            <!-- only when something changed: there is nothing to reset otherwise -->
+            <label class="ui-pmenu-reset" col={2} verticalAlignment="middle" visibility={changedCount ? 'visible' : 'collapse'} on:tap={resetAll}>
+                <span fontFamily={$fonts.ph} text="ph-arrow-counter-clockwise " />
+                <span text={lc('ps_reset_all')} />
+            </label>
+        </gridlayout>
+        {#if activities}
+            <gridlayout class="ui-pmenu-activities">
+                <ChoiceBar card={false} onChange={chooseActivity} options={activities} value={activity} />
+            </gridlayout>
+        {/if}
+        <scrollview height={bodyHeight}>
+            <stacklayout>
+                {#each sectionRows as section (section.id)}
+                    <gridlayout class="ui-menu-hairline" />
+                    <gridlayout class={section.id === openId ? 'ui-pmenu-section open' : 'ui-pmenu-section'} columns="auto,*,auto,auto" on:tap={() => toggleSection(section.id)}>
+                        <label class="ui-pmenu-section-icon" fontFamily={$fonts.ph} text={section.icon} verticalAlignment="middle" />
+                        <label class="ui-pmenu-section-title" col={1} text={lc(`ps_section_${section.id}`)} verticalAlignment="middle" />
+                        <label class={sectionSummary(section).changed ? 'ui-pmenu-section-count changed' : 'ui-pmenu-section-count'} col={2} text={sectionSummary(section).text} verticalAlignment="middle" />
+                        <label class="ui-pmenu-section-caret" col={3} fontFamily={$fonts.ph} text={section.id === openId ? 'ph-caret-up' : 'ph-caret-down'} verticalAlignment="middle" />
+                    </gridlayout>
+                    <!-- built once and collapsed: rows that come and go inside a native stack are not laid out again in a popover -->
+                    <stacklayout visibility={section.id === openId ? 'visible' : 'collapse'}>
+                        {#each section.keys as key, index (key)}
+                            {@const row = section.rows[index]}
+                            {@const captions = settingCaptions(key)}
+                            {#if row.kind === 'switch'}
+                                <SliderRow
+                                    changed={row.changed}
+                                    checked={!!row.value}
+                                    subtitle={lc(`ps_hint_${key}`)}
+                                    title={lc(`ps_title_${key}`)}
+                                    onInfo={onInfo ? () => onInfo(key) : null}
+                                    onReset={() => change(key, null)}
+                                    onSwitch={(checked) => change(key, checked)} />
+                            {:else}
+                                <SliderRow
+                                    captionLeft={captions.literal ? captions.left : lc(`ps_${captions.left}`)}
+                                    captionRight={captions.literal ? captions.right : lc(`ps_${captions.right}`)}
+                                    changed={row.changed}
+                                    defaultPosition={row.defaultPosition}
+                                    slider={row.slider}
+                                    title={lc(`ps_title_${key}`)}
+                                    valueText={row.valueText}
+                                    onInfo={onInfo ? () => onInfo(key) : null}
+                                    onReset={() => change(key, null)}
+                                    onSlide={(sliderValue) => change(key, fromSliderValue(key, sliderValue))} />
+                            {/if}
+                        {/each}
+                    </stacklayout>
+                {/each}
+            </stacklayout>
+        </scrollview>
+    </stacklayout>
+</gesturerootview>

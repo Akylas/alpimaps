@@ -157,9 +157,9 @@
     function showTravelModeHelp() {
         showSnack({ message: lc('travel_mode_desc'), maxLines: 5 });
     }
-    // iOS 26: the touch is on the capsule's wrapper, whose top is the room of the shadow and then the mode half
+    // iOS 26: the touch is on the capsule's glass button, whose top is the mode half
     let travelModeView: NativeViewElementNode<GridLayout>;
-    const isModeHalf = (event: GestureEventData) => event.ios.locationInView(event.view.nativeView).y < MAP_SHADOW + MAP_CAPSULE_MODE_HEIGHT;
+    const isModeHalf = (event: GestureEventData) => event.ios.locationInView(event.view.nativeView).y < MAP_CAPSULE_MODE_HEIGHT;
     function onCapsuleTap(event: GestureEventData) {
         if (isGlass) {
             return isModeHalf(event) ? onTravelModeTap({ object: travelModeView.nativeView }) : askUserLocation();
@@ -361,11 +361,9 @@
             height={MAP_CAPSULE_WIDTH + MAP_CAPSULE_MODE_HEIGHT + MAP_SHADOW * 2}
             margin={`0 ${MAP_GAP - MAP_SHADOW} ${MAP_GAP - MAP_SHADOW} ${MAP_GAP - MAP_SHADOW}`}
             visibility={locationButtonVisible ? 'visible' : 'collapse'}
-            width={MAP_CAPSULE_WIDTH + MAP_SHADOW * 2}
-            on:tap={onCapsuleTap}
-            on:longPress={onCapsuleLongPress}>
-            <!-- iOS 26: the glass reacts to the touch only when it is the view touched: the content takes none, the wrapper tells the halves apart -->
-            <Surface interactive={true} kind="floating" margin={MAP_SHADOW} shape="capsule">
+            width={MAP_CAPSULE_WIDTH + MAP_SHADOW * 2}>
+            <!-- iOS 26: the surface is a glass button, which reacts to the touch only when it is the view touched: the content takes none, the button tells the halves apart -->
+            <Surface interactive={true} kind="floating" margin={MAP_SHADOW} onLongPress={onCapsuleLongPress} onTap={onCapsuleTap} shape="capsule">
                 <gridlayout isUserInteractionEnabled={!isGlass} rows={`*,${MAP_CAPSULE_WIDTH}`}>
                     <gridlayout bind:this={travelModeView} id="travelMode" on:longPress={showTravelModeHelp} on:tap={onTravelModeTap}>
                         <gridlayout>

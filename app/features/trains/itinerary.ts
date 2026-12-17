@@ -259,6 +259,9 @@ registerMapFeature({
         {
             id: 'journey',
             icon: 'mdi-train',
+            get title() {
+                return lc('transit_mode');
+            },
             options: () => import('~/features/trains/JourneyOptions.svelte'),
             history: { items: transitHistory, show: showJourneyHistory },
             compute: computeJourney,

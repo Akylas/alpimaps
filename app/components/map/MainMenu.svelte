@@ -1,5 +1,6 @@
 <script context="module" lang="ts">
     import { Screen } from '@nativescript/core';
+    import { closePopover } from '@nativescript-community/ui-popover/svelte';
     import PanelPopover from '~/components/common/PanelPopover.svelte';
     import type { MainMenuRow } from '~/components/map/mainMenuState';
     import Button from '~/components/ui/Button.svelte';
@@ -13,7 +14,7 @@
 
 <script lang="ts">
     // MAP-AND-NAVIGATION "Main menu": quick switches, tools, one short list, then Settings and Gestures.
-    // What an entry does stays with the caller: a tap on a tool or a row reports it to `onSelect` and closes the menu, a switch to `onToggle` and the menu stays.
+    // What an entry does stays with the caller: a tap on a tool or a row reports it to `onSelect`, a switch to `onToggle`. Either closes the menu.
     export let toggles: { id: string; icon: string; title: string; selected: boolean }[];
     export let tools: { id: string; icon?: string; title: string }[];
     export let rows: MainMenuRow[];
@@ -25,21 +26,17 @@
     const availableHeight = Screen.mainScreen.heightDIPs - 100;
     const scrollHeight = availableHeight < 480 ? availableHeight : 'auto';
 
-    // a switch applies at once and the menu stays open: it shows its own state from then on
-    let selection: Record<string, boolean> = {};
-    $: switches = toggles.map(({ icon, id, selected, title }) => {
-        const on = selection[id] ?? selected;
-        return {
-            id,
-            icon,
-            title,
-            on,
-            onToggle: () => {
-                selection = { ...selection, [id]: !on };
-                onToggle({ id, selected: !on });
-            }
-        };
-    });
+    // the menu closes first: a switch can repaint the whole app (dark), which must not happen under its fading glass
+    $: switches = toggles.map(({ icon, id, selected, title }) => ({
+        id,
+        icon,
+        title,
+        on: selected,
+        onToggle: async () => {
+            await closePopover();
+            onToggle({ id, selected: !selected });
+        }
+    }));
     $: toolTiles = tools.map(({ icon, id, title }) => ({ id, icon: icon ?? '', title, on: false, onToggle: () => onSelect({ id }) }));
 </script>
 
