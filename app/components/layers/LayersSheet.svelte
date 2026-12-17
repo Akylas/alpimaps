@@ -37,7 +37,7 @@
     }
 </script>
 
-<SettingsSheet heightRatio={0.6} onBack={() => pages?.back() ?? false} {...$$restProps}>
+<SettingsSheet heightRatio={0.5} onBack={() => pages?.back() ?? false} {...$$restProps}>
     <PageStack bind:this={pages} {root} let:back let:page let:push>
         {#if page.id === 'layers'}
             <LayersPage {push} />
