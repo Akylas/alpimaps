@@ -188,7 +188,7 @@
                 <Chip icon={option.icon} label={lc(option.id)} selected={value} onLongPress={(event) => option.onLongPress?.(event)} onTap={() => option.store.set(!value)} />
             </StoreValue>
         {/each}
-        <Chip icon="ph-cube" label={lc('pitch')} selected={$pitchEnabled} onTap={() => pitchEnabled.set(!$pitchEnabled)} />
+        <Chip icon="ph-perspective" label={lc('pitch')} selected={$pitchEnabled} onTap={() => pitchEnabled.set(!$pitchEnabled)} />
     </wraplayout>
     {#if LOCAL_DATA_SUPPORTED}
         <Row class="layer-link" carded chevron icon="ph-database" position="only" row={2} subtitle={offlineSummary} title={lc('offline_data')} on:tap={showOfflineData} />

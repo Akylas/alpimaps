@@ -1494,3 +1494,8 @@
         font-weight: 600;
     }
 }
+
+// the glass chip is a `Button`: only the gap between chips of a row
+.ui-fchip-glass {
+    margin: 0 8 6 0;
+}
