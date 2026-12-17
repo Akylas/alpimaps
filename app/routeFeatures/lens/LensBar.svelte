@@ -1,20 +1,17 @@
 <script lang="ts">
-    // the row of lenses: one chip each, with its headline value and what state its data is in. Layouts,
-    // not buttons: inside the item sheet its pan gesture swallows a native button's touches (see Pill)
+    // the row of lenses: one chip each, with its headline value and what state its data is in; looks in `styles/_profile.scss`.
+    // Layouts, not buttons: inside the item sheet its pan gesture swallows a native button's touches (see Pill)
     import type { NativeViewElementNode } from '@nativescript-community/svelte-native/dom';
     import { type GridLayout, type ScrollView, View } from '@nativescript/core';
     import { createEventDispatcher } from '@shared/utils/svelte/ui';
     import { tick } from 'svelte';
+    import { classes } from '~/components/ui/classes';
     import { isEInk } from '~/helpers/theme';
     import type { LensChip, LensId } from '~/routeFeatures/registry';
-    import { colors, fonts } from '~/variables';
+    import { fonts } from '~/variables';
 
     export let entries: { id: LensId; icon: string; label: string; chip: LensChip }[];
     export let selected: LensId;
-
-    // an outdated lens keeps its data but looks it: there is no theme colour for amber, and no colour on e-ink
-    const OUTDATED_COLOR = isEInk ? '#000000' : '#F0902B';
-    const CHIP_HEIGHT = 32;
 
     // the shared dispatcher hands the payload itself to the listener, not a `CustomEvent`
     interface $$Events {
@@ -23,8 +20,6 @@
         menu: { id: LensId; anchor: View };
     }
     const dispatch = createEventDispatcher<$$Events>();
-    let { colorAccentContainer, colorError, colorOnSurface, colorOnSurfaceVariant, colorOutlineSoft, colorPrimary } = $colors;
-    $: ({ colorAccentContainer, colorError, colorOnSurface, colorOnSurfaceVariant, colorOutlineSoft, colorPrimary } = $colors);
 
     function onLongPress(id: LensId, event: { object?: unknown }) {
         if (event.object instanceof View) {
@@ -59,46 +54,47 @@
     }
 </script>
 
-<scrollview bind:this={scroller} height={44} orientation="horizontal" scrollBarIndicatorVisible={false} {...$$restProps}>
-    <stacklayout orientation="horizontal" padding="0 10" verticalAlignment="middle">
-        {#each entries as { chip, icon, id, label } (id)}
-            {@const active = id === selected}
-            {@const outdated = chip.state === 'outdated'}
-            {@const missing = chip.state === 'missing'}
-            {@const contentColor = active && !isEInk ? colorPrimary : colorOnSurface}
-            <gridlayout
-                bind:this={chips[id]}
-                backgroundColor={active && !isEInk ? colorAccentContainer : null}
-                borderColor={active ? (isEInk ? colorOnSurface : colorPrimary) : outdated ? OUTDATED_COLOR : colorOutlineSoft}
-                borderRadius={CHIP_HEIGHT / 2}
-                borderWidth={active && isEInk ? 2.5 : 1}
-                columns="10,auto,auto,10"
-                height={CHIP_HEIGHT}
-                marginRight={6}
-                opacity={missing ? 0.7 : 1}
-                rippleColor={colorPrimary}
-                verticalAlignment="middle"
-                on:tap={() => dispatch('select', { id })}
-                on:longPress={(event) => onLongPress(id, event)}>
-                <!-- always the same spans: a formatted string whose children come and go breaks the update -->
-                <label col={1} color={contentColor} fontSize={13} maxLines={1} verticalAlignment="middle">
-                    <span color={chip.alert && !isEInk ? colorError : contentColor} fontFamily={$fonts.mdi} fontSize={16} text={icon} />
-                    <span fontWeight={active && isEInk ? 'bold' : 'normal'} text={'  ' + label} />
-                    <span fontWeight="bold" text={!missing && chip.value ? '  ' + chip.value : ''} />
-                    <span color={colorOnSurfaceVariant} fontFamily={$fonts.mdi} fontSize={16} text={missing ? '  mdi-plus' : ''} />
-                    <span
-                        color={outdated ? OUTDATED_COLOR : colorOnSurfaceVariant}
-                        fontFamily={$fonts.mdi}
-                        fontSize={14}
-                        text={outdated ? '  mdi-refresh' : chip.state === 'offline' ? '  mdi-cloud-off-outline' : ''} />
-                </label>
-                {#if chip.state === 'running'}
-                    <activityindicator busy={true} col={2} height={14} marginLeft={6} verticalAlignment="middle" width={14} />
-                {/if}
-                {#if chip.alert && isEInk}
-                    <gridlayout backgroundColor={colorOnSurface} borderRadius={3} colSpan={4} height={6} horizontalAlignment="right" margin="4 6 0 0" verticalAlignment="top" width={6} />
-                {/if}
-            </gridlayout>
-        {/each}
-    </stacklayout>
-</scrollview>
+<gridlayout height={44} {...$$restProps}>
+    <gridlayout class="lens-track">
+        <scrollview bind:this={scroller} orientation="horizontal" scrollBarIndicatorVisible={false}>
+            <stacklayout orientation="horizontal">
+                {#each entries as { chip, id, label }, index (id)}
+                    {@const active = id === selected}
+                    {@const outdated = chip.state === 'outdated'}
+                    {@const missing = chip.state === 'missing'}
+                    <gridlayout
+                        bind:this={chips[id]}
+                        class={classes('lens-chip', active && 'active', missing && 'missing', index === entries.length - 1 && 'last')}
+                        columns="auto,auto"
+                        verticalAlignment="middle"
+                        on:tap={() => dispatch('select', { id })}
+                        on:longPress={(event) => onLongPress(id, event)}>
+                        <stacklayout orientation="horizontal" verticalAlignment="middle">
+                            {#if active && __ANDROID__ && !isEInk}
+                                <label class="lens-chip-check" fontFamily={$fonts.ph} text="ph-check" />
+                            {/if}
+                            <label class="lens-chip-label" maxLines={1} text={label} />
+                            {#if !missing && chip.value}
+                                <label class="lens-chip-value" maxLines={1} text={chip.value} />
+                            {/if}
+                            {#if missing}
+                                <label class="lens-chip-state" fontFamily={$fonts.ph} text="ph-plus" />
+                            {:else if chip.state === 'offline'}
+                                <label class="lens-chip-state" fontFamily={$fonts.ph} text="ph-cloud-slash" />
+                            {/if}
+                            {#if outdated}
+                                <absolutelayout class="lens-chip-dot outdated" />
+                            {/if}
+                            {#if chip.alert}
+                                <absolutelayout class="lens-chip-dot" />
+                            {/if}
+                        </stacklayout>
+                        {#if chip.state === 'running'}
+                            <activityindicator busy={true} col={1} height={14} marginLeft={6} verticalAlignment="middle" width={14} />
+                        {/if}
+                    </gridlayout>
+                {/each}
+            </stacklayout>
+        </scrollview>
+    </gridlayout>
+</gridlayout>

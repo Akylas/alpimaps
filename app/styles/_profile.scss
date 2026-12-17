@@ -1,0 +1,268 @@
+// v8 profile: the route profile card and its lens (docs/design/redesign-v8, prof / rp / rpl).
+// The lens bar is a scrolling segmented control, not the native bar: its chips carry a figure and a state, and a native
+// control would swallow the sheet's pan.
+//   .ns-ios      plain segmented track, the chosen one a raised pill
+//   .ns-android  container track, the chosen one a filled pill with a check
+//   .ns-eink     outlined, the chosen one black
+
+// ---------------------------------------------------------------- the route page's card
+
+// the card of the profile on the route page: the sheet's cards sit plain on the sheet, this one is on the page
+.route-card {
+    background-color: var(--colorCard);
+    border-radius: 24;
+
+    .ns-android & {
+        border-radius: 28;
+    }
+
+    .ns-eink & {
+        background-color: white;
+        border-width: 1.5;
+        border-color: black;
+        border-radius: 12;
+    }
+}
+
+// ---------------------------------------------------------------- the lens bar
+
+.lens-track {
+    margin: 0 10;
+    height: 32;
+    padding: 3;
+    border-radius: 16;
+    vertical-alignment: middle;
+    background-color: var(--colorFill);
+
+    .ns-android & {
+        height: 40;
+        padding: 0;
+        border-radius: 20;
+        background-color: var(--colorSurfaceContainerHigh);
+    }
+
+    .ns-eink & {
+        height: 36;
+        padding: 0;
+        border-radius: 10;
+        border-width: 1.5;
+        border-color: black;
+        background-color: white;
+    }
+}
+
+.lens-chip {
+    height: 26;
+    margin: 0;
+    padding: 0 14;
+    border-radius: 13;
+    ripple-color: var(--colorPrimary);
+
+    .ns-android & {
+        height: 32;
+        margin: 0 2;
+        padding: 0 16;
+        border-radius: 16;
+    }
+
+    .ns-eink & {
+        height: 33;
+        margin: 0;
+        padding: 0 14;
+        border-radius: 0;
+        border-right-width: 1.5;
+        border-color: black;
+    }
+
+    // the iOS thumb of the system control: white, a grey step in the dark
+    &.active {
+        background-color: white;
+
+        .ns-dark & {
+            background-color: #6b6f74;
+        }
+
+        .ns-android & {
+            background-color: var(--colorPrimary);
+        }
+
+        .ns-eink & {
+            background-color: black;
+        }
+    }
+
+    &.last {
+        .ns-eink & {
+            border-right-width: 0;
+        }
+    }
+
+    // the data is not there yet: the chip stays, dimmed, with a + after its name
+    &.missing {
+        opacity: 0.7;
+    }
+}
+
+.lens-chip-label {
+    font-size: 13;
+    font-weight: 500;
+    color: var(--colorOnSurface);
+    vertical-alignment: middle;
+
+    .ns-android & {
+        font-weight: 600;
+    }
+
+    .ns-eink & {
+        font-weight: bold;
+        color: black;
+    }
+
+    .lens-chip.active & {
+        font-weight: bold;
+        color: var(--colorPrimary);
+
+        .ns-android & {
+            color: var(--colorOnPrimary);
+        }
+
+        .ns-eink & {
+            color: white;
+        }
+    }
+}
+
+// the lens' figure after its name: a count
+.lens-chip-value {
+    margin-left: 5;
+    font-size: 12;
+    font-weight: 600;
+    color: var(--colorOnSurfaceVariant);
+    vertical-alignment: middle;
+
+    .ns-eink & {
+        color: black;
+    }
+
+    .lens-chip.active & {
+        color: var(--colorPrimary);
+
+        .ns-android & {
+            color: var(--colorOnPrimary);
+        }
+
+        .ns-eink & {
+            color: white;
+        }
+    }
+}
+
+// the + of a lens with no data, the cloud of one that needs the network
+.lens-chip-state {
+    margin-left: 4;
+    font-size: 14;
+    color: var(--colorOnSurfaceVariant);
+    vertical-alignment: middle;
+
+    .ns-eink & {
+        color: black;
+    }
+
+    .lens-chip.active & {
+        color: var(--colorPrimary);
+
+        .ns-android & {
+            color: var(--colorOnPrimary);
+        }
+
+        .ns-eink & {
+            color: white;
+        }
+    }
+}
+
+// the check of the chosen lens, Android only
+.lens-chip-check {
+    margin-right: 6;
+    font-size: 16;
+    color: var(--colorOnPrimary);
+    vertical-alignment: middle;
+}
+
+// something to look at (alert) or old data (outdated), on the chip
+.lens-chip-dot {
+    width: 6;
+    height: 6;
+    margin-left: 5;
+    border-radius: 3;
+    vertical-alignment: middle;
+    background-color: var(--colorError);
+
+    &.outdated {
+        background-color: #b87e00;
+
+        .ns-dark & {
+            background-color: #f2c14e;
+        }
+    }
+
+    .ns-eink & {
+        background-color: black;
+        border-width: 1;
+        border-color: white;
+    }
+
+}
+
+.ns-eink .lens-chip.active .lens-chip-dot {
+    background-color: white;
+    border-color: black;
+}
+
+// ---------------------------------------------------------------- the insight line
+
+// the steppers of a focused section, and its close
+.lens-step {
+    font-size: 22;
+    color: var(--colorPrimary);
+    text-align: center;
+    vertical-text-alignment: center;
+    ripple-color: var(--colorPrimary);
+
+    .ns-eink & {
+        color: black;
+    }
+}
+
+.lens-step.close {
+    font-size: 18;
+    color: var(--colorOnSurfaceVariant);
+
+    .ns-eink & {
+        color: black;
+    }
+}
+
+.lens-focus-title {
+    font-size: 14;
+    font-weight: 600;
+    color: var(--colorOnSurface);
+    text-align: center;
+    vertical-alignment: middle;
+
+    .ns-eink & {
+        font-weight: bold;
+        color: black;
+    }
+}
+
+// the `›` after the headline: there is more behind it
+.lens-more {
+    font-size: 20;
+    color: var(--colorOnSurfaceVariant);
+    vertical-alignment: middle;
+
+    .ns-eink & {
+        color: black;
+    }
+}

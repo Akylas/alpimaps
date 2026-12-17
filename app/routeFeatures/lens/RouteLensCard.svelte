@@ -152,8 +152,8 @@
             const feature = $routeFeatures.find((candidate) => candidate.lenses?.some((lens) => lens.id === id));
             const lens = lenses.find((candidate) => candidate.id === id);
             const options = [
-                ...(feature?.settings ? [{ id: 'settings', name: lc('settings'), icon: 'mdi-tune' }] : []),
-                ...(lens?.refresh ? [{ id: 'refresh', name: lc('refresh'), icon: 'mdi-refresh' }] : [])
+                ...(feature?.settings ? [{ id: 'settings', name: lc('settings'), icon: 'ph-sliders-horizontal' }] : []),
+                ...(lens?.refresh ? [{ id: 'refresh', name: lc('refresh'), icon: 'ph-arrows-clockwise' }] : [])
             ];
             if (!options.length) {
                 return;

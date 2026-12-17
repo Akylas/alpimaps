@@ -410,7 +410,7 @@
             </Template>
             <Template key="profile">
                 <gridlayout backgroundColor={colorCanvas} padding="8 6 0 6">
-                    <gridlayout backgroundColor={colorCard} borderRadius={CARD_RADIUS} height={ROUTE_LENS_CARD_HEIGHT}>
+                    <gridlayout class="route-card" height={ROUTE_LENS_CARD_HEIGHT}>
                         <RouteLensCard besideMap={false} {item} moreFor={sectionOf} />
                     </gridlayout>
                 </gridlayout>

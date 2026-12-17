@@ -28,8 +28,10 @@
     import { colors, fontScale, fonts } from '~/variables';
     import { lc } from '~/helpers/locale';
     import { SDK_VERSION } from '@akylas/nativescript/utils';
-    let { colorBackground, colorOnPrimary, colorOnSurface, colorOnSurfaceVariant, colorOutline, colorOutlineVariant, colorPrimary } = $colors;
-    $: ({ colorBackground, colorOnPrimary, colorOnSurface, colorOnSurfaceVariant, colorOutline, colorOutlineVariant, colorPrimary } = $colors);
+    let { colorBackground, colorOnPrimary, colorOnSurface, colorOnSurfaceVariant, colorOnSurfaceVariant2, colorOutline, colorOutlineVariant, colorPrimary } = $colors;
+    $: ({ colorBackground, colorOnPrimary, colorOnSurface, colorOnSurfaceVariant, colorOnSurfaceVariant2, colorOutline, colorOutlineVariant, colorPrimary } = $colors);
+    // the axis labels are the secondary ink, black on e-ink
+    $: axisTextColor = isEInk ? colorOnSurface : colorOnSurfaceVariant;
 
     /** what ui-chart fills a line set with by default, out of 255 */
     const DEFAULT_FILL_ALPHA = 85;
@@ -752,10 +754,10 @@
         const chartView = chart.nativeView;
 
         const leftAxis = chartView.leftAxis;
-        leftAxis.textColor = colorOnSurface;
+        leftAxis.textColor = axisTextColor;
         leftAxis.gridColor = colorOutlineVariant;
         const xAxis = chartView.xAxis;
-        xAxis.textColor = colorOnSurface;
+        xAxis.textColor = axisTextColor;
         xAxis.gridColor = colorOutlineVariant;
         const dataSet = chartView.data?.getDataSetByIndex(0);
         if (dataSet) {
@@ -967,7 +969,7 @@
                         axis.drawAxisLine = false;
                     });
                 }
-                leftAxis.textColor = colorOnSurface;
+                leftAxis.textColor = axisTextColor;
                 leftAxis.drawZeroLine = true;
                 leftAxis.gridColor = new Color(colorOutlineVariant).setAlpha(inCard ? 140 : 70).hex;
                 if (inCard) {
@@ -1008,7 +1010,7 @@
                 xAxis.position = XAxisPosition.BOTTOM;
                 xAxis.labelTextAlign = Align.CENTER;
                 xAxis.ensureLastLabel = true;
-                xAxis.textColor = colorOnSurface;
+                xAxis.textColor = axisTextColor;
                 xAxis.drawGridLines = false;
                 xAxis.drawMarkTicks = true;
                 xAxis.drawLimitLinesBehindData = false;
@@ -1018,7 +1020,7 @@
                     getAxisLabel: (value) => (clockAt ? `${formatDistance(value)}\n${clockAt(value)}` : formatDistance(value))
                 };
                 xAxis.customRenderer = {
-                    // the first line as the axis draws it, the second, bold, under it
+                    // the first line as the axis draws it, the clock time under it in a lighter ink
                     drawLabel(c: Canvas, _axis: unknown, label: string, labelX: number, labelY: number, paint: Paint) {
                         const [distanceLine, clockLine] = label.split('\n');
                         const metrics = paint.getFontMetrics();
@@ -1028,9 +1030,8 @@
                         c.drawText(distanceLine, labelX, baseline, paint);
                         if (clockLine) {
                             const color = paint.getColor();
-                            paint.setFontWeight('bold');
+                            paint.setColor(isEInk ? color : colorOnSurfaceVariant2);
                             c.drawText(clockLine, labelX, baseline + lineHeight, paint);
-                            paint.setFontWeight('normal');
                             paint.setColor(color);
                         }
                     }
@@ -1099,14 +1100,14 @@
             leftAxis.labelCount = labelCount;
             leftAxis.spaceMin = spaceMin;
             leftAxis.spaceMax = spaceMax;
-            leftAxis.textSize = 9 * $fontScale;
+            leftAxis.textSize = (inCard ? 10 : 9) * $fontScale;
 
             const totalDistance = it.route.totalDistance;
             const xLabelCount = inCard ? X_LABEL_COUNT : 6;
             xinterval = closestUpper(xintervals, totalDistance / xLabelCount / 1000) * 1000;
             xAxis.forcedInterval = xinterval;
             xAxis.labelCount = xLabelCount;
-            xAxis.textSize = 9 * $fontScale;
+            xAxis.textSize = (inCard ? 10 : 9) * $fontScale;
             xAxis.clipLimitLinesToContent = false;
             const chartData = chartView.data;
             let set: LineDataSet;
