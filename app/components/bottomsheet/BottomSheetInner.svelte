@@ -357,7 +357,7 @@
         { id: 'wikipedia', when: !itemIsRoute && !!item?.properties?.name, text: 'ph-book-open-text', tooltip: lc('wikipedia') },
         { id: 'weather', when: networkService.canCheckWeather && !itemIsRoute, text: 'mdi-weather-partly-cloudy', tooltip: lc('weather') },
         { id: 'astronomy', when: !itemIsRoute, text: 'mdi-weather-night', tooltip: lc('astronomy') },
-        { id: 'compass', when: (itemIsRoute && !item?.id) || !!currentLocation, text: 'ph-compass', tooltip: lc('compass') },
+        { id: 'compass', when: !itemIsRoute || !item?.id || !!currentLocation, text: 'ph-compass', tooltip: lc('compass') },
         { id: 'address', when: !!item && !itemIsRoute && !item.properties?.address, text: 'mdi-home-search-outline', label: lc('address'), tooltip: lc('get_address') },
         { id: 'share', when: true, text: 'mdi-share-variant', tooltip: lc('share') }
     ];
