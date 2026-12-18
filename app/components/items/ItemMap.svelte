@@ -8,6 +8,7 @@
     import { ApplicationSettings, type TouchGestureEventData, Utils } from '@nativescript/core';
     import { showError } from '@shared/utils/showError';
     import { onDestroy } from 'svelte';
+    import { refitOnceDrawn } from '~/components/ui/mapRefit';
     import { cloneLayerSpec, getMapContext } from '~/mapModules/MapModule';
     import type { IItem } from '~/models/Item';
     import { toBounds } from '~/utils/geo';
@@ -25,6 +26,7 @@
     let massifMap: MassifMap;
     let source: MassifSource<'massif::GeoJSONVectorTileDataSource'>;
     let mapView: NativeViewElementNode<MassifMapView>;
+    const refit = refitOnceDrawn(() => frame());
     // what the map made out of the main map's layers, released with it
     const owned: MassifObject[] = [];
 
@@ -73,7 +75,7 @@
                 clickRadius: ApplicationSettings.getNumber('route_click_radius', 16)
             });
             if (massifMap.size().width) {
-                frame();
+                refit.onLayout();
             }
         } catch (error) {
             showError(error);
@@ -151,5 +153,5 @@
 </script>
 
 <gridlayout {...$$restProps}>
-    <massifmap bind:this={mapView} useTextureView={true} {zoom} on:mapReady={onMapReady} on:touch={claimTouch} on:layoutChanged={frame} />
+    <massifmap bind:this={mapView} useTextureView={true} {zoom} on:mapReady={onMapReady} on:touch={claimTouch} on:layoutChanged={refit.onLayout} on:mapIdle={refit.onIdle} />
 </gridlayout>

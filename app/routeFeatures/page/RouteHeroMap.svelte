@@ -8,6 +8,7 @@
     import type { MassifMap as MassifMapView } from '@nativescript-community/ui-massifmaps/ui';
     import { onDestroy } from 'svelte';
     import { get } from 'svelte/store';
+    import { refitOnceDrawn } from '~/components/ui/mapRefit';
     import { isEInk } from '~/helpers/theme';
     import { cloneLayerSpec, getMapContext } from '~/mapModules/MapModule';
     import { getUserBitmapUrl } from '~/mapModules/UserLocationModule';
@@ -77,7 +78,7 @@
             showError(error);
         }
         if (massifMap.size().width) {
-            frame();
+            refit.onLayout();
         }
     }
 
@@ -174,6 +175,7 @@
     }
 
     let mapView: NativeViewElementNode<MassifMapView>;
+    const refit = refitOnceDrawn(() => frame());
 
     function release(what: string, run: () => void) {
         try {
@@ -205,5 +207,5 @@
 </script>
 
 <gridlayout {...$$restProps}>
-    <massifmap bind:this={mapView} useTextureView={true} zoom={12} on:mapReady={onMapReady} on:layoutChanged={() => frame()} />
+    <massifmap bind:this={mapView} useTextureView={true} zoom={12} on:mapReady={onMapReady} on:layoutChanged={refit.onLayout} on:mapIdle={refit.onIdle} />
 </gridlayout>

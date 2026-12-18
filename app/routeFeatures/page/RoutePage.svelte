@@ -24,6 +24,7 @@
     import PinnedMap from '~/components/ui/PinnedMap.svelte';
     import RoundButton from '~/components/ui/RoundButton.svelte';
     import { classes } from '~/components/ui/classes';
+    import { animateHeight, naturalHeight } from '~/components/ui/motion';
     import RouteLensCard from '~/routeFeatures/lens/RouteLensCard.svelte';
     import RouteHeroMap from '~/routeFeatures/page/RouteHeroMap.svelte';
     import { analysisChanged, keepLook, leaveNow, lookAt, revertLook, routeAnalysisChanges, saveAnalysis } from '~/routeFeatures/analysisRunner';
@@ -103,11 +104,39 @@
         rows = keepRows(rows, pageRows({ sections, ctx: { item }, stored, hasProfile: hasProfileCard }));
     }
     // a section's body is its own component, loaded the first time it opens: the rows come once it is there
+    // the body rows grow from nothing as it opens and shrink to nothing before it goes: no gap is left, the rows under follow
+    let bodyViews: Record<string, NativeViewElementNode<GridLayout>> = {};
+    const moving = new Set<string>();
+    function bodyViewsOf(section: RoutePageSection) {
+        return rows.flatMap((row) => (row.type === 'body' && row.section === section.id && bodyViews[row.key]?.nativeView ? [bodyViews[row.key].nativeView] : []));
+    }
     async function setSectionOpen(section: RoutePageSection, open: boolean) {
-        if (open) {
-            await sectionComponents.load(section.id, section.component);
+        // a tap while it moves is not another move
+        if (moving.has(section.id)) {
+            return;
         }
-        stored = { ...stored, [section.id]: open };
+        moving.add(section.id);
+        try {
+            if (open) {
+                await sectionComponents.load(section.id, section.component);
+            }
+            if (isSectionOpen(section, stored) === open) {
+                return;
+            }
+            if (open) {
+                stored = { ...stored, [section.id]: true };
+                await tick();
+                // measured and hidden before the rows are drawn
+                const views = bodyViewsOf(section).map((view) => ({ view, height: naturalHeight(view) }));
+                await Promise.all(views.map(({ height, view }) => animateHeight(view, { height, opening: true })));
+            } else {
+                const views = bodyViewsOf(section).map((view) => ({ view, height: view.getActualSize().height }));
+                await Promise.all(views.map(({ height, view }) => animateHeight(view, { height, opening: false })));
+                stored = { ...stored, [section.id]: false };
+            }
+        } finally {
+            moving.delete(section.id);
+        }
     }
     function toggleSection(section: RoutePageSection) {
         return setSectionOpen(section, !isSectionOpen(section, stored));
@@ -380,7 +409,7 @@
                             </gridlayout>
                         </gridlayout>
                     {:else if row.type === 'body'}
-                        <gridlayout class="route-row joined">
+                        <gridlayout bind:this={bodyViews[row.key]} class="route-row joined">
                             <gridlayout class={classes('route-card', 'body', row.last && 'last')} height={row.row.height ?? 'auto'} paddingBottom={row.last ? 8 : 0}>
                                 {#if $sectionComponents[row.section]}
                                     <svelte:component
