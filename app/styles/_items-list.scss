@@ -1,7 +1,8 @@
 // v8 saved items and lists (components/items/ItemsList.svelte): the tabs, a label over each group, rows are `ui/Row`. Shared controls stay in _controls.scss
 
 .items-tabs {
-    margin: 8 12 4 12;
+    // the board leaves about 18 between the tabs and the first card
+    margin: 8 12 18 12;
 }
 
 // the name of a group over its card, with its totals under it and its actions at the right

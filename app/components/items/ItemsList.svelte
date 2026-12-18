@@ -398,8 +398,8 @@ LEFT JOIN  (
 
     async function showDetails(item: CollectionItem) {
         try {
-            const RoutesList = (await import('~/components/items/ItemEdit.svelte')).default;
-            navigate({ page: RoutesList, props: { item: item as Item } });
+            const ItemInfo = (await import('~/components/items/ItemInfo.svelte')).default;
+            navigate({ page: ItemInfo, props: { item: item as Item } });
         } catch (error) {
             showError(error);
         }

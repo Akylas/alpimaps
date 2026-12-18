@@ -74,24 +74,41 @@
 
     // the bar takes its items as a property: its children are added one at a time, which its item list does not support.
     // The plugin's item class is not the core one the element is typed with
-    $: items = options.map((option) => createItem(option, titleOnSelected && option.value === value, $colors, stacked));    $: selectedIndex = Math.max(
+    // What the bar shows. Not `value` alone: a bar in a list template keeps the value it was made with, so a tap back to it would
+    // look like no change. The caller's `value` still wins when it changes.
+    let shown = value;
+    $: shown = value;
+
+    $: items = options.map((option) => createItem(option, titleOnSelected && option.value === shown, $colors, stacked));
+    $: selectedIndex = Math.max(
         0,
-        options.findIndex((option) => option.value === value)
+        options.findIndex((option) => option.value === shown)
     );
 
     // new items (the chosen one shows its title) clear the native selection while the bar still thinks it has one
     let bar: NativeViewElementNode<SegmentedBar>;
-    $: if (__IOS__ && items && bar) {
+    $: if (items && bar) {
         void tick().then(() => {
-            const control = bar?.nativeView?.ios;
-            if (control && control.selectedSegmentIndex !== selectedIndex) {
-                control.selectedSegmentIndex = selectedIndex;
+            if (__IOS__) {
+                const control = bar?.nativeView?.ios;
+                if (control && control.selectedSegmentIndex !== selectedIndex) {
+                    control.selectedSegmentIndex = selectedIndex;
+                }
+            } else {
+                // the group has no checked button after its buttons are made again: the plugin does not check the one that is chosen
+                const group = bar?.nativeView?.android;
+                const button = group?.getChildAt(selectedIndex);
+                if (button && group.getCheckedButtonId() !== button.getId()) {
+                    group.check(button.getId());
+                }
             }
         });
     }
 
     function handleSelected(event: { value: number }) {
-        const option = options[event.value];        if (option && option.value !== value) {
+        const option = options[event.value];
+        if (option && option.value !== shown) {
+            shown = option.value;
             onChange?.(option.value);
         }
     }

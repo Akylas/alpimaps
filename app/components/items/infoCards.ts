@@ -72,7 +72,7 @@ export function infoCards(properties: Properties, label: (key: string) => string
         .split(';')
         .map((website) => website.trim())
         .filter((website) => website.length)
-        .forEach((website) => contact.push({ id: 'website', title: label('website'), value: website, icon: 'ph-globe' }));
+        .forEach((website) => contact.push({ id: 'website', title: label('website'), value: website, icon: 'ph-globe-hemisphere-west' }));
 
     const links: InfoLink[] = [];
     (

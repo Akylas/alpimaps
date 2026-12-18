@@ -931,8 +931,13 @@
     }
 }
 
+// over the tile, which is empty: the same margin, centred on it (iOS does not stretch a grid to its cell)
+.ui-qtile-content {
+    margin: 4;
+}
+
 .ui-qtile-line {
-    font-size: 14;
+    font-size: 13;
     font-weight: 500;
     text-align: center;
     vertical-text-alignment: center;

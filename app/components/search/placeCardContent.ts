@@ -74,7 +74,7 @@ export function placeActions(properties: Record<string, any>): PlaceAction[] {
             case 'contact:website':
                 String(value)
                     .split(';')
-                    .forEach((website) => actions.push({ id: 'website', icon: 'ph-globe', titleKey: 'website', value: website }));
+                    .forEach((website) => actions.push({ id: 'website', icon: 'ph-globe-hemisphere-west', titleKey: 'website', value: website }));
                 break;
             case 'wikipedia':
                 actions.push({ id: 'wikipedia', icon: 'ph-book-open-text', titleKey: 'wikipedia', value });

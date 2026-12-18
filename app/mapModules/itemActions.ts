@@ -262,7 +262,7 @@ export function getItemMenuActions(item: Item): ItemMenuAction[] {
         if (item.properties?.name) {
             actions.push({ id: 'wikipedia', icon: 'ph-book-open', name: lc('wikipedia'), run: () => openItemWikipedia(item) });
         }
-        actions.push({ id: 'web', icon: 'ph-globe', name: lc('search_web'), run: () => searchItemOnWeb(item) });
+        actions.push({ id: 'web', icon: 'ph-globe-hemisphere-west', name: lc('search_web'), run: () => searchItemOnWeb(item) });
         if (networkService.canCheckWeather) {
             actions.push({ id: 'weather', icon: 'ph-cloud-sun', name: lc('weather'), run: () => openItemWeather(item) });
         }
