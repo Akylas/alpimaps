@@ -175,6 +175,7 @@
     // let showListView = false;
     // $: showListView = listViewAvailable && listViewVisible;
     let itemIsRoute = false;
+    let itemIsTileRoute = false;
     let itemIsEditingItem = false;
     let itemCanBeEdited = false;
     let itemCanBeAdded = false;
@@ -273,6 +274,8 @@
             if (item) {
                 swipemenu?.nativeView?.close('right', 0);
                 itemIsRoute = !!item?.route;
+                // a waymarked route of the routes tiles: there is nothing to plan until it is saved
+                itemIsTileRoute = itemIsRoute && !item.id && (!!item.route.osmid || item.properties?.layer === 'route' || item.properties?.layer === 'routes');
                 itemIsEditingItem = !!item?.properties.editingId && item?.properties.editingId === mapContext.getEditingItem()?.id;
                 itemCanBeEdited = !!item && !!item.id && !itemIsEditingItem;
                 itemCanBeAdded = !!item && ((!item.id && !item.route?.osmid) || !!itemIsEditingItem);
@@ -339,7 +342,7 @@
     let builtInActions: SheetAction[];
     $: builtInActions = [
         { id: 'information', when: !!item && !itemIsRoute, text: 'mdi-information-outline', tooltip: lc('information') },
-        { id: 'plan', when: itemIsRoute, text: 'mdi-calendar-clock', tooltip: lc('plan') },
+        { id: 'plan', when: itemIsRoute && !itemIsTileRoute, text: 'mdi-calendar-clock', tooltip: lc('plan') },
         {
             id: 'save',
             when: itemCanBeAdded,
