@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { axisElevations } from './axisMarks';
+import { axisElevations, elevationSpace } from './axisMarks';
 
 describe('axisElevations', () => {
     it('marks the extremes and a round elevation between them', () => {
@@ -14,5 +14,19 @@ describe('axisElevations', () => {
     });
     it('marks a flat route once', () => {
         expect(axisElevations(300, 300)).toEqual([300]);
+    });
+});
+
+describe('elevationSpace', () => {
+    it('leaves the plot of a flat route in the middle of the card, not at its foot', () => {
+        expect(elevationSpace(6, 250, true)).toEqual({ spaceMin: 17, spaceMax: 17 });
+    });
+    it('gives a card route as tall as the range the card keeps no room', () => {
+        expect(elevationSpace(300, 250, true)).toEqual({ spaceMin: 0, spaceMax: 0 });
+        expect(elevationSpace(40, 250, true)).toEqual({ spaceMin: 0, spaceMax: 0 });
+    });
+    it('keeps the user minimum range on the full chart, over the route', () => {
+        expect(elevationSpace(100, 250, false)).toEqual({ spaceMin: 100, spaceMax: 150 });
+        expect(elevationSpace(400, 250, false)).toEqual({ spaceMin: 100, spaceMax: 0 });
     });
 });

@@ -253,9 +253,11 @@
     // svelte-native does not type the nested android.* properties
     const navigationIcon = { 'android.systemIcon': 'ic_menu_back' };
     let appBar: NativeViewElementNode<AppBar>;
-    // the bar follows the content
+    // Android: the bar lifts with the content. Not on iOS, where a scroll target is pinned to the whole page, over the map pinned above it
     onMount(() => {
-        appBar.nativeView.scrollTarget = scrollView.nativeView;
+        if (__ANDROID__) {
+            appBar.nativeView.scrollTarget = scrollView.nativeView;
+        }
     });
     let menu: MenuItem[];
     $: menu = [

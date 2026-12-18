@@ -28,7 +28,7 @@
     import { colors, fontScale, fonts } from '~/variables';
     import { lc } from '~/helpers/locale';
     import { SDK_VERSION } from '@akylas/nativescript/utils';
-    import { axisElevations } from '~/components/chart/axisMarks';
+    import { axisElevations, elevationSpace } from '~/components/chart/axisMarks';
     let { colorBackground, colorOnSurface, colorOnSurfaceVariant, colorOnSurfaceVariant2, colorOutline, colorOutlineVariant, colorPrimary } = $colors;
     $: ({ colorBackground, colorOnSurface, colorOnSurfaceVariant, colorOnSurfaceVariant2, colorOutline, colorOutlineVariant, colorPrimary } = $colors);
     // the axis labels are the secondary ink, black on e-ink
@@ -1051,14 +1051,8 @@
             }
             const deltaA = profile.max[1] - profile.min[1];
             // the card's plot runs from the route's lowest point to its highest, as the design draws it
-            const spaceMin = inCard ? 0 : 100;
-            let spaceMax = 0;
             const chartElevationMinRange = ApplicationSettings.getNumber('chart_elevation_min_range', 250);
-            if (deltaA < chartElevationMinRange) {
-                //   const space = (chartElevationMinRange - deltaA) / 2;
-                //    spaceMin += space;
-                spaceMax += chartElevationMinRange - deltaA;
-            }
+            const { spaceMin, spaceMax } = elevationSpace(deltaA, chartElevationMinRange, inCard);
             const labelCount = inCard ? 3 : 5;
             const step = Math.max(chartElevationMinRange, deltaA) / labelCount < 100 ? 50 : 100;
             const interval = Math.round(Math.max(chartElevationMinRange, deltaA) / labelCount / step) * step;

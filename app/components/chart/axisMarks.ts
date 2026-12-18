@@ -23,3 +23,18 @@ export function axisElevations(min: number, max: number): number[] {
     }
     return round === undefined ? [min, max] : [min, round, max];
 }
+
+/** the least elevation range a card's plot shows, whatever the user's minimum for the full chart */
+const CARD_MIN_RANGE = 40;
+
+/**
+ * The room the axis keeps under and over the route, in meters. The full chart keeps the user's minimum range, over the route. The card
+ * keeps a small one, around it: a flat route is a line in the middle, not a thin line at the foot of an empty plot.
+ */
+export function elevationSpace(delta: number, minRange: number, inCard: boolean): { spaceMin: number; spaceMax: number } {
+    if (!inCard) {
+        return { spaceMin: 100, spaceMax: Math.max(0, minRange - delta) };
+    }
+    const around = Math.max(0, Math.min(minRange, CARD_MIN_RANGE) - delta) / 2;
+    return { spaceMin: around, spaceMax: around };
+}
