@@ -3,6 +3,7 @@
     import { Template } from '@nativescript-community/svelte-native/components';
     import type { NativeViewElementNode } from '@nativescript-community/svelte-native/dom';
     import { ObservableArray } from '@nativescript/core';
+    import { tick } from 'svelte';
     import { type Readable, type Writable, derived, get } from 'svelte/store';
     import StoreValue from '~/components/common/StoreValue.svelte';
     import SegmentBar from '~/components/common/SegmentBar.svelte';
@@ -275,6 +276,10 @@
             next.add(key);
         }
         expanded = next;
+        if (__IOS__) {
+            // the cell is measured while it is rebound, before its description is drawn: measure it again once the update is through
+            tick().then(() => collectionView?.nativeView.refreshVisibleItems());
+        }
     }
 
     function itemTemplateSelector(item: MapOptionItem<Option>) {
@@ -288,7 +293,7 @@
     selected={selectedTab}
     tabs={tabs.length > 1 ? tabs.map((tab) => ({ ...tab, title: lc(tab.title) })) : null}
 >
-    <collectionview bind:this={collectionView} id="collectionView" {itemTemplateSelector} {items} use:scrollBar paddingBottom={sheetListPadding($windowInset.bottom)}>
+    <collectionview bind:this={collectionView} id="collectionView" autoReloadItemOnLayout={true} {itemTemplateSelector} {items} use:scrollBar paddingBottom={sheetListPadding($windowInset.bottom)}>
         <Template key="sectionheader" let:item>
             <label class="ui-sheet-label" text={lc(item.title)} />
         </Template>

@@ -39,7 +39,7 @@
 </script>
 
 <gridlayout class={classes('ui-srow', className)} columns="auto,*,auto" {...$$restProps} on:longPress={() => store.reset?.()} on:tap={toggle}>
-    <label class="ui-row-icon" fontFamily={$fonts.ph} text={icon ?? ''} verticalAlignment="middle" visibility={icon ? 'visible' : 'collapse'} />
+    <label class="ui-row-icon" fontFamily={$fonts.ph} text={icon ?? ''} visibility={icon ? 'visible' : 'collapse'} />
     <stacklayout col={1} verticalAlignment="middle">
         <label class="ui-srow-title" on:longPress={() => store.reset?.()} on:tap={handleTitleTap}>
             <span text={title} />
@@ -48,5 +48,5 @@
         <label class="ui-srow-description" text={caption ?? ''} textWrap={true} visibility={caption ? 'visible' : 'collapse'} />
         <label class="ui-srow-description" text={description ?? ''} textWrap={true} visibility={description ? 'visible' : 'collapse'} />
     </stacklayout>
-    <switch checked={!!$store} col={2} isUserInteractionEnabled={!rowTap} marginLeft={10} verticalAlignment="center" on:checkedChange={(event) => store.set(event['value'])} />
+    <switch checked={!!$store} col={2} isUserInteractionEnabled={!rowTap} marginLeft={10} verticalAlignment="top" on:checkedChange={(event) => store.set(event['value'])} />
 </gridlayout>
