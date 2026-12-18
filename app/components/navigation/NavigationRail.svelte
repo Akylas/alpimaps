@@ -1,29 +1,36 @@
 <script lang="ts">
-    import { showSettingsSheet } from '~/components/ui/sheetOptions';
+    // The navigation rail, right of the map under the banner (MAP-AND-NAVIGATION.md, "Navigation"): the compass that turns with the map,
+    // recenter (dimmed while the camera follows, with its pill once the user panned away) and the more menu.
+    // Fixed slots: a button that has nothing to do dims, it never leaves, so the others never move.
     import { lc } from '@nativescript-community/l';
-    import { HorizontalPosition, VerticalPosition } from '@nativescript-community/ui-popover';
     import { showError } from '@shared/utils/showError';
-    import IconButton from '~/components/common/IconButton.svelte';
-    import NavigationCard from '~/components/navigation/NavigationCard.svelte';
+    import { showSettingsSheet } from '~/components/ui/sheetOptions';
+    import RoundButton from '~/components/ui/RoundButton.svelte';
+    import Surface from '~/components/ui/Surface.svelte';
+    import type { MenuAction } from '~/components/ui/menuLayout';
+    import { isEInk, isGlass } from '~/helpers/theme';
     import { recordingState } from '~/handlers/GeoHandler';
     import { getMapContext } from '~/mapModules/MapModule';
     import { userFollowStore } from '~/mapModules/UserLocationModule';
     import { navigationService } from '~/services/NavigationService';
     import { navigationDetour, navigationOriginalItem, navigationScale } from '~/stores/navigationStore';
-    import { NAVRAIL_BUTTON_SIZE } from '~/utils/navigation';
-    import { showPopoverMenu, showSettings } from '~/utils/ui';
-    import { colors } from '~/variables';
+    import { confirmStopNavigation } from '~/components/navigation/stopNavigation';
+    import { showActionMenu, showSettings } from '~/utils/ui';
+    import { colors, fonts } from '~/variables';
     import { get } from 'svelte/store';
 
-    $: ({ colorError, colorOnSurfaceVariant, colorPrimary } = $colors);
+    $: ({ colorPrimary } = $colors);
+
+    // the size of the map's own round buttons
+    const buttonSize = __ANDROID__ ? 'large' : 'normal';
 
     /** the map's rotation, for the compass */
     export let rotation = 0;
     export let onCompass: () => void = null;
 
-    $: buttonSize = Math.round(NAVRAIL_BUTTON_SIZE * $navigationScale);
     // a reroute can be taken back for as long as it lasts, not just while a snack is on screen
     $: rerouted = !!$navigationDetour || !!$navigationOriginalItem;
+    let menuOpen = false;
 
     function followUserAgain() {
         try {
@@ -50,63 +57,67 @@
 
     async function showMore(event) {
         try {
-            const anchor = event.object;
-            const options = [
-                rerouted && { id: 'undo_reroute', name: lc('navigation_undo_reroute'), icon: 'mdi-undo-variant' },
-                { id: 'record_track', name: lc($recordingState === null ? 'navigation_record_track' : 'navigation_stop_record_track'), icon: $recordingState === null ? 'mdi-record-rec' : 'mdi-stop-circle-outline' },
-                { id: 'settings', name: lc('navigation_settings'), icon: 'mdi-tune' },
-                { id: 'app_settings', name: lc('settings'), icon: 'mdi-cog' },
-                !PRODUCTION && { id: 'simulator', name: 'Route simulator', icon: 'mdi-play-speed' },
-                { id: 'stop', name: lc('stop_navigation'), icon: 'mdi-close', color: colorError }
-            ].filter(Boolean);
-            await showPopoverMenu({
-                options,
-                anchor,
-                vertPos: VerticalPosition.BELOW,
-                horizPos: HorizontalPosition.ALIGN_RIGHT,
-                props: { autoSizeListItem: true, maxHeight: 400 },
-                onClose: async (option) => {
-                    if (!option) {
-                        return;
-                    }
-                    if (option.id === 'undo_reroute') {
-                        navigationService.undoReroute();
-                    } else if (option.id === 'record_track') {
-                        await navigationService.setRecordTrack($recordingState === null);
-                    } else if (option.id === 'settings') {
-                        await showNavigationSettings();
-                    } else if (option.id === 'app_settings') {
-                        await showSettings();
-                    } else if (option.id === 'simulator') {
-                        await toggleRouteSimulator();
-                    } else if (option.id === 'stop') {
-                        await navigationService.stop();
-                    }
-                }
-            });
+            const recording = $recordingState !== null;
+            const actions: MenuAction[] = [
+                ...(rerouted ? [{ id: 'undo_reroute', name: lc('undo_reroute'), icon: 'ph-arrow-counter-clockwise' }] : []),
+                { id: 'record_track', name: lc(recording ? 'navigation_stop_record_track' : 'navigation_record_track'), icon: recording ? 'ph-stop-circle' : 'ph-record' },
+                { id: 'settings', name: lc('navigation_settings'), icon: 'ph-sliders-horizontal' },
+                { id: 'app_settings', name: lc('settings'), icon: 'ph-gear' },
+                ...(PRODUCTION ? [] : [{ id: 'simulator', name: 'Route simulator', icon: 'ph-fast-forward' }]),
+                { id: 'stop', name: lc('stop_navigation'), icon: 'ph-x', danger: true }
+            ];
+            menuOpen = true;
+            const action = await showActionMenu({ actions }, { anchor: event.object });
+            menuOpen = false;
+            if (action?.id === 'undo_reroute') {
+                navigationService.undoReroute();
+            } else if (action?.id === 'record_track') {
+                await navigationService.setRecordTrack(!recording);
+            } else if (action?.id === 'settings') {
+                await showNavigationSettings();
+            } else if (action?.id === 'app_settings') {
+                await showSettings();
+            } else if (action?.id === 'simulator') {
+                await toggleRouteSimulator();
+            } else if (action?.id === 'stop') {
+                await confirmStopNavigation();
+            }
         } catch (error) {
+            menuOpen = false;
             showError(error);
         }
     }
 </script>
 
-<!-- fixed slots: a button that has nothing to do dims, it never leaves, so the others never move -->
-<stacklayout {...$$restProps}>
-    <NavigationCard borderRadius={buttonSize / 2} height={buttonSize} marginBottom={8} width={buttonSize}>
-        <IconButton
-            color={colorPrimary}
-            fontSize={22 * $navigationScale}
-            maxFontScale={1}
-            rotate={rotation}
-            size={buttonSize}
-            text="mdi-navigation"
-            tooltip={lc('compass')}
-            on:tap={() => onCompass?.()} />
-    </NavigationCard>
-    <NavigationCard borderRadius={buttonSize / 2} height={buttonSize} marginBottom={8} opacity={$userFollowStore ? 0.4 : 1} width={buttonSize}>
-        <IconButton color={colorPrimary} fontSize={22 * $navigationScale} maxFontScale={1} size={buttonSize} text="mdi-crosshairs-gps" tooltip={lc('recenter_navigation')} on:tap={followUserAgain} />
-    </NavigationCard>
-    <NavigationCard borderRadius={buttonSize / 2} height={buttonSize} width={buttonSize}>
-        <IconButton color={colorOnSurfaceVariant} fontSize={22 * $navigationScale} maxFontScale={1} size={buttonSize} text="mdi-dots-vertical" tooltip={lc('more')} on:tap={showMore} />
-    </NavigationCard>
+<!-- the navigation scale grows the rail from its top right corner; the shadows and the glass lift are drawn outside the buttons -->
+<stacklayout clipToBounds={false} originX={1} originY={0} scaleX={$navigationScale} scaleY={$navigationScale} {...$$restProps}>
+    <!-- the needle of the glyph points north-east at rest: -45 sets it to the map's north -->
+    <RoundButton
+        accessibilityLabel={lc('compass')}
+        color={isEInk ? null : colorPrimary}
+        floating={true}
+        horizontalAlignment="right"
+        icon="phf-compass"
+        iconFontFamily={$fonts.phf}
+        marginBottom={8}
+        onTap={() => onCompass?.()}
+        rotation={rotation - 45}
+        size={buttonSize} />
+    <stacklayout clipToBounds={false} horizontalAlignment="right" marginBottom={8} orientation="horizontal">
+        <!-- panned away: the word beside the button says what it does. iOS 26: the surface is the glass button, the label takes no touch -->
+        <Surface
+            class="ui-status-pill"
+            columns="auto"
+            interactive={true}
+            kind="floating"
+            marginRight={8}
+            onTap={followUserAgain}
+            shape="capsule"
+            verticalAlignment="middle"
+            visibility={$userFollowStore ? 'collapse' : 'visible'}>
+            <label class="ui-status-pill-text" isUserInteractionEnabled={!isGlass} text={lc('recenter_navigation')} on:tap={() => !isGlass && followUserAgain()} />
+        </Surface>
+        <RoundButton accessibilityLabel={lc('recenter_navigation')} disabled={$userFollowStore} floating={true} icon="ph-crosshair" onTap={followUserAgain} size={buttonSize} />
+    </stacklayout>
+    <RoundButton accessibilityLabel={lc('more')} floating={true} horizontalAlignment="right" icon="ph-dots-three-vertical" onTap={showMore} selected={menuOpen} size={buttonSize} />
 </stacklayout>

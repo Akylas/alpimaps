@@ -2,15 +2,16 @@
     import { lc } from '@nativescript-community/l';
     import { confirm } from '@nativescript-community/ui-dialogs';
     import { showError } from '@shared/utils/showError';
-    import IconButton from '~/components/common/IconButton.svelte';
+    import { confirmStopNavigation } from '~/components/navigation/stopNavigation';
+    import RoundButton from '~/components/ui/RoundButton.svelte';
     import { SessionState, recordingState } from '~/handlers/GeoHandler';
     import { pauseRecording, resumeRecording, stopRecording } from '~/routeFeatures/ride/recorder';
     import { navigationService } from '~/services/NavigationService';
     import { isNavigationRunning, navigationScale } from '~/stores/navigationStore';
     import { NAVPRIMARY_SIZE } from '~/utils/navigation';
-    import { colors } from '~/variables';
+    import { colors, fonts } from '~/variables';
 
-    $: ({ colorError, colorOnPrimary, colorPrimary } = $colors);
+    $: ({ colorError } = $colors);
 
     /** the controls of a ride recorded from the position, not of a navigation: the same button, and a stop beside it */
     export let recording = false;
@@ -40,33 +41,23 @@
             showError(error);
         }
     }
-    // a long press, then a confirmation: ending by accident on a bumpy track loses the recording
-    async function endNavigation() {
-        try {
-            const result = await confirm({ title: lc('stop_navigation'), okButtonText: lc('stop_navigation'), cancelButtonText: lc('cancel') });
-            if (result) {
-                await navigationService.stop();
-            }
-        } catch (error) {
-            showError(error);
-        }
-    }
 </script>
 
 <!-- the primary action, alone in its corner: what it does changes with the state, never where it is -->
 <stacklayout orientation="horizontal" verticalAlignment="center" {...$$restProps}>
     {#if recording}
-        <IconButton color={colorError} marginRight={4} size={buttonSize} text="mdi-stop-circle-outline" tooltip={lc('stop_recording')} on:tap={endRecording} />
+        <RoundButton accessibilityLabel={lc('stop_recording')} color={colorError} height={buttonSize} icon="ph-stop-circle" marginRight={8} onTap={endRecording} size="bar" tonal={true} width={buttonSize} />
     {/if}
-    <gridlayout backgroundColor={colorPrimary} borderRadius={buttonSize / 2} height={buttonSize} width={buttonSize}>
-        <IconButton
-            color={colorOnPrimary}
-            fontSize={26 * $navigationScale}
-            maxFontScale={1}
-            onLongPress={recording ? undefined : endNavigation}
-            size={buttonSize}
-            text={running ? 'mdi-pause' : 'mdi-play'}
-            tooltip={running ? lc('pause') : lc('resume')}
-            on:tap={togglePause} />
-    </gridlayout>
+    <!-- iOS 26: the system's tinted glass button, so the long press is its own -->
+    <RoundButton
+        accessibilityLabel={running ? lc('pause') : lc('resume')}
+        class="nav-primary"
+        height={buttonSize}
+        icon={running ? 'phf-pause' : 'phf-play'}
+        iconFontFamily={$fonts.phf}
+        onLongPress={recording ? undefined : confirmStopNavigation}
+        onTap={togglePause}
+        prominent={true}
+        size="bar"
+        width={buttonSize} />
 </stacklayout>
