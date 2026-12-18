@@ -1833,7 +1833,8 @@
             const StylePicker = (await import('./StylePicker.svelte')).default;
             await showSettingsSheet({
                 view: StylePicker,
-                detents: ['content'],
+                // opens at the chips and a family or two, drags up to the whole list
+                detents: [280, 'content'],
                 skipCollapsedState: undefined,
                 trackingScrollView: 'collectionView',
                 disableDimBackground: true,
