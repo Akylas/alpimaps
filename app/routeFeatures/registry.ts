@@ -625,24 +625,26 @@ export function endVisit() {
     visitResets.forEach((reset) => reset());
 }
 
-/** Lazy components, loaded once and kept. A store, so the view renders a component when it arrives. */
+/** Lazy components, loaded once and kept. A store, so the view renders a component when it arrives. `load` resolves once it is there, for every caller. */
 export function lazyComponents() {
     const { subscribe, update } = writable<Record<string, ComponentType>>({});
-    const requested = new Set<string>();
+    const requested = new Map<string, Promise<void>>();
     return {
         subscribe,
-        async load(id: string, loader: () => Promise<{ default: ComponentType }>) {
-            if (requested.has(id)) {
-                return;
+        load(id: string, loader: () => Promise<{ default: ComponentType }>) {
+            const pending = requested.get(id);
+            if (pending) {
+                return pending;
             }
-            requested.add(id);
-            try {
-                const component = (await loader()).default;
-                update((components) => ({ ...components, [id]: component }));
-            } catch (error) {
-                requested.delete(id);
-                console.error('lazyComponents', id, error);
-            }
+            const loading = loader().then(
+                (module) => update((components) => ({ ...components, [id]: module.default })),
+                (error) => {
+                    requested.delete(id);
+                    console.error('lazyComponents', id, error);
+                }
+            );
+            requested.set(id, loading);
+            return loading;
         }
     };
 }

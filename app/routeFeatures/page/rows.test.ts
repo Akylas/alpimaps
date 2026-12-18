@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { RoutePageSection } from '~/routeFeatures/registry';
-import { isSectionOpen, pageRows } from './rows';
+import { type PageRow, isSectionOpen, keepRows, pageRows, sameRow } from './rows';
 
 function section(id: string, rowCount: number, lens?: RoutePageSection['lens']): RoutePageSection {
     return {
@@ -100,5 +100,53 @@ describe('pageRows', () => {
         const withLine = pageRows({ sections, ctx: { item: { id: 1, geometry, route: { totalTime: 600 } } }, stored: {}, hasProfile: true });
         expect(withLine.map((row) => row.type).slice(0, 3)).toEqual(['tiles', 'trip', 'profile']);
         expect(pageRows({ sections, ctx, stored: {}, hasProfile: true }).map((row) => row.type)).not.toContain('trip');
+    });
+});
+
+describe('sameRow', () => {
+    const header = (summary: string, open = false, more: { icon?: string; facts?: { text: string }[] } = {}): PageRow => ({
+        type: 'section',
+        key: 'section:climbs',
+        section: climbs,
+        open,
+        summary,
+        ...more
+    });
+    const body = (data: unknown, last = false): PageRow => ({ type: 'body', key: 'climbs:0', section: 'climbs', row: { key: '0', data }, last });
+
+    it('tells a header that changed by its state, its summary, its icon or its facts', () => {
+        expect(sameRow(header('2 rows'), header('2 rows'))).toBe(true);
+        expect(sameRow(header('2 rows'), header('3 rows'))).toBe(false);
+        expect(sameRow(header('2 rows'), header('2 rows', true))).toBe(false);
+        expect(sameRow(header('2 rows', false, { icon: 'mdi-a' }), header('2 rows', false, { icon: 'mdi-b' }))).toBe(false);
+        expect(sameRow(header('2 rows', false, { facts: [{ text: '1' }] }), header('2 rows', false, { facts: [{ text: '2' }] }))).toBe(false);
+    });
+
+    it('tells a body that changed by its data or by being the last', () => {
+        expect(sameRow(body({ a: 1 }), body({ a: 1 }))).toBe(true);
+        expect(sameRow(body({ a: 1 }), body({ a: 2 }))).toBe(false);
+        expect(sameRow(body({ a: 1 }), body({ a: 1 }, true))).toBe(false);
+    });
+
+    it('takes the other rows for what they are by their key', () => {
+        expect(sameRow({ type: 'tiles', key: 'tiles' }, { type: 'tiles', key: 'tiles' })).toBe(true);
+    });
+});
+
+describe('keepRows', () => {
+    it('keeps the object of a row that did not change, so what it passes down is not told', () => {
+        const shown = pageRows({ sections: [section('climbs', 2, 'climbs')], ctx, stored: { climbs: true }, hasProfile: true });
+        const next = pageRows({ sections: [section('climbs', 2, 'climbs')], ctx, stored: { climbs: true }, hasProfile: true });
+        const kept = keepRows(shown, next);
+        kept.forEach((row, index) => expect(row).toBe(shown[index]));
+    });
+
+    it('takes the new object of a row that changed, and the new rows', () => {
+        const shown = pageRows({ sections: [section('climbs', 2, 'climbs')], ctx, stored: {}, hasProfile: false });
+        const next = pageRows({ sections: [section('climbs', 2, 'climbs')], ctx, stored: { climbs: true }, hasProfile: false });
+        const kept = keepRows(shown, next);
+        expect(kept.map((row) => row.key)).toEqual(['tiles', 'section:climbs', 'climbs:0', 'climbs:1', 'footer']);
+        expect(kept[0]).toBe(shown[0]);
+        expect(kept[1]).toBe(next[1]);
     });
 });
