@@ -1,45 +1,72 @@
 <script context="module" lang="ts">
     import { MoonIllumination, SunTimes, getMoonIllumination, getMoonPosition, getPosition, getTimes } from 'suncalc';
-    // import { moon, MoonPhase, MoonPosition, sun, SunPosition, SunTimes } from '@modern-dev/daylight/lib/es6';
-    import { createNativeAttributedString } from '@nativescript-community/text';
-    import { Align, Canvas, DashPathEffect, LayoutAlignment, Paint, StaticLayout, Style } from '@nativescript-community/ui-canvas';
-    import { CanvasLabel } from '@nativescript-community/ui-canvaslabel/canvaslabel.common';
+    import { Align, Canvas, DashPathEffect, Paint, Path, Style } from '@nativescript-community/ui-canvas';
     import { LineChart } from '@nativescript-community/ui-chart/charts';
     import { AxisBase } from '@nativescript-community/ui-chart/components/AxisBase';
+    import { LimitLine } from '@nativescript-community/ui-chart/components/LimitLine';
     import { XAxisPosition } from '@nativescript-community/ui-chart/components/XAxis';
+    import { AxisDependency } from '@nativescript-community/ui-chart/components/YAxis';
     import { Entry } from '@nativescript-community/ui-chart/data/Entry';
     import { LineData } from '@nativescript-community/ui-chart/data/LineData';
     import { LineDataSet } from '@nativescript-community/ui-chart/data/LineDataSet';
     import { Highlight } from '@nativescript-community/ui-chart/highlight/Highlight';
     import { Utils } from '@nativescript-community/ui-chart/utils/Utils';
+    import { Transformer } from '@nativescript-community/ui-chart/utils/Transformer';
     import { Color } from '@nativescript/core';
     import { showError } from '@shared/utils/showError';
     import dayjs, { Dayjs } from 'dayjs';
     import { onDestroy } from 'svelte';
     import { NativeViewElementNode } from '@nativescript-community/svelte-native/dom';
     import type { GeoLocation } from '~/handlers/GeoHandler';
-    import { CompassInfo, getCompassInfo } from '~/helpers/geolib';
-    import { formatTime, getLocalTime, lc } from '~/helpers/locale';
-    import { onThemeChanged } from '~/helpers/theme';
+    import { formatDuration } from '~/helpers/formatter';
+    import { formatTime, getLocalTime, l, lc } from '~/helpers/locale';
+    import { currentRealTheme, isDarkTheme, isEInk, onThemeChanged } from '~/helpers/theme';
     import { packageService } from '~/services/PackageService';
-    import { TO_RAD } from '~/utils/geo';
+    import { formatCoordinates } from '~/utils/geo';
     import { pickDate } from '~/utils/utils';
-    import { clearInterval } from '~/utils/utils/index.ios';
-    import { colors, fonts } from '~/variables';
+    import { colors, fonts, windowInset } from '~/variables';
     import CompassView from '../compass/CompassView.svelte';
-    import PanelHeader from '~/components/common/PanelHeader.svelte';
-    import Pill from '~/components/common/Pill.svelte';
+    import Button from '~/components/ui/Button.svelte';
+    import RoundButton from '~/components/ui/RoundButton.svelte';
+    import SettingsSheet from '~/components/ui/SettingsSheet.svelte';
+    import { SHEET_HANDLE_SPACE, sheetListPadding } from '~/components/ui/metrics';
+    import { daylightLeftSeconds, daylightSeconds, moonPhaseName, nightRanges } from './astronomy';
 
+    /** The sun and the moon, on the sheet: dark ink on the light sheet, light on the dark one (e-ink: black, the moon dashed). */
+    function inks(dark: boolean) {
+        return isEInk ? { sun: '#000000', moon: '#000000', rise: '#000000', set: '#000000' } : dark ? { sun: '#ffc83d', moon: '#c7c7cc', rise: '#ffc83d', set: '#ff9f5a' } : { sun: '#b8860b', moon: '#8e8e93', rise: '#c8921a', set: '#d9792b' };
+    }
+
+    /** the minutes of the chart: 10 by 10, from 0h to 24h */
+    const CHART_STEP_MINUTES = 10;
+    const CHART_POINTS = (24 * 60) / CHART_STEP_MINUTES;
+    /** a label every 6 hours */
+    const CHART_LABEL_INTERVAL = (6 * 60) / CHART_STEP_MINUTES;
+
+    const highlightPaint = new Paint();
+    highlightPaint.setStrokeWidth(2);
+    highlightPaint.setTextAlign(Align.LEFT);
+    highlightPaint.setTextSize(11);
+    const dotPaint = new Paint();
     const nightPaint = new Paint();
-    nightPaint.color = '#00000099';
-    const nightLiinePaint = new Paint();
-    nightLiinePaint.color = '#dddddd66';
+    const hatchPaint = new Paint();
+    hatchPaint.setStrokeWidth(1);
+    hatchPaint.setStyle(Style.STROKE);
 
-    const subCanvasTextPaint = new Paint();
+    /** the night of the chart: a see-through band, hatched on e-ink; it is drawn behind the lines */
+    class NightLimitLine extends LimitLine {
+        constructor() {
+            super(0, '');
+        }
+    }
+    const HATCH_SPACING = 6;
 </script>
 
 <script lang="ts">
-    $: ({ colorOnSurface, colorOutline, colorSurfaceFill } = $colors);
+    $: ({ colorOnSurface, colorOnSurfaceVariant } = $colors);
+    $: dark = isDarkTheme($currentRealTheme);
+    $: ink = inks(dark);
+
     let chartView: NativeViewElementNode<LineChart>;
 
     let chartInitialized = false;
@@ -77,55 +104,65 @@
             timeInterval = null;
         }
     });
-    // let limitLine: LimitLine;
-    let illumination: MoonIllumination; // MoonPhase;
-    let sunTimes: SunTimes; // SunTimes;
-    let sunriseEndAzimuth: CompassInfo; // SunTimes;
-    let sunsetStartAzimuth: CompassInfo; // SunTimes;
-    let moonAzimuth: CompassInfo;
-    let sunAzimuth: CompassInfo; // SunTimes;
+    let illumination: MoonIllumination;
+    let sunTimes: SunTimes;
     let sunriseEnd: number;
     let sunsetStart: number;
-    let sunPoses: any[]; // SunPosition[];
-    let moonPoses: any[]; // MoonPosition[];
+    let sunPoses: any[];
+    let moonPoses: any[];
+    let nights: [number, number][] = [];
 
-    const moonPaint = new Paint();
-    moonPaint.strokeWidth = 1.5;
-
-    const highlightPaint = new Paint();
-    highlightPaint.setColor('white');
-    highlightPaint.setStrokeWidth(2);
-    highlightPaint.setPathEffect(new DashPathEffect([3, 3], 0));
-    highlightPaint.setTextAlign(Align.LEFT);
-    highlightPaint.setTextSize(10);
-
-    function updateTheme() {
-        nightPaint.color = new Color($colors.colorBackground).setAlpha(170);
-        nightLiinePaint.color = new Color($colors.colorOnSurface).setAlpha(150);
-    }
-    updateTheme();
-    onThemeChanged(() => {
-        updateTheme();
+    function paintChart() {
         const chart = chartView?.nativeView;
-        if (chart) {
-            const newColor = $colors.colorOnSurface;
-            // DEV_LOG && console.log('onThemeChanged', !!chart, colorOnSurface, newColor);
-            const leftAxis = chart.leftAxis;
-            const xAxis = chart.xAxis;
-            leftAxis.textColor = xAxis.textColor = highlightPaint.color = newColor;
-            const dataSets = chart.data?.dataSets;
-            if (dataSets) {
-                dataSets.forEach((d) => {
-                    if (d.drawValuesEnabled) {
-                        d.valueTextColor = newColor;
-                    }
-                });
-                chart.invalidate();
-            }
+        if (!chart) {
+            return;
         }
-    });
+        const dataSets = chart.data?.dataSets;
+        if (dataSets) {
+            // the moon first, the sun over it
+            const [moonSet, sunSet] = dataSets;
+            moonSet.color = ink.moon;
+            moonSet.lineWidth = isEInk ? 1.5 : 2;
+            moonSet.dashPathEffect = isEInk ? new DashPathEffect([6, 4], 0) : null;
+            sunSet.color = sunSet.fillColor = ink.sun;
+            sunSet.lineWidth = 3;
+        }
+        chart.leftAxis.textColor = chart.xAxis.textColor = colorOnSurfaceVariant;
+        chart.leftAxis.gridColor = new Color(colorOnSurfaceVariant).setAlpha(isEInk ? 255 : 90).hex;
+        highlightPaint.color = colorOnSurface;
+        chart.invalidate();
+    }
+    // the colours are those of the sheet: a theme change repaints them
+    $: if (chartView && (colorOnSurface || colorOnSurfaceVariant || ink)) {
+        paintChart();
+    }
+    onThemeChanged(paintChart);
 
-    let bottomLabel: NativeViewElementNode<CanvasLabel>;
+    function drawNight(canvas: Canvas, chart: LineChart) {
+        const { contentBottom, contentLeft, contentRight, contentTop } = chart.viewPortHandler;
+        const transformer = chart.getTransformer(AxisDependency.LEFT);
+        nightPaint.color = new Color(colorOnSurface).setAlpha(dark ? 40 : 30).hex;
+        hatchPaint.color = colorOnSurface;
+        nights.forEach(([start, end]) => {
+            const left = Math.max(contentLeft, transformer.getPixelForValues(start, 0).x);
+            const right = Math.min(contentRight, transformer.getPixelForValues(end, 0).x);
+            if (right <= left) {
+                return;
+            }
+            if (isEInk) {
+                canvas.save();
+                canvas.clipRect(left, contentTop, right, contentBottom);
+                const height = contentBottom - contentTop;
+                for (let x = left - height; x < right; x += HATCH_SPACING) {
+                    canvas.drawLine(x, contentBottom, x + height, contentTop, hatchPaint);
+                }
+                canvas.restore();
+            } else {
+                canvas.drawRect(left, contentTop, right, contentBottom, nightPaint);
+            }
+        });
+    }
+
     function updateChartData() {
         if (!chartView) {
             return;
@@ -136,59 +173,98 @@
         const sets = [];
         sunPoses = [];
         moonPoses = [];
-        for (let index = 0; index <= 24 * 60; index += 10) {
-            const date = computeStartTime.add(index, 'minutes').toDate();
+        for (let index = 0; index <= CHART_POINTS; index++) {
+            const date = computeStartTime.add(index * CHART_STEP_MINUTES, 'minutes').toDate();
             sunPoses.push(getPosition(date, location.lat, location.lon));
             moonPoses.push(getMoonPosition(date, location.lat, location.lon));
         }
+        nights = nightRanges(sunPoses.map((position) => position.altitude));
         if (!chartInitialized) {
             chartInitialized = true;
             const leftAxis = chart.leftAxis;
             const xAxis = chart.xAxis;
-            leftAxis.textColor = xAxis.textColor = highlightPaint.color = colorOnSurface;
-            chart.setExtraOffsets(0, 0, 0, 0);
+            chart.setExtraOffsets(2, 6, 18, 2);
             chart.minOffset = 0;
             chart.clipDataToContent = false;
             chart.highlightPerTapEnabled = true;
             chart.highlightPerDragEnabled = true;
             chart.customRenderer = {
+                // the sun above the horizon only: under it the night band is what is drawn
+                drawFill(c: Canvas, dataSet: LineDataSet, spline: Path, trans: Transformer, min: number, max: number, superMethod: () => void) {
+                    const { contentLeft, contentRight, contentTop } = chart.viewPortHandler;
+                    c.save();
+                    c.clipRect(contentLeft, contentTop, contentRight, trans.getPixelForValues(0, 0).y);
+                    superMethod();
+                    c.restore();
+                },
                 drawHighlight(c: Canvas, h: Highlight<Entry>, set: LineDataSet, paint: Paint) {
-                    const w = c.getWidth();
-                    const height = c.getHeight();
-                    c.drawRect(0, height / 2, w, height, nightPaint);
-                    c.drawLine(0, height / 2, w, height / 2, nightLiinePaint);
                     const hours = Math.min(Math.floor(h.x / 6), 23);
                     const minutes = (h.x * 10) % 60;
                     startTime = startTime.set('h', hours).set('m', minutes);
-                    c.drawLine(h.drawX, 0, h.drawX, c.getHeight(), highlightPaint);
+                    const { contentBottom, contentTop } = chart.viewPortHandler;
+                    c.drawLine(h.drawX, contentTop, h.drawX, contentBottom, highlightPaint);
+                    const sunAltitude = sunPoses[Math.round(h.x)]?.altitude;
+                    if (sunAltitude !== undefined) {
+                        const sunY = chart.getTransformer(AxisDependency.LEFT).getPixelForValues(h.x, sunAltitude).y;
+                        dotPaint.setStyle(Style.FILL);
+                        dotPaint.color = ink.sun;
+                        c.drawCircle(h.drawX, sunY, 6, dotPaint);
+                        dotPaint.setStyle(Style.STROKE);
+                        dotPaint.setStrokeWidth(2);
+                        dotPaint.color = isEInk ? '#ffffff' : dark ? colorOnSurface : '#ffffff';
+                        c.drawCircle(h.drawX, sunY, 6, dotPaint);
+                    }
                     highlightPaint.setTextAlign(Align.LEFT);
-                    let x = h.drawX + 4;
+                    let x = h.drawX + 6;
                     const text = formatTime(startTime);
                     const size = Utils.calcTextSize(highlightPaint, text);
                     if (x > c.getWidth() - size.width) {
-                        x = h.drawX - 4;
+                        x = h.drawX - 6;
                         highlightPaint.setTextAlign(Align.RIGHT);
                     }
-                    c.drawText(text, x, 14, highlightPaint);
-                    bottomLabel?.nativeView?.redraw();
+                    c.drawText(text, x, contentTop + 12, highlightPaint);
                 }
             };
-            leftAxis.labelCount = 0;
-            leftAxis.drawGridLines = false;
-            leftAxis.drawAxisLine = false;
-            leftAxis.drawLabels = false;
             leftAxis.axisMinimum = -90;
             leftAxis.axisMaximum = 90;
-            xAxis.position = XAxisPosition.BOTTOM_INSIDE;
-            xAxis.forcedInterval = 24;
+            leftAxis.labelCount = 3;
+            leftAxis.drawAxisLine = false;
+            leftAxis.drawGridLines = true;
+            leftAxis.gridLineWidth = 1;
+            leftAxis.gridDashPathEffect = new DashPathEffect([3, 3], 0);
+            leftAxis.drawZeroLine = true;
+            leftAxis.zeroLineWidth = 1;
+            leftAxis.drawLabels = true;
+            leftAxis.textSize = 11;
+            leftAxis.valueFormatter = {
+                getAxisLabel(value: number) {
+                    return `${Math.round(value)}°`;
+                }
+            };
+            // the night is a limit line that draws it: the axis draws those under the data when it is told to
+            leftAxis.drawLimitLinesBehindData = true;
+            leftAxis.clipLimitLinesToContent = false;
+            leftAxis.addLimitLine(new NightLimitLine());
+            leftAxis.customRenderer = {
+                drawLimitLine(c: Canvas, axis, limitLine) {
+                    if (limitLine instanceof NightLimitLine) {
+                        drawNight(c, chart);
+                    }
+                }
+            };
+            xAxis.position = XAxisPosition.BOTTOM;
+            xAxis.axisMinimum = 0;
+            xAxis.axisMaximum = CHART_POINTS;
+            xAxis.forcedInterval = CHART_LABEL_INTERVAL;
             xAxis.drawAxisLine = false;
             xAxis.drawGridLines = false;
             xAxis.ensureVisible = true;
             xAxis.labelTextAlign = Align.CENTER;
             xAxis.drawLabels = true;
+            xAxis.textSize = 11;
             xAxis.valueFormatter = {
                 getAxisLabel(value: any, axis: AxisBase) {
-                    const time = computeStartTime.add(value * 10, 'minutes').valueOf();
+                    const time = computeStartTime.add(value * CHART_STEP_MINUTES, 'minutes').valueOf();
                     return formatTime(time, undefined, timezoneOffset);
                 }
             };
@@ -199,21 +275,22 @@
             set.fillFormatter = {
                 getFillLinePosition: (dataSet, dataProvider) => 0
             };
-            set.fillColor = set.color = '#ffdd55';
-            set.fillAlpha = 50;
             set.drawFilledEnabled = true;
-            set.lineWidth = 3;
+            set.fillAlpha = 70;
+            set.drawValuesEnabled = false;
+            set.drawCirclesEnabled = false;
+            set.highlightEnabled = true;
             sets.push(set);
             set = new LineDataSet(moonPoses, 'moon', undefined, 'altitude');
-            set.color = '#bbb';
-            set.lineWidth = 1;
+            set.drawValuesEnabled = false;
+            set.drawCirclesEnabled = false;
             sets.unshift(set);
 
-            const lineData = new LineData(sets);
-            chart.data = lineData;
+            chart.data = new LineData(sets);
+            paintChart();
 
             const nowMinutes = dayjs(startTime).diff(computeStartTime, 'minutes');
-            const h = chart.getHighlightByXValue(nowMinutes / 10);
+            const h = chart.getHighlightByXValue(nowMinutes / CHART_STEP_MINUTES);
             chart.highlight(h[0]);
         } else {
             chartData.getDataSetByIndex(1).values = sunPoses;
@@ -252,253 +329,85 @@
         updateChartData();
     }
 
-    function getMoonPhaseIcon(illumination: any /* MoonPhase */) {
-        switch (Math.round(illumination.phase * 7)) {
-            case 0:
-                return 'mdi-moon-new';
-            case 1:
-                return 'mdi-moon-waxing-crescent';
-            case 2:
-                return 'mdi-moon-first-quarter';
-            case 3:
-                return 'mdi-moon-waxing-gibbous';
-            case 4:
-                return 'mdi-moon-full';
-            case 5:
-                return 'mdi-moon-waning-gibbous';
-            case 6:
-                return 'mdi-moon-last-quarter';
-            case 7:
-                return 'mdi-moon-waning-crescent';
-        }
-    }
     $: {
         try {
             const date = startTime.toDate();
             illumination = getMoonIllumination(date);
-            moonAzimuth = getCompassInfo(getMoonPosition(date, location.lat, location.lon).azimuth);
             sunTimes = getTimes(date, location.lat, location.lon);
             sunriseEnd = dayjs.utc(sunTimes.sunriseEnd?.valueOf() ?? NaN).valueOf();
             sunsetStart = dayjs.utc(sunTimes.sunsetStart?.valueOf() ?? NaN).valueOf();
-            sunAzimuth = getCompassInfo(getPosition(date, location.lat, location.lon).azimuth);
-            // sunriseEndAzimuth = getCompassInfo(getPosition(sunTimes.sunriseEnd, undefined, timezoneOffset, location.lat, location.lon).azimuth * TO_DEG + 180);
-            // sunsetStartAzimuth = getCompassInfo(getPosition(sunTimes.sunsetStart, undefined, timezoneOffset, location.lat, location.lon).azimuth * TO_DEG + 180);
         } catch (err) {
             console.error(err, err.stack);
         }
     }
 
-    // async function setDateTime() {
-    //     try {
-    //         const SliderPopover = (await import('~/components/SliderPopover.svelte')).default;
-    //         const nowMinutes = startTime.diff(startTime.startOf('d'), 'minutes');
-    //         showPopover({
-    //             view: SliderPopover,
-    //             anchor: bottomLabel,
-    //             vertPos: VerticalPosition.ABOVE,
-    //             props: {
-    //                 backgroundColor: new Color(colorOnSurfaceContainer).setAlpha(200).hex,
-    //                 min: 0,
-    //                 max: 24 * 60 - 1,
-    //                 step: 1,
-    //                 value: nowMinutes,
-    //                 formatter(value) {
-    //                     const hours = Math.floor(value / 60);
-    //                     const minutes = value % 60;
-    //                     return formatTime(dayjs().set('h', hours).set('m', minutes));
-    //                 },
-    //                 valueFormatter(value) {
-    //                     const hours = Math.floor(value / 60);
-    //                     const minutes = value % 60;
-    //                     return formatTime(dayjs().set('h', hours).set('m', minutes));
-    //                 },
-    //                 onChange(value) {
-    //                     const hours = Math.floor(value / 60);
-    //                     const minutes = value % 60;
-    //                     startTime = startTime.set('h', hours).set('m', minutes);
-    //                 }
-    //             }
-    //         });
-    //     } catch (err) {
-    //         showError(err);
-    //     }
-    // }
-    function drawMoonPosition({ canvas }: { canvas: Canvas }) {
-        const w = canvas.getWidth();
-        const h = canvas.getHeight();
-
-        moonPaint.setColor(colorOnSurface);
-
-        const cx = w - 60;
-        const cy = h / 2;
-        const cr = 14;
-
-        function getCenter(bearing, altitude?) {
-            const rad = TO_RAD * ((bearing - 90) % 360);
-            // const ryd = (cr) * (1 - Math.max(0, altitude) / 90);
-            const ryd = cr;
-            const result = [cx + Math.cos(rad) * ryd, cy + +Math.sin(rad) * ryd];
-            return result;
-        }
-        moonPaint.setColor('darkgray');
-        moonPaint.style = Style.STROKE;
-        canvas.drawCircle(cx, cy, cr, moonPaint);
-        moonPaint.style = Style.FILL;
-        moonPaint.setColor('gray');
-        let center = getCenter(moonAzimuth.bearing);
-        canvas.drawCircle(center[0], center[1], 5, moonPaint);
-        moonPaint.setColor('#ffdd55');
-        center = getCenter(sunAzimuth.bearing);
-        canvas.drawCircle(center[0], center[1], 5, moonPaint);
+    function duration(seconds: number | null) {
+        return seconds === null ? '–' : seconds === 0 ? '0 min' : formatDuration(seconds);
     }
-    function onSubCanvasDraw({ canvas }: { canvas: Canvas }) {
-        const w = canvas.getWidth();
-        const h = canvas.getHeight();
-        const padding = 10;
-
-        subCanvasTextPaint.setTextAlign(Align.LEFT);
-        subCanvasTextPaint.textSize = 13;
-        subCanvasTextPaint.color = colorOnSurface;
-        function drawOnSubCanvas(spans, paddingTop) {
-            const nString = createNativeAttributedString({
-                spans
-            });
-            const staticLayout = new StaticLayout(nString, subCanvasTextPaint, w, LayoutAlignment.ALIGN_NORMAL, 1, 0, true);
-            canvas.translate(padding, 2 * padding + paddingTop);
-            staticLayout.draw(canvas);
-        }
-
-        // canvas.save();
-        // drawOnSubCanvas(
-        //     [
-        //         {
-        //             color: '#ffa500',
-        //             fontFamily: $fonts.mdi,
-        //             text: 'mdi-weather-sunset-up',
-        //             verticalAlignment: 'center'
-        //         },
-        //         {
-        //             text: ' ' + lc('sunrise') + ':',
-        //             verticalAlignment: 'center'
-        //         }
-        //     ],
-        //     0
-        // );
-        // subCanvasTextPaint.setTextAlign(Align.RIGHT);
-        // canvas.drawText(formatTime(sunriseEnd, undefined, timezoneOffset), w - 2 * padding, 13, subCanvasTextPaint);
-        // subCanvasTextPaint.setTextAlign(Align.LEFT);
-        // canvas.restore();
-        // canvas.save();
-        // drawOnSubCanvas(
-        //     [
-        //         {
-        //             color: '#ff7200',
-        //             fontFamily: $fonts.mdi,
-        //             text: 'mdi-weather-sunset-down',
-        //             verticalAlignment: 'center'
-        //         },
-        //         {
-        //             text: ' ' + lc('sunset') + ':',
-        //             verticalAlignment: 'center'
-        //         }
-        //     ],
-        //     30
-        // );
-        // subCanvasTextPaint.setTextAlign(Align.RIGHT);
-        // canvas.drawText(formatTime(sunsetStart, undefined, timezoneOffset), w - 2 * padding, 13, subCanvasTextPaint);
-        // canvas.restore();
-
-        (
-            [
-                [
-                    [
-                        {
-                            color: '#ffa500',
-                            fontFamily: $fonts.mdi,
-                            text: 'mdi-weather-sunset-up',
-                            verticalAlignment: 'center'
-                        },
-                        {
-                            text: ' ' + lc('sunrise') + ':',
-                            verticalAlignment: 'center'
-                        }
-                    ],
-                    formatTime(sunriseEnd, undefined, timezoneOffset)
-                ],
-                [
-                    [
-                        {
-                            color: '#ff7200',
-                            fontFamily: $fonts.mdi,
-                            text: 'mdi-weather-sunset-down',
-                            verticalAlignment: 'center'
-                        },
-                        {
-                            text: ' ' + lc('sunset') + ':',
-                            verticalAlignment: 'center'
-                        }
-                    ],
-                    formatTime(sunsetStart, undefined, timezoneOffset)
-                ],
-                [lc('daylight_duration'), dayjs.duration({ milliseconds: sunsetStart - sunriseEnd }).humanize()],
-                [lc('daylight_left'), dayjs.duration({ milliseconds: sunsetStart - Date.now() }).humanize()]
-            ] as [any, string][]
-        ).forEach((e, index) => {
-            const y = 30 + 30 * index;
-            subCanvasTextPaint.setTextAlign(Align.LEFT);
-            if (Array.isArray(e[0])) {
-                canvas.save();
-                drawOnSubCanvas(e[0], y - 35);
-                canvas.restore();
-            } else {
-                canvas.drawText(e[0] + ':', padding, y, subCanvasTextPaint);
-            }
-            subCanvasTextPaint.setTextAlign(Align.RIGHT);
-            canvas.drawText(e[1], w - padding, y, subCanvasTextPaint);
-        });
-    }
+    $: moon = illumination && moonPhaseName(illumination.phase);
+    $: moonCaption = moon ? (moon.waxing === null ? `${Math.round(illumination.fraction * 100)} %` : l(moon.waxing ? 'moon_waxing' : 'moon_waning')) : '';
+    $: tiles = [
+        { id: 'sunrise', icon: 'ph-sun-horizon', color: ink.rise, value: formatTime(sunriseEnd, undefined, timezoneOffset), caption: l('sunrise') },
+        { id: 'sunset', icon: 'ph-sun-horizon', color: ink.set, value: formatTime(sunsetStart, undefined, timezoneOffset), caption: l('sunset') },
+        { id: 'moon', icon: 'ph-moon', color: colorOnSurface, value: moon ? lc('moon_' + moon.shape) : '', caption: moonCaption }
+    ];
+    $: figures = [
+        { id: 'duration', value: duration(daylightSeconds(sunriseEnd, sunsetStart)), caption: l('daylight_duration') },
+        { id: 'left', value: duration(daylightLeftSeconds(startTime.valueOf(), sunriseEnd, sunsetStart)), caption: l('daylight_left') }
+    ];
 </script>
 
-<gesturerootview class="bottomsheet" columns="3*,4*" rows="auto,50,200,50,200">
-    <PanelHeader colSpan={2} icon="mdi-weather-sunset" subtitle={name ? subtitle : null} title={name || lc('astronomy')}>
-        <label fontSize={18} fontWeight="bold" marginRight={8} text={formatTime(currentTime, 'LT')} verticalAlignment="middle" />
-    </PanelHeader>
-    <gridlayout colSpan={2} columns="auto,*,auto" padding="0 12" row={1}>
-        <Pill icon="mdi-chevron-left" on:tap={() => updateStartTime(startTime.subtract(1, 'd'))} />
-        <Pill col={1} horizontalAlignment="center" icon="mdi-calendar" label={startTime.format('LL')} on:tap={selectDate} />
-        <Pill col={2} icon="mdi-chevron-right" on:tap={() => updateStartTime(startTime.add(1, 'd'))} />
-    </gridlayout>
-    <linechart bind:this={chartView} colSpan={3} row={2}>
-        <!-- <rectangle fillColor="#a0caff" height="50%" width="100%" /> -->
-    </linechart>
-    {#if sunTimes}
-        <canvaslabel bind:this={bottomLabel} backgroundColor={colorSurfaceFill} borderRadius={14} colSpan={3} fontSize={18} margin="3 12" padding="0 12 0 12" row={3} on:draw={drawMoonPosition}>
-            <cgroup color="#ffa500" verticalAlignment="middle">
-                <cspan fontFamily={$fonts.mdi} text="mdi-weather-sunset-up" />
-                <cspan text={' ' + formatTime(sunriseEnd, undefined, timezoneOffset)} />
-            </cgroup>
-            <cgroup color="#ff7200" textAlignment="center" verticalAlignment="middle">
-                <cspan fontFamily={$fonts.mdi} text="mdi-weather-sunset-down" />
-                <cspan text={' ' + formatTime(sunsetStart, undefined, timezoneOffset)} />
-            </cgroup>
-            <cgroup textAlignment="right" verticalAlignment="middle">
-                <!-- <cspan text={moonAzimuth.exact + '(' + Math.round(illumination.fraction * 100) + '%) '} /> -->
-                <cspan fontFamily={$fonts.mdi} text={getMoonPhaseIcon(illumination)} />
-            </cgroup>
-        </canvaslabel>
-    {/if}
+<!-- the sheet of the design: a header with the place and the time, the day's date, the chart of the sun and the moon, their figures and the dial -->
+<SettingsSheet heightRatio={0.64} {...$$restProps}>
+    <scrollview>
+        <stacklayout paddingBottom={sheetListPadding($windowInset.bottom)}>
+            <gridlayout class="ui-sheet-header astro-header" columns="auto,*,auto" marginTop={SHEET_HANDLE_SPACE}>
+                <label class="ui-sheet-header-icon" fontFamily={$fonts.ph} text="ph-sun-horizon" />
+                <stacklayout col={1} verticalAlignment="middle">
+                    <label class="ui-sheet-header-title" lineBreak="end" maxLines={1} text={name || lc('astronomy')} />
+                    <label class="ui-sheet-header-subtitle" lineBreak="end" maxLines={1} text={(name ? subtitle : null) ?? formatCoordinates(location)} />
+                </stacklayout>
+                <label class="astro-time" col={2} text={formatTime(currentTime, 'LT')} />
+            </gridlayout>
 
-    <CompassView date={startTime} {location} row={4} updateWithSensor={false} />
-    <canvasview col={1} padding={10} row={4} on:draw={onSubCanvasDraw}>
-        <!-- <cgroup paddingTop={10}>
-            <cspan color="#ffa500" fontFamily={$fonts.mdi} text="mdi-weather-sunset-up" />
-            <cspan text={lc('sunrise')} />
-        </cgroup>
-        <cspan paddingTop={10} text={formatTime(sunriseEnd, undefined, timezoneOffset)} textAlignment="right" />
-        <cgroup paddingTop={40}>
-            <cspan color="#ff7200" fontFamily={$fonts.mdi} text="mdi-weather-sunset-down" />
-            <cspan text={lc('sunset')} />
-        </cgroup>
-        <cspan paddingTop={40} text={formatTime(sunsetStart, undefined, timezoneOffset)} textAlignment="right" /> -->
-    </canvasview>
-</gesturerootview>
+            <gridlayout class="astro-date" columns="auto,*,auto">
+                <RoundButton icon="ph-caret-left" onTap={() => updateStartTime(startTime.subtract(1, 'd'))} size="bar" tonal={true} />
+                <Button col={1} color={colorOnSurface} icon="ph-calendar-blank" iconColor={$colors.colorPrimary} kind="tonal" label={startTime.format('LL')} margin="0 8" onTap={selectDate} horizontalAlignment="stretch" />
+                <RoundButton col={2} icon="ph-caret-right" onTap={() => updateStartTime(startTime.add(1, 'd'))} size="bar" tonal={true} />
+            </gridlayout>
+
+            <gridlayout class="astro-card astro-chart-card" columns="auto,auto,auto,auto,*" rows="auto,150">
+                <absolutelayout class="astro-swatch" backgroundColor={ink.sun} />
+                <label class="astro-legend" col={1} text={lc('sun')} />
+                <absolutelayout class="astro-swatch moon" backgroundColor={ink.moon} col={2} />
+                <label class="astro-legend" col={3} text={lc('moon')} />
+                <label class="astro-legend astro-legend-end" col={4} text={lc('altitude_over_day')} />
+                <linechart bind:this={chartView} colSpan={5} row={1} />
+            </gridlayout>
+
+            <gridlayout class="astro-tiles" columns="*,*,*">
+                {#each tiles as tile, index (tile.id)}
+                    <gridlayout class="astro-card astro-tile" col={index} columns="auto,*">
+                        <label class="astro-tile-icon" color={tile.color} fontFamily={$fonts.ph} text={tile.icon} />
+                        <stacklayout col={1} verticalAlignment="middle">
+                            <label class="astro-tile-value" lineBreak="end" maxLines={1} text={tile.value} />
+                            <label class="astro-tile-caption" text={tile.caption} textWrap={true} />
+                        </stacklayout>
+                    </gridlayout>
+                {/each}
+            </gridlayout>
+
+            <gridlayout class="astro-dial" columns="auto,*" height={150}>
+                <CompassView date={startTime} height={150} {location} updateWithSensor={false} width={150} />
+                <gridlayout col={1} rows="*,*">
+                    {#each figures as figure, index (figure.id)}
+                        <stacklayout class="astro-card astro-figure" row={index} verticalAlignment="stretch">
+                            <label class="astro-figure-value" lineBreak="end" maxLines={1} text={figure.value} />
+                            <label class="astro-tile-caption" lineBreak="end" maxLines={1} text={figure.caption} />
+                        </stacklayout>
+                    {/each}
+                </gridlayout>
+            </gridlayout>
+        </stacklayout>
+    </scrollview>
+</SettingsSheet>

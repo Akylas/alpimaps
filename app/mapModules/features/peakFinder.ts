@@ -13,7 +13,10 @@ import { registerMapFeature } from '~/mapModules/mapFeatures';
 import { registerMapModule } from '~/mapModules/registry';
 import { GEO_THREE, PEAKFINDER_LOOK, RELIEF_DEFAULTS, RELIEF_SURFACE_SHADER, reliefPalette, reliefSilhouetteShader } from '~/mapModules/terrain/reliefShaders';
 import { PANORAMA_PEAKS_LAYER, collectPanoramaPeaks, peaksToGeoJSON } from '~/mapModules/terrain/panoramaPeaks';
-import { peaksStyle } from '~/mapModules/terrain/peaksStyle';
+import { peaksStyle, summitRowHeight } from '~/mapModules/terrain/peaksStyle';
+import type { PeakFinderTabId } from '~/components/peaks/peakFinderSettingRows';
+import { MAP_GAP, MAP_TOP_ROW } from '~/components/ui/metrics';
+import { windowInset } from '~/variables';
 import { NO_SKY_BITMAP, applyCelestialSky, argb, forgetShaderSky, resetShaderSky } from '~/mapModules/terrain/atmosphere';
 import { skyAt } from '~/mapModules/terrain/skyShaders';
 import { type PeakFinderSkyContext, clearSkySelection, raiseSkySelection, setupSkySelection, skyMoment, teardownSkySelection } from '~/mapModules/features/peakFinderCelestial';
@@ -77,7 +80,6 @@ import {
     peakFinderShadowStrength,
     peakFinderShadows,
     peakFinderSky,
-    peakFinderSkyPanel,
     skyTime,
     peakFinderSource,
     peakFinderStars,
@@ -464,17 +466,22 @@ function mapFontScale(): number {
     return store ? get(store) || 1 : 1;
 }
 
-/** Auto: the height of a name wrapped at `peakFinderLabelWrap` at the label angle, plate included. */
+/** Air between the top controls and the highest names: a name wrapped on two lines rises past the height estimated for it. */
+const LABEL_TOP_AIR = 5 * MAP_GAP;
+
+/** Auto: the height of a name wrapped at `peakFinderLabelWrap` at the label angle, plate included, under the top controls. */
 let builtRowFraction = 0;
 function labelRowFraction() {
     const height = (panoramaView?.getMeasuredHeight() ?? 0) / Screen.mainScreen.scale;
-    let row = get(peakFinderLabelRowHeight);
-    if (!(row > 0)) {
-        const size = get(peakFinderLabelTextSize) * mapFontScale();
-        const width = (get(peakFinderLabelWrap) || 160) + size * 2.5 + 10;
-        const angle = get(peakFinderLabelAngle) * TO_RADIANS;
-        row = width * Math.sin(angle) + (size * 2.6 + 4) * Math.cos(angle) + 10;
-    }
+    const size = get(peakFinderLabelTextSize) * mapFontScale();
+    const width = (get(peakFinderLabelWrap) || 160) + size * 2.5 + 10;
+    const angle = get(peakFinderLabelAngle) * TO_RADIANS;
+    const row = summitRowHeight({
+        manual: get(peakFinderLabelRowHeight),
+        nameHeight: width * Math.sin(angle) + (size * 2.6 + 4) * Math.cos(angle) + 10,
+        // the names rise above the row: keep them under the status bar and the close, heading and settings controls
+        topClearance: get(windowInset).top + MAP_TOP_ROW + LABEL_TOP_AIR
+    });
     builtRowFraction = height > 0 ? Math.min(0.9, row / height) : 0.2;
     return builtRowFraction;
 }
@@ -1427,7 +1434,6 @@ export const exitPeakFinder = tryCatchFunction(async () => {
     setMapTranslucent(false);
     peakFinderArActive.set(false);
     peakFinderSelectedPeak.set(null);
-    peakFinderSkyPanel.set(false);
     // The next panorama opens on now.
     skyTime.set(null);
     peakFinderElevation.set(get(peakFinderMinElevation));
@@ -1595,9 +1601,10 @@ export function panoramaPosition(): Position {
     return camera()?.position() ?? null;
 }
 
-export const showPeakFinderSettings = tryCatchFunction(async () => {
+/** Opens the settings sheet, on `tab` (the sky button opens the sky). No dim: the panorama stays visible, and live, under it. */
+export const showPeakFinderSettings = tryCatchFunction(async (tab?: PeakFinderTabId) => {
     const component = (await import('~/components/peaks/PeakFinderSettings.svelte')).default;
-    await showSettingsSheet({ view: component });
+    await showSettingsSheet({ view: component, props: { tab }, disableDimBackground: true, trackingScrollView: 'collectionView' });
 });
 
 /** The look changes that are live property writes. The label ones rebuild the decoder instead. */

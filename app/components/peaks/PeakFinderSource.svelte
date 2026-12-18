@@ -3,15 +3,17 @@
     import { closeBottomSheet } from '@nativescript-community/ui-bottomsheet/svelte';
     import { showError } from '@shared/utils/showError';
     import { showLayersSheet } from '~/components/layers/showLayersSheet';
+    import { classes } from '~/components/ui/classes';
+    import RoundButton from '~/components/ui/RoundButton.svelte';
     import { panoramaImagery } from '~/mapModules/CustomLayersModule';
     import { getMapContext } from '~/mapModules/MapModule';
     import { peakFinderSource } from '~/stores/terrainStore';
-    import { colors, fonts } from '~/variables';
+    import { fonts } from '~/variables';
 
     export let title: string;
     export let description: string = null;
-
-    $: ({ colorOnSurface, colorOnSurfaceVariant } = $colors);
+    let className: string = null;
+    export { className as class };
 
     async function pickSource() {
         try {
@@ -36,11 +38,14 @@
     }
 </script>
 
-<gridlayout columns="*,auto" padding="6 16 6 16" rows="auto,auto,auto" {...$$restProps} on:tap={pickSource}>
-    <label color={colorOnSurface} fontSize={16} text={title} />
-    <label color={colorOnSurface} fontSize={14} row={1} text={$peakFinderSource} />
-    {#if description}
-        <label color={colorOnSurfaceVariant} fontSize={13} row={2} text={description} textWrap={true} />
-    {/if}
-    <mdbutton col={1} color={colorOnSurface} fontFamily={$fonts.mdi} isEnabled={!!$panoramaImagery} rowSpan={2} text="mdi-tune-variant" variant="text" on:tap={showOptions} />
+<gridlayout class={classes('ui-srow', className)} columns="*,auto,auto" {...$$restProps} on:tap={pickSource}>
+    <stacklayout verticalAlignment="middle">
+        <label class="ui-srow-title" text={title} />
+        <label class="ui-srow-description" text={description ?? ''} textWrap={true} visibility={description ? 'visible' : 'collapse'} />
+    </stacklayout>
+    <label class="ui-srow-value" col={1}>
+        <span text={$peakFinderSource ?? ''} />
+        <span fontFamily={$fonts.ph} text=" ph-caret-down" />
+    </label>
+    <RoundButton col={2} disabled={!$panoramaImagery} icon="ph-sliders-horizontal" onTap={showOptions} plain={true} size="bar" />
 </gridlayout>

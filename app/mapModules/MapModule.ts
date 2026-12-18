@@ -15,6 +15,7 @@ import { get } from 'svelte/store';
 import type DirectionsPanel from '~/components/directions/DirectionsPanel.svelte';
 import type MapScrollingWidgets from '~/components/map/MapScrollingWidgets.svelte';
 import type MapResultPager from '~/components/search/MapResultPager.svelte';
+import { showSettingsSheet } from '~/components/ui/sheetOptions';
 import { GeoHandler } from '~/handlers/GeoHandler';
 import { colorTheme, isEInk } from '~/helpers/theme';
 import type CustomLayersModule from '~/mapModules/CustomLayersModule';
@@ -410,11 +411,9 @@ export async function handleMapAction(action: string, options?) {
                 return;
             }
             const AstronomyView = (await import('~/components/astronomy/AstronomyView.svelte')).default;
-            await showBottomSheet({
+            await showSettingsSheet({
                 parent,
                 view: AstronomyView,
-                skipCollapsedState: true,
-                peekHeight: options?.name ? 350 : 300,
                 props: {
                     ...options,
                     location

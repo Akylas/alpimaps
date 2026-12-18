@@ -60,6 +60,8 @@ import {
 export interface PeakFinderSettingRow {
     type: 'sectionheader' | 'switch' | 'slider' | 'segment' | 'suntime' | 'source';
     title: string;
+    /** The tab of the settings sheet it is in: the one of the section header above it. */
+    tab?: PeakFinderTabId;
     /** Listed with this look only; every row of a list built with no look. */
     only?: PeakFinderLook;
     description?: string;
@@ -71,20 +73,45 @@ export interface PeakFinderSettingRow {
     options?: { value: string; title: string }[];
 }
 
-const section = (title: string, only?: PeakFinderLook): PeakFinderSettingRow => ({ type: 'sectionheader', title: title.toUpperCase(), only });
+const section = (title: string, tab: PeakFinderTabId, only?: PeakFinderLook): PeakFinderSettingRow => ({ type: 'sectionheader', title, tab, only });
 const degrees = (value: number) => `${Math.round(value)}°`;
 const hundredths = (value: number) => value.toFixed(2);
 const whole = (value: number) => String(Math.round(value));
 const pixels = (value: number) => `${Math.round(value)} px`;
+
+export type PeakFinderTabId = 'look' | 'view' | 'sky' | 'labels' | 'advanced';
+
+export const PEAK_FINDER_TABS: { id: PeakFinderTabId; title: string; icon: string; activeIcon: string }[] = [
+    { id: 'look', title: 'peak_finder_tab_look', icon: 'ph-mountains', activeIcon: 'phf-mountains' },
+    { id: 'view', title: 'peak_finder_tab_view', icon: 'ph-eye', activeIcon: 'phf-eye' },
+    { id: 'sky', title: 'peak_finder_tab_sky', icon: 'ph-sun', activeIcon: 'phf-sun' },
+    { id: 'labels', title: 'peak_finder_tab_labels', icon: 'ph-text-t', activeIcon: 'phf-text-t' },
+    { id: 'advanced', title: 'peak_finder_tab_advanced', icon: 'ph-sliders-horizontal', activeIcon: 'phf-sliders-horizontal' }
+];
 
 /** `look` hides the rows of the other look; none (the Settings screen) lists them all. */
 export function peakFinderSettingRows(look?: PeakFinderLook): PeakFinderSettingRow[] {
     return rows().filter((row) => !look || !row.only || row.only === look);
 }
 
+/** The rows of one tab of the sheet: its own title is the tab, so a section header that opens the tab is left out. */
+export function peakFinderTabRows(tab: PeakFinderTabId, look?: PeakFinderLook): PeakFinderSettingRow[] {
+    const inTab = peakFinderSettingRows(look).filter((row) => row.tab === tab);
+    return inTab[0]?.type === 'sectionheader' ? inTab.slice(1) : inTab;
+}
+
+/** Each row takes the tab of the section header above it. */
 function rows(): PeakFinderSettingRow[] {
+    let tab: PeakFinderTabId;
+    return rawRows().map((row) => {
+        tab = row.tab ?? tab;
+        return { ...row, tab };
+    });
+}
+
+function rawRows(): PeakFinderSettingRow[] {
     return [
-        section(lc('look')),
+        section(lc('look'), 'look'),
         {
             type: 'segment',
             store: peakFinderLook,
@@ -102,7 +129,7 @@ function rows(): PeakFinderSettingRow[] {
         { type: 'switch', store: peakFinderShadows, title: lc('shadows'), description: lc('panorama_shadows_desc'), only: 'realistic' },
         { type: 'slider', store: peakFinderShadowStrength, title: lc('shadow_strength'), min: 0, max: 1.5, step: 0.05, format: hundredths, only: 'realistic' },
 
-        section(lc('view')),
+        section(lc('view'), 'view'),
         { type: 'switch', store: peakFinderDark, title: lc('dark_mode') },
         {
             type: 'segment',
@@ -130,7 +157,7 @@ function rows(): PeakFinderSettingRow[] {
         },
         { type: 'switch', store: peakFinderLensCorrection, title: lc('lens_correction'), description: lc('lens_correction_desc') },
 
-        section(lc('sky')),
+        section(lc('sky'), 'sky'),
         { type: 'suntime', title: lc('sky_time') },
         { type: 'switch', store: peakFinderSun, title: lc('sun_path'), description: lc('sun_path_desc') },
         { type: 'switch', store: peakFinderSunHours, title: lc('sun_hours'), description: lc('sun_hours_desc') },
@@ -141,7 +168,7 @@ function rows(): PeakFinderSettingRow[] {
         { type: 'switch', store: peakFinderPlanets, title: lc('planets'), description: lc('planets_desc') },
         { type: 'switch', store: peakFinderStarsLabelsOnSummits, title: lc('stars_labels_on_summits'), description: lc('stars_labels_on_summits_desc') },
 
-        section(lc('summit_labels')),
+        section(lc('summit_labels'), 'labels'),
         {
             type: 'segment',
             store: peakFinderLabelLayout,
@@ -196,7 +223,7 @@ function rows(): PeakFinderSettingRow[] {
             format: hundredths
         },
 
-        section(lc('relief'), 'relief'),
+        section(lc('relief'), 'look', 'relief'),
         { type: 'slider', store: peakFinderOutlineWidth, title: lc('outline_width'), min: 0.5, max: 4, step: 0.1, format: (value) => value.toFixed(1), only: 'relief' },
         // 0 is the plain silhouette line; above it, a heavier skyline stroke that many texels wide
         { type: 'slider', store: peakFinderHorizonBoost, title: lc('horizon_boost'), min: 0, max: 6, step: 0.5, format: (value) => value.toFixed(1), only: 'relief' },
@@ -225,7 +252,7 @@ function rows(): PeakFinderSettingRow[] {
         { type: 'slider', store: peakFinderHillshade, title: lc('hillshade_strength'), min: 0, max: 1, step: 0.05, format: hundredths, only: 'relief' },
         { type: 'slider', store: peakFinderExaggeration, title: lc('exageration'), min: 0.5, max: 3, step: 0.05, format: (value) => `${value.toFixed(2)}×`, only: 'relief' },
 
-        section(lc('advanced')),
+        section(lc('advanced'), 'advanced'),
         {
             type: 'slider',
             store: peakFinderViewDistanceMetres,

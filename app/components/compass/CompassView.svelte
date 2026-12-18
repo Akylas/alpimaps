@@ -1,6 +1,6 @@
 <script lang="ts">
     import { estimateMagneticField, startListeningForSensor, stopListeningForSensor } from '@nativescript-community/sensors';
-    import { Canvas, CanvasView, LayoutAlignment, Paint, StaticLayout } from '@nativescript-community/ui-canvas';
+    import { Canvas, CanvasView, Direction, LayoutAlignment, Op, Paint, Path, StaticLayout, Style } from '@nativescript-community/ui-canvas';
     import type { MapPos } from '~/utils/geo';
     import { Utils } from '@nativescript-community/ui-chart/utils/Utils';
     import { SVG } from '@nativescript-community/ui-svg/canvas';
@@ -11,6 +11,7 @@
     import type { NativeViewElementNode } from '@nativescript-community/svelte-native/dom';
     import SmoothCompassBehavior, { wrap } from '~/components/compass/SmoothCompassBehavior';
     import { formatDistance } from '~/helpers/formatter';
+    import { currentRealTheme, isDarkTheme, isEInk } from '~/helpers/theme';
     import { getBearing, getDistanceSimple } from '~/helpers/geolib';
     import { lc } from '~/helpers/locale';
     import { formatter } from '~/mapModules/ItemFormatter';
@@ -23,7 +24,8 @@
     import PanelHeader from '../common/PanelHeader.svelte';
     import Pill from '../common/Pill.svelte';
     import { showError } from '@shared/utils/showError';
-    $: ({ colorError, colorPrimary } = $colors);
+    $: ({ colorError, colorOnSurface, colorPrimary } = $colors);
+    $: dark = isDarkTheme($currentRealTheme);
 
     let currentHeading: number = 0;
     let lastHeadingTime: number = 0;
@@ -136,6 +138,43 @@
         }
     });
     const paint = new Paint();
+    const moonShadow = new Path();
+    // the size of the sun and the moon, a fraction of the dial radius, and its floor
+    const BODY_UNIT = 0.2;
+    const MIN_BODY_UNIT = 9;
+    const BELOW_HORIZON_ALPHA = 140;
+    const SUN_RAYS = 8;
+
+    /** The design's sun: an orange disc with eight rays, hollow with black rays on e-ink. */
+    function drawSun(canvas: Canvas, x: number, y: number, unit: number, belowHorizon: boolean) {
+        const alpha = belowHorizon ? BELOW_HORIZON_ALPHA : 255;
+        const color = isEInk ? '#000000' : dark ? '#FFB02E' : '#F9A825';
+        paint.setStyle(isEInk ? Style.STROKE : Style.FILL);
+        paint.setStrokeWidth(Math.max(1.5, unit * 0.12));
+        paint.setColor(color);
+        paint.setAlpha(alpha);
+        canvas.drawCircle(x, y, unit * 0.5, paint);
+        paint.setStyle(Style.STROKE);
+        for (let ray = 0; ray < SUN_RAYS; ray++) {
+            const angle = (ray * 2 * Math.PI) / SUN_RAYS;
+            canvas.drawLine(x + Math.cos(angle) * unit * 0.72, y + Math.sin(angle) * unit * 0.72, x + Math.cos(angle) * unit, y + Math.sin(angle) * unit, paint);
+        }
+    }
+
+    /** A crescent open to the right: the disc with a second one cut out of it. */
+    function drawMoon(canvas: Canvas, x: number, y: number, unit: number, belowHorizon: boolean) {
+        const radius = unit * 0.6;
+        moonShadow.reset();
+        moonShadow.addCircle(x + unit * 0.3, y - unit * 0.1, radius * 0.85, Direction.CW);
+        paint.setColor(isEInk ? '#000000' : dark ? '#C9CBD8' : '#A9ABB8');
+        paint.setAlpha(belowHorizon ? BELOW_HORIZON_ALPHA : 255);
+        canvas.save();
+        canvas.clipPath(moonShadow, Op.DIFFERENCE);
+        paint.setStyle(isEInk ? Style.STROKE : Style.FILL);
+        paint.setStrokeWidth(Math.max(1.5, unit * 0.12));
+        canvas.drawCircle(x, y, radius, paint);
+        canvas.restore();
+    }
     const textPaint = new Paint();
     textPaint.textSize = 12;
     textPaint.color = 'white';
@@ -176,24 +215,19 @@
             return result;
         }
         if (moonBearing !== null) {
-            let center = getCenter(moonBearing.azimuth, moonBearing.altitude);
-            paint.setColor('gray');
-            if (moonBearing.altitude < 0) {
-                paint.setAlpha(200);
-            } else {
-                paint.setAlpha(255);
-            }
-            canvas.drawCircle(center[0], center[1], 10, paint);
-            paint.setColor('#ffdd55');
-            center = getCenter(sunBearing.azimuth, sunBearing.altitude);
-            if (sunBearing.altitude < 0) {
-                paint.setAlpha(200);
-            } else {
-                paint.setAlpha(255);
-            }
-            canvas.drawCircle(center[0], center[1], 10, paint);
+            // the sun over the moon, the dial's pivot between them
+            const unit = Math.max(MIN_BODY_UNIT, radius * BODY_UNIT);
+            const moonCenter = getCenter(moonBearing.azimuth, moonBearing.altitude);
+            drawMoon(canvas, moonCenter[0], moonCenter[1], unit, moonBearing.altitude < 0);
+            const sunCenter = getCenter(sunBearing.azimuth, sunBearing.altitude);
+            drawSun(canvas, sunCenter[0], sunCenter[1], unit, sunBearing.altitude < 0);
+            paint.setStyle(Style.FILL);
+            paint.setAlpha(255);
+            paint.setColor(isEInk ? '#000000' : colorOnSurface);
+            canvas.drawCircle(rx, ry, Math.max(2, radius * 0.035), paint);
         }
         if (location && aimingItems?.length) {
+            paint.setStyle(Style.FILL);
             paint.setAlpha(255);
             aimingItems.forEach((item) => {
                 canvas.save();
@@ -244,15 +278,11 @@
         </PanelHeader>
     {/if}
     <CompassDialView
-        drawInsideGrid={!!moonBearing}
         onDraw={onCanvasDraw}
         onDrawBeforeText={onCanvasDrawBeforeText}
         rotation={updateWithSensor ? -currentHeading : 0}
         row={standalone ? 1 : 0}
         bind:canvas />
-    {#if !standalone}
-        <Pill horizontalAlignment="left" icon="mdi-rotate-orbit" selected={updateWithSensor} verticalAlignment="bottom" on:tap={() => (updateWithSensor = !updateWithSensor)} />
-    {/if}
     <!-- a calibration hint in the design's danger outline -->
     <label
         borderColor={colorError}
