@@ -11,6 +11,8 @@
     export let selected = false;
     /** dimmed, not hidden */
     export let disabled = false;
+    /** a small fact or link inside a card: 24 high, flat on every platform (the glass is for what floats) */
+    export let compact = false;
     export let onTap: (event) => void = null;
     export let onLongPress: (event) => void = null;
     let className: string = null;
@@ -20,11 +22,11 @@
 </script>
 
 <!-- iOS 26: the system's glass button, which reacts to the touch; on is the tonal one -->
-{#if isGlass}
+{#if isGlass && !compact}
     <Button class={classes('ui-fchip-glass', className)} kind={selected ? 'tonal' : 'outline'} size="small" {icon} {label} {selected} {disabled} {onTap} {onLongPress} {...$$restProps} />
 {:else}
     <label
-        class={classes('ui-fchip', selected && 'selected', disabled && 'disabled', className)}
+        class={classes('ui-fchip', selected && 'selected', compact && 'compact', disabled && 'disabled', className)}
         isUserInteractionEnabled={!disabled}
         lineBreak="end"
         maxLines={1}

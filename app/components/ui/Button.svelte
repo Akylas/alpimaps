@@ -11,6 +11,8 @@
     export let label: string = null;
     export let icon: string = null;
     export let iconFontFamily: string = null;
+    /** the glyph's colour when it is not the words' (a calendar in the accent over a plain date) */
+    export let iconColor: string = null;
     /** a toggle that is on: Android morphs it to a rounded square, e-ink fills it */
     export let selected = false;
     /** a toggle that is on also says so with a check, on Android (UX rule 4) */
@@ -30,6 +32,8 @@
     // a formatted string takes the system's foreground, which goes dark when disabled or under a presented popover: its spans carry the colour
     $: ink = color ?? buttonInk(kind, $colors);
     $: colorProps = color ? { color } : {};
+    $: iconInk = iconColor ?? ink;
+    $: iconProps = iconColor ? { color: iconColor } : {};
     $: checked = check && selected && __ANDROID__;
     $: buttonClass = classes('ui-btn', kind !== 'filled' && kind, size === 'small' && 'small', selected && 'selected', disabled && 'disabled', isGlass && 'glass', className);
 </script>
@@ -48,7 +52,7 @@
             on:tap={(event) => onTap?.(event)}
             on:longPress={(event) => onLongPress?.(event)}>
             <span color={ink} fontFamily={$fonts.ph} text={checked ? 'ph-check ' : ''} />
-            <span color={ink} fontFamily={iconFontFamily ?? $fonts.ph} text={icon ? icon + (label ? ' ' : '') : ''} />
+            <span color={iconInk} fontFamily={iconFontFamily ?? $fonts.ph} text={icon ? icon + (label ? ' ' : '') : ''} />
             <span color={ink} text={label ?? ''} />
         </mdbutton>
     {/key}
@@ -64,7 +68,7 @@
         on:tap={(event) => onTap?.(event)}
         on:longPress={(event) => onLongPress?.(event)}>
         <span fontFamily={$fonts.ph} text={checked ? 'ph-check ' : ''} />
-        <span fontFamily={iconFontFamily ?? $fonts.ph} text={icon ? icon + (label ? ' ' : '') : ''} />
+        <span fontFamily={iconFontFamily ?? $fonts.ph} text={icon ? icon + (label ? ' ' : '') : ''} {...iconProps} />
         <span text={label ?? ''} />
     </label>
 {/if}

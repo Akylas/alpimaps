@@ -1,6 +1,7 @@
 <script lang="ts">
     // The quick switches of a settings sheet: tiles with the icon above one word, up to four in a row, more wrapping into
     // balanced rows. They act on every tab and apply at once. A value and a callback each: the caller owns the state.
+    // A compact tile with a long press carries the tune glyph (UX rule 3).
     import { isGlass } from '~/helpers/theme';
     import { colors, fonts } from '~/variables';
     import { classes } from './classes';
@@ -26,19 +27,31 @@
                 col={index % columns}
                 color={toggle.on ? $colors.colorPrimary : $colors.colorOnSurface}
                 row={Math.floor(index / columns)}
+                textAlignment="center"
                 variant="glass"
                 on:tap={() => toggle.onToggle()}
-                on:longPress={() => toggle.onLongPress?.()}>
+                on:longPress={() => toggle.onLongPress?.()}
+            >
                 <span fontFamily={$fonts.ph} fontSize={compact ? 20 : 24} text={toggle.icon} />
                 <span fontSize={compact ? 14 : 11} fontWeight={toggle.on ? 'bold' : 'normal'} text={(compact ? '  ' : '\n') + toggle.title} />
+                <span fontFamily={$fonts.ph} fontSize={16} text={compact && toggle.onLongPress ? '  ph-sliders-horizontal' : ''} />
             </mdbutton>
         {:else}
-            <gridlayout class={classes('ui-qtile', toggle.on && 'on')} col={index % columns} row={Math.floor(index / columns)} rows={compact ? '*' : '*,auto'} on:tap={() => toggle.onToggle()} on:longPress={() => toggle.onLongPress?.()}>
+            <gridlayout
+                class={classes('ui-qtile', toggle.on && 'on')}
+                col={index % columns}
+                row={Math.floor(index / columns)}
+                rows={compact ? '*' : '*,auto'}
+                on:tap={() => toggle.onToggle()}
+                on:longPress={() => toggle.onLongPress?.()}
+            >
                 {#if compact}
-                    <stacklayout horizontalAlignment="center" orientation="horizontal" verticalAlignment="middle">
-                        <label class={classes('ui-qtile-line', toggle.on && 'on')} fontFamily={$fonts.ph} fontSize={20} marginRight={8} text={toggle.icon} verticalAlignment="middle" />
-                        <label class={classes('ui-qtile-line', toggle.on && 'on')} lineBreak="end" maxLines={1} text={toggle.title} verticalAlignment="middle" />
-                    </stacklayout>
+                    <!-- one centred label: a title too long for the tile wraps to a second line, then is cut at its end -->
+                    <label class={classes('ui-qtile-line', toggle.on && 'on')} lineBreak="end" marginBottom={4} marginLeft={8} marginRight={8} marginTop={4} maxLines={2} textAlignment="center" verticalAlignment="middle">
+                        <span fontFamily={$fonts.ph} fontSize={20} text={toggle.icon} />
+                        <span text={'  ' + toggle.title} />
+                        <span fontFamily={$fonts.ph} fontSize={16} text={toggle.onLongPress ? '  ph-sliders-horizontal' : ''} />
+                    </label>
                 {:else}
                     <label class={classes('ui-qtile-icon', toggle.on && 'on')} fontFamily={$fonts.ph} horizontalAlignment="center" text={toggle.icon} verticalAlignment="top" />
                     <label class={classes('ui-qtile-title', toggle.on && 'on')} horizontalAlignment="center" lineBreak="end" maxLines={1} row={1} text={toggle.title} />

@@ -5,25 +5,6 @@
 //   .ns-android  container track, the chosen one a filled pill with a check
 //   .ns-eink     outlined, the chosen one black
 
-// ---------------------------------------------------------------- the route page's card
-
-// the card of the profile on the route page: the sheet's cards sit plain on the sheet, this one is on the page
-.route-card {
-    background-color: var(--colorCard);
-    border-radius: 24;
-
-    .ns-android & {
-        border-radius: 28;
-    }
-
-    .ns-eink & {
-        background-color: white;
-        border-width: 1.5;
-        border-color: black;
-        border-radius: 12;
-    }
-}
-
 // ---------------------------------------------------------------- the lens bar
 
 .lens-track {

@@ -369,6 +369,28 @@
     }
 }
 
+// the value of a setting (COMPONENTS.md, Slider row): a chip that is never a full pill, 30 high (Android 32)
+%value-chip {
+    @extend .ui-chip;
+    height: 30;
+    padding: 0 10;
+    border-radius: 8;
+    font-size: 15;
+    font-weight: 500;
+
+    .ns-android & {
+        height: 32;
+        border-radius: 8;
+        font-size: 14;
+        background-color: var(--colorSurfaceContainerHighest);
+    }
+
+    .ns-eink & {
+        border-radius: 8;
+        font-weight: bold;
+    }
+}
+
 // a setting of a route (the directions panel): glyph, short name and a meter of how far it is turned. Plain, not glass.
 // Quiet fill on iOS, an outline on Android (radius 12) and e-ink; on is the container fill and a bold label
 .ui-optionchip {
@@ -678,6 +700,8 @@
 
 .ui-srow-title {
     text-wrap: true;
+    // a longer title is cut with an ellipsis
+    max-lines: 2;
     font-size: 16;
     color: var(--colorOnSurface);
     vertical-alignment: middle;
@@ -707,12 +731,17 @@
 }
 
 .ui-srow-value {
+    @extend %value-chip;
     margin-left: 8;
     vertical-alignment: middle;
+}
 
-    .ns-android & {
-        background-color: var(--colorSurfaceContainerHigh);
-    }
+// the zoom threshold stepper: the value between its two buttons
+.ui-stepper-value {
+    @extend %value-chip;
+    min-width: 56;
+    margin: 0 8;
+    vertical-alignment: middle;
 }
 
 .ui-srow-reset {
@@ -884,9 +913,10 @@
     }
 }
 
-// the small tile: 40 high, the icon and the title on one line
+// the small tile: 40 high, the icon and the title on one line, a long title wraps to a second one
 .ui-qtoggles.compact .ui-qtile {
-    height: 40;
+    min-height: 40;
+    height: auto;
     border-radius: 14;
     font-size: 14;
 
@@ -1065,6 +1095,45 @@
     .ns-eink & {
         color: black;
         font-weight: bold;
+        text-transform: uppercase;
+    }
+}
+
+// the donation banner at the top of the settings: a tonal card with a red heart
+.ui-donate {
+    padding: 12 14;
+    border-radius: 16;
+    background-color: var(--colorAccentContainer);
+    ripple-color: var(--colorPrimary);
+
+    .ns-android & {
+        background-color: var(--colorPrimaryContainer);
+    }
+
+    .ns-eink & {
+        background-color: white;
+        border-width: 1.5;
+        border-color: black;
+        border-radius: 12;
+    }
+}
+
+.ui-donate-heart {
+    margin-right: 12;
+    font-size: 24;
+    color: var(--colorError);
+
+    .ns-eink & {
+        color: black;
+    }
+}
+
+.ui-donate-text {
+    font-size: 14;
+    color: var(--colorOnSurface);
+
+    .ns-eink & {
+        color: black;
     }
 }
 
@@ -1172,6 +1241,20 @@
     }
 }
 
+// a row picked in a list: tinted, its tile turned into the check
+.ui-row.selected {
+    background-color: var(--colorAccentContainer);
+
+    .ns-android & {
+        background-color: var(--colorPrimaryContainer);
+    }
+
+    .ns-eink & {
+        border-left-width: 4;
+        border-right-width: 4;
+    }
+}
+
 // inset hairline between the rows of an iOS card
 .ui-row-separator {
     height: 0.5;
@@ -1227,6 +1310,7 @@
     font-size: 16;
     color: var(--colorOnSurface);
     text-wrap: true;
+    max-lines: 2;
 }
 
 // says what is inside the page, or what a setting does (UX rule 13)
@@ -1242,9 +1326,28 @@
 
 // the current value, at the end of its row (UX rule 18)
 .ui-row-value {
-    @extend .ui-chip;
+    @extend %value-chip;
     margin-left: 12;
     vertical-alignment: middle;
+
+    // a row that opens a page says its value before the chevron, as plain text (UX rule 13)
+    &.plain {
+        height: auto;
+        padding: 0;
+        font-weight: normal;
+        background-color: transparent;
+        color: var(--colorOnSurfaceVariant);
+
+        .ns-android & {
+            background-color: transparent;
+        }
+
+        .ns-eink & {
+            border-width: 0;
+            font-weight: normal;
+            color: black;
+        }
+    }
 }
 
 .ui-row-chevron {
@@ -1440,6 +1543,14 @@
             background-color: black;
         }
     }
+
+    &.compact {
+        height: 24;
+        margin: 0 6 6 0;
+        padding: 0 10;
+        border-radius: 12;
+        font-size: 12.5;
+    }
 }
 
 // ---------------------------------------------------------------- the search field of a sheet (`SearchField`)
@@ -1498,4 +1609,169 @@
 // the glass chip is a `Button`: only the gap between chips of a row
 .ui-fchip-glass {
     margin: 0 8 6 0;
+}
+
+// ---------------------------------------------------------------- tile over a map (`IconTile`)
+
+// a glyph over one word on the floating fill; iOS 26 draws the glass itself
+.ui-tile {
+    min-width: 48;
+    height: 48;
+    margin: 0 6 0 0;
+    padding: 0 8;
+    border-radius: 12;
+    font-size: 10;
+    text-align: center;
+    background-color: var(--colorMapControl);
+    ripple-color: var(--colorPrimary);
+
+    .ns-android & {
+        elevation: 2;
+        border-radius: 14;
+    }
+
+    .ns-eink & {
+        background-color: white;
+        border-width: 1.5;
+        border-color: black;
+        border-radius: 10;
+        elevation: 0;
+    }
+
+    &.glass {
+        background-color: transparent;
+    }
+}
+
+.ui-tile-icon {
+    margin-top: 6;
+    text-align: center;
+    vertical-text-alignment: center;
+    color: var(--colorOnSurface);
+
+    .ns-eink & {
+        color: black;
+    }
+}
+
+.ui-tile-label {
+    margin-bottom: 4;
+    font-size: 10;
+    text-align: center;
+    color: var(--colorOnSurface);
+
+    .ns-eink & {
+        color: black;
+        font-weight: bold;
+    }
+}
+
+// ---------------------------------------------------------------- field of a form (`Field`)
+
+.ui-field {
+    margin: 6 12 0 12;
+
+    .ns-android & {
+        margin: 10 16 0 16;
+    }
+}
+
+// iOS: the label over the field, as the system's forms put it
+.ui-field-label {
+    margin: 0 4 3 4;
+    font-size: 12;
+    color: var(--colorOnSurfaceVariant);
+
+    .ns-eink & {
+        color: black;
+        font-weight: bold;
+    }
+}
+
+.ui-field-input {
+    font-size: 17;
+    color: var(--colorOnSurface);
+
+    // iOS: filled, with the primary ring while it is typed in. Android and e-ink keep the native outlined field
+    .ns-ios & {
+        height: 44;
+        padding: 0 14;
+        border-radius: 12;
+        border-width: 2;
+        border-color: transparent;
+        background-color: var(--colorFill);
+    }
+
+    .ns-ios &.multiline {
+        height: 112;
+        padding: 10 14;
+    }
+
+    .ns-ios &.focused {
+        border-color: var(--colorPrimary);
+    }
+
+    .ns-ios &.readonly {
+        color: var(--colorOnSurface);
+    }
+
+    .ns-android & {
+        font-size: 16;
+    }
+
+    .ns-eink & {
+        color: black;
+        font-weight: 600;
+    }
+}
+
+.ui-field-input.multiline {
+    min-height: 112;
+}
+
+// ---------------------------------------------------------------- the map of a page (ui/PinnedMap)
+
+// the buttons over the pinned map: 8 from its corner, 8 between them
+.ui-pinned-buttons {
+    padding: 8 8 0 0;
+}
+
+.ui-pinned-button {
+    margin-bottom: 8;
+}
+
+// ---------------------------------------------------------------- the two lines of a bar's title
+
+// the title of a page's bar over the thing it is about: centred on iOS, at the start on Android
+.ui-bar-title {
+    font-size: 17;
+    font-weight: 600;
+    color: var(--colorOnSurface);
+    text-align: center;
+
+    .ns-android & {
+        font-size: 18;
+        font-weight: 500;
+        text-align: left;
+    }
+
+    .ns-eink & {
+        color: black;
+        font-weight: bold;
+    }
+}
+
+.ui-bar-subtitle {
+    font-size: 12;
+    color: var(--colorOnSurfaceVariant);
+    text-align: center;
+
+    .ns-android & {
+        font-size: 13;
+        text-align: left;
+    }
+
+    .ns-eink & {
+        color: black;
+    }
 }

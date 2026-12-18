@@ -26,7 +26,7 @@
     import BottomSheetInner from '~/components/bottomsheet/BottomSheetInner.svelte';
     import ButtonBar from '~/components/common/ButtonBar.svelte';
     import RoundButton from '~/components/ui/RoundButton.svelte';
-    import { MAP_BAR_WIDTH, MAP_BUTTON, MAP_GAP, MAP_TOP_ROW, resultPagerRise } from '~/components/ui/metrics';
+    import { MAP_BAR_WIDTH, MAP_BUTTON, MAP_GAP, MAP_TOP_ROW, bottomSafeInset, resultPagerRise } from '~/components/ui/metrics';
     import Surface from '~/components/ui/Surface.svelte';
     import DirectionsPanel from '~/components/directions/DirectionsPanel.svelte';
     import RouteDragOverlay from '~/components/directions/RouteDragOverlay.svelte';
@@ -86,7 +86,7 @@
     import { isNavigating, navigationDockPages, navigationScale } from '~/stores/navigationStore';
     import { recordingState } from '~/handlers/GeoHandler';
     import { lazyComponents, routeFeatures, routeNavBanners } from '~/routeFeatures/registry';
-    import { MANEUVER_VIEW_HEIGHT, NAVRAIL_BUTTON_SIZE, navigationSheetSteps, recordingBarHeight } from '~/utils/navigation';
+    import { MANEUVER_VIEW_HEIGHT, navigationSheetSteps, recordingBarHeight } from '~/utils/navigation';
     import type { NetworkConnectionStateEventData } from '~/services/NetworkService';
     import { NetworkConnectionStateEvent, networkService } from '~/services/NetworkService';
     import { packageService } from '~/services/PackageService';
@@ -186,7 +186,10 @@
     let routeSimulatorPanelComponent = null;
     let navigationStepIndex = 0;
     // no 0 step: the dock is the only way out of navigation, so it can never be dismissed
-    $: navigationSteps = navigationSheetSteps($navigationScale, $navigationDockPages.length > 0);
+    // the dock is docked: its step reaches under the home indicator. iOS keeps that inset out of windowInsetBottom (a trick) and
+    // stops the sheet's frame at the safe area: the sheet takes the inset back with a negative margin
+    $: navigationDockInset = __IOS__ ? bottomSafeInset() : windowInsetBottom;
+    $: navigationSteps = navigationSheetSteps($navigationScale, $navigationDockPages.length > 0, navigationDockInset);
 
     // cards a feature floats under the maneuver card, loaded once navigation starts
     const navBannerComponents = lazyComponents();
@@ -1303,7 +1306,7 @@
     $: setFocusInset('itemSheet', !$isNavigating && steps?.[bottomSheetStepIndex] >= 0 ? { bottom: windowInsetBottom + recordingReserve - sheetBottomInset + steps[bottomSheetStepIndex] } : null);
     $: setFocusInset(
         'navigationSheet',
-        !$isNavigating ? null : landscapeNavigation ? { left: navigationColumnLeft + navigationColumnWidth } : { bottom: windowInsetBottom + recordingReserve + navigationSteps[navigationStepIndex] }
+        !$isNavigating ? null : landscapeNavigation ? { left: navigationColumnLeft + navigationColumnWidth } : { bottom: recordingReserve + navigationSteps[navigationStepIndex] }
     );
     function applyFocusOffset() {
         const offset = focusOffsetOf(getFocusInsets());
@@ -1868,7 +1871,7 @@
     $: navigationColumnLeft = landscapeNavigation ? windowInsetLeft + 50 : 0;
     // the banner is reserved in every navigation state, so what sits under it never moves; in
     // landscape nothing does, the banner has the column to itself
-    $: navigationRailTop = landscapeNavigation ? 10 : Math.round(MANEUVER_VIEW_HEIGHT * $navigationScale) + 20;
+    $: navigationRailTop = landscapeNavigation ? MAP_GAP : Math.round(MANEUVER_VIEW_HEIGHT * $navigationScale) + MAP_GAP * 2;
     // the banner takes the search bar's place for the whole navigation, paused included
     $: hideChromeForNavigation = $isNavigating;
     $: hideChromeForPeakFinder = $peakFinderActive;
@@ -1963,7 +1966,7 @@
                       mapScrollingWidgets: {
                           target: mapScrollingWidgets.getNativeView(),
                           // beside the landscape column, not above it: nothing to make room for
-                          translateY: landscapeNavigation ? 0 : translation,
+                          translateY: landscapeNavigation ? 0 : widgetsTranslation(translation),
                           opacity: scrollingWidgetsOpacity
                       }
                   }
@@ -2329,7 +2332,7 @@
         <bottomsheet
             backgroundColor="transparent"
             canAnimateToStep={navigationBottomSheetcanAnimateToStep}
-            marginBottom={windowInsetBottom}
+            marginBottom={__IOS__ ? -navigationDockInset : 0}
             marginLeft={windowInsetLeft}
             marginRight={windowInsetRight}
             panGestureOptions={{ failOffsetXEnd: 20, failOffsetXStart: -20, minDist: 40 }}
@@ -2348,7 +2351,7 @@
             >
                 {#if navigationViewComponent}
                     <!-- tall enough for every step, the sheet decides how much of it shows -->
-                    <svelte:component this={navigationViewComponent} />
+                    <svelte:component this={navigationViewComponent} height={navigationSteps[navigationSteps.length - 1]} verticalAlignment="top" />
                 {/if}
             </gridlayout>
         </bottomsheet>
@@ -2398,13 +2401,13 @@
                         this={maneuverViewComponent}
                         style="z-index:1001;"
                         horizontalAlignment={landscapeNavigation ? 'left' : 'stretch'}
-                        margin={10}
+                        margin={MAP_GAP}
                         opacity={landscapeNavigation ? scrollingWidgetsOpacity : 1}
                         verticalAlignment="top"
-                        width={landscapeNavigation ? navigationColumnWidth - 20 : 'auto'}
-                        android:marginLeft={(landscapeNavigation ? navigationColumnLeft : windowInsetLeft) + 10}
-                        ios:marginLeft={(landscapeNavigation ? navigationColumnLeft - windowInsetLeft : 0) + 10}
-                        android:marginTop={windowInsetTop + 10}
+                        width={landscapeNavigation ? navigationColumnWidth - MAP_GAP * 2 : 'auto'}
+                        android:marginLeft={(landscapeNavigation ? navigationColumnLeft : windowInsetLeft) + MAP_GAP}
+                        ios:marginLeft={(landscapeNavigation ? navigationColumnLeft - windowInsetLeft : 0) + MAP_GAP}
+                        android:marginTop={windowInsetTop + MAP_GAP}
                     />
                 {/if}
                 {#each navBanners as banner (banner.id)}
@@ -2414,35 +2417,35 @@
                             this={$navBannerComponents[banner.id]}
                             style="z-index:1001;"
                             horizontalAlignment={landscapeNavigation ? 'left' : 'stretch'}
-                            marginRight={landscapeNavigation ? 10 : 10 + Math.round(NAVRAIL_BUTTON_SIZE * $navigationScale) + 8}
+                            marginRight={landscapeNavigation ? MAP_GAP : MAP_GAP * 2 + Math.round(MAP_BUTTON * $navigationScale)}
                             opacity={landscapeNavigation ? scrollingWidgetsOpacity : 1}
                             verticalAlignment="top"
-                            width={landscapeNavigation ? navigationColumnWidth - 20 : 'auto'}
-                            android:marginLeft={(landscapeNavigation ? navigationColumnLeft : windowInsetLeft) + 10}
-                            ios:marginLeft={(landscapeNavigation ? navigationColumnLeft - windowInsetLeft : 0) + 10}
-                            android:marginTop={windowInsetTop + 10 + Math.round(MANEUVER_VIEW_HEIGHT * $navigationScale) + 8}
-                            ios:marginTop={10 + Math.round(MANEUVER_VIEW_HEIGHT * $navigationScale) + 8}
+                            width={landscapeNavigation ? navigationColumnWidth - MAP_GAP * 2 : 'auto'}
+                            android:marginLeft={(landscapeNavigation ? navigationColumnLeft : windowInsetLeft) + MAP_GAP}
+                            ios:marginLeft={(landscapeNavigation ? navigationColumnLeft - windowInsetLeft : 0) + MAP_GAP}
+                            android:marginTop={windowInsetTop + MAP_GAP * 2 + Math.round(MANEUVER_VIEW_HEIGHT * $navigationScale)}
+                            ios:marginTop={MAP_GAP * 2 + Math.round(MANEUVER_VIEW_HEIGHT * $navigationScale)}
                         />
                     {/if}
                 {/each}
                 <!-- navigating: under the banner slot (a banner is 58 tall); free ride: beside the map buttons, under the search bar -->
                 <JunctionChips
                     horizontalAlignment={landscapeNavigation && $isNavigating ? 'left' : 'stretch'}
-                    marginRight={$isNavigating ? (landscapeNavigation ? 10 : 10 + Math.round(NAVRAIL_BUTTON_SIZE * $navigationScale) + 8) : 76}
+                    marginRight={$isNavigating ? (landscapeNavigation ? MAP_GAP : MAP_GAP * 2 + Math.round(MAP_BUTTON * $navigationScale)) : 76}
                     opacity={landscapeNavigation && $isNavigating ? scrollingWidgetsOpacity : 1}
                     verticalAlignment="top"
-                    width={landscapeNavigation && $isNavigating ? navigationColumnWidth - 20 : 'auto'}
-                    android:marginLeft={$isNavigating ? (landscapeNavigation ? navigationColumnLeft : windowInsetLeft) + 10 : windowInsetLeft + MAP_GAP * 2 + MAP_BAR_WIDTH}
-                    ios:marginLeft={$isNavigating ? (landscapeNavigation ? navigationColumnLeft - windowInsetLeft : 0) + 10 : MAP_GAP * 2 + MAP_BAR_WIDTH}
-                    android:marginTop={windowInsetTop + ($isNavigating ? 10 + Math.round((MANEUVER_VIEW_HEIGHT + 66) * $navigationScale) + 8 : MAP_TOP_ROW)}
-                    ios:marginTop={$isNavigating ? 10 + Math.round((MANEUVER_VIEW_HEIGHT + 66) * $navigationScale) + 8 : MAP_TOP_ROW}
+                    width={landscapeNavigation && $isNavigating ? navigationColumnWidth - MAP_GAP * 2 : 'auto'}
+                    android:marginLeft={$isNavigating ? (landscapeNavigation ? navigationColumnLeft : windowInsetLeft) + MAP_GAP : windowInsetLeft + MAP_GAP * 2 + MAP_BAR_WIDTH}
+                    ios:marginLeft={$isNavigating ? (landscapeNavigation ? navigationColumnLeft - windowInsetLeft : 0) + MAP_GAP : MAP_GAP * 2 + MAP_BAR_WIDTH}
+                    android:marginTop={windowInsetTop + ($isNavigating ? MAP_GAP * 2 + Math.round((MANEUVER_VIEW_HEIGHT + 66) * $navigationScale) : MAP_TOP_ROW)}
+                    ios:marginTop={$isNavigating ? MAP_GAP * 2 + Math.round((MANEUVER_VIEW_HEIGHT + 66) * $navigationScale) : MAP_TOP_ROW}
                 />
                 {#if navigationRailComponent}
                     <svelte:component
                         this={navigationRailComponent}
                         horizontalAlignment="right"
                         isUserInteractionEnabled={scrollingWidgetsOpacity > 0.3}
-                        marginRight={10}
+                        marginRight={MAP_GAP}
                         onCompass={resetBearing}
                         opacity={scrollingWidgetsOpacity}
                         rotation={currentMapRotation}

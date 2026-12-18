@@ -18,7 +18,8 @@ export interface MenuAction {
 }
 
 export interface MenuPage<T extends MenuAction = MenuAction> {
-    title: string;
+    /** none: the menu has no header (the actions of a control say enough) */
+    title?: string;
     /** one line of context: what the actions are for */
     subtitle?: string;
     /** the glyph of the little tile of the header */
@@ -76,9 +77,9 @@ export function layoutActionMenu<T extends MenuAction>(actions: T[], bigCount: n
 }
 
 /** The height of the menu and of its list: the list is the only part that scrolls, when the menu would not fit in `maxHeight`. */
-export function menuMetrics(layout: { big: unknown[]; groups: unknown[][] }, maxHeight: number) {
+export function menuMetrics(layout: { big: unknown[]; groups: unknown[][] }, maxHeight: number, withHeader = true) {
     const rowCount = layout.groups.reduce((sum, group) => sum + group.length, 0);
-    const fixed = MENU_PADDING + MENU_HEADER_HEIGHT + (layout.big.length ? MENU_HAIRLINE_HEIGHT + MENU_BIG_HEIGHT : 0);
+    const fixed = MENU_PADDING + (withHeader ? MENU_HEADER_HEIGHT : 0) + (layout.big.length ? MENU_HAIRLINE_HEIGHT + MENU_BIG_HEIGHT : 0);
     const contentHeight = rowCount * MENU_ROW_HEIGHT + Math.max(0, layout.groups.length - 1) * MENU_HAIRLINE_HEIGHT;
     const scrolls = fixed + contentHeight > maxHeight;
     const listHeight = scrolls ? maxHeight - fixed : contentHeight;

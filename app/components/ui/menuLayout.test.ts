@@ -58,6 +58,11 @@ describe('menuMetrics', () => {
         expect(menuMetrics(layout, 1000)).toEqual({ height: 14 + 52 + 2 * 44, listHeight: 2 * 44, scrolls: false });
     });
 
+    it('takes the header back for a menu that has none', () => {
+        const layout = layoutActionMenu([action('a'), action('b')], 0);
+        expect(menuMetrics(layout, 1000, false)).toEqual({ height: 14 + 2 * 44, listHeight: 2 * 44, scrolls: false });
+    });
+
     it('scrolls the list only when the menu is taller than the room', () => {
         const layout = layoutActionMenu(
             Array.from({ length: 20 }, (_, index) => action(`row${index}`)),

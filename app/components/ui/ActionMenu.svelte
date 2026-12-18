@@ -29,7 +29,7 @@
 
     function fitFrame() {
         const frame = root?.nativeView?.getActualSize().height;
-        if (frame > 0 && frame + 1 < height) {
+        if (__IOS__ && frame > 0 && frame + 1 < height) {
             frameHeight = frame;
         }
     }
@@ -38,7 +38,7 @@
 <!-- the safe area is the popover's own: next to the status bar the system would otherwise inset the content -->
 <gesturerootview bind:this={root} columns="auto" ios:iosIgnoreSafeArea={true} rows="auto" on:layoutChanged={fitFrame}>
     <stacklayout class="ui-menu" {width}>
-        <gridlayout class="ui-menu-header" columns="auto,*" on:tap={() => back && onPick(MENU_BACK)}>
+        <gridlayout class="ui-menu-header" columns="auto,*" visibility={page.title ? 'visible' : 'collapse'} on:tap={() => back && onPick(MENU_BACK)}>
             <label class="ui-menu-back" fontFamily={$fonts.ph} text="ph-caret-left" verticalAlignment="middle" visibility={back ? 'visible' : 'collapse'} />
             <label class="ui-menu-tile" fontFamily={page.iconFontFamily ?? $fonts.ph} text={page.icon ?? ''} verticalAlignment="middle" visibility={!back && page.icon ? 'visible' : 'collapse'} />
             <stacklayout col={1} verticalAlignment="middle">

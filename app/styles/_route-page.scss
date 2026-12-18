@@ -1,0 +1,390 @@
+// v8 route page (routeFeatures/page; docs/design/redesign-v8, rp / rpo / rpl / rpp): the full page of a route.
+// The cards (trip strip, When panel, profile, one per feature) are one tone above the page: the system fill on iOS, container high on
+// Android, outlined on e-ink. A feature's card is its header row and the rows of its body, joined.
+//   .ns-ios      fill cards, glass buttons
+//   .ns-android  tonal cards, tonal button
+//   .ns-eink     outlined, no alpha
+
+$route-card-radius: 24;
+$route-card-radius-android: 28;
+$route-card-radius-eink: 12;
+
+@function corner($round, $radius) {
+    @if $round {
+        @return $radius;
+    }
+    @return 0;
+}
+
+@mixin route-card-corners($top, $bottom) {
+    border-top-left-radius: corner($top, $route-card-radius);
+    border-top-right-radius: corner($top, $route-card-radius);
+    border-bottom-left-radius: corner($bottom, $route-card-radius);
+    border-bottom-right-radius: corner($bottom, $route-card-radius);
+
+    .ns-android & {
+        border-top-left-radius: corner($top, $route-card-radius-android);
+        border-top-right-radius: corner($top, $route-card-radius-android);
+        border-bottom-left-radius: corner($bottom, $route-card-radius-android);
+        border-bottom-right-radius: corner($bottom, $route-card-radius-android);
+    }
+
+    .ns-eink & {
+        border-top-left-radius: corner($top, $route-card-radius-eink);
+        border-top-right-radius: corner($top, $route-card-radius-eink);
+        border-bottom-left-radius: corner($bottom, $route-card-radius-eink);
+        border-bottom-right-radius: corner($bottom, $route-card-radius-eink);
+    }
+}
+
+// ---------------------------------------------------------------- the rows of the page's list
+
+// a row of the list: the page colour, 12 from the sides and 8 over each card
+.route-row {
+    padding: 8 12 0 12;
+    background-color: var(--colorCanvas);
+
+    // the body of a feature's card, joined to its header
+    &.joined {
+        padding-top: 0;
+    }
+}
+
+// ---------------------------------------------------------------- the cards
+
+.route-card {
+    background-color: var(--colorFill);
+    @include route-card-corners(true, true);
+
+    .ns-android & {
+        background-color: var(--colorSurfaceContainerHigh);
+    }
+
+    .ns-eink & {
+        background-color: white;
+        border-width: 1.5;
+        border-color: black;
+    }
+
+    // a feature's card is open: its header keeps the top corners, the body rows the bottom ones
+    &.open {
+        @include route-card-corners(true, false);
+
+        .ns-eink & {
+            border-bottom-width: 0;
+        }
+    }
+
+    &.body {
+        @include route-card-corners(false, false);
+
+        .ns-eink & {
+            border-top-width: 0;
+            border-bottom-width: 0;
+        }
+    }
+
+    &.body.last {
+        @include route-card-corners(false, true);
+
+        .ns-eink & {
+            border-bottom-width: 1.5;
+        }
+    }
+}
+
+// the plain things inside a card sit one step darker than it, or on the card's own colour where the card is the page's tone
+.route-card .ui-fchip {
+    .ns-android & {
+        background-color: var(--colorSurfaceContainerHighest);
+    }
+
+    .ns-android &.selected {
+        background-color: var(--colorPrimary);
+    }
+
+    .ns-eink & {
+        background-color: white;
+    }
+}
+
+// the lens bar on a fill card: the track is the card's own colour, the chosen lens a step down from it
+.ns-ios .route-card .lens-track {
+    background-color: var(--colorCard);
+}
+
+.ns-ios .route-card .lens-chip.active {
+    background-color: var(--colorFill);
+}
+
+.ns-ios.ns-dark .route-card .lens-chip.active {
+    background-color: #6b6f74;
+}
+
+// ---------------------------------------------------------------- the trip strip
+
+.route-trip {
+    padding: 8 14;
+}
+
+.route-trip-arrow {
+    margin: 0 8;
+    font-size: 16;
+    color: var(--colorOnSurfaceVariant);
+    vertical-alignment: middle;
+
+    .ns-eink & {
+        color: black;
+    }
+}
+
+.route-trip-chip-text {
+    margin-left: 3;
+    font-size: 13;
+    color: var(--colorOnSurface);
+    vertical-alignment: middle;
+
+    .ns-eink & {
+        color: black;
+    }
+}
+
+.route-trip-note {
+    margin-top: 4;
+    font-size: 11;
+    color: var(--colorOnSurfaceVariant);
+
+    .ns-eink & {
+        color: black;
+    }
+}
+
+// the caret: the When panel is under the strip, open or closed
+.route-caret {
+    margin-left: 10;
+    font-size: 22;
+    color: var(--colorOnSurfaceVariant);
+    vertical-alignment: middle;
+
+    .ns-eink & {
+        color: black;
+    }
+}
+
+// ---------------------------------------------------------------- the header of a feature's card
+
+// the glyph, the text and the caret are each centred on the header, whatever the text holds (a line, chips or none)
+.route-section {
+    min-height: 60;
+    padding: 10 14 10 12;
+    ripple-color: var(--colorPrimary);
+}
+
+.route-section-text {
+    padding-left: 8;
+    vertical-alignment: middle;
+}
+
+.route-section-icon {
+    width: 36;
+    font-size: 24;
+    color: var(--colorOnSurface);
+    text-align: center;
+    vertical-alignment: middle;
+
+    .ns-eink & {
+        color: black;
+    }
+}
+
+.route-section-title {
+    font-size: 16;
+    font-weight: bold;
+    color: var(--colorOnSurface);
+
+    .ns-eink & {
+        color: black;
+    }
+}
+
+.route-section-summary {
+    font-size: 12;
+    color: var(--colorOnSurfaceVariant);
+
+    .ns-eink & {
+        color: black;
+    }
+}
+
+// ---------------------------------------------------------------- the departure that has gone by
+
+.route-passed {
+    padding: 8 12;
+    background-color: var(--colorErrorContainer);
+    border-radius: 16;
+
+    .ns-android & {
+        border-radius: 20;
+    }
+
+    .ns-eink & {
+        background-color: white;
+        border-width: 1.5;
+        border-color: black;
+    }
+}
+
+.route-passed-text {
+    font-size: 13;
+    color: var(--colorOnErrorContainer);
+    vertical-alignment: middle;
+
+    .ns-eink & {
+        color: black;
+    }
+}
+
+// ---------------------------------------------------------------- the departure button
+
+// extended with its words over the content. The map's glass buttons are 44; this one is the page's main action
+.route-fab {
+    margin: 0 16 16 0;
+
+    .ns-android & {
+        elevation: 6;
+    }
+}
+
+// ---------------------------------------------------------------- the When panel
+
+.route-when {
+    padding: 12 12 12 12;
+}
+
+.route-when-chips {
+    margin-bottom: 4;
+}
+
+.route-when-note {
+    margin-top: 4;
+    font-size: 11;
+    color: var(--colorOnSurfaceVariant);
+
+    .ns-eink & {
+        color: black;
+    }
+}
+
+// the pace and the stops, folded under this one line
+.route-when-fold {
+    margin-top: 2;
+    min-height: 36;
+    ripple-color: var(--colorPrimary);
+}
+
+.route-when-fold-text {
+    font-size: 12;
+    color: var(--colorOnSurface);
+    vertical-alignment: middle;
+
+    .ns-eink & {
+        color: black;
+    }
+}
+
+// a slider row of the panel: no side padding of its own, the card gives it
+.ui-prow.route-when-slider {
+    padding-left: 0;
+    padding-right: 0;
+    min-height: 84;
+
+    .ns-android & {
+        min-height: 96;
+    }
+}
+
+// the ride of the departure looked at
+.route-when-ride {
+    margin-top: 8;
+    padding-top: 8;
+    border-top-width: 0.5;
+    border-top-color: var(--colorOutlineVariant);
+
+    .ns-eink & {
+        border-top-width: 1.5;
+        border-top-color: black;
+    }
+}
+
+.route-when-ride-times {
+    font-size: 22;
+    font-weight: bold;
+    color: var(--colorOnSurface);
+    vertical-alignment: bottom;
+
+    .ns-eink & {
+        color: black;
+    }
+}
+
+.route-when-ride-updated {
+    font-size: 11.5;
+    color: var(--colorOnSurfaceVariant);
+    vertical-alignment: bottom;
+
+    .ns-eink & {
+        color: black;
+    }
+}
+
+.route-when-ride-facts {
+    margin-top: 4;
+    font-size: 13;
+    color: var(--colorOnSurface);
+    vertical-alignment: middle;
+
+    .ns-eink & {
+        color: black;
+    }
+}
+
+.route-when-actions {
+    margin-top: 10;
+}
+
+// a departure of the strip: its time, its marks, its figure and the score under them
+.route-when-cell {
+    margin: 0 2;
+    border-radius: 12;
+    padding: 6 0 7 0;
+    ripple-color: var(--colorPrimary);
+
+    .ns-android & {
+        border-radius: 16;
+    }
+}
+
+.route-when-cell-time {
+    font-size: 11.5;
+    color: var(--colorOnSurface);
+    text-align: center;
+
+    &.strong {
+        font-weight: bold;
+    }
+
+    .ns-eink & {
+        color: black;
+    }
+}
+
+.route-when-cell-figure {
+    font-size: 12;
+    color: var(--colorOnSurfaceVariant);
+    text-align: center;
+    vertical-alignment: middle;
+
+    .ns-eink & {
+        color: black;
+    }
+}
