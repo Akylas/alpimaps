@@ -22,7 +22,6 @@
     import Chip from '~/components/ui/Chip.svelte';
     import Field from '~/components/ui/Field.svelte';
     import IconTile from '~/components/ui/IconTile.svelte';
-    import RoundButton from '~/components/ui/RoundButton.svelte';
     import { trackChange } from './editChanges';
     import ItemMap from './ItemMap.svelte';
 
@@ -82,8 +81,6 @@
     $: itemIconSize = currentStyle('iconSize');
     $: osmIcon = osmicon(formatter.geItemIcon(item));
     $: itemUsingMdi = itemIconFontFamily === $fonts.mdiData;
-    $: itemUsingDefault = itemUsingMdi && itemIcon === 'mdid-map-marker';
-    $: itemUsingOsm = itemIcon === osmIcon && itemIconFontFamily === 'osm';
 
     // the style is an object of its own: a change copies it, so the map sees it, and keeps what the item already had
     function setStyle(values: Record<string, unknown>) {
@@ -108,11 +105,14 @@
             updatingItem = false;
         }
     }
+    // bumped to rebuild the field views: they hold what was typed, which the same `text` would not replace
+    let formKey = 0;
     // nothing to undo: the form is left
     function cancel() {
         if (canSave) {
             updatedProperties = {};
             fields = buildFields();
+            formKey++;
         } else {
             goBack();
         }
@@ -309,19 +309,13 @@
                     <ItemMap id="itemEdit" {item} changes={updatedProperties} />
                     {#if !itemIsRoute}
                         <stacklayout class="item-map-tiles" orientation="horizontal">
-                            <IconTile
-                                icon="mdid-map-marker"
-                                iconColor={itemColor}
-                                iconFontFamily={$fonts.mdiData}
-                                label={lc('marker')}
-                                visibility={itemUsingDefault ? 'collapse' : 'visible'}
-                                onTap={setDefaultIcon} />
-                            <IconTile icon={osmIcon} iconColor={itemColor} iconFontFamily="osm" iconSize={20} label={lc('osm')} visibility={itemUsingOsm ? 'collapse' : 'visible'} onTap={setOSMIcon} />
-                            <IconTile icon={itemIcon} iconColor={itemColor} iconFontFamily={itemIconFontFamily} iconSize={itemUsingMdi ? 22 : 18} label={lc('custom')} onTap={selectCustomIcon} />
+                            <IconTile icon="mdid-map-marker" iconColor={itemColor} iconFontFamily={$fonts.mdiData} label={lc('marker')} onTap={setDefaultIcon} />
+                            <IconTile icon={osmIcon} iconColor={itemColor} iconFontFamily="osm" iconSize={20} label={lc('osm').toUpperCase()} visibility={osmIcon ? 'visible' : 'collapse'} onTap={setOSMIcon} />
+                            <IconTile icon={itemIcon ?? 'ph-star'} iconColor={itemColor} iconFontFamily={itemIconFontFamily} iconSize={itemUsingMdi ? 22 : 18} label={lc('custom')} onTap={selectCustomIcon} />
                             <IconTile icon={`${itemIconSize || '?'}`} iconSize={14} label="px" plain={true} onTap={setCustomIconSize} />
                         </stacklayout>
                     {/if}
-                    <RoundButton class="item-map-color" color={itemColor} floating={true} icon="phf-circle" iconFontFamily={$fonts.phf} size="large" onTap={pickOptionColor} />
+                    <gridlayout class="item-map-color" backgroundColor={itemColor} on:tap={pickOptionColor} />
                 </gridlayout>
 
                 <wraplayout class="item-groups">
@@ -331,15 +325,17 @@
                     <Chip icon="ph-plus" label={lc('group')} onTap={newGroup} />
                 </wraplayout>
 
-                {#each fields as field (field.id)}
-                    <Field
-                        editable={!field.onTap}
-                        label={field.name}
-                        multiline={field.multiline}
-                        text={field.value}
-                        onChange={(value) => onFieldChange(field, value)}
-                        onTap={(event) => field.onTap?.(field, event)} />
-                {/each}
+                {#key formKey}
+                    {#each fields as field (field.id)}
+                        <Field
+                            editable={!field.onTap}
+                            label={field.name}
+                            multiline={field.multiline}
+                            text={field.value}
+                            onChange={(value) => onFieldChange(field, value)}
+                            onTap={(event) => field.onTap?.(field, event)} />
+                    {/each}
+                {/key}
             </stacklayout>
         </scrollview>
 

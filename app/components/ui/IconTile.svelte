@@ -28,7 +28,7 @@
         <span color={$colors.colorOnSurface} fontSize={10} text={'\n' + label} />
     </mdbutton>
 {:else}
-    <gridlayout class={classes('ui-tile', className)} rows="*,auto" {...$$restProps} on:tap={(event) => onTap?.(event)} on:longPress={(event) => onLongPress?.(event)}>
+    <gridlayout class={classes('ui-tile', className)} columns="auto" rows="*,auto" {...$$restProps} on:tap={(event) => onTap?.(event)} on:longPress={(event) => onLongPress?.(event)}>
         <label class="ui-tile-icon" fontSize={iconSize} text={icon} {...glyphProps} />
         <label class="ui-tile-label" lineBreak="end" maxLines={1} row={1} text={label} />
     </gridlayout>
