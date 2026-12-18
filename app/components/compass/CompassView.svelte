@@ -50,8 +50,13 @@
     async function startHeadingListener() {
         if (!listeningForHeading) {
             listeningForHeading = true;
-
-            return startListeningForSensor('heading', onSensor, 100, 0, { headingFilter: 0 });
+            try {
+                await startListeningForSensor('heading', onSensor, 100, 0, { headingFilter: 0 });
+            } catch (error) {
+                // no magnetometer (a simulator): the compass stays on its last heading instead of killing the app
+                listeningForHeading = false;
+                DEV_LOG && console.log('heading sensor unavailable', error);
+            }
         }
     }
     async function stopHeadingListener() {
