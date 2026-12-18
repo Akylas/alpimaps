@@ -1831,9 +1831,10 @@
         try {
             const families = await listStyleFamilies();
             const StylePicker = (await import('./StylePicker.svelte')).default;
-            await showBottomSheet({
+            await showSettingsSheet({
                 view: StylePicker,
-                peekHeight: 280,
+                detents: ['content'],
+                skipCollapsedState: undefined,
                 trackingScrollView: 'collectionView',
                 disableDimBackground: true,
                 dismissOnBackgroundTap: true,

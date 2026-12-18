@@ -22,16 +22,21 @@
 </script>
 
 <script lang="ts">
+    // The style picker, in the shared `SettingsSheet`: a header, then one list: the Massif settings as filter chips (each opens a menu
+    // of its values), and a card per family of styles with its variants side by side.
+    import { closeBottomSheet } from '@nativescript-community/ui-bottomsheet/svelte';
     import { Template } from '@nativescript-community/svelte-native/components';
     import { HorizontalPosition, VerticalPosition } from '@nativescript-community/ui-popover';
     import { showError } from '@shared/utils/showError';
+    import Chip from '~/components/ui/Chip.svelte';
+    import SettingsSheet from '~/components/ui/SettingsSheet.svelte';
+    import { sheetListPadding } from '~/components/ui/metrics';
     import { lc } from '~/helpers/locale';
-    import { colors, fontScaleMaxed, fonts } from '~/variables';
-    import PanelHeader from '../common/PanelHeader.svelte';
+    import { colors, fontScaleMaxed, fonts, screenHeightDips, windowInset } from '~/variables';
     import { MASSIF_ICON_FONTS, MASSIF_RANKINGS, type MassifIconFont, type MassifRanking, isMassifStyle, massifIconFont, massifLook, rankingFor } from '~/utils/massif';
     import { nutiProps } from '~/stores/mapStore';
     import { showActionMenu } from '~/utils/ui';
-    $: ({ colorOnSurface, colorOnSurfaceVariant, colorOutlineSoft, colorPrimary } = $colors);
+    $: ({ colorOnSurface, colorOutlineSoft, colorPrimary } = $colors);
 
     export let families: StyleFamily[] = [];
     export let current: { style: string; variant?: string } = null;
@@ -44,15 +49,19 @@
 
     const PREVIEW = 52;
     const CARD_WIDTH = PREVIEW + 10;
-    // family name, preview, variant name
-    const ROW_HEIGHT = 20 + PREVIEW + 22;
+    // preview, variant name, air
+    const CARD_HEIGHT = PREVIEW + 14 + 24;
+    // the family label over its card
+    const LABEL_HEIGHT = 44;
+    const HEADER_HEIGHT = 52;
+    const CHIPS_HEIGHT = 68;
 
     function isCurrent(variant: StyleVariant, current) {
         return !!current && current.style === variant.style && (!variant.variant || variant.variant === (current.variant || 'streets'));
     }
-    $: currentName = families.flatMap((f) => f.variants.map((v) => ({ f, v }))).find(({ v }) => isCurrent(v, current));
+    $: currentName = families.flatMap((family) => family.variants.map((variant) => ({ family, variant }))).find(({ variant }) => isCurrent(variant, current));
     // the selection lives in the items: a template does not re-render when `current` alone changes
-    $: rows = families.map((f) => ({ ...f, variants: f.variants.map((v) => ({ ...v, selected: isCurrent(v, current) })) }));
+    $: rows = families.map((family) => ({ ...family, type: 'family', variants: family.variants.map((variant) => ({ ...variant, selected: isCurrent(variant, current) })) }));
 
     $: isMassif = isMassifStyle(current?.style);
     $: ranking = isMassif ? rankingFor(massifLook(current.style, current.variant)) : null;
@@ -76,7 +85,6 @@
     }
 
     // the Massif settings over the style list: one chip each showing its value, the values in a menu
-    const CHIP_ROW = 40;
     interface ChipMenu {
         label: string;
         icon: string;
@@ -88,18 +96,20 @@
     let chipMenus: ChipMenu[];
     $: chipMenus = isMassif
         ? ([
-              onRanking && { label: lc('poi_ranking'), icon: 'mdi-sort-variant', values: MASSIF_RANKINGS, selected: ranking, text: (v) => lc('ranking_' + v), select: selectRanking },
-              { label: lc('poi_icons'), icon: 'mdi-map-marker-outline', values: POI_STYLES, selected: poiStyle, text: (v) => lc('poi_style_' + v), select: selectPoiStyle },
+              onRanking && { label: lc('poi_ranking'), icon: 'ph-sort-ascending', values: MASSIF_RANKINGS, selected: ranking, text: (value) => lc('ranking_' + value), select: selectRanking },
+              { label: lc('poi_icons'), icon: 'ph-map-pin', values: POI_STYLES, selected: poiStyle, text: (value) => lc('poi_style_' + value), select: selectPoiStyle },
               onIconFont && {
                   label: lc('icon_font'),
-                  icon: 'mdi-format-font',
+                  icon: 'ph-text-aa',
                   values: MASSIF_ICON_FONTS,
                   selected: $massifIconFont,
-                  text: (v) => lc('icon_font_' + v),
+                  text: (value) => lc('icon_font_' + value),
                   select: selectIconFont
               }
           ].filter(Boolean) as ChipMenu[])
         : [];
+    $: items = [...(chipMenus.length ? [{ type: 'chips', menus: chipMenus }] : []), ...rows];
+    $: heightRatio = Math.min(0.75, (HEADER_HEIGHT + (chipMenus.length ? CHIPS_HEIGHT : 0) + (rows.length * (LABEL_HEIGHT + CARD_HEIGHT) + 30) * $fontScaleMaxed) / screenHeightDips);
 
     async function showChipMenu(menu: ChipMenu, event) {
         try {
@@ -119,77 +129,67 @@
         current = { style: variant.style, variant: variant.variant };
         onSelect?.(family, variant);
     }
+
+    function itemTemplateSelector(item: { type: string }) {
+        return item.type;
+    }
 </script>
 
-<gesturerootview
-    class="bottomsheet"
-    height={Math.min(families.length * ROW_HEIGHT * $fontScaleMaxed + 64 + (chipMenus.length ? CHIP_ROW : 0), 520)}
-    rows={['auto', ...(chipMenus.length ? [CHIP_ROW] : []), '*'].join(',')}
-    {...$$restProps}
->
-    <PanelHeader icon="mdi-map-outline" subtitle={currentName ? `${currentName.f.name} · ${currentName.v.name}` : null} title={lc('select_style')} />
-    {#if chipMenus.length}
-        <scrollview orientation="horizontal" row={1} scrollBarIndicatorVisible={false}>
-            <stacklayout orientation="horizontal" padding="0 12" verticalAlignment="center">
-                {#each chipMenus as menu}
-                    <label
-                        borderColor={colorOutlineSoft}
-                        borderRadius={14}
-                        borderWidth={1}
-                        color={colorOnSurface}
-                        fontSize={12}
-                        height={28}
-                        marginRight={6}
-                        padding="0 8 0 10"
-                        verticalTextAlignment="middle"
-                        on:tap={(event) => showChipMenu(menu, event)}
-                    >
-                        <cspan color={colorOnSurfaceVariant} fontFamily={$fonts.mdi} fontSize={15} text={menu.icon} />
-                        <cspan text={' ' + menu.text(menu.selected) + ' '} />
-                        <cspan color={colorOnSurfaceVariant} fontFamily={$fonts.mdi} fontSize={15} text="mdi-chevron-down" />
-                    </label>
+<SettingsSheet
+    let:scrollBar
+    {heightRatio}
+    icon="ph-map-trifold"
+    onClose={() => closeBottomSheet()}
+    subtitle={currentName ? `${currentName.family.name} · ${currentName.variant.name}` : null}
+    title={lc('select_style')}
+    {...$$restProps}>
+    <collectionview id="collectionView" {itemTemplateSelector} {items} use:scrollBar paddingBottom={sheetListPadding($windowInset.bottom)} ios:contentInsetAdjustmentBehavior={2}>
+        <Template key="chips" let:item>
+            <wraplayout padding="10 16 4 16">
+                {#each item.menus as menu}
+                    <Chip icon={menu.icon} label={menu.text(menu.selected)} onTap={(event) => showChipMenu(menu, event)} />
                 {/each}
-            </stacklayout>
-        </scrollview>
-    {/if}
-    <collectionview id="collectionView" items={rows} row={chipMenus.length ? 2 : 1} rowHeight={ROW_HEIGHT * $fontScaleMaxed} ios:contentInsetAdjustmentBehavior={2}>
-        <Template let:item={family}>
-            <gridlayout rows="20,*">
-                <stacklayout orientation="horizontal" padding="0 12">
-                    <label color={colorOnSurface} fontSize={13} fontWeight="bold" text={family.name} verticalAlignment="bottom" />
-                    <label color={colorOnSurfaceVariant} fontSize={11} marginLeft={6} text={family.subtitle} verticalAlignment="bottom" />
-                </stacklayout>
-                <collectionview colWidth={CARD_WIDTH * $fontScaleMaxed} items={family.variants} orientation="horizontal" paddingLeft={7} paddingRight={7} row={1}>
-                    <Template let:item={variant}>
-                        <gridlayout padding="4 5 0 5" rows={`${PREVIEW},auto`} on:tap={() => select(family, variant)}>
-                            <gridlayout
-                                style={`background: linear-gradient(to bottom right, ${variant.swatch[0]}, ${variant.swatch[1]})`}
-                                borderColor={variant.selected ? colorPrimary : colorOutlineSoft}
-                                borderRadius={12}
-                                borderWidth={variant.selected ? 2.5 : 1}
-                                height={PREVIEW}
-                                width={PREVIEW}
-                            >
-                                {#if variant.preview}
-                                    <image borderRadius={11} src={variant.preview} stretch="aspectFill" />
-                                {:else}
-                                    <label color={variant.iconColor} fontFamily={$fonts.mdi} fontSize={22} horizontalAlignment="center" text={variant.icon} verticalAlignment="middle" />
-                                {/if}
+            </wraplayout>
+        </Template>
+        <Template key="family" let:item={family}>
+            <stacklayout>
+                <label class="ui-sheet-label" lineBreak="end" maxLines={1}>
+                    <span text={family.name} />
+                    <span fontWeight="normal" text={family.subtitle ? '  ' + family.subtitle : ''} />
+                </label>
+                <gridlayout class="ui-sheet-row only" height={CARD_HEIGHT * $fontScaleMaxed}>
+                    <collectionview colWidth={CARD_WIDTH * $fontScaleMaxed} items={family.variants} orientation="horizontal" paddingLeft={8} paddingRight={8}>
+                        <Template let:item={variant}>
+                            <gridlayout padding="10 5 0 5" rows={`${PREVIEW},auto`} on:tap={() => select(family, variant)}>
+                                <gridlayout
+                                    backgroundColor={variant.swatch[0]}
+                                    borderColor={variant.selected ? colorPrimary : colorOutlineSoft}
+                                    borderRadius={12}
+                                    borderWidth={variant.selected ? 2.5 : 1}
+                                    height={PREVIEW}
+                                    width={PREVIEW}
+                                >
+                                    {#if variant.preview}
+                                        <image borderRadius={11} src={variant.preview} stretch="aspectFill" />
+                                    {:else}
+                                        <label color={variant.iconColor} fontFamily={$fonts.mdi} fontSize={22} horizontalAlignment="center" text={variant.icon} verticalAlignment="middle" />
+                                    {/if}
+                                </gridlayout>
+                                <label
+                                    color={variant.selected ? colorPrimary : colorOnSurface}
+                                    fontSize={11}
+                                    fontWeight={variant.selected ? 'bold' : 'normal'}
+                                    lineBreak="end"
+                                    maxLines={1}
+                                    row={1}
+                                    text={variant.name}
+                                    textAlignment="center"
+                                />
                             </gridlayout>
-                            <label
-                                color={variant.selected ? colorPrimary : colorOnSurface}
-                                fontSize={11}
-                                fontWeight={variant.selected ? 'bold' : 'normal'}
-                                lineBreak="end"
-                                maxLines={1}
-                                row={1}
-                                text={variant.name}
-                                textAlignment="center"
-                            />
-                        </gridlayout>
-                    </Template>
-                </collectionview>
-            </gridlayout>
+                        </Template>
+                    </collectionview>
+                </gridlayout>
+            </stacklayout>
         </Template>
     </collectionview>
-</gesturerootview>
+</SettingsSheet>
