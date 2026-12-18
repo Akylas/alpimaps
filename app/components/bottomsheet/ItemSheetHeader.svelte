@@ -11,6 +11,7 @@
     import { valhallaSettingColor, valhallaSettingIcon } from '~/utils/routing';
     import { colors, fontScaleMaxed, fonts } from '~/variables';
     import SymbolShape from '../common/SymbolShape';
+    import { activityIcon } from '../items/itemsListRows';
     import OpenStateChip from '../items/OpenStateChip.svelte';
 
     export let item: Item;
@@ -30,14 +31,6 @@
     let symbolCanvas: NativeViewElementNode<CanvasView>;
     let symbolColor: string = null;
     let symbol: string = null;
-
-    // the activity a route was computed for, in Phosphor
-    function activityIcon(type: string, subtype: string) {
-        if (type === 'bicycle') {
-            return subtype === 'mountain' || subtype === 'enduro' ? 'ph-mountains' : 'ph-person-simple-bike';
-        }
-        return subtype === 'running' ? 'ph-person-simple-run' : subtype === 'mountainairing' ? 'ph-mountains' : 'ph-person-simple-hike';
-    }
 
     function updateItem(it: Item = item, lang?: string) {
         if (!it) {

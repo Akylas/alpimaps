@@ -1,10 +1,8 @@
 <script context="module" lang="ts">
-    import { createNativeAttributedString } from '@nativescript-community/text';
-    import { Align, Canvas, CanvasView, LayoutAlignment, Paint, StaticLayout } from '@nativescript-community/ui-canvas';
-    import { CollectionView } from '@nativescript-community/ui-collectionview';
     import { confirm } from '@nativescript-community/ui-dialogs';
+    import { CollectionView } from '@nativescript-community/ui-collectionview';
     import { VerticalPosition } from '@nativescript-community/ui-popover';
-    import { AndroidActivityBackPressedEventData, Application, LayoutBase, NavigatedData, ObservableArray, Page, Utils, View } from '@nativescript/core';
+    import { AndroidActivityBackPressedEventData, Application, NavigatedData, ObservableArray, Page } from '@nativescript/core';
     import { showError } from '@shared/utils/showError';
     import { goBack, navigate } from '@shared/utils/svelte/ui';
     import SqlQuery from 'kiss-orm/dist/Queries/SqlQuery';
@@ -13,9 +11,9 @@
     import { showRoutePage } from '~/routeFeatures/page/index';
     import { NativeViewElementNode } from '@nativescript-community/svelte-native/dom';
     import type { OptionType } from '@shared/components/OptionSelect.svelte';
-    import { UNITS, convertElevation, convertValueToUnit, formatDistance, osmicon } from '~/helpers/formatter';
+    import { convertElevation, formatDistance } from '~/helpers/formatter';
     import { convertDurationSeconds, lc, onLanguageChanged } from '~/helpers/locale';
-    import { colorTheme, isEInk, onThemeChanged } from '~/helpers/theme';
+    import { onThemeChanged } from '~/helpers/theme';
     import { formatter } from '~/mapModules/ItemFormatter';
     import { getMapContext } from '~/mapModules/MapModule';
     import { type ItemMenuAction, getItemMenuHeader, getSharePage } from '~/mapModules/itemActions';
@@ -23,56 +21,44 @@
     import { isServiceStarted, onServiceStarted } from '~/services/BgService.common';
     import { onBackButton, showSnack } from '~/utils/ui';
     import { hideLoading, promptForGroup, showActionMenu, showLoading } from '~/utils/ui/index.common';
-    import { colors, fontScale, fonts, windowInset } from '~/variables';
-    import BottomSheetInfoView from '../bottomsheet/BottomSheetInfoView.svelte';
-    import CActionBar from '../common/CActionBar.svelte';
-    import IconButton from '../common/IconButton.svelte';
-    import Pill from '../common/Pill.svelte';
-    import SelectedIndicator from '../common/SelectedIndicator.svelte';
+    import { colors, fonts, windowInset } from '~/variables';
+    import Row from '../ui/Row.svelte';
+    import RoundButton from '../ui/RoundButton.svelte';
+    import Segmented from '../ui/Segmented.svelte';
+    import { type RowPosition, rowPosition } from '../ui/classes';
     import SelectionToolbar from '../common/SelectionToolbar.svelte';
+    import { activityIcon, groupStats, matchesQuery, routeStats } from './itemsListRows';
     type MapGroup = Group;
-    type CollectionGroup = MapGroup & { type: 'group'; count: number; selected?: boolean; totalTime?: number; totalDistance?: number };
-    type CollectionItem = Item & { selected?: boolean };
+    type CollectionGroup = MapGroup & { type: 'group'; count: number; selected?: boolean; totalTime?: number; totalDistance?: number; dplus?: number; dmin?: number };
+    type CollectionItem = Item & { selected?: boolean; position?: RowPosition };
+    type CollectionTabs = { type: 'tabs'; selected?: boolean; onMap?: number };
     type CollectionItemOrGroup = CollectionItem | CollectionGroup;
+    type CollectionRow = CollectionItemOrGroup | CollectionTabs;
 
-    const groupPaint = new Paint();
-    groupPaint.textSize = 12;
-
-    const iconPaint = new Paint();
-    iconPaint.setTextAlign(Align.LEFT);
-    iconPaint.textSize = 16;
-    iconPaint.fontFamily = 'osm';
+    const formats = { distance: formatDistance, duration: convertDurationSeconds, elevation: convertElevation };
 </script>
 
 <script lang="ts">
-    $: ({
-        colorAccentContainerSolid,
-        colorBackground,
-        colorCanvas,
-        colorCard,
-        colorError,
-        colorHairline,
-        colorOnPrimary,
-        colorOnSurface,
-        colorOnSurfaceVariant,
-        colorPrimary,
-        colorSurfaceContainerHigh,
-        colorSurfaceFill
-    } = $colors);
+    $: ({ colorCanvas, colorError } = $colors);
     $: ({ bottom: windowInsetBottom, keyboard: keyboardInset } = $windowInset);
-    // a selected card is tinted and outlined in primary, like a selected pill
-    $: colorSelectedCard = colorAccentContainerSolid || colorCard;
     let page: NativeViewElementNode<Page>;
     let collectionView: NativeViewElementNode<CollectionView>;
-    let items: ObservableArray<CollectionItemOrGroup>;
+    let items: ObservableArray<CollectionRow>;
     let groupedItems: { [k: string]: CollectionItem[] };
     let groups: { [k: string]: MapGroup };
     let itemsCount = 0;
+    let query = '';
+    // what the database gave for the tab: the search filters it without asking again
+    let loadedItems: CollectionItem[] = [];
     let routesCount: number = null;
     let markersCount: number = null;
     function tabLabel(name: string, count: number) {
         return count === null ? name : `${name} · ${count}`;
     }
+    $: tabOptions = [
+        { value: 0, title: tabLabel(lc('routes'), routesCount) },
+        { value: 1, title: tabLabel(lc('markers'), markersCount) }
+    ];
     async function refreshCounts() {
         const database = itemsModule.itemRepository.database;
         const [routes, markers] = await Promise.all([
@@ -163,21 +149,14 @@
         if (loading) {
             return;
         }
-        const firstLoad = !!needsFirstRefresh;
         DEV_LOG && console.log('refresh');
         needsFirstRefresh = false;
         loading = true;
         // if itemslist is opened too fast the db might not be fully initialized
         itemsModule.onDbInit(async () => {
             try {
-                nbSelected = 0;
-                if (firstLoad) {
-                    // const result = await itemsModule.itemRepository.database.query(SqlQuery.createFromTemplateString`SELECT COUNT(*) FROM Items WHERE "route" IS NOT NULL`);
-                    // tabIndex = result[0]['COUNT(*)'] > 0 ? 0 : 1;
-                }
                 const searchArgs = {
                     where: tabIndex === 1 ? SqlQuery.createFromTemplateString`"route" IS NULL` : SqlQuery.createFromTemplateString`"route" IS NOT NULL`,
-                    // postfix: Sq  lQuery.createFromTemplateString`i`
                     postfix: SqlQuery.createFromTemplateString`i
 LEFT JOIN  (
    SELECT it.item_id AS id,group_concat(t.name) AS groups
@@ -186,34 +165,14 @@ LEFT JOIN  (
    GROUP  BY it.item_id
    ) t USING (id)`
                 };
-                const sqlItems = (await itemsModule.itemRepository.searchItem(searchArgs)).map((i) => ({ ...i }));
-                // DEV_LOG && console.log('sqlItems', sqlItems, groups);
-                // const oldGroups = groups;
+                loadedItems = (await itemsModule.itemRepository.searchItem(searchArgs)).map((i) => ({ ...i }));
                 groups = groupBy<Group>(await itemsModule.groupsRepository.search(), (i) => i.name);
                 if (!groups['none']) {
                     await itemsModule.groupsRepository.create({ id: Date.now() + '', name: 'none', onMap: 1, collapse: 0 });
                     groups['none'] = { name: 'none', onMap: 1, id: 'none', collapse: 0 };
                 }
-                // DEV_LOG && console.log('groups', JSON.stringify(groups));
-                groupedItems = groupByArray<Item>(sqlItems, (i) => i.groups);
-                // DEV_LOG && console.log('groupedItems', JSON.stringify(groupedItems));
-                const groupsCount = Object.keys(groupedItems).length;
-                const noneGroupItems: CollectionItem[] = groupsCount > 1 ? [] : groupedItems['none'] || [];
-                if (groupsCount === 1) {
-                    delete groupedItems['none'];
-                }
-                items = new ObservableArray(
-                    Object.keys(groupedItems).reduce((acc, key) => {
-                        const group = groups[key];
-                        const subItems = groupedItems[key];
-                        const onMap = subItems.some((i) => i.onMap === 1) ? 1 : 0;
-                        const groupItem = { type: 'group', ...group, onMap, count: subItems.length } as CollectionGroup;
-                        updateGroupItemData(groupItem, group);
-                        acc.push(groupItem, ...(group.collapse ? [] : subItems));
-                        return acc;
-                    }, noneGroupItems as CollectionItemOrGroup[])
-                );
-                itemsCount = items.length;
+                nbSelected = 0;
+                buildItems();
                 await refreshCounts();
             } catch (error) {
                 showError(error);
@@ -223,20 +182,58 @@ LEFT JOIN  (
         });
     }
 
-    function switchGroupCollapsed(item: Group, event?) {
+    // the rows of a group are one card: each knows its place in it
+    function setPositions(subItems: CollectionItem[]) {
+        subItems.forEach((subItem, index) => (subItem.position = rowPosition(index, subItems.length)));
+    }
+
+    function buildItems() {
+        const sqlItems = loadedItems.filter((item) => matchesQuery(formatter.getItemTitle(item) ?? '', item.groups?.[0], query));
+        groupedItems = groupByArray<Item>(sqlItems, (i) => i.groups);
+        const groupsCount = Object.keys(groupedItems).length;
+        const noneGroupItems: CollectionItem[] = groupsCount > 1 ? [] : groupedItems['none'] || [];
+        if (groupsCount === 1) {
+            delete groupedItems['none'];
+        }
+        setPositions(noneGroupItems);
+        const rows: CollectionRow[] = Object.keys(groupedItems).reduce(
+            (acc, key) => {
+                const group = groups[key];
+                const subItems = groupedItems[key];
+                setPositions(subItems);
+                const onMap = subItems.some((i) => i.onMap === 1) ? 1 : 0;
+                const groupItem = { type: 'group', ...group, onMap, count: subItems.length } as CollectionGroup;
+                updateGroupItemData(groupItem, group);
+                acc.push(groupItem, ...(group.collapse ? [] : subItems));
+                return acc;
+            },
+            [{ type: 'tabs' }, ...noneGroupItems] as CollectionRow[]
+        );
+        if (items) {
+            // the tabs row stays: its native bar would come back with no tab chosen
+            items.splice(1, items.length - 1, ...rows.slice(1));
+        } else {
+            items = new ObservableArray(rows);
+        }
+        itemsCount = rows.length - 1;
+    }
+
+    function onSearch(text: string) {
+        if (text !== query) {
+            query = text;
+            // what was picked may be out of sight now
+            loadedItems.forEach((item) => (item.selected = false));
+            nbSelected = 0;
+            buildItems();
+        }
+    }
+
+    function switchGroupCollapsed(item: Group) {
         const groupKey = item.name || 'none';
         const group = groups[groupKey];
         const collapse = group.collapse ? 0 : 1;
         group.collapse = collapse;
         itemsModule.groupsRepository.update(group, { collapse });
-        let chevron: View = event?.object;
-        if (chevron instanceof LayoutBase) {
-            chevron = chevron.getViewById<View>('collapseButton');
-        }
-        chevron?.animate({
-            duration: 200,
-            rotate: collapse ? 180 : 0
-        });
         const groupIndex = items.findIndex((i) => i.type === 'group' && i.id === item.id);
         if (groupIndex >= 0) {
             const groupItem = items.getItem(groupIndex) as CollectionGroup;
@@ -254,7 +251,7 @@ LEFT JOIN  (
     // sets the rows' state from the items, which `ItemsModule.setItemsOnMap` has just updated
     async function setItemsOnMap(targets: Item[], onMap: 0 | 1) {
         await itemsModule.setItemsOnMap(targets, !!onMap);
-        const targetSet = new Set<CollectionItemOrGroup>(targets);
+        const targetSet = new Set<CollectionRow>(targets);
         for (let index = 0; index < items.length; index++) {
             const row = items.getItem(index);
             if (row.type === 'group') {
@@ -295,10 +292,6 @@ LEFT JOIN  (
         }
     }
 
-    function itemIsRoute(item: Item) {
-        return !!item?.route;
-    }
-
     async function deleteItem(item: CollectionItemOrGroup) {
         try {
             // DEV_LOG && console.log('deleteItem', item.type, item.id);
@@ -337,13 +330,17 @@ LEFT JOIN  (
                         updateGroupItemData(groupItem);
                         // DEV_LOG && console.log('update group', groupItem);
                         items.setItem(groupIndex, groupItem);
-                        if (__ANDROID__) {
-                            const canvas: CanvasView = collectionView.nativeView.getViewForItemAtIndex(groupIndex).getViewById('canvas');
-                            canvas?.invalidate();
-                        }
                     }
+                    // the rows left close the card again
+                    setPositions(groupedForItem);
+                    groupedForItem.forEach((subItem) => {
+                        const subIndex = items.indexOf(subItem);
+                        if (subIndex !== -1) {
+                            items.setItem(subIndex, subItem);
+                        }
+                    });
                 }
-                itemsCount = items.length;
+                itemsCount = items.length - 1;
             }
         } catch (error) {
             showError(error);
@@ -384,8 +381,6 @@ LEFT JOIN  (
 
     onLanguageChanged(refresh);
     onThemeChanged(refresh);
-    const circlePaint = new Paint();
-    $: circlePaint.color = colorOnSurface;
 
     function drawerTranslationFunction(side, width, value, delta, progress) {
         const result = {
@@ -557,7 +552,7 @@ LEFT JOIN  (
             if (nbSelected > 0) {
                 onItemLongPress(item);
             } else if (item.type === 'group') {
-                switchGroupCollapsed(item as CollectionGroup, event);
+                switchGroupCollapsed(item as CollectionGroup);
             } else if ((item as CollectionItem).route) {
                 showRoutePage(item as CollectionItem);
             } else {
@@ -692,73 +687,6 @@ LEFT JOIN  (
         }
     }
 
-    function onDrawGroup(item, { canvas, object }: { canvas: Canvas; object: CanvasView }) {
-        const spans: any[] = [
-            {
-                text: item.name + ` (${item.count})` + '\n',
-                fontWeight: 'bold',
-                fontSize: 17
-            }
-        ];
-        if (item.totalDistance) {
-            spans.push(
-                {
-                    text: 'mdi-arrow-left-right' + ' ',
-                    fontFamily: $fonts.mdi,
-                    color: colorOnSurfaceVariant
-                },
-                {
-                    text: `${formatDistance(item.totalDistance)}` + ' '
-                }
-            );
-        }
-
-        if (item.totalTime) {
-            spans.push(
-                {
-                    text: 'mdi-timer-outline' + ' ',
-                    fontFamily: $fonts.mdi,
-                    color: colorOnSurfaceVariant
-                },
-                {
-                    text: convertDurationSeconds(item.totalTime) + ' '
-                }
-            );
-        }
-        if (item.dplus > 0) {
-            spans.push(
-                {
-                    text: 'mdi-arrow-top-right' + ' ',
-                    fontFamily: $fonts.mdi,
-                    color: colorOnSurfaceVariant
-                },
-                {
-                    text: `${convertElevation(item.dplus)}` + ' '
-                }
-            );
-        }
-        if (item.dmin < 0) {
-            spans.push(
-                {
-                    text: 'mdi-arrow-bottom-right' + ' ',
-                    fontFamily: $fonts.mdi,
-                    color: colorOnSurfaceVariant
-                },
-                {
-                    text: `${convertElevation(-item.dmin)}` + ' '
-                }
-            );
-        }
-        const nString = createNativeAttributedString({ spans });
-        // propsPaint.setTextAlign(Align.LEFT);
-        groupPaint.color = item.onMap === 0 ? colorOnSurfaceVariant : colorOnSurface;
-        const staticLayout = new StaticLayout(nString, groupPaint, canvas.getWidth(), LayoutAlignment.ALIGN_NORMAL, 1, 0, true);
-        // canvas.save();
-        // canvas.translate(0, h - staticLayout.getHeight());
-        staticLayout.draw(canvas);
-        // canvas.restore();
-    }
-
     function onCollectionSwipe(event) {
         if (event.direction === 1 && tabIndex === 1) {
             setTabIndex(0);
@@ -792,207 +720,111 @@ LEFT JOIN  (
             showError(err);
         }
     }
-    function onDrawRouteIcon(item, { canvas, object }: { canvas: Canvas; object: CanvasView }) {
-        let itemIconFontFamily;
-        let itemIcon;
-        const itemProps = item.properties;
-        if (itemIsRoute && itemProps.route && (itemProps.route.type === 'pedestrian' || itemProps.route.type === 'bicycle')) {
-            itemIconFontFamily = $fonts.app;
-            itemIcon = formatter.getRouteIcon(itemProps.route.type, itemProps.route.subtype);
-        } else {
-            if (itemProps?.fontFamily) {
-                itemIconFontFamily = itemProps.fontFamily;
-                itemIcon = itemProps.icon;
-            } else {
-                itemIconFontFamily = 'osm';
-                itemIcon = osmicon(formatter.geItemIcon(item));
-            }
+    // the glyph of the tile of a row: the activity of a route, the icon its owner chose for a place, else the one of its kind
+    function rowIcon(item: CollectionItem) {
+        const props = item.properties;
+        if (item.route && props?.route && (props.route.type === 'pedestrian' || props.route.type === 'bicycle')) {
+            return { icon: activityIcon(props.route.type, props.route.subtype), fontFamily: $fonts.ph };
         }
-        if (itemIcon) {
-            // the profile, as a badge on the thumbnail's corner, the design's primary tile
-            const paddingLeft = Utils.layout.toDeviceIndependentPixels(object.effectivePaddingLeft);
-            const paddingTop = Utils.layout.toDeviceIndependentPixels(object.effectivePaddingTop);
-            const paddingBottom = Utils.layout.toDeviceIndependentPixels(object.effectivePaddingBottom);
-            // on the thumbnail's bottom right corner, clear of the card's rounded edge
-            const centerX = paddingLeft + 54;
-            const centerY = paddingTop + (canvas.getHeight() - paddingTop - paddingBottom) / 2 + 20;
-            circlePaint.setAlpha(255);
-            circlePaint.color = colorCard;
-            canvas.drawCircle(centerX, centerY, 15, circlePaint);
-            circlePaint.color = isEInk ? colorOnSurface : colorPrimary;
-            canvas.drawCircle(centerX, centerY, 13, circlePaint);
-            iconPaint.color = isEInk ? 'white' : colorOnPrimary;
-            iconPaint.fontFamily = itemIconFontFamily;
-            canvas.drawText(itemIcon, centerX - 8, centerY + 6, iconPaint);
+        const style = props?.style;
+        if (style?.icon && style.fontFamily) {
+            return { icon: style.icon, fontFamily: style.fontFamily };
         }
+        return formatter.getItemIcon(item);
+    }
+    function rowSubtitle(item: CollectionItem) {
+        if (item.route) {
+            return routeStats(item, formats).join(' · ');
+        }
+        const elevation = item.properties?.hasOwnProperty('ele') ? convertElevation(item.properties.ele) : null;
+        return [formatter.getItemSubtitle(item, formatter.getItemName(item)), elevation].filter(Boolean).join(' · ');
+    }
+    function groupSummary(group: CollectionGroup) {
+        return groupStats(group, formats).join(' · ');
     }
 </script>
 
-<page bind:this={page} actionBarHidden={true} on:navigatedTo={onNavigatedTo}>
-    <gridlayout paddingLeft={$windowInset.left} paddingRight={$windowInset.right} rows="auto,*">
+<appPage bind:this={page} backgroundColor={colorCanvas} on:navigatedTo={onNavigatedTo}>
+    <appBar
+        bottomItems={__IOS__ ? [{ search: true }] : null}
+        scrollBehavior="lift"
+        scrollTargetId="itemsCollectionView"
+        searchPlacement="integrated"
+        searchable={true}
+        title={nbSelected ? lc('selected', nbSelected) : lc('items')}
+        translucent={__IOS__}
+        on:searchChange={(event) => onSearch(event.text)}
+        on:searchCancel={() => onSearch('')}>
+        {#if __ANDROID__}
+            <navigationButton icon={nbSelected ? 'res://ph_x' : 'res://ph_arrow_left'} on:tap={() => (nbSelected ? unselectAll() : goBack())} />
+        {:else if nbSelected}
+            <appBarItem icon="res://ph_x" ios.position="right" on:tap={unselectAll} />
+        {/if}
+    </appBar>
+    <gridlayout paddingLeft={$windowInset.left} paddingRight={$windowInset.right}>
         <collectionview
             bind:this={collectionView}
+            id="itemsCollectionView"
             backgroundColor={colorCanvas}
-            itemTemplateSelector={(item) => item.type || (!!item.route ? 'route' : 'default')}
+            itemTemplateSelector={(item) => item.type || 'row'}
             {items}
-            row={1}
             android:paddingBottom={windowInsetBottom + keyboardInset}
-            on:swipe={onCollectionSwipe}
-        >
+            ios:contentInsetAdjustmentBehavior={2}
+            on:swipe={onCollectionSwipe}>
+            <Template key="tabs">
+                <Segmented class="items-tabs" options={tabOptions} value={tabIndex} onChange={(value) => setTabIndex(Number(value))} />
+            </Template>
+            <!-- a label over its card: the name and totals, then the actions of the whole group -->
             <Template key="group" let:item>
-                <!-- a section header: a folder tile that turns into the check when selected, the name and totals, then the actions -->
-                <gridlayout
-                    backgroundColor={item.selected ? colorSelectedCard : 'transparent'}
-                    borderColor={item.selected ? colorPrimary : 'transparent'}
-                    borderRadius={20}
-                    borderWidth={1}
-                    columns="auto,*,auto,auto"
-                    height={64}
-                    margin="6 12 2 12"
-                    rippleColor={colorPrimary}
-                    on:tap={(e) => onItemTap(item, e)}
-                    on:longPress={(e) => onItemLongPress(item, e)}
-                >
-                    <label
-                        backgroundColor={item.selected ? colorPrimary : colorAccentContainerSolid || colorSurfaceFill}
-                        borderRadius={20}
-                        color={item.selected ? colorOnPrimary : colorPrimary}
-                        fontFamily={$fonts.mdi}
-                        fontSize={22}
-                        height={40}
-                        horizontalAlignment="left"
-                        marginLeft={10}
-                        text={item.selected ? 'mdi-check' : 'mdi-folder-outline'}
-                        textAlignment="center"
+                <gridlayout class={item.selected ? 'items-group selected' : 'items-group'} columns="*,auto,auto" on:tap={(event) => onItemTap(item, event)} on:longPress={(event) => onItemLongPress(item, event)}>
+                    <stacklayout verticalAlignment="middle">
+                        <label class="items-group-name" text={`${item.name} (${item.count})`} />
+                        <label class="items-group-summary" text={groupSummary(item)} visibility={groupSummary(item) ? 'visible' : 'collapse'} />
+                    </stacklayout>
+                    <RoundButton
+                        col={1}
+                        icon={item.onMap === 0 ? 'ph-eye-slash' : 'ph-eye'}
+                        plain={true}
+                        size="compact"
                         verticalAlignment="middle"
-                        verticalTextAlignment="middle"
-                        width={40}
-                    />
-                    <canvasview id="canvas" col={1} margin="13 0 0 12" on:draw={(e) => onDrawGroup(item, e)} />
-                    <IconButton
-                        col={2}
-                        color={colorOnSurfaceVariant}
-                        size={40}
-                        text={item.onMap === 0 ? 'mdi-eye-off-outline' : 'mdi-eye-outline'}
-                        tooltip={item.onMap === 0 ? lc('show') : lc('hide')}
-                        verticalAlignment="middle"
-                        on:tap={() => {
+                        onTap={() => {
                             ignoreRowTap();
                             switchGroupOnMap(item);
-                        }}
-                    />
-                    <IconButton
-                        id="collapseButton"
-                        col={3}
-                        color={colorOnSurfaceVariant}
-                        marginRight={6}
-                        rotate={item.collapse ? 180 : 0}
-                        size={40}
-                        text="mdi-chevron-up"
-                        tooltip={lc('collapse')}
+                        }} />
+                    <RoundButton
+                        col={2}
+                        icon={item.collapse ? 'ph-caret-down' : 'ph-caret-up'}
+                        plain={true}
+                        size="compact"
                         verticalAlignment="middle"
-                        on:tap={(e) => {
+                        onTap={() => {
                             ignoreRowTap();
-                            switchGroupCollapsed(item, e);
-                        }}
-                    />
+                            switchGroupCollapsed(item);
+                        }} />
                 </gridlayout>
             </Template>
-            <Template key="route" let:item>
-                <BottomSheetInfoView
-                    backgroundColor={item.selected ? colorSelectedCard : colorCard}
-                    borderColor={item.selected ? colorPrimary : colorHairline}
-                    borderRadius={20}
-                    borderWidth={item.selected ? 2 : 1}
-                    height={88}
-                    {item}
-                    liveData={false}
-                    margin="4 12 4 12"
-                    marginBottom={34}
-                    marginLeft={76}
-                    opacity={item.onMap || 0.6}
-                    padding="8 0 6 12"
-                    propsBottom={22 * $fontScale}
-                    propsLeft={76}
-                    rightTextPadding={item.onMap === 0 ? 88 : 40}
-                    rippleColor={colorPrimary}
-                    selectable={false}
-                    showIcon={false}
-                    showOptions={false}
-                    subtitleEnabled={false}
-                    titleVerticalTextAlignment="middle"
-                    on:tap={(e) => onItemTap(item, e)}
-                    on:longPress={(e) => onItemLongPress(item, e)}
-                >
-                    <image
-                        backgroundColor={colorSurfaceFill}
-                        borderRadius={12}
-                        disableCss={true}
-                        height={64}
-                        horizontalAlignment="left"
-                        src={item.image_path}
-                        stretch="aspectFill"
-                        verticalAlignment="middle"
-                        width={64}
-                    />
-                    <canvasView on:draw={(event) => onDrawRouteIcon(item, event)} />
-                    <SelectedIndicator selected={item.selected} />
-                    <!-- a hidden item says so, and shows again in one tap -->
-                    <stacklayout slot="above" horizontalAlignment="right" orientation="horizontal" verticalAlignment="middle">
-                        <IconButton color={colorOnSurfaceVariant} isVisible={item.onMap === 0} text="mdi-eye-off-outline" tooltip={lc('show')} on:tap={() => showItemOnMapAfterTap(item)} />
-                        <IconButton color={colorOnSurfaceVariant} text="mdi-dots-vertical" on:tap={(e) => showItemMoreMenu(item, e)} />
-                    </stacklayout>
-                </BottomSheetInfoView>
-            </Template>
             <Template let:item>
-                <BottomSheetInfoView
-                    backgroundColor={item.selected ? colorSelectedCard : colorCard}
-                    borderColor={item.selected ? colorPrimary : colorHairline}
-                    borderRadius={20}
-                    borderWidth={item.selected ? 2 : 1}
-                    height={80}
-                    iconLeft={30}
-                    iconTile={true}
-                    {item}
-                    liveData={false}
-                    margin="4 12 4 12"
-                    marginBottom={24}
-                    marginLeft={62}
+                <Row
+                    carded={true}
+                    icon={rowIcon(item).icon}
+                    iconFontFamily={rowIcon(item).fontFamily}
                     opacity={item.onMap || 0.6}
-                    propsBottom={24}
-                    rightTextPadding={item.onMap === 0 ? 88 : 40}
-                    rippleColor={colorPrimary}
-                    selectable={false}
-                    on:tap={(e) => onItemTap(item, e)}
-                    on:longPress={(e) => onItemLongPress(item, e)}
-                >
-                    <SelectedIndicator selected={item.selected} />
+                    position={item.position ?? 'only'}
+                    selected={item.selected}
+                    subtitle={rowSubtitle(item)}
+                    title={formatter.getItemTitle(item)}
+                    on:tap={(event) => onItemTap(item, event)}
+                    on:longPress={(event) => onItemLongPress(item, event)}>
                     <!-- a hidden item says so, and shows again in one tap -->
-                    <stacklayout slot="above" horizontalAlignment="right" orientation="horizontal" verticalAlignment="middle">
-                        <IconButton color={colorOnSurfaceVariant} isVisible={item.onMap === 0} text="mdi-eye-off-outline" tooltip={lc('show')} on:tap={() => showItemOnMapAfterTap(item)} />
-                        <IconButton color={colorOnSurfaceVariant} text="mdi-dots-vertical" on:tap={(e) => showItemMoreMenu(item, e)} />
-                    </stacklayout>
-                </BottomSheetInfoView>
+                    <RoundButton icon="ph-eye-slash" plain={true} size="compact" visibility={item.onMap === 0 ? 'visible' : 'collapse'} onTap={() => showItemOnMapAfterTap(item)} />
+                    <RoundButton icon="ph-dots-three-vertical" plain={true} size="compact" onTap={(event) => showItemMoreMenu(item, event)} />
+                </Row>
             </Template>
         </collectionview>
-        <canvaslabel
-            color={colorOnSurfaceVariant}
-            row={1}
-            text={tabIndex === 1 ? lc('no_marker') : lc('no_route')}
-            textAlignment="center"
-            verticalTextAlignment="middle"
-            visibility={loading || itemsCount ? 'hidden' : 'visible'}
-        />
-        <activityindicator busy={true} horizontalAlignment="center" row={1} verticalAlignment="middle" visibility={loading ? 'visible' : 'hidden'} />
-
-        <CActionBar forceCanGoBack={nbSelected > 0} height={64} onGoBack={nbSelected ? unselectAll : null} paddingBottom={0} title={nbSelected ? lc('selected', nbSelected) : lc('items')}>
-            <gridlayout slot="bottom" colSpan={3} columns="*,*" padding="0 12 8 12" row={1}>
-                <Pill horizontalAlignment="stretch" label={tabLabel(lc('routes'), routesCount)} selected={tabIndex === 0} on:tap={() => setTabIndex(0)} />
-                <Pill col={1} horizontalAlignment="stretch" label={tabLabel(lc('markers'), markersCount)} selected={tabIndex === 1} on:tap={() => setTabIndex(1)} />
-            </gridlayout>
-        </CActionBar>
+        <label class="items-empty" text={tabIndex === 1 ? lc('no_marker') : lc('no_route')} visibility={loading || itemsCount ? 'hidden' : 'visible'} />
+        <activityindicator busy={true} horizontalAlignment="center" verticalAlignment="middle" visibility={loading ? 'visible' : 'hidden'} />
         {#if nbSelected > 0}
-            <SelectionToolbar onAction={onSelectionAction} options={selectionOptions} row={1} />
+            <SelectionToolbar onAction={onSelectionAction} options={selectionOptions} />
         {/if}
     </gridlayout>
-</page>
+</appPage>

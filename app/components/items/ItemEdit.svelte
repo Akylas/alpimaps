@@ -1,329 +1,47 @@
 <script lang="ts">
-    import * as api from '@nativescript-community/ui-massifmaps/api';
-    import type { MassifLayer, MassifMap, MassifSource } from '@nativescript-community/ui-massifmaps/api';
-    import { CollectionView } from '@nativescript-community/ui-collectionview';
+    // The form of an item (v8): its map with the icon and colour choices over it, its group, its fields and its notes, ending in Cancel and Save.
+    // What is typed is only drawn on the map until Save.
+    import SqlQuery from '@akylas/kiss-orm/dist/Queries/SqlQuery';
     import { HorizontalPosition, VerticalPosition } from '@nativescript-community/ui-popover';
     import { showPopover } from '@nativescript-community/ui-popover/svelte';
-    import { ApplicationSettings, Color, ObservableArray, Utils, View } from '@nativescript/core';
+    import { Color, Utils, View } from '@nativescript/core';
     import { showError } from '@shared/utils/showError';
     import { goBack } from '@shared/utils/svelte/ui';
-    import type { Point as GeoJSONPoint } from 'geojson';
-    import { Template } from '@nativescript-community/svelte-native/components';
-    import { NativeViewElementNode } from '@nativescript-community/svelte-native/dom';
-    import CActionBar from '@shared/components/CActionBar.svelte';
-    import IconButton from '~/components/common/IconButton.svelte';
-    import TagView from '~/components/common/TagView.svelte';
+    import { onMount } from 'svelte';
     import { GeoLocation } from '~/handlers/GeoHandler';
     import { osmicon } from '~/helpers/formatter';
     import { lc } from '~/helpers/locale';
     import { formatter } from '~/mapModules/ItemFormatter';
-    import { cloneLayerSpec, getMapContext } from '~/mapModules/MapModule';
-    import { toBounds } from '~/utils/geo';
-    import { Item } from '~/models/Item';
+    import { getMapContext } from '~/mapModules/MapModule';
+    import { Group, Item } from '~/models/Item';
     import { showSliderPopover } from '~/utils/ui';
-    import Pill from '~/components/common/Pill.svelte';
+    import { promptForGroup } from '~/utils/ui/index.common';
     import { pickColor } from '~/utils/utils';
     import { colors, fonts, windowInset } from '~/variables';
+    import Button from '~/components/ui/Button.svelte';
+    import Chip from '~/components/ui/Chip.svelte';
+    import Field from '~/components/ui/Field.svelte';
+    import IconTile from '~/components/ui/IconTile.svelte';
+    import RoundButton from '~/components/ui/RoundButton.svelte';
+    import { trackChange } from './editChanges';
+    import ItemMap from './ItemMap.svelte';
 
-    $: ({ colorBackground, colorHairline, colorOnSurfaceVariant, colorPrimary, colorSurfaceContainerHigh } = $colors);
     export let item: Item;
-    let itemColor: string;
-    let itemIsRoute = false;
-    let itemUsingDefault = false;
-    let itemIcon: string = null;
-    let itemIconFontFamily: string = null;
-    let itemUsingMdi = false;
-    let osmIcon = null;
 
-    function getStyleProperty(properties, k: string) {
-        return properties['style']?.[k];
+    interface FormField {
+        id: string;
+        name: string;
+        value: string;
+        /** what the item says now: typing it back is no change */
+        original: string;
+        multiline?: boolean;
+        /** picked, not typed */
+        onTap?: (field: FormField, event) => void;
     }
 
-    $: itemIsRoute = !!item?.route;
-    $: itemColor = getStyleProperty(updatedProperties, 'color') || getStyleProperty(item.properties, 'color') || (itemIsRoute ? new Color($colors.colorPrimary).darken(10).hex : colorPrimary);
-    $: itemIcon = getStyleProperty(updatedProperties, 'icon') || getStyleProperty(item.properties, 'icon');
-    $: osmIcon = osmicon(formatter.geItemIcon(item));
-    $: itemIconFontFamily = getStyleProperty(updatedProperties, 'fontFamily') || getStyleProperty(item.properties, 'fontFamily');
-    $: itemIconSize = getStyleProperty(updatedProperties, 'iconSize') || getStyleProperty(item.properties, 'iconSize');
-    $: itemUsingMdi = itemIconFontFamily === $fonts.mdiData;
-    $: itemUsingDefault = itemUsingMdi && itemIcon === 'mdid-map-marker';
-    $: itemUsingOsm = itemIcon === osmIcon && itemIconFontFamily === 'osm';
-    let updatedProperties = {};
-    let canSave = false;
-    $: canSave = Object.keys(updatedProperties).length > 0;
-    // $: DEV_LOG && console.log('itemColor', itemColor);
     const mapContext = getMapContext();
-    function blurTextField(event) {
-        Utils.dismissSoftInput(event?.object.nativeViewProtected);
-    }
-    let updatingItem = false;
-
-    async function updateItem() {
-        try {
-            if (!canSave) {
-                return;
-            }
-            updatingItem = true;
-            // console.log('updateItem', updatedProperties);
-            const savedItem = await mapContext.mapModule('items').updateItem(item, { properties: { ...item.properties, ...updatedProperties } });
-            if (mapContext.getSelectedItem()?.id === item.id) {
-                mapContext.setSelectedItem(savedItem);
-            }
-            goBack();
-        } catch (err) {
-            showError(err);
-        } finally {
-            updatingItem = false;
-        }
-    }
-
-    function onItemTextChange(item, e) {
-        if (item.id === 'address' || (!updatedProperties[item.id] && e.value === '')) {
-            return;
-        }
-        updatedProperties[item.id] = item.value = e.value;
-        updatePreview(false);
-    }
-
-    let massifMap: MassifMap;
-    let vectorTileDataSource: MassifSource<'massif::GeoJSONVectorTileDataSource'>;
-    let vectorTileLayer: MassifLayer<'massif::VectorTileLayer'>;
-
-    function updatePreview(updateForSvelte = true) {
-        if (updateForSvelte) {
-            updatedProperties = updatedProperties;
-        }
-        if (vectorTileDataSource) {
-            // DEV_LOG && console.log('updateGeoJSONLayer', str);
-            vectorTileDataSource.setGeoJSON(1, {
-                type: 'FeatureCollection',
-                features: [{ type: 'Feature', id: item.id, properties: Object.assign({}, item.properties, updatedProperties), geometry: item.geometry }]
-            });
-        }
-    }
-    async function onMapReady(e) {
-        // its own registry id: the item sheet's map is a second map, not the main one
-        massifMap = api.attach(e.object, { id: 'map.itemEdit' });
-        // projection = massifMap.projection;
-        // if (__ANDROID__) {
-        //     console.log('onMapReady', com.massifmaps.ui.BaseMapView.getSDKVersion());
-        // } else {
-        //     console.log('onMapReady', massifMap.nativeViewProtected as NTMapView);
-        // }
-
-        mapContext.setMapDefaultOptions(massifMap);
-        try {
-            let layers = mapContext.getLayers('map');
-            if (layers.length === 0) {
-                layers = mapContext.getLayers('customLayers');
-            }
-            layers.forEach((l, index) => {
-                const spec = cloneLayerSpec(l.layer);
-                if (spec) {
-                    // its own composite, so it needs its own hillshade and contour children
-                    mapContext.mapModule('customLayers')?.attachTerrain(massifMap.addLayer(`layer.itemEdit.base${index}`, spec));
-                }
-            });
-
-            vectorTileDataSource = massifMap.source('source.itemEdit', { type: 'geojson', simplifyTolerance: 2, minZoom: 0, maxZoom: 24 });
-            vectorTileDataSource.createLayer('items');
-            updatePreview(false);
-            vectorTileLayer = massifMap.addLayer('layer.itemEdit', {
-                type: 'vector',
-                source: vectorTileDataSource.id,
-                style: mapContext.innerDecoder.id,
-                labelBlendingSpeed: 0,
-                layerBlendingSpeed: 0,
-                labelRenderOrder: 'VECTOR_TILE_RENDER_ORDER_LAST',
-                clickRadius: ApplicationSettings.getNumber('route_click_radius', 16)
-            });
-
-            if (massifMap.size().width) {
-                onLayoutChanged();
-            }
-        } catch (err) {
-            showError(err);
-        }
-    }
-    function onLayoutChanged() {
-        if (!massifMap) {
-            return;
-        }
-
-        if (itemIsRoute) {
-            // if (item.image_path && (!item.image_path || !File.exists(item.image_path))) {
-            //     const module = mapContext.mapModules['items'];
-            //     item.image_path = module.getItemImagePath();
-            //     module.takeItemPicture(item, true);
-            // }
-            // TODO: update image if there is none (testing file existence?)
-            const margin = Utils.layout.toDevicePixels(20);
-            const { height, width } = massifMap.size();
-            const screen = { min: { x: margin, y: margin }, max: { x: width - margin, y: height - margin } };
-            const camera = massifMap.camera();
-            if (item.properties?.zoomBounds) {
-                camera.fitBounds(toBounds(item.properties.zoomBounds), { screen, resetRotation: true });
-            } else if (item.properties?.extent) {
-                let extent: [number, number, number, number] = item.properties.extent as any;
-                if (typeof extent === 'string') {
-                    if (extent[0] !== '[') {
-                        extent = `[${extent as string}]` as any;
-                    }
-                    extent = JSON.parse(extent as any);
-                }
-                camera.fitBounds(
-                    [
-                        [extent[0], extent[1]],
-                        [extent[2], extent[3]]
-                    ],
-                    { screen, integerZoom: true, resetRotation: true }
-                );
-            }
-        } else {
-            const geometry = item.geometry as GeoJSONPoint;
-            // AnyPosition doesn't accept GeoJSON's plain number[]
-            massifMap.camera().moveTo({ lat: geometry.coordinates[1], lon: geometry.coordinates[0] }, { zoom: 14 });
-        }
-    }
-
-    function getUpdateStyle() {
-        let style = updatedProperties['style'];
-        if (!style) {
-            updatedProperties['style'] = style = {};
-        }
-        return style;
-    }
-    async function pickOptionColor(color: Color | string) {
-        try {
-            const newColor = await pickColor(color, { alpha: false });
-            if (!newColor) {
-                return;
-            }
-            const style = getUpdateStyle();
-            style['color'] = newColor.hex;
-            updatePreview();
-        } catch (err) {
-            showError(err);
-        }
-    }
-
-    function setOSMIcon() {
-        const style = getUpdateStyle();
-        style['fontFamily'] = 'osm';
-        style['mapFontFamily'] = 'osm';
-        style['icon'] = osmIcon;
-        DEV_LOG && console.log('setOSMIcon', updatedProperties);
-        updatePreview();
-    }
-    function setDefaultIcon() {
-        const style = getUpdateStyle();
-        DEV_LOG && console.log('setDefaultIcon', updatedProperties);
-        style['fontFamily'] = $fonts.mdiData;
-        style['mapFontFamily'] = MATERIAL_MAP_FONT_FAMILY;
-        style['icon'] = 'mdid-map-marker';
-        updatePreview();
-    }
-    async function setCustomIconSize(event) {
-        try {
-            await showSliderPopover({
-                anchor: event.object,
-                value: itemIconSize || 0,
-                step: 1,
-                min: 10,
-                max: 100,
-                debounceDuration: 100,
-                vertPos: VerticalPosition.BELOW,
-                title: lc('icon_size'),
-                icon: 'mdi-format-size',
-                valueFormatter: (v) => v.toFixed(),
-                onChange(value) {
-                    itemIconSize = value;
-                    const style = getUpdateStyle();
-                    if (value === 0) {
-                        style['iconSize'] = null;
-                    } else {
-                        style['iconSize'] = value;
-                    }
-                    updatePreview();
-                }
-            });
-        } catch (error) {
-            showError(error);
-        }
-    }
-    async function selectCustomIcon(event) {
-        try {
-            const IconChooser = (await import('~/components/items/IconChooser.svelte')).default;
-            const results = await showPopover({
-                // fullscreen: true,
-                // trackingScrollView: 'collectionView',
-                view: IconChooser,
-                vertPos: VerticalPosition.ALIGN_TOP,
-                horizPos: HorizontalPosition.ALIGN_LEFT,
-                anchor: event.object,
-                props: {
-                    elevation: 4,
-                    margin: 10
-                }
-                // peekHeight: 400
-            });
-            const result = Array.isArray(results) ? results[0] : results;
-            if (result) {
-                DEV_LOG && console.log('result', result, updatedProperties);
-                const style = getUpdateStyle();
-                style['fontFamily'] = result.fontFamily;
-                itemUsingMdi = result.fontFamily === $fonts.mdiData;
-                style['mapFontFamily'] = itemUsingMdi ? MATERIAL_MAP_FONT_FAMILY : 'osm';
-                style['icon'] = result.icon;
-                updatePreview();
-                // const provider = result.data;
-                // if (result.isPick) {
-                //     provider.name = File.fromPath(provider.url).name;
-                //     provider.id = provider.url;
-                //     provider.type = 'orux';
-                // }
-                // const data = await this.createRasterLayer(provider.id || result.name, provider);
-                // this.addDataSource(data);
-            }
-        } catch (error) {
-            showError(error);
-        }
-    }
-
-    async function featchAddress(listItem, event) {
-        try {
-            const SearchModal = (await import('~/components/search/SearchModal.svelte')).default;
-            const geometry = item.geometry as GeoJSONPoint;
-            const position = { lat: geometry.coordinates[1], lon: geometry.coordinates[0], altitude: geometry.coordinates[2] } as GeoLocation;
-            // const result: any = await showModal({ page: Settings, fullscreen: true, props: { position } });
-            const anchorView = event.object as View;
-            const result: any = await showPopover({
-                vertPos: VerticalPosition.ALIGN_TOP,
-                horizPos: HorizontalPosition.ALIGN_LEFT,
-                view: SearchModal,
-                anchor: anchorView,
-                props: {
-                    height: 56,
-                    elevation: 4,
-                    margin: 10,
-                    query: event.object.text,
-                    width: Utils.layout.toDeviceIndependentPixels(anchorView.getMeasuredWidth()),
-                    position
-                }
-            });
-            if (result) {
-                updatedProperties['address'] = result.properties.address;
-                listItem.value = formatter.getItemAddress({ properties: { ...item.properties, ...updatedProperties } });
-                const index = items.indexOf(listItem);
-                if (index >= 0) {
-                    items.splice(index, 1, listItem);
-                }
-            }
-        } catch (error) {
-            showError(error);
-        }
-    }
-    let items: ObservableArray<any>;
+    const itemsModule = mapContext.mapModule('items');
+    const MAP_HEIGHT = 170;
     const propsToFilter = [
         'hasRealName',
         'notes',
@@ -340,214 +58,294 @@
         'provider',
         'categories',
         'route',
-        'profile',
         'ele',
         'style',
         'id'
     ];
-    function refreshItems() {
-        // because of svelte async way itemIsRoute might not be set on opening
-        itemIsRoute = !!item.route;
-        const props = { ...item.properties, ...updatedProperties };
-        const propsKeys = Object.keys(props).filter((s) => propsToFilter.indexOf(s) === -1);
-        const { profile, route, ...toPrint } = props;
-        items = new ObservableArray(
-            (
-                [
-                    { type: 'taggroup', groups: item.groups },
-                    { name: lc('name'), id: 'name', value: formatter.getItemTitle({ ...item, properties: { ...item.properties, ...updatedProperties } }) }
-                ] as any[]
-            )
-                .concat(
-                    itemIsRoute
-                        ? []
-                        : [
-                              {
-                                  editable: false,
-                                  onTap: featchAddress,
-                                  name: lc('address'),
-                                  id: 'address',
-                                  value: updatedProperties['address'] ? formatter.getItemAddress({ properties: updatedProperties }) : formatter.getItemAddress(item)
-                              }
-                          ]
-                )
-                .concat(
-                    propsKeys.map((k) => ({
-                        name: lc(k),
-                        id: k,
-                        value: props[k]
-                    }))
-                )
-                .concat([{ type: 'textview', name: lc('notes'), id: 'notes', value: updatedProperties['notes'] || item.properties['notes'] }])
-        );
-    }
-    refreshItems();
-    let collectionView: NativeViewElementNode<CollectionView>;
 
-    async function addField() {}
-    async function onTagViewSelectedGroup(event) {
-        const groupName = event.group;
-        // console.log('onTagViewSelectedGroup', groupName);
+    // what the form changed, drawn over the item's properties until it is saved
+    let updatedProperties: Record<string, unknown> = {};
+    $: canSave = Object.keys(updatedProperties).length > 0;
+    let updatingItem = false;
+    $: itemIsRoute = !!item?.route;
+
+    function styleOf(properties: Record<string, unknown>, key: string) {
+        const style = properties['style'];
+        return style && typeof style === 'object' ? style[key] : undefined;
+    }
+    function currentStyle(key: string) {
+        return styleOf(updatedProperties, key) ?? styleOf(item.properties, key);
+    }
+    $: itemColor = currentStyle('color') || (itemIsRoute ? new Color($colors.colorPrimary).darken(10).hex : $colors.colorPrimary);
+    $: itemIcon = currentStyle('icon');
+    $: itemIconFontFamily = currentStyle('fontFamily');
+    $: itemIconSize = currentStyle('iconSize');
+    $: osmIcon = osmicon(formatter.geItemIcon(item));
+    $: itemUsingMdi = itemIconFontFamily === $fonts.mdiData;
+    $: itemUsingDefault = itemUsingMdi && itemIcon === 'mdid-map-marker';
+    $: itemUsingOsm = itemIcon === osmIcon && itemIconFontFamily === 'osm';
+
+    // the style is an object of its own: a change copies it, so the map sees it, and keeps what the item already had
+    function setStyle(values: Record<string, unknown>) {
+        const style = updatedProperties['style'] ?? item.properties['style'];
+        updatedProperties = { ...updatedProperties, style: { ...(style && typeof style === 'object' ? style : {}), ...values } };
+    }
+
+    async function updateItem() {
         try {
+            if (!canSave) {
+                return;
+            }
             updatingItem = true;
-            await mapContext.mapModule('items').setItemGroup(item, groupName);
-            item = item;
-            items.setItem(0, { ...items.getItem(0), groups: item.groups });
-        } catch (err) {
-            showError(err);
+            const savedItem = await itemsModule.updateItem(item, { properties: { ...item.properties, ...updatedProperties } });
+            if (mapContext.getSelectedItem()?.id === item.id) {
+                mapContext.setSelectedItem(savedItem);
+            }
+            goBack();
+        } catch (error) {
+            showError(error);
         } finally {
             updatingItem = false;
         }
     }
+    // nothing to undo: the form is left
+    function cancel() {
+        if (canSave) {
+            updatedProperties = {};
+            fields = buildFields();
+        } else {
+            goBack();
+        }
+    }
 
-    async function fetchOSMDetails() {
+    function onFieldChange(field: FormField, value: string) {
+        updatedProperties = trackChange(updatedProperties, field.id, value, field.original);
+    }
+
+    async function pickOptionColor() {
         try {
-            const ignoredKeys = mapContext.mapModule('items').ignoredOSMKeys;
-            const result = await mapContext.mapModule('items').getOSMDetails(item, getMapContext().getMap().camera().zoom());
-            DEV_LOG && console.log('fetchOSMDetails', result);
-            if (result) {
-                const itemProperties = item.properties;
-                const toAdd = { ...result.tags, osmid: result.id };
-                Object.keys(toAdd).forEach((k) => {
-                    const value = toAdd[k];
-                    DEV_LOG && console.log('test new prop', k, value);
-                    if (k.indexOf(':') === -1 && ignoredKeys.indexOf(k) === -1 && value !== item.properties.class) {
-                        updatedProperties[k] = value;
-                        if (!itemProperties[k] && propsToFilter.indexOf(k) === -1) {
-                            DEV_LOG && console.log('adding new prop', k, value);
-                            items.splice(items.length - 2, 0, { name: lc(k), id: k, value });
-                        }
-                    }
-                });
-                // item = { ...item, properties: { ...itemProperties, osmid: result.id } };
-                updatePreview(false);
+            const newColor = await pickColor(itemColor, { alpha: false });
+            if (newColor) {
+                setStyle({ color: newColor.hex });
             }
         } catch (error) {
             showError(error);
         }
     }
+    function setOSMIcon() {
+        setStyle({ fontFamily: 'osm', mapFontFamily: 'osm', icon: osmIcon });
+    }
+    function setDefaultIcon() {
+        setStyle({ fontFamily: $fonts.mdiData, mapFontFamily: MATERIAL_MAP_FONT_FAMILY, icon: 'mdid-map-marker' });
+    }
+    async function setCustomIconSize(event) {
+        try {
+            await showSliderPopover({
+                anchor: event.object,
+                value: itemIconSize || 0,
+                step: 1,
+                min: 10,
+                max: 100,
+                debounceDuration: 100,
+                vertPos: VerticalPosition.BELOW,
+                title: lc('icon_size'),
+                icon: 'ph-text-aa',
+                valueFormatter: (value) => value.toFixed(),
+                onChange(value) {
+                    // no size: the map's own
+                    setStyle({ iconSize: value === 0 ? null : value });
+                }
+            });
+        } catch (error) {
+            showError(error);
+        }
+    }
+    async function selectCustomIcon(event) {
+        try {
+            const IconChooser = (await import('~/components/items/IconChooser.svelte')).default;
+            const results = await showPopover({
+                view: IconChooser,
+                vertPos: VerticalPosition.ALIGN_TOP,
+                horizPos: HorizontalPosition.ALIGN_LEFT,
+                anchor: event.object,
+                props: {
+                    elevation: 4,
+                    margin: 10
+                }
+            });
+            const result = Array.isArray(results) ? results[0] : results;
+            if (result) {
+                setStyle({ fontFamily: result.fontFamily, mapFontFamily: result.fontFamily === $fonts.mdiData ? MATERIAL_MAP_FONT_FAMILY : 'osm', icon: result.icon });
+            }
+        } catch (error) {
+            showError(error);
+        }
+    }
+
+    function hasAddress(value: unknown): value is { properties: { address: unknown } } {
+        return !!value && typeof value === 'object' && 'properties' in value && !!value.properties && typeof value.properties === 'object' && 'address' in value.properties;
+    }
+    async function fetchAddress(field: FormField, event) {
+        try {
+            const SearchModal = (await import('~/components/search/SearchModal.svelte')).default;
+            if (item.geometry.type !== 'Point') {
+                return;
+            }
+            const [lon, lat, altitude] = item.geometry.coordinates;
+            const position = { lat, lon, altitude } as GeoLocation;
+            const anchorView = event.object as View;
+            const result = await showPopover({
+                vertPos: VerticalPosition.ALIGN_TOP,
+                horizPos: HorizontalPosition.ALIGN_LEFT,
+                view: SearchModal,
+                anchor: anchorView,
+                props: {
+                    height: 56,
+                    elevation: 4,
+                    margin: 10,
+                    query: event.object.text,
+                    width: Utils.layout.toDeviceIndependentPixels(anchorView.getMeasuredWidth()),
+                    position
+                }
+            });
+            if (hasAddress(result)) {
+                updatedProperties = { ...updatedProperties, address: result.properties.address };
+                fields = fields.map((candidate) => (candidate.id === field.id ? { ...candidate, value: formatter.getItemAddress({ properties: { ...item.properties, ...updatedProperties } }) } : candidate));
+            }
+        } catch (error) {
+            showError(error);
+        }
+    }
+
+    function buildFields(): FormField[] {
+        const props = { ...item.properties, ...updatedProperties };
+        const title = formatter.getItemTitle({ ...item, properties: { ...item.properties, ...updatedProperties } });
+        return [
+            { id: 'name', name: lc('name'), value: title, original: title },
+            ...(itemIsRoute
+                ? []
+                : [{ id: 'address', name: lc('address'), value: formatter.getItemAddress({ properties: { ...item.properties, ...updatedProperties } }) ?? '', original: '', onTap: fetchAddress }]),
+            ...Object.keys(props)
+                .filter((key) => propsToFilter.indexOf(key) === -1)
+                .map((key) => ({ id: key, name: lc(key), value: `${props[key] ?? ''}`, original: `${item.properties[key] ?? ''}` })),
+            { id: 'notes', name: lc('notes'), value: `${props['notes'] ?? ''}`, original: `${item.properties['notes'] ?? ''}`, multiline: true }
+        ];
+    }
+    let fields = buildFields();
+
+    // the groups, the item's own ringed
+    let groups: Group[] = [];
+    $: currentGroup = item.groups?.[0];
+    onMount(async () => {
+        try {
+            groups = await itemsModule.groupsRepository.search({ where: SqlQuery.createFromTemplateString`name <> 'none'` });
+        } catch (error) {
+            showError(error);
+        }
+    });
+    async function setGroup(name: string) {
+        if (name === undefined || name === currentGroup) {
+            return;
+        }
+        try {
+            updatingItem = true;
+            await itemsModule.setItemGroup(item, name);
+            item = item;
+        } catch (error) {
+            showError(error);
+        } finally {
+            updatingItem = false;
+        }
+    }
+    async function newGroup() {
+        const name = await promptForGroup(currentGroup, groups);
+        if (typeof name === 'string' && name.length) {
+            await setGroup(name);
+            if (!groups.some((group) => group.name === name)) {
+                groups = await itemsModule.groupsRepository.search({ where: SqlQuery.createFromTemplateString`name <> 'none'` });
+            }
+        }
+    }
+
+    async function fetchOSMDetails() {
+        try {
+            const ignoredKeys = itemsModule.ignoredOSMKeys;
+            const result = await itemsModule.getOSMDetails(item, mapContext.getMap().camera().zoom());
+            if (result) {
+                const toAdd = { ...result.tags, osmid: result.id };
+                const added = {};
+                Object.keys(toAdd).forEach((key) => {
+                    const value = toAdd[key];
+                    if (key.indexOf(':') === -1 && ignoredKeys.indexOf(key) === -1 && value !== item.properties.class) {
+                        added[key] = value;
+                    }
+                });
+                updatedProperties = { ...updatedProperties, ...added };
+                // the new tags are fields too
+                fields = buildFields();
+            }
+        } catch (error) {
+            showError(error);
+        }
+    }
+    // a new field is not offered yet: the button of the board is kept
+    function addField() {}
 </script>
 
-<page actionBarHidden={true}>
-    <gridlayout paddingLeft={$windowInset.left} paddingRight={$windowInset.right} rows="auto,*,auto,2.5*,auto" android:paddingBottom={$windowInset.bottom}>
-        <CActionBar canGoBack title={lc('edit')}>
-            <IconButton text="mdi-playlist-plus" on:tap={addField} />
-            <IconButton isVisible={!itemIsRoute} text="mdi-web-sync" on:tap={fetchOSMDetails} />
-        </CActionBar>
-        <massifmap row={1} zoom={16} on:mapReady={onMapReady} on:layoutChanged={onLayoutChanged} />
-        <canvaslabel fontSize={16} height={50} horizontalAlignment="right" row={1} verticalAlignment="bottom" width={50} on:tap={() => pickOptionColor(itemColor)}>
-            <circle antiAlias={true} fillColor={colorOnSurfaceVariant} horizontalAlignment="right" paintStyle="fill" radius={15} strokeWidth={2} verticalAlignment="middle" width={20} />
-            <circle
-                antiAlias={true}
-                fillColor={itemColor}
-                horizontalAlignment="right"
-                paintStyle="fill_and_stroke"
-                radius={15}
-                strokeColor={colorOnSurfaceVariant}
-                strokeWidth={2}
-                verticalAlignment="middle"
-                width={20} />
-        </canvaslabel>
-        {#if !itemIsRoute}
-            <gridlayout columns="auto,auto,auto,auto" height={50} horizontalAlignment="left" margin={5} row={1} verticalAlignment="bottom">
-                <label class="itemEditButton" rippleColor={itemColor} visibility={itemUsingDefault ? 'collapse' : 'visible'} on:tap={setDefaultIcon}>
-                    <cspan color={itemColor} fontFamily={$fonts.mdiData} fontSize={22} text="mdid-map-marker" />
-                    <cspan fontSize={12} text={'\n' + lc('marker')} />
-                </label>
-                <label class="itemEditButton" col={1} visibility={itemUsingOsm ? 'collapse' : 'visible'} on:tap={setOSMIcon}>
-                    <cspan color={itemColor} fontFamily="osm" fontSize={20} lineHeight={22} text={osmIcon} />
-                    <cspan fontSize={12} text={'\n' + lc('osm')} />
-                </label>
-                <label class="itemEditButton" col={2} rippleColor={itemColor} on:tap={selectCustomIcon}>
-                    <cspan color={itemColor} fontFamily={itemIconFontFamily} fontSize={itemUsingMdi ? 22 : 18} lineHeight={22} text={itemIcon} />
-                    <cspan fontSize={12} text={'\n' + lc('custom')} />
-                </label>
-                <label class="itemEditButton" col={3} rippleColor={itemColor} on:tap={setCustomIconSize}>
-                    <cspan fontSize={14} lineHeight={22} text={itemIconSize || '?'} />
-                    <cspan fontSize={12} text={'\n' + 'px'} />
-                </label>
-            </gridlayout>
+<appPage backgroundColor={$colors.colorCanvas}>
+    <appBar title={lc('edit')}>
+        {#if __ANDROID__}
+            <navigationButton icon="res://ph_arrow_left" on:tap={() => goBack()} />
         {/if}
-        <collectionview bind:this={collectionView} itemTemplateSelector={(item) => item.type || 'textfield'} {items} row={3} android:paddingBottom={$windowInset.bottom + $windowInset.keyboard}>
-            <Template key="taggroup" let:item>
-                <TagView padding="5 10 0 10" showDefaultGroups={false} topGroup={item.groups?.[0]} on:groupSelected={onTagViewSelectedGroup} />
-            </Template>
-            <Template key="textfield" let:item>
-                <gridlayout padding="10 12 0 12">
-                    <textfield
-                        editable={item.editable ?? true}
-                        hint={item.name}
-                        placeholder={item.name}
-                        returnKeyType="done"
-                        text={item.value}
-                        variant="outline"
-                        on:returnPress={blurTextField}
-                        on:textChange={(e) => onItemTextChange(item, e)}
-                        on:tap={(e) => item.onTap?.(item, e)} />
+        <appBarItem icon="res://ph_list_plus" android.position="actionBar" ios.position="right" on:tap={addField} />
+        {#if !itemIsRoute}
+            <appBarItem icon="res://ph_globe_hemisphere_west" android.position="actionBar" ios.position="right" on:tap={fetchOSMDetails} />
+        {/if}
+    </appBar>
+    <gridlayout android:paddingBottom={$windowInset.bottom} paddingLeft={$windowInset.left} paddingRight={$windowInset.right} rows="*,auto">
+        <scrollview>
+            <stacklayout paddingBottom={__ANDROID__ ? $windowInset.keyboard : 0}>
+                <gridlayout height={MAP_HEIGHT}>
+                    <ItemMap id="itemEdit" {item} changes={updatedProperties} />
+                    {#if !itemIsRoute}
+                        <stacklayout class="item-map-tiles" orientation="horizontal">
+                            <IconTile
+                                icon="mdid-map-marker"
+                                iconColor={itemColor}
+                                iconFontFamily={$fonts.mdiData}
+                                label={lc('marker')}
+                                visibility={itemUsingDefault ? 'collapse' : 'visible'}
+                                onTap={setDefaultIcon} />
+                            <IconTile icon={osmIcon} iconColor={itemColor} iconFontFamily="osm" iconSize={20} label={lc('osm')} visibility={itemUsingOsm ? 'collapse' : 'visible'} onTap={setOSMIcon} />
+                            <IconTile icon={itemIcon} iconColor={itemColor} iconFontFamily={itemIconFontFamily} iconSize={itemUsingMdi ? 22 : 18} label={lc('custom')} onTap={selectCustomIcon} />
+                            <IconTile icon={`${itemIconSize || '?'}`} iconSize={14} label="px" plain={true} onTap={setCustomIconSize} />
+                        </stacklayout>
+                    {/if}
+                    <RoundButton class="item-map-color" color={itemColor} floating={true} icon="phf-circle" iconFontFamily={$fonts.phf} size="large" onTap={pickOptionColor} />
                 </gridlayout>
-            </Template>
-            <Template key="textview" let:item>
-                <gridlayout padding="10 12 0 12">
-                    <textview
-                        height={item.height || 150}
-                        hint={item.name}
-                        placeholder={item.name}
-                        returnKeyType="done"
-                        text={item.value}
-                        variant="outline"
-                        on:returnPress={blurTextField}
-                        on:textChange={(e) => onItemTextChange(item, e)} />
-                </gridlayout>
-            </Template>
-        </collectionview>
-        <!-- <scrollview row={2}>
-            <stacklayout>
-                <textfield
-                    variant="outline"
-                    margin="10 0 0 0"
-                    hint={lc('name')}
-                    placeholder={lc('name')}
-                    returnKeyType="done"
-                    on:returnPress={blurTextField}
-                    text={formatter.getItemTitle({ ...item, properties: { ...item.properties, ...updatedProperties } })}
-                    on:textChange={(e) => onTextChange('name', e)}
-                />
-                <textfield
-                    visibility={itemIsRoute ? 'collapse' : 'visible'}
-                    variant="outline"
-                    margin="10 0 0 0"
-                    hint={lc('address')}
-                    editable={false}
-                    placeholder={lc('address')}
-                    text={updatedProperties['address'] ? formatter.getItemAddress({ properties: updatedProperties }) : formatter.getItemAddress(item)}
-                    on:tap={featchAddress}
-                />
 
-                <textview
-                    height={150}
-                    variant="outline"
-                    margin="10 0 0 0"
-                    hint={lc('notes')}
-                    placeholder={lc('notes')}
-                    returnKeyType="done"
-                    on:returnPress={blurTextField}
-                    text={item.properties['notes']}
-                    on:textChange={(e) => onTextChange('notes', e)}
-                />
+                <wraplayout class="item-groups">
+                    {#each groups as group (group.id)}
+                        <Chip icon="ph-bookmark-simple" label={group.name} selected={group.name === currentGroup} onTap={() => setGroup(group.name)} />
+                    {/each}
+                    <Chip icon="ph-plus" label={lc('group')} onTap={newGroup} />
+                </wraplayout>
+
+                {#each fields as field (field.id)}
+                    <Field
+                        editable={!field.onTap}
+                        label={field.name}
+                        multiline={field.multiline}
+                        text={field.value}
+                        onChange={(value) => onFieldChange(field, value)}
+                        onTap={(event) => field.onTap?.(field, event)} />
+                {/each}
             </stacklayout>
-        </scrollview> -->
+        </scrollview>
 
-        <gridlayout borderColor={colorHairline} borderTopWidth={1} columns="*,*" padding="8 8" row={4}>
-            <Pill
-                horizontalAlignment="stretch"
-                label={lc('cancel')}
-                margin="0 4"
-                on:tap={() => {
-                    updatedProperties = {};
-                    refreshItems();
-                    updatePreview(false);
-                }} />
-            <Pill col={1} horizontalAlignment="stretch" isEnabled={canSave} label={lc('save')} margin="0 4" opacity={canSave ? 1 : 0.4} primary={true} on:tap={() => updateItem()} />
+        <gridlayout class="item-form-footer" columns="*,*" row={1}>
+            <Button horizontalAlignment="stretch" kind="tonal" label={lc('cancel')} margin="0 4 0 0" onTap={cancel} />
+            <Button col={1} disabled={!canSave} horizontalAlignment="stretch" label={lc('save')} margin="0 0 0 4" onTap={updateItem} />
         </gridlayout>
     </gridlayout>
-</page>
+</appPage>

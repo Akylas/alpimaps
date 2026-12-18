@@ -1,5 +1,4 @@
 import { lc } from '@nativescript-community/l';
-import { showBottomSheet } from '@nativescript-community/ui-bottomsheet/svelte';
 import addressFormatter from '@akylas/address-formatter';
 import { VerticalPosition } from '@nativescript-community/ui-popover';
 import { Application, type View } from '@nativescript/core';
@@ -10,6 +9,7 @@ import { langStore } from '~/helpers/locale';
 import { openUrl } from '@nativescript/core/utils';
 import { share } from '@akylas/nativescript-app-utils/share';
 import { showError } from '@shared/utils/showError';
+import { navigate } from '@shared/utils/svelte/ui';
 import { formatter } from '~/mapModules/ItemFormatter';
 import { getMapContext, handleMapAction } from '~/mapModules/MapModule';
 import type { MenuAction, MenuPage } from '~/components/ui/menuLayout';
@@ -88,16 +88,7 @@ export function searchItemOnWeb(item: Item, canUseWebsite = true) {
 export async function showItemInformation(item: Item) {
     try {
         const ItemInfo = (await import('~/components/items/ItemInfo.svelte')).default;
-        const hasOpenHours = __ANDROID__;
-        await showBottomSheet({
-            parent: getMapContext().getMainPage(),
-            view: ItemInfo,
-            peekHeight: hasOpenHours ? 300 : undefined,
-            props: {
-                item,
-                height: hasOpenHours ? undefined : 300
-            }
-        });
+        navigate({ page: ItemInfo, props: { item } });
     } catch (error) {
         showError(error);
     }

@@ -5,12 +5,12 @@
     import { capitalize, lc } from '@nativescript-community/l';
     import { Template } from '@nativescript-community/svelte-native/components';
     import type { NativeViewElementNode } from '@nativescript-community/svelte-native/dom';
-    import { showBottomSheet } from '@nativescript-community/ui-bottomsheet/svelte';
     import type { Pager } from '@nativescript-community/ui-pager';
     import { type GridLayout, ObservableArray } from '@nativescript/core';
     import { openUrl } from '@nativescript/core/utils';
     import { compose } from '@nativescript/email';
     import { showError } from '@shared/utils/showError';
+    import { navigate } from '@shared/utils/svelte/ui';
     import { openLink } from '@shared/utils/ui';
     import { onDestroy, onMount } from 'svelte';
     import { getDistanceSimple } from '~/helpers/geolib';
@@ -229,17 +229,7 @@
     async function showInformation(item) {
         try {
             const ItemInfo = (await import('~/components/items/ItemInfo.svelte')).default;
-            const hasOpenHours = __ANDROID__;
-            await showBottomSheet({
-                parent: mapContext.getMainPage(),
-                view: ItemInfo,
-                peekHeight: hasOpenHours ? 350 : undefined,
-                props: {
-                    item,
-                    openHoursExpanded: true,
-                    height: hasOpenHours ? undefined : 350
-                }
-            });
+            navigate({ page: ItemInfo, props: { item, openHoursExpanded: true } });
         } catch (error) {
             showError(error);
         }
