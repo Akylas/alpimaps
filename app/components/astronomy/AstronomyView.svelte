@@ -397,8 +397,8 @@
                 {/each}
             </gridlayout>
 
-            <gridlayout class="astro-dial" columns="auto,*" height={150}>
-                <CompassView date={startTime} height={150} {location} updateWithSensor={false} width={150} />
+            <gridlayout class="astro-dial" columns="auto,*" height={196}>
+                <CompassView date={startTime} height={196} {location} updateWithSensor={false} width={150} />
                 <gridlayout col={1} rows="*,*">
                     {#each figures as figure, index (figure.id)}
                         <stacklayout class="astro-card astro-figure" row={index} verticalAlignment="stretch">

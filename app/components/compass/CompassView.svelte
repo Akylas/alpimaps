@@ -3,7 +3,6 @@
     import { Canvas, CanvasView, Direction, LayoutAlignment, Op, Paint, Path, StaticLayout, Style } from '@nativescript-community/ui-canvas';
     import type { MapPos } from '~/utils/geo';
     import { Utils } from '@nativescript-community/ui-chart/utils/Utils';
-    import { SVG } from '@nativescript-community/ui-svg/canvas';
     import { executeOnMainThread } from '@nativescript/core/utils';
     import dayjs, { Dayjs } from 'dayjs';
     import { MoonPosition, Position, getMoonPosition, getPosition } from 'suncalc';
@@ -19,10 +18,11 @@
     import { IItem as Item } from '~/models/Item';
     import { packageService } from '~/services/PackageService';
     import { TO_RAD } from '~/utils/geo';
-    import { colors, fonts } from '~/variables';
+    import { colors, fonts, windowInset, windowSize } from '~/variables';
     import CompassDialView from './CompassDialView.svelte';
-    import PanelHeader from '../common/PanelHeader.svelte';
     import Pill from '../common/Pill.svelte';
+    import SettingsSheet from '~/components/ui/SettingsSheet.svelte';
+    import { SHEET_HANDLE_SPACE, sheetListPadding } from '~/components/ui/metrics';
     import { showError } from '@shared/utils/showError';
     $: ({ colorError, colorOnSurface, colorPrimary } = $colors);
     $: dark = isDarkTheme($currentRealTheme);
@@ -140,7 +140,10 @@
     const paint = new Paint();
     const moonShadow = new Path();
     // the size of the sun and the moon, a fraction of the dial radius, and its floor
-    const BODY_UNIT = 0.2;
+    const BODY_UNIT = 0.17;
+    // how far from the centre they sit, a fraction of the dial radius: inside the ring of the N S E W letters (0.48 to 0.68)
+    const BODY_HORIZON = 0.3;
+    const BODY_ZENITH = 0.1;
     const MIN_BODY_UNIT = 9;
     const BELOW_HORIZON_ALPHA = 140;
     const SUN_RAYS = 8;
@@ -179,29 +182,7 @@
     textPaint.textSize = 12;
     textPaint.color = 'white';
 
-    const svg = new SVG();
-    svg.width = { unit: '%', value: 1 };
-    svg.height = { unit: '%', value: 1 };
-    svg.stretch = 'aspectFit';
-    svg.cache = true;
-    svg.src = '~/assets/svgs/needle.svg';
-
-    function onCanvasDrawBeforeText({ canvas, rotation }: { canvas: Canvas; object: CanvasView; delta: number; rotation: number }) {
-        const w = canvas.getWidth();
-        const h = canvas.getHeight();
-        const rx = w / 2;
-        const ry = h / 2;
-        if (updateWithSensor) {
-            canvas.save();
-            canvas.translate(rx, ry);
-            canvas.rotate(-rotation);
-            canvas.scale(0.9, 0.9);
-            canvas.translate(-rx, -ry);
-            svg.drawOnCanvas(canvas, null);
-            canvas.restore();
-        }
-    }
-    function onCanvasDraw({ canvas, delta, rotation }: { canvas: Canvas; object: CanvasView; delta: number; rotation: number }) {
+    function onCanvasDraw({ canvas, delta, radius: dialRadius, rotation }: { canvas: Canvas; object: CanvasView; delta: number; radius: number; rotation: number }) {
         const w = canvas.getWidth();
         const h = canvas.getHeight();
         const rx = w / 2;
@@ -214,12 +195,18 @@
             const result = [rx + Math.cos(rad) * ryd, ry + +Math.sin(rad) * ryd];
             return result;
         }
+        // the sun and the moon stay inside the letters' ring: the horizon on BODY_HORIZON, the zenith on BODY_ZENITH
+        function getBodyCenter(bearing: number, altitude: number) {
+            const rad = TO_RAD * ((bearing - 90) % 360);
+            const distance = dialRadius * (BODY_HORIZON - (BODY_HORIZON - BODY_ZENITH) * (Math.max(0, altitude) / 90));
+            return [rx + Math.cos(rad) * distance, ry + Math.sin(rad) * distance];
+        }
         if (moonBearing !== null) {
             // the sun over the moon, the dial's pivot between them
-            const unit = Math.max(MIN_BODY_UNIT, radius * BODY_UNIT);
-            const moonCenter = getCenter(moonBearing.azimuth, moonBearing.altitude);
+            const unit = Math.max(MIN_BODY_UNIT, dialRadius * BODY_UNIT);
+            const moonCenter = getBodyCenter(moonBearing.azimuth, moonBearing.altitude);
             drawMoon(canvas, moonCenter[0], moonCenter[1], unit, moonBearing.altitude < 0);
-            const sunCenter = getCenter(sunBearing.azimuth, sunBearing.altitude);
+            const sunCenter = getBodyCenter(sunBearing.azimuth, sunBearing.altitude);
             drawSun(canvas, sunCenter[0], sunCenter[1], unit, sunBearing.altitude < 0);
             paint.setStyle(Style.FILL);
             paint.setAlpha(255);
@@ -258,45 +245,69 @@
                 }
                 canvas.rotate(-rotation);
                 canvas.translate(textX - textW / 2, textY);
-                paint.setColor('#444444aa');
+                paint.setColor('#000000');
                 canvas.drawRoundRect(-2, -1, textW + 4, textH + 2, 2, 2, paint);
                 staticLayout.draw(canvas);
                 canvas.restore();
             });
         }
     }
-    const CARDINALS = ['N', 'NE', 'E', 'SE', 'S', 'SW', 'W', 'NW'];
+    const CARDINALS = ['N', 'NNE', 'NE', 'ENE', 'E', 'ESE', 'SE', 'SSE', 'S', 'SSW', 'SW', 'WSW', 'W', 'WNW', 'NW', 'NNW'];
     function cardinal(heading: number) {
-        return CARDINALS[Math.round(heading / 45) % 8];
+        return CARDINALS[Math.round(heading / 22.5) % 16];
     }
 </script>
 
-<gesturerootview class={standalone ? 'bottomsheet' : null} height={height + (standalone ? 64 : 0)} rows={standalone ? 'auto,*,auto' : '*,auto'} {...$$restProps}>
-    {#if standalone}
-        <PanelHeader icon="mdi-compass-outline" subtitle={updateWithSensor ? `${Math.round(currentHeading)}° ${cardinal(currentHeading)}` : null} title={lc('compass')}>
-            <Pill icon="mdi-rotate-orbit" label={lc('sensor')} selected={updateWithSensor} on:tap={() => (updateWithSensor = !updateWithSensor)} />
-        </PanelHeader>
-    {/if}
-    <CompassDialView
-        onDraw={onCanvasDraw}
-        onDrawBeforeText={onCanvasDrawBeforeText}
-        rotation={updateWithSensor ? -currentHeading : 0}
-        row={standalone ? 1 : 0}
-        bind:canvas />
-    <!-- a calibration hint in the design's danger outline -->
-    <label
-        borderColor={colorError}
-        borderRadius={14}
-        borderWidth={1}
-        color={colorError}
-        fontSize={12}
-        horizontalAlignment="center"
-        margin="0 16 8 16"
-        padding="6 12"
-        row={standalone ? 2 : 1}
-        textWrap={true}
-        visibility={updateWithSensor && headingAccuracy >= 2 ? 'visible' : 'collapse'}>
-        <cspan fontFamily={$fonts.mdi} fontSize={14} text="mdi-rotate-3d-variant " />
-        <cspan text={lc('calibration_needed')} />
-    </label>
-</gesturerootview>
+
+{#if standalone}
+    <!-- the sheet of the design: the compass and its heading, the sensor chip, the dial, the calibration hint -->
+    <SettingsSheet heightRatio={0.64} {...$$restProps}>
+        <stacklayout paddingBottom={sheetListPadding($windowInset.bottom)}>
+            <gridlayout class="ui-sheet-header" columns="auto,*,auto" marginTop={SHEET_HANDLE_SPACE}>
+                <label class="ui-sheet-header-icon" fontFamily={$fonts.ph} text="ph-compass" />
+                <stacklayout col={1} verticalAlignment="middle">
+                    <label class="ui-sheet-header-title" lineBreak="end" maxLines={1} text={lc('compass')} />
+                    <label class="ui-sheet-header-subtitle" lineBreak="end" maxLines={1} text={updateWithSensor ? `${Math.round(currentHeading)}° ${cardinal(currentHeading)}` : ''} visibility={updateWithSensor ? 'visible' : 'collapse'} />
+                </stacklayout>
+                <Pill col={2} icon="ph-compass" iconFontFamily={$fonts.ph} label={lc('sensor')} selected={updateWithSensor} size="small" on:tap={() => (updateWithSensor = !updateWithSensor)} />
+            </gridlayout>
+            <CompassDialView height={Math.min($windowSize.width - 32, 340)} margin="4 16 8 16" onDraw={onCanvasDraw} rotation={updateWithSensor ? -currentHeading : 0} bind:canvas />
+            <!-- a calibration hint in the design's danger outline -->
+            <label
+                borderColor={colorError}
+                borderRadius={14}
+                borderWidth={1}
+                color={colorError}
+                fontSize={12}
+                horizontalAlignment="center"
+                margin="0 16 8 16"
+                padding="6 12"
+                textWrap={true}
+                visibility={updateWithSensor && headingAccuracy >= 2 ? 'visible' : 'collapse'}>
+                <cspan fontFamily={$fonts.ph} fontSize={14} text="ph-arrows-clockwise " />
+                <cspan text={lc('calibration_needed')} />
+            </label>
+        </stacklayout>
+    </SettingsSheet>
+{:else}
+    <!-- the dial of another view (the astronomy sheet), its sensor chip under it -->
+    <gesturerootview height={height} rows="*,auto,auto" {...$$restProps}>
+        <CompassDialView onDraw={onCanvasDraw} rotation={updateWithSensor ? -currentHeading : 0} bind:canvas />
+        <Pill horizontalAlignment="center" icon="ph-compass" iconFontFamily={$fonts.ph} label={lc('sensor')} margin="4 0 8 0" row={1} selected={updateWithSensor} on:tap={() => (updateWithSensor = !updateWithSensor)} />
+        <label
+            borderColor={colorError}
+            borderRadius={14}
+            borderWidth={1}
+            color={colorError}
+            fontSize={12}
+            horizontalAlignment="center"
+            margin="0 16 8 16"
+            padding="6 12"
+            row={2}
+            textWrap={true}
+            visibility={updateWithSensor && headingAccuracy >= 2 ? 'visible' : 'collapse'}>
+            <cspan fontFamily={$fonts.ph} fontSize={14} text="ph-arrows-clockwise " />
+            <cspan text={lc('calibration_needed')} />
+        </label>
+    </gesturerootview>
+{/if}

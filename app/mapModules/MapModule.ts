@@ -426,10 +426,10 @@ export async function handleMapAction(action: string, options?) {
                 const selected = mapContext.getSelectedItem();
                 const location = module.lastUserLocation || options;
                 const CompassView = (await import('~/components/compass/CompassView.svelte')).default;
-                await showBottomSheet({
+                await showSettingsSheet({
                     parent,
                     view: CompassView,
-                    skipCollapsedState: true,
+                    disableDimBackground: true,
                     props: {
                         standalone: true,
                         location,

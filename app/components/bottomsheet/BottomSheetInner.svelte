@@ -8,7 +8,7 @@
     import type { Entry } from '@nativescript-community/ui-chart/data/Entry';
     import { Highlight } from '@nativescript-community/ui-chart/highlight/Highlight';
     import { SwipeMenu } from '@nativescript-community/ui-collectionview-swipemenu';
-    import { showBottomSheet } from '@nativescript-community/ui-bottomsheet/svelte';
+    import { showSettingsSheet } from '~/components/ui/sheetOptions';
     import { HorizontalPosition, VerticalPosition } from '@nativescript-community/ui-popover';
     import { Application, ApplicationSettings, Color, Utils, View } from '@nativescript/core';
     import { debounce } from '@nativescript/core/utils';
@@ -353,7 +353,7 @@
         { id: 'stats', when: itemIsRoute && itemCanQueryStats, text: 'mdi-chart-bar-stacked', tooltip: lc('road_stats') },
         { id: 'hide', when: !!item?.id && itemIsRoute, text: 'mdi-eye-off', tooltip: lc('hide') },
         { id: 'edit', when: itemCanBeEdited, text: 'mdi-pencil', tooltip: lc('edit') },
-        { id: 'web', when: !!item && (!itemIsRoute || (!!item.properties?.name && item.properties.hasRealName !== false)), text: 'mdi-web', tooltip: lc('search_web') },
+        { id: 'web', when: !!item && (!itemIsRoute || (!!item.properties?.name && item.properties.hasRealName !== false)), text: 'ph-globe-hemisphere-west', tooltip: lc('search_web') },
         { id: 'wikipedia', when: !itemIsRoute && !!item?.properties?.name, text: 'ph-book-open-text', tooltip: lc('wikipedia') },
         { id: 'weather', when: networkService.canCheckWeather && !itemIsRoute, text: 'mdi-weather-partly-cloudy', tooltip: lc('weather') },
         { id: 'astronomy', when: !itemIsRoute, text: 'mdi-weather-night', tooltip: lc('astronomy') },
@@ -812,11 +812,12 @@
                 aimingItems = points.slice(1);
             }
             const CompassView = (await import('~/components/compass/CompassView.svelte')).default;
-            await showBottomSheet({
+            await showSettingsSheet({
                 parent: mapContext.getMainPage(),
                 view: CompassView,
-                transparent: true,
+                disableDimBackground: true,
                 props: {
+                    standalone: true,
                     location,
                     updateWithUserLocation,
                     aimingItems
