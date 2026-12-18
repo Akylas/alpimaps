@@ -42,7 +42,6 @@ const touchModes = [
 ];
 
 const section = (title: string): SettingRow => ({ type: 'sectionheader', title });
-const header = (title: string) => title.toUpperCase();
 const degrees = (value: number) => `${Math.round(value)}°`;
 
 export type Terrain3DTabId = 'relief' | 'quality' | 'camera' | 'atmosphere' | 'light';
@@ -258,5 +257,5 @@ export function terrain3dTabRows(tab: Terrain3DTabId, show: Terrain3DShow = { li
 
 /** Every tab one after the other, each under its header: the settings screen's list. */
 export function terrain3dSettingRows(show: Terrain3DShow = { lighting: true, shadows: true }, locked = false): SettingRow[] {
-    return TERRAIN_3D_TABS.flatMap((tab) => [section(header(lc(tab.title))), ...terrain3dTabRows(tab.id, show, locked)]);
+    return TERRAIN_3D_TABS.flatMap((tab) => [section(lc(tab.title)), ...terrain3dTabRows(tab.id, show, locked)]);
 }

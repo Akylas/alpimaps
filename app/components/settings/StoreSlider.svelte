@@ -72,7 +72,7 @@
 
 <!-- nothing gets a column of its own below the title line: the slider spans the full width, under the icon too (COMPONENTS.md, Slider row) -->
 <gridlayout class={classes('ui-srow', className)} columns="auto,*,auto,auto,auto" rows="auto,auto,auto" {...$$restProps}>
-    <label class="listIcon" text={icon ?? ''} verticalAlignment="top" visibility={icon ? 'visible' : 'collapse'} />
+    <label class="ui-row-icon" fontFamily={$fonts.ph} text={icon ?? ''} visibility={icon ? 'visible' : 'collapse'} />
     <!-- the info glyph is right after the last word of the title and is about it: the title opens the explanation -->
     <label class="ui-srow-title" col={1} on:longPress={resetValue} on:tap={() => onInfo?.()}>
         <span text={title} />

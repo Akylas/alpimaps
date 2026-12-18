@@ -22,7 +22,7 @@
     import { type PeakFinderSettingRow, peakFinderSettingRows } from '~/components/peaks/peakFinderSettingRows';
     import { peakFinderEnabled, routeSunLight, terrain3dEnabled } from '~/stores/terrainStore';
     import { clock_24, getLocaleDisplayName, l, lc, onMapLanguageChanged, selectLanguage, selectMapLanguage, slc } from '~/helpers/locale';
-    import { getColorThemeDisplayName, getThemeDisplayName, selectColorTheme, selectTheme } from '~/helpers/theme';
+    import { colorTheme, colorThemeChoices, getColorThemeDisplayName, getThemeDisplayName, theme, themeChoices } from '~/helpers/theme';
     import { DEFAULT_IMPERIAL_UINTS, DEFAULT_METRIC_UINTS, UNITS, UNIT_FAMILIES, availableUnits, unitFamilies, unitFamily } from '~/helpers/units';
     import { showGesturesTutorial } from '~/mapModules/features/gestures';
     import { allRouteFeatures, routeFeatures } from '~/routeFeatures/registry';
@@ -50,6 +50,8 @@
         SETTINGS_VALHALLA_ONLINE_URL
     } from '~/utils/constants';
     import SettingsRow from '~/components/settings/SettingsRow.svelte';
+    import SettingsSegment from '~/components/settings/SettingsSegment.svelte';
+    import SettingsSlider from '~/components/settings/SettingsSlider.svelte';
     import AppPage from '~/components/ui/AppPage.svelte';
     import { goBack } from '@shared/utils/svelte/ui';
     import { DEFAULT_HIBREAK_REFRESH_DELAY, isHibreakAvailable } from '~/utils/screen';
@@ -96,6 +98,17 @@
     }
 
     let refresh: (force?: boolean, filter?: string) => void;
+
+    // the shared page opens a popover for a slider and a prompt: here a slider is its own row, with the slider in it
+    function itemTemplateSelector(item: { type?: string; icon?: string }) {
+        if (item.type === 'slider') {
+            return 'slider';
+        }
+        if (item.type) {
+            return item.type === 'prompt' ? 'default' : item.type;
+        }
+        return item.icon ? 'leftIcon' : 'default';
+    }
     // search only makes sense on the root page: a sub page is a handful of rows already
     $: searchEnabled = searchable ?? (!subSettingsOptions && !options);
 
@@ -152,6 +165,8 @@
         [SETTINGS_IMPERIAL]: 'ph-ruler',
         [UNIT_FAMILIES.Distance]: 'ph-arrows-left-right',
         [UNIT_FAMILIES.Speed]: 'ph-gauge',
+        temperature: 'ph-thermometer',
+        precipitation: 'ph-cloud-rain',
         url_use_inapp_browser: 'ph-globe',
         list_longpress_camera: 'ph-camera',
         immersive: 'ph-arrows-out-simple',
@@ -237,16 +252,24 @@
         switch (id) {
             case 'appearance':
                 return [
+                    { type: 'sectionheader', title: lc('theme.title') },
                     {
-                        id: 'theme',
-                        description: () => getThemeDisplayName(),
-                        title: lc('theme.title')
+                        type: 'segment',
+                        key: 'theme',
+                        options: themeChoices().map((value) => ({ value, title: getThemeDisplayName(value) })),
+                        currentValue: () => theme,
+                        onSelect: (value: string) => ApplicationSettings.setString('theme', value)
                     },
+                    { type: 'sectionheader', title: lc('color_theme.title') },
                     {
-                        id: 'color_theme',
-                        description: () => getColorThemeDisplayName(),
-                        title: lc('color_theme.title')
+                        type: 'segment',
+                        key: 'color_theme',
+                        options: colorThemeChoices().map((value) => ({ value, title: getColorThemeDisplayName(value) })),
+                        currentValue: () => colorTheme,
+                        onSelect: (value: string) => ApplicationSettings.setString('color_theme', value)
                     },
+                    // the switches are a group of their own, without a label
+                    { type: 'sectionheader', title: ' ' },
                     {
                         type: 'switch',
                         key: 'auto_black',
@@ -1061,12 +1084,6 @@
                 case 'map_language':
                     await selectMapLanguage();
                     break;
-                case 'theme':
-                    await selectTheme();
-                    break;
-                case 'color_theme':
-                    await selectColorTheme();
-                    break;
                 case 'feedback': {
                     if (SENTRY_ENABLED) {
                         const view = createView(ScrollView);
@@ -1241,6 +1258,7 @@
 <BaseSettingsPage
     bind:this={settingsPage}
     {id}
+    {itemTemplateSelector}
     collectionViewProps={{ backgroundColor: $colors.colorCanvas }}
     {getDescription}
     {getTitle}
@@ -1276,10 +1294,18 @@
         {/each}
     </appBar>
 
+    <Template key="slider" let:item>
+        <SettingsSlider {item} />
+    </Template>
+
+    <Template key="segment" let:item>
+        <SettingsSegment {item} />
+    </Template>
+
     <Template key="featureswitch" let:item>
         <SettingsRow chevron="ph-caret-right" {item} on:tap={() => showSettings({ title: item.title, id: `settings[${item.page}]`, subSettingsOptions: item.page })}>
             <stacklayout orientation="horizontal" verticalAlignment="center">
-                <checkbox checked={item.value} verticalAlignment="center" on:checkedChange={(event) => onFeatureSwitch(item, event.value)} />
+                <switch checked={item.value} verticalAlignment="center" on:checkedChange={(event) => onFeatureSwitch(item, event.value)} />
                 <absolutelayout backgroundColor={$colors.colorOutlineVariant} height={26} marginLeft={12} marginRight={4} verticalAlignment="center" width={1} />
             </stacklayout>
         </SettingsRow>
@@ -1288,16 +1314,9 @@
     <Template key="header" let:item>
         <gridlayout rows="auto,auto">
             <gridlayout columns="*,auto,auto" margin="10 16 0 16">
-                <stacklayout
-                    backgroundColor="#ea4bae"
-                    borderRadius={10}
-                    orientation="horizontal"
-                    padding={10}
-                    rippleColor="white"
-                    verticalAlignment="center"
-                    on:tap={(event) => onTap({ id: 'sponsor' }, event)}>
-                    <label color="white" fontFamily={$fonts.phf} fontSize={26} marginRight={10} text="phf-heart" verticalAlignment="center" />
-                    <label color="white" fontSize={12} text={item.title} textWrap={true} verticalAlignment="center" />
+                <stacklayout class="ui-donate" orientation="horizontal" verticalAlignment="center" on:tap={(event) => onTap({ id: 'sponsor' }, event)}>
+                    <label class="ui-donate-heart" fontFamily={$fonts.phf} text="phf-heart" verticalAlignment="center" />
+                    <label class="ui-donate-text" text={item.title} textWrap={true} verticalAlignment="center" />
                 </stacklayout>
                 {#if __ANDROID__}
                     <image
