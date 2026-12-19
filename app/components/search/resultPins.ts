@@ -1,6 +1,7 @@
 import { Align, Canvas, Join, Paint, Path, Style } from '@nativescript-community/ui-canvas';
+import { createImageData } from '@nativescript-community/ui-massifmaps/api';
 import type { MassifLayer, MassifObject, MassifSource } from '@nativescript-community/ui-massifmaps/api';
-import { Color, ImageSource, knownFolders, path } from '@nativescript/core';
+import { ImageSource } from '@nativescript/core';
 import { isEInk } from '~/helpers/theme';
 import { formatter } from '~/mapModules/ItemFormatter';
 import { getMapContext } from '~/mapModules/MapModule';
@@ -39,14 +40,14 @@ function pinLook(selected: boolean): PinLook {
     return selected ? { fill: colorPrimary, glyph: '#ffffff', outline: '#59000000', ring: '#ffffff' } : { fill: '#ffffff', glyph: colorPrimary, outline: colorPrimary, ring: null };
 }
 
-const pinUrls: { [key: string]: string } = {};
+const pinDataIds: { [key: string]: string } = {};
 
-/** Written to a file and given as a url, like the other markers of the map (see `getUserBitmapUrl`). */
-function getPinUrl(icon: string, fontFamily: string, selected: boolean) {
+/** The id of the image data of the pin, drawn once per look. */
+function getPinData(icon: string, fontFamily: string, selected: boolean) {
     const look = pinLook(selected);
     const key = [icon, fontFamily, selected, look.fill, look.glyph, look.outline, look.ring].join('|');
-    let url = pinUrls[key];
-    if (!url) {
+    let dataId = pinDataIds[key];
+    if (!dataId) {
         const size = PIN_BITMAP_SIZE;
         const canvas = new Canvas(size, size);
         // the material pin of a 24 box (head centre 12,9, radius 7, tip 12,22), scaled to fill the bitmap
@@ -95,15 +96,11 @@ function getPinUrl(icon: string, fontFamily: string, selected: boolean) {
             canvas.drawText(icon, toX(12), toY(9) - (metrics.ascent + metrics.descent) / 2, paint);
         }
 
-        const filePath = path.join(
-            knownFolders.temp().path,
-            `resultPin.${selected ? 'selected' : 'place'}.${fontFamily}.${icon.codePointAt(0) ?? 0}.${new Color(look.fill).hex.slice(1)}.${new Color(look.glyph).hex.slice(1)}.png`
-        );
-        new ImageSource(canvas.getImage()).saveToFile(filePath, 'png');
-        url = `file://${filePath}`;
-        pinUrls[key] = url;
+        dataId = `resultPin.${Object.keys(pinDataIds).length}`;
+        createImageData(dataId, new ImageSource(canvas.getImage()));
+        pinDataIds[key] = dataId;
     }
-    return url;
+    return dataId;
 }
 
 function pinStyle(item: ResultItem, selected: boolean) {
@@ -111,7 +108,7 @@ function pinStyle(item: ResultItem, selected: boolean) {
     return {
         type: 'marker' as const,
         size: selected ? SELECTED_PIN_SIZE : PIN_SIZE,
-        bitmap: { type: 'url' as const, url: getPinUrl(icon ?? '', fontFamily, selected) },
+        bitmap: { type: 'bitmap' as const, data: getPinData(icon ?? '', fontFamily, selected) },
         // every place stays, however close: the page shown is not hidden under a neighbour
         causesOverlap: false,
         hideIfOverlapped: false,

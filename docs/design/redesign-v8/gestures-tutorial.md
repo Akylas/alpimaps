@@ -35,6 +35,7 @@ Per the repo's working agreement: adding or changing a non-obvious interaction u
 | `reorder` | drag | Reorder layers | In the layers list, long-press a layer then drag it to change its order. |
 | `layer_options` | longPress | Show, hide or remove a layer | In the layers list, tap a layer for its settings; long-press it to hide or show the layer, download an area, clear its cache or remove it. |
 | `layer_swipe` | swipe | Remove a layer | In the layers list, swipe a layer you added sideways to reveal its remove button. |
+| `page_back` | swipe | Back one page | In a sheet that opens pages (a layer's settings, a transit stop), swipe from its left edge to go back one page: the page follows your finger. |
 
 ### Selected place (`place`)
 

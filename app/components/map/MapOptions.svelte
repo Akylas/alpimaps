@@ -1,7 +1,7 @@
 <script context="module" lang="ts">
-    import type { CollectionView } from '@nativescript-community/ui-collectionview';
     import { Template } from '@nativescript-community/svelte-native/components';
     import type { NativeViewElementNode } from '@nativescript-community/svelte-native/dom';
+    import type { CollectionView } from '@nativescript-community/ui-collectionview';
     import { ObservableArray } from '@nativescript/core';
     import { tick } from 'svelte';
     import { type Readable, type Writable, derived, get } from 'svelte/store';

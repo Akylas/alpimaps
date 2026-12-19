@@ -4,11 +4,11 @@
     import { NoNetworkError } from '@akylas/nativescript-app-utils/error';
     import { Template } from '@nativescript-community/svelte-native/components';
     import type { NativeViewElementNode } from '@nativescript-community/svelte-native/dom';
-    import { CollectionView, SnapPosition } from '@nativescript-community/ui-collectionview';
+    import type { CollectionView } from '@nativescript-community/ui-collectionview';
     import { Color, ObservableArray } from '@nativescript/core';
     import { showError } from '@shared/utils/showError';
     import dayjs from 'dayjs';
-    import { onDestroy, onMount, tick } from 'svelte';
+    import { onDestroy, onMount } from 'svelte';
     import Button from '~/components/ui/Button.svelte';
     import Chip from '~/components/ui/Chip.svelte';
     import DirectionHeader from '~/features/trains/DirectionHeader.svelte';
@@ -86,6 +86,8 @@
     let facts: Fact[] = [];
     let noNetworkAndNoData = false;
     let yours: Item = null;
+    // the stop of the line the list opens on
+    let yoursIndex = -1;
     let expanded: Item = null;
     let openRow: OpenItem = null;
     let origin: string = null;
@@ -159,7 +161,7 @@
             yours = null;
             expanded = null;
             openRow = null;
-            const yoursIndex = places.findIndex((place) => line.stopIds.includes(place.stopId) || (position && getDistanceSimple(place, position) < YOUR_STOP_RADIUS));
+            yoursIndex = places.findIndex((place) => line.stopIds.includes(place.stopId) || (position && getDistanceSimple(place, position) < YOUR_STOP_RADIUS));
             const items = places.map<Item>((place, index, array) => {
                 const time = place.departure ?? place.arrival;
                 const delay = time ? delayMinutes(new Date(time), new Date(place.scheduledDeparture ?? place.scheduledArrival ?? time)) : 0;
@@ -196,8 +198,6 @@
             });
             if (yours) {
                 focusStopOnMap(stopOf(yours));
-                await tick();
-                collectionView?.nativeView.scrollToIndex(yoursIndex, false, SnapPosition.START);
             }
             noNetworkAndNoData = false;
         } catch (error) {
@@ -291,13 +291,7 @@
             {/each}
         </stacklayout>
     </scrollview>
-    <collectionview
-        bind:this={collectionView}
-        id="scrollView"
-        {itemTemplateSelector}
-        items={dataItems}
-        paddingBottom={8}
-        row={2}>
+    <collectionview autoReloadItemOnLayout={true} bind:this={collectionView} id="scrollView" initialScrollIndex={yoursIndex} {itemTemplateSelector} items={dataItems} paddingBottom={8} row={2}>
         <Template key="open" let:item>
             <canvasview class="transit-stop-open" backgroundColor={new Color(colorPrimary).setAlpha(24).hex}>
                 <line horizontalAlignment="left" startX={32} startY={0} stopX={32} stopY="100%" strokeColor={item.stop.color} strokeWidth={4} visibility={item.stop.last ? 'hidden' : 'visible'} />

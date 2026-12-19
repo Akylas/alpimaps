@@ -36,8 +36,7 @@
     }
 </script>
 
-<!-- the safe area is the popover's own: next to the status bar the system would otherwise inset the content -->
-<gesturerootview bind:this={root} columns="auto" ios:iosIgnoreSafeArea={true} rows="auto" on:layoutChanged={fitFrame}>
+<gesturerootview bind:this={root} columns="auto" rows="auto" on:layoutChanged={fitFrame}>
     <stacklayout class="ui-menu" {width}>
         <MenuHeader {back} icon={page.icon} iconFontFamily={page.iconFontFamily} onBack={() => onPick(MENU_BACK)} subtitle={page.subtitle} title={page.title} />
         {#if layout.big.length}

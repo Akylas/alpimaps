@@ -1573,6 +1573,8 @@
     "gesture_speed_panel_desc": "Tap the panel to center the map on you. Swipe it away to hide it, and bring it back from the main menu.",
     "gesture_layer_swipe_title": "Remove a layer",
     "gesture_layer_swipe_desc": "In the layers list, swipe a layer you added sideways to reveal its remove button.",
+    "gesture_page_back_title": "Back one page",
+    "gesture_page_back_desc": "In a sheet that opens pages (a layer's settings, a transit stop), swipe from its left edge to go back one page: the page follows your finger.",
     "gesture_chart_title": "Explore the profile",
     "gesture_chart_desc": "Drag along the elevation chart to read a point of the route in the bubble over the chart, with the way done in blue below it: tap the bubble to put it away. Tap a red mark under the chart to see that steep part: the thicker the mark, the harder it is. Pinch to zoom in, the map follows the part of the route you're looking at.",
     "gesture_place_swipe_title": "Place header shortcuts",

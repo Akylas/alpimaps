@@ -113,6 +113,12 @@
             background-color: var(--colorSurfaceContainerHigh);
         }
 
+        &.on {
+            .ns-android & {
+                background-color: var(--colorPrimary);
+            }
+        }
+
         .ns-eink & {
             border-radius: 14;
         }

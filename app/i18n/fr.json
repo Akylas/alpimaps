@@ -1339,6 +1339,8 @@
     "gesture_speed_panel_desc": "Touchez le panneau pour centrer la carte sur vous. Balayez-le pour le masquer, et rouvrez-le depuis le menu principal.",
     "gesture_layer_swipe_title": "Retirer une couche",
     "gesture_layer_swipe_desc": "Dans la liste des couches, balayez une couche ajoutée sur le côté pour révéler son bouton de retrait.",
+    "gesture_page_back_title": "Revenir à la page précédente",
+    "gesture_page_back_desc": "Dans une feuille qui ouvre des pages (les réglages d'une couche, un arrêt de transport), balayez depuis son bord gauche pour revenir d'une page : la page suit votre doigt.",
     "gesture_chart_title": "Explorer le profil",
     "gesture_chart_desc": "Glissez le long du graphique d'élévation pour lire un point de l'itinéraire dans la bulle sur le graphique, le chemin parcouru en bleu en dessous : touchez la bulle pour la ranger. Touchez une marque rouge sous le graphique pour voir ce passage raide : plus la marque est épaisse, plus il est dur. Pincez pour zoomer, la carte suit la partie de l'itinéraire affichée.",
     "gesture_place_swipe_title": "Raccourcis de l'en-tête d'un lieu",

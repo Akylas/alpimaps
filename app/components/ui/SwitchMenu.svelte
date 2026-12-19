@@ -13,7 +13,7 @@
     export let onToggle: (id: string, value: boolean) => void;
 </script>
 
-<gesturerootview columns="auto" ios:iosIgnoreSafeArea={true} rows="auto">
+<gesturerootview columns="auto" rows="auto">
     <stacklayout class="ui-menu" width={MENU_WIDTH_ITEM}>
         <MenuHeader {icon} {subtitle} {title} />
         {#each switches as item (item.id)}

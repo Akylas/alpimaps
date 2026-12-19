@@ -46,13 +46,14 @@ async function describePoint(item: IItem, position: MapPos) {
     return [elevation ? convertElevation(elevation) : null, near ? lc('near_place', near) : null].filter((part) => !!part).join(' · ');
 }
 
-/** The menu of a point of the map, under `anchor`; runs the action picked. */
-export async function showMapPointMenu(position: MapPos, anchor: View) {
+/** The menu of a point of the map, at `point` (dips from the top left of `anchor`); runs the action picked. */
+export async function showMapPointMenu(position: MapPos, anchor: View, point: { x: number; y: number }) {
     const item: IItem = { geometry: { type: 'Point', coordinates: [position.lon, position.lat] }, properties: {} };
     let shown = true;
     try {
         const action = await showActionMenu(getMapPointMenuPage(item, position), {
             anchor,
+            point,
             onShown: async (update) => {
                 try {
                     const subtitle = await describePoint(item, position);

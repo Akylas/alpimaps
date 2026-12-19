@@ -2,17 +2,13 @@
     // The settings of a travel profile of the route planner, as a popover (COMPONENTS.md, "Profile settings popover"): a fixed header (the profile,
     // how many settings changed, reset all), the activity row, then the settings in sections, one open at a time. The panel is the system's on
     // iOS (see `_action-menu.scss`). The values live in the planner: this asks for them and tells it what changed.
-    import type { NativeViewElementNode } from '@nativescript-community/svelte-native/dom';
-    import type { View } from '@nativescript/core';
-    import { tick } from 'svelte';
     import { l, lc } from '~/helpers/locale';
     import { screenHeightDips, fonts } from '~/variables';
     import ChoiceBar from '~/components/ui/ChoiceBar.svelte';
     import SettingRow from '~/components/ui/SettingRow.svelte';
     import { MENU_WIDTH_ITEM } from '~/components/ui/menuLayout';
-    import { relayoutPopover } from '~/components/ui/relayoutPopover';
     import type { ValhallaProfile } from '~/utils/routing';
-    import { type SettingRow as ProfileSetting, buildSettingRow, fromSliderValue, profileSections, settingCaptions, settingScale } from './profileSettings';
+    import { type SettingRow as ProfileSetting, buildSettingRow, fromSliderValue, profileSections, settingCaptions } from './profileSettings';
 
     export let profile: ValhallaProfile;
     export let title: string;
@@ -31,9 +27,6 @@
 
     const HEADER = 60;
     const ACTIVITIES = 52;
-    const SECTION = 48;
-    const ROW_HEIGHT = __ANDROID__ ? 110 : 96;
-    const SWITCH_ROW = 60;
 
     const sections = profileSections(profile);
     // asked again when something changed, the planner holds the values
@@ -54,39 +47,26 @@
 
     // the first section that has something changed is open, else the first
     let openId = sections.find((section) => section.keys.some((key) => buildRows()[key].changed))?.id ?? sections[0]?.id;
-    let root: NativeViewElementNode<View>;
-    // a popover does not lay its content out again by itself when something changes size (a section that opens, a longer chip): asked for
-    async function relayout() {
-        await tick();
-        relayoutPopover(root?.nativeView);
-    }
     function toggleSection(id: string) {
         openId = openId === id ? null : id;
-        relayout();
     }
 
-    // The body scrolls under the fixed header. A popover keeps the size it opened with, so the body is as high as the tallest section makes it
-    // (up to what the screen leaves): the other sections leave some air at the bottom.
-    const sectionHeights = sections.map((section) => section.keys.reduce((sum, key) => sum + (settingScale(key) ? ROW_HEIGHT : SWITCH_ROW), 0));
-    const contentHeight = SECTION * sections.length + Math.max(...sectionHeights);
-    const bodyHeight = Math.min(contentHeight, screenHeightDips * 0.7 - HEADER - (activities ? ACTIVITIES : 0));
+    // The body scrolls under the fixed header, up to what the screen leaves: the popover follows the section that is open.
+    const maxBodyHeight = screenHeightDips * 0.7 - HEADER - (activities ? ACTIVITIES : 0);
 
     function change(key: string, value: number | boolean | null) {
         setValue(key, value);
         revision++;
-        relayout();
     }
     function resetAll() {
         onResetAll();
         revision++;
-        relayout();
     }
     function chooseActivity(value: string | number) {
         // the chosen one is this popover's prop: the planner keeps its own copy
         activity = String(value);
         onActivity?.(activity);
         revision++;
-        relayout();
     }
     function sectionSummary(section: { keys: string[]; rows: ProfileSetting[] }) {
         const changed = section.rows.filter((row) => row.changed).length;
@@ -94,7 +74,7 @@
     }
 </script>
 
-<gesturerootview bind:this={root} columns="auto" ios:iosIgnoreSafeArea={true} rows="auto">
+<gesturerootview columns="auto" rows="auto">
     <stacklayout class="ui-menu" width={MENU_WIDTH_ITEM}>
         <gridlayout class="ui-pmenu-header" columns="auto,*,auto">
             <label class="ui-menu-tile" fontFamily={$fonts.ph} text={icon} verticalAlignment="middle" />
@@ -113,7 +93,7 @@
                 <ChoiceBar card={false} onChange={chooseActivity} options={activities} value={activity} />
             </gridlayout>
         {/if}
-        <scrollview height={bodyHeight}>
+        <scrollview style="max-height: {maxBodyHeight}">
             <stacklayout>
                 {#each sectionRows as section (section.id)}
                     <gridlayout class="ui-menu-hairline" />

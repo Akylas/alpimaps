@@ -128,26 +128,30 @@
             }
         }
     }
-    async function showHours(departures: StopDeparture[]) {
+    function showHours(departures: StopDeparture[]) {
         // a day gone is all past, a day to come has no next one
         const today = currentTime.isSame(dayjs(), 'day');
         const now = today ? Date.now() : currentTime.isBefore(dayjs(), 'day') ? Infinity : -Infinity;
         const rows = hourRows(departures, now, today);
         hourItems = new ObservableArray(rows);
-        await tick();
-        scrollToHour();
     }
     // the hour of the time asked, or the first one of the day
-    function scrollToHour() {
-        if (!hourItems?.length) {
-            return;
+    function hourIndex(rows: ObservableArray<HourRow>, time: Dayjs) {
+        if (!rows?.length) {
+            return -1;
         }
         let index = 0;
-        hourItems.some((row, rowIndex) => {
+        rows.some((row, rowIndex) => {
             index = rowIndex;
-            return row.hour >= currentTime.get('h');
+            return row.hour >= time.get('h');
         });
-        hourList?.nativeView.scrollToIndex(index, false);
+        return index;
+    }
+    function scrollToHour() {
+        const index = hourIndex(hourItems, currentTime);
+        if (index >= 0) {
+            hourList?.nativeView.scrollToIndex(index, false);
+        }
     }
 
     async function fetchTimesheet(time: Dayjs, scrollToItem = false) {
@@ -295,6 +299,7 @@
         <collectionview
             bind:this={hourList}
             id="scrollView"
+            initialScrollIndex={hourIndex(hourItems, currentTime)}
             itemIdGenerator={(_item, index) => index}
             items={hourItems}
             paddingBottom={8}
