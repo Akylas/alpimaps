@@ -234,7 +234,7 @@
         //     showError(error);
         // }
         try {
-            return showLayersSheet();
+            return await showLayersSheet();
         } catch (error) {
             showError(error);
         }
