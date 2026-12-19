@@ -577,6 +577,7 @@
     function onNavigatingFrom() {
         inFront = false;
     }
+    const EXTERNAL_ACTIONS = ['android.intent.action.SEND', 'android.intent.action.SEND_MULTIPLE', 'android.intent.action.PROCESS_TEXT', 'android.intent.action.VIEW'];
     const onAndroidBackButton = (data: AndroidActivityBackPressedEventData) =>
         onBackButton(page?.nativeView, () => {
             if (__ANDROID__) {
@@ -594,7 +595,13 @@
                 } else if (bottomSheetStepIndex !== 0) {
                     bottomSheetStepIndex = 0;
                 } else {
-                    Application.android.foregroundActivity.moveTaskToBack(true);
+                    const activity = Application.android.foregroundActivity;
+                    // opened from another app (a share, a link), or inside its task: back returns there, moving the task to the back would go home
+                    if (activity.isTaskRoot() && !EXTERNAL_ACTIONS.includes(activity.getIntent()?.getAction())) {
+                        activity.moveTaskToBack(true);
+                    } else {
+                        activity.finish();
+                    }
                 }
             }
         });
