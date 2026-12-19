@@ -26,7 +26,7 @@
 
     $: layout = layoutActionMenu(page.actions, page.bigActions ?? 0);
     $: ({ height, listHeight } = menuMetrics(layout, Math.min(maxHeight, frameHeight)));
-    $: bigTiles = layout.big.map((action) => ({ id: action.id, icon: action.icon ?? '', title: action.name, on: !!action.prominent, onToggle: () => onPick(action) }));
+    $: bigTiles = layout.big.map((action) => ({ id: action.id, icon: action.icon ?? '', title: action.name, on: false, prominent: !!action.prominent, onToggle: () => onPick(action) }));
 
     function fitFrame() {
         const frame = root?.nativeView?.getActualSize().height;

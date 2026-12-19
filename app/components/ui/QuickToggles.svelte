@@ -7,7 +7,7 @@
     import { classes } from './classes';
     import { toggleLayout } from './toggleLayout';
 
-    export let toggles: { id: string; icon: string; title: string; on: boolean; onToggle: () => void; onLongPress?: (event) => void }[];
+    export let toggles: { id: string; icon: string; title: string; on: boolean; prominent?: boolean; onToggle: () => void; onLongPress?: (event) => void }[];
     /** a small tile with the title beside the icon, as in the settings sheet of the design */
     export let compact = false;
     /** rows of this many tiles instead of balanced rows: a short last row keeps the width of the others */
@@ -47,9 +47,9 @@
         {:else if __IOS__ && isGlass}
             <!-- iOS 26: the glass button of the system, which reacts to the touch; its fill is the css background, tinted when on -->
             <mdbutton
-                class={classes('ui-qtile', toggle.on && 'on')}
+                class={classes('ui-qtile', toggle.on && 'on', toggle.prominent && 'prominent')}
                 col={index % columns}
-                color={toggle.on ? $colors.colorPrimary : $colors.colorOnSurface}
+                color={toggle.prominent ? $colors.colorOnPrimary : toggle.on ? $colors.colorPrimary : $colors.colorOnSurface}
                 row={Math.floor(index / columns)}
                 textAlignment="center"
                 variant="glass"
@@ -60,9 +60,9 @@
                 <span fontSize={11} fontWeight={toggle.on ? 'bold' : 'normal'} text={'\n' + toggle.title} />
             </mdbutton>
         {:else}
-            <gridlayout class={classes('ui-qtile', toggle.on && 'on')} col={index % columns} row={Math.floor(index / columns)} rows="*,auto" on:tap={() => toggle.onToggle()} on:longPress={(event) => toggle.onLongPress?.(event)}>
-                <label class={classes('ui-qtile-icon', toggle.on && 'on')} fontFamily={$fonts.ph} horizontalAlignment="center" text={toggle.icon} verticalAlignment="top" />
-                <label class={classes('ui-qtile-title', toggle.on && 'on')} horizontalAlignment="center" lineBreak="end" maxLines={1} row={1} text={toggle.title} />
+            <gridlayout class={classes('ui-qtile', toggle.on && 'on', toggle.prominent && 'prominent')} col={index % columns} row={Math.floor(index / columns)} rows="*,auto" on:tap={() => toggle.onToggle()} on:longPress={(event) => toggle.onLongPress?.(event)}>
+                <label class={classes('ui-qtile-icon', (toggle.on || toggle.prominent) && 'on')} fontFamily={$fonts.ph} horizontalAlignment="center" text={toggle.icon} verticalAlignment="top" />
+                <label class={classes('ui-qtile-title', (toggle.on || toggle.prominent) && 'on')} horizontalAlignment="center" lineBreak="end" maxLines={1} row={1} text={toggle.title} />
             </gridlayout>
         {/if}
     {/each}
