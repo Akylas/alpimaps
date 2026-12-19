@@ -205,7 +205,7 @@ const tripOf = weakMemo((read: SunRead): TripFigures => {
     const chips: TripChip[] = [
         ...eventChips(['sunrise', 'sunset']),
         ...(trip.moon
-            ? [{ key: 'moon', icon: trip.moon.glyph, text: `${trip.moon.illumination}%`, color: SUN_COLORS.moon, help: explainChip({ kind: 'moon', length: `${trip.moon.illumination} %` }, lc) }]
+            ? [{ key: 'moon', icon: trip.moon.glyph, glyph: true, text: `${trip.moon.illumination}%`, color: SUN_COLORS.moon, help: explainChip({ kind: 'moon', length: `${trip.moon.illumination} %` }, lc) }]
             : []),
         ...eventChips(['moonrise', 'moonset'])
     ];

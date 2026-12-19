@@ -55,7 +55,7 @@
         <gridlayout backgroundImage={barGradient(data.shares.map((share) => ({ color: swatch(share.k), size: share.meters })))} borderRadius={5} colSpan={2} />
         {#each data.shares as share, index}
             <label color={colorOnSurface} fontSize={13} row={index + 1} verticalTextAlignment="middle">
-                <cspan color={swatch(share.k)} fontFamily={$fonts.mdi} fontSize={14} text="mdi-square-rounded" />
+                <cspan color={swatch(share.k)} fontFamily={$fonts.phf} fontSize={14} text="phf-square" />
                 <cspan text={'\u2002' + lc(`legend_sun_${share.k}`)} />
             </label>
             <label col={1} color={colorOnSurfaceVariant} fontSize={13} row={index + 1} text={formatDistance(share.meters)} verticalTextAlignment="middle" />
