@@ -88,11 +88,22 @@
     function showOfflineData() {
         push({ id: 'offline' });
     }
+    // the end of a drag also reaches the row as a tap
+    let dragging = false;
     function showSourceOptions(item: SourceItem) {
+        if (dragging) {
+            return;
+        }
         push({ id: 'settings', item });
     }
     function onItemReordered(event) {
-        (event.view as ContentView).content.opacity = 1;
+        // fires on every move, and once more at the drop with no view: the plugin clears it after the first call
+        const row = event.view as ContentView | null;
+        if (row?.content) {
+            row.content.opacity = 1;
+        }
+        collectionView.nativeView.setBottomSheetDragLocked(false);
+        setTimeout(() => (dragging = false), 300);
     }
     function onItemReorderStarting(event) {
         (event.view as ContentView).content.opacity = 0.6;
@@ -104,9 +115,14 @@
         if (!isTouchEvent(event)) {
             return;
         }
-        // the drag starts with the finger down: the rest of the touch moves the row
+        // the drag starts with the finger down: the rest of the touch moves the row, not the sheet
         if (event.action === 'down') {
+            dragging = true;
+            collectionView.nativeView.setBottomSheetDragLocked(true);
             collectionView.nativeView.startDragging(customSources.indexOf(item), event.getAllPointers()?.[0]);
+        } else if (event.action === 'up' || event.action === 'cancel') {
+            collectionView.nativeView.setBottomSheetDragLocked(false);
+            setTimeout(() => (dragging = false), 300);
         }
     }
     function onLinkTap(event) {
