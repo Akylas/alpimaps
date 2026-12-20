@@ -42,6 +42,8 @@ function context() {
 class TrainFollowService {
     /** for the bells of the boards and of the itineraries */
     readonly followedIds = writable<string[]>([]);
+    /** what the Following view draws: the follows and the last model of each */
+    readonly followed = writable<{ follows: TrainFollow[]; models: Record<string, TrainModel> }>({ follows: [], models: {} });
     private refreshing: Promise<void>;
 
     constructor() {
@@ -59,7 +61,9 @@ class TrainFollowService {
     }
 
     private syncFollowedIds() {
-        this.followedIds.set(this.follows().map((follow) => follow.id));
+        const follows = this.follows();
+        this.followedIds.set(follows.map((follow) => follow.id));
+        this.followed.set({ follows, models: this.models() });
     }
 
     followArrival(stopTime: TransitousStopTime, stopName: string) {
