@@ -191,28 +191,47 @@ function formatPosition(position: MapPos) {
 let routeShapeFiles = 0;
 
 class TransitousService {
-    /** `maxAge`: how long the cached answer to the same request is good for; `fresh`: ask again whatever is cached */
-    private get<T>(
+    /**
+     * `maxAge`: how long the cached answer to the same request is good for; `fresh`: ask again whatever is cached.
+     * What was asked while online is in the disk cache, however old: it is all there is without a network, so it is the answer then.
+     */
+    private async get<T>(
         path: string,
         queryParams: Record<string, string | number | boolean>,
-        { cachePolicy, fresh = false, maxAge = 0, text = false, toFile }: { cachePolicy?: HttpRequestOptions['cachePolicy']; fresh?: boolean; maxAge?: number; text?: boolean; toFile?: string } = {}
+        { fresh = false, maxAge = 0, text = false, toFile }: { fresh?: boolean; maxAge?: number; text?: boolean; toFile?: string } = {}
     ) {
-        return networkService.request<T>({
-            url: `${TRANSITOUS_URL}/${path}`,
-            method: 'GET',
-            // `text`: the answer is left as it came, for a worker to read: it can be megabytes
-            ...(text || toFile ? { toJSON: false } : {}),
-            toFile,
-            cachePolicy: cachePolicy ?? (fresh ? 'ignoreCache' : undefined),
-            // the server sets no cache time: the plugin replaces its cache headers with this one
-            forceCacheMaxAge: maxAge || undefined,
-            queryParams,
-            headers: {
-                ...HEADERS,
-                // iOS picks the JSON parser from the request's content type, and then has no raw data left to save or hand over
-                ...(text || toFile ? { 'Content-Type': 'application/octet-stream' } : {})
+        // a request is rewritten as it is sent: each try has its own
+        const send = (cachePolicy?: HttpRequestOptions['cachePolicy']) =>
+            networkService.request<T>({
+                url: `${TRANSITOUS_URL}/${path}`,
+                method: 'GET',
+                // `text`: the answer is left as it came, for a worker to read: it can be megabytes
+                ...(text || toFile ? { toJSON: false } : {}),
+                toFile,
+                cachePolicy,
+                // the server sets no cache time: the plugin replaces its cache headers with this one
+                forceCacheMaxAge: maxAge || undefined,
+                queryParams: { ...queryParams },
+                headers: {
+                    ...HEADERS,
+                    // iOS picks the JSON parser from the request's content type, and then has no raw data left to save or hand over
+                    ...(text || toFile ? { 'Content-Type': 'application/octet-stream' } : {})
+                }
+            });
+        if (networkService.forcedOffline) {
+            return send('offlineCache').catch(() => Promise.reject(new NoNetworkError({})));
+        }
+        // `connected` is the system's word and is wrong at times: the request tells
+        try {
+            return await send(fresh ? 'ignoreCache' : undefined);
+        } catch (error) {
+            try {
+                return await send('offlineCache');
+            } catch {
+                // a native failure (-1) is the network gone on iOS, which the plugin does not tell from other failures
+                throw !networkService.connected || error instanceof TimeoutError || error.statusCode === -1 ? new NoNetworkError({}) : error;
             }
-        });
+        }
     }
 
     /** the stops around `position`, nearest first; `modes`: only those a vehicle of these modes serves */
@@ -282,28 +301,12 @@ class TransitousService {
      * The lines of a box with their paths, whatever the time. The answer is megabytes: it is written to a file, the
      * path of which is returned, for a worker to read and delete.
      */
-    async getRouteShapes({ max, min }: { max: MapPos; min: MapPos }) {
-        const getFile = (cachePolicy?: HttpRequestOptions['cachePolicy']) =>
-            this.get<string>(
-                'experimental/map/routes',
-                { zoom: ROUTE_SHAPES_ZOOM, min: formatPosition(min), max: formatPosition(max) },
-                { cachePolicy, maxAge: getNetworkCacheMaxAge(), toFile: path.join(knownFolders.temp().path, `transit_lines_${Date.now()}_${++routeShapeFiles}.json`) }
-            );
-        // the disk cache holds what was asked while online, whatever its age: it is all there is without a network
-        if (networkService.forcedOffline) {
-            return getFile('offlineCache').catch(() => Promise.reject(new NoNetworkError({})));
-        }
-        // `connected` is the system's word and is wrong at times: the request tells
-        try {
-            return await getFile();
-        } catch (error) {
-            try {
-                return await getFile('offlineCache');
-            } catch {
-                // a native failure (-1) is the network gone on iOS, which the plugin does not tell from other failures
-                throw !networkService.connected || error instanceof TimeoutError || error.statusCode === -1 ? new NoNetworkError({}) : error;
-            }
-        }
+    getRouteShapes({ max, min }: { max: MapPos; min: MapPos }) {
+        return this.get<string>(
+            'experimental/map/routes',
+            { zoom: ROUTE_SHAPES_ZOOM, min: formatPosition(min), max: formatPosition(max) },
+            { maxAge: getNetworkCacheMaxAge(), toFile: path.join(knownFolders.temp().path, `transit_lines_${Date.now()}_${++routeShapeFiles}.json`) }
+        );
     }
 
     /** every line serving a stop and the ones of the same name around it, running soon or not */

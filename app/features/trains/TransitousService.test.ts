@@ -134,3 +134,26 @@ describe('getRouteShapes and the network', () => {
         await expect(transitousService.getRouteShapes(cell)).rejects.toThrow('500');
     });
 });
+
+describe('the answers of the boards and the trips without a network', () => {
+    beforeEach(() => {
+        request.mockReset();
+        network.connected = true;
+        network.forcedOffline = false;
+    });
+
+    it('serves a trip from the cache, however old, when the network fails', async () => {
+        request.mockRejectedValueOnce(new TimeoutError({})).mockResolvedValueOnce({ legs: [{ tripId: 'a' }] });
+        expect(await transitousService.getTrip('a')).toEqual({ tripId: 'a' });
+        expect(request.mock.calls[1][0].cachePolicy).toBe('offlineCache');
+        // the queries of the second try are the same as the first one's
+        expect(request.mock.calls[1][0].queryParams).toEqual({ tripId: 'a' });
+    });
+
+    it('reads the cache alone for the times of a stop when the app is set offline', async () => {
+        network.forcedOffline = true;
+        request.mockRejectedValue(new Error('504 Unsatisfiable Request (only-if-cached)'));
+        await expect(transitousService.getStopTimes('stop')).rejects.toBeInstanceOf(NoNetworkError);
+        expect(request).toHaveBeenCalledTimes(1);
+    });
+});
