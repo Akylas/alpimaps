@@ -346,7 +346,7 @@
                             <stacklayout col={1}>
                                 <label class="followed-title" fontSize={16} text={`${rows[viewIndex]?.from ?? ''} → ${rows[viewIndex]?.to ?? ''}`} textWrap={true} />
                                 <label class="transit-sub" text={[view.ref.number, view.trip ? lc('train_stops_count', view.stops.length - 1) : ''].filter(Boolean).join(' · ')} />
-                                <stacklayout marginTop={6} orientation="horizontal">
+                                <stacklayout marginTop={6} orientation="horizontal" visibility={view.trip ? 'visible' : 'collapse'}>
                                     <Button icon="ph-caret-down" kind="text" label={lc('train_stops_count', view.trip ? view.stops.length - 1 : 0)} onTap={() => (expandedLegs = { ...expandedLegs, [view.ref.tripId]: !expandedLegs[view.ref.tripId] })} size="small" />
                                     <Button icon="ph-map-pin" kind="text" label={lc('transit_show_on_map')} onTap={() => showLeg(view)} size="small" />
                                 </stacklayout>
