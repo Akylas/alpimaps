@@ -42,6 +42,8 @@ export interface TransitousPlace {
     scheduledArrival?: string;
     scheduledDeparture?: string;
     track?: string;
+    /** only when the feed gives it */
+    scheduledTrack?: string;
     cancelled?: boolean;
     modes?: string[];
     /** `NOT_ALLOWED`: nobody gets on / off here */

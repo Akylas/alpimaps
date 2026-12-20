@@ -1,6 +1,7 @@
 package akylas.alpi.maps.transit
 
 import android.content.Context
+import java.util.Date
 
 internal const val STALE_AFTER = 15 * 60 * 1000L
 
@@ -30,11 +31,25 @@ internal fun TrainRow.statusLabel(context: Context, now: Long): String =
         else -> context.getString(R.string.tf_on_time)
     }
 
-internal fun TrainRow.subtitle(context: Context): String =
-    subtitleText ?: listOfNotNull(
-        origin?.let { context.getString(R.string.tf_from, it) },
-        track?.let { context.getString(R.string.tf_track, it) }
-    ).joinToString(" · ")
+internal fun TrainRow.trackCaption(context: Context): String = context.getString(if (trackIsArrival) R.string.tf_arrive_caption else R.string.tf_track_caption)
+
+/** The first words of the notification: what to do now (a change), else the track and the time. */
+internal fun TrainRow.notificationTitle(context: Context, now: Long, timeFormat: java.text.DateFormat): String {
+    val change = change
+    return when {
+        isCancelled() -> context.getString(R.string.tf_title_cancelled, listOfNotNull(trainName, trainNumber).joinToString(" "))
+        change != null && change.status == "veryLate" -> context.getString(R.string.tf_title_change_missed, change.station)
+        change != null && change.status == "late" -> context.getString(R.string.tf_title_change_risk, change.station)
+        change != null && change.leaveTrackWas != null && change.leaveTrack != null -> context.getString(R.string.tf_title_track_changed, change.leaveTrack)
+        change != null && change.arriveTrack != null && change.leaveTrack != null -> context.getString(R.string.tf_title_next_change, change.station)
+        isArrived(now) && !isItinerary -> context.getString(R.string.tf_title_arrived, stopName)
+        else -> {
+            val time = timeFormat.format(Date(timeMillis))
+            val delay = if (delayMinutes >= 2) " " + context.getString(R.string.tf_delay, delayMinutes) else ""
+            (if (track == null) time else context.getString(R.string.tf_title_track_time, track, time)) + delay
+        }
+    }
+}
 
 /** how far along its trip the train is, in percent; null when there is nothing to draw */
 internal fun TrainRow.progressPercent(now: Long): Int? {

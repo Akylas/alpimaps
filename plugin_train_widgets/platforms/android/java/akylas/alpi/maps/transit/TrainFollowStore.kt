@@ -14,7 +14,9 @@ internal data class TrainRow(
     val trainTextColor: Int?,
     val stopName: String,
     val origin: String?,
+    /** the one the tile shows: where it leaves from, or where it arrives when `trackIsArrival` */
     val track: String?,
+    val trackIsArrival: Boolean = false,
     val timeMillis: Long,
     val scheduledMillis: Long,
     /** 0 when unknown */
@@ -25,12 +27,13 @@ internal data class TrainRow(
     val expiresAtMillis: Long,
     // itinerary rows only: the text is composed by the follow, not from an arrival
     val isItinerary: Boolean = false,
-    val subtitleText: String? = null,
     val legFrom: String? = null,
     val legTo: String? = null,
     val change: TrainChange? = null,
-    /** while waiting to leave: when, so the subtitle counts down by itself, with no redraw. `subtitleText` then holds a `%s` for the time left */
-    val countdownMillis: Long = 0L
+    /** the time on the row, when still to come: the countdown beside it ticks by itself, with no redraw */
+    val countdownMillis: Long = 0L,
+    /** a small line under the time: where the train comes from */
+    val detailText: String? = null
 )
 
 object TrainFollowStore {
@@ -145,13 +148,16 @@ object TrainFollowStore {
                 stopName = follow.optString("stopName"),
                 origin = follow.optString("origin").ifEmpty { null },
                 track = model?.optString("track")?.ifEmpty { null },
+                trackIsArrival = true,
                 timeMillis = model?.optLong("timeMillis", scheduled) ?: scheduled,
                 scheduledMillis = model?.optLong("scheduledMillis", scheduled) ?: scheduled,
                 departureMillis = model?.optLong("departureMillis", 0L) ?: 0L,
                 delayMinutes = model?.optInt("delayMinutes", 0) ?: 0,
                 status = model?.optString("status", "ok") ?: "ok",
                 fetchedAtMillis = model?.optLong("fetchedAtMillis", 0L) ?: 0L,
-                expiresAtMillis = model?.optLong("expiresAtMillis", scheduled + KEEP_AFTER_ARRIVAL) ?: (scheduled + KEEP_AFTER_ARRIVAL)
+                expiresAtMillis = model?.optLong("expiresAtMillis", scheduled + KEEP_AFTER_ARRIVAL) ?: (scheduled + KEEP_AFTER_ARRIVAL),
+                countdownMillis = model?.optLong("timeMillis", scheduled) ?: scheduled,
+                detailText = follow.optString("origin").ifEmpty { null }?.let { context.getString(R.string.tf_from, it) }
             )
         }.sortedBy { it.timeMillis }
     }

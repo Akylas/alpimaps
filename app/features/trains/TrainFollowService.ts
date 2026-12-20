@@ -131,7 +131,7 @@ class TrainFollowService {
         return { departure: departure?.place, arrival: arrival?.place, cancelled: stops.cancelled || departure?.cancelled || arrival?.cancelled };
     }
 
-    private async fetchItineraryModel(follow: ItineraryFollow, now: number) {
+    private async fetchItineraryModel(follow: ItineraryFollow, now: number, previous?: ItineraryModel) {
         const trips = await Promise.allSettled(follow.legs.map((leg) => transitousService.getTrip(leg.tripId)));
         const failed = trips.find((trip) => trip.status === 'rejected');
         // one train unreadable: the others still say something. Nothing readable: try again later
@@ -139,7 +139,7 @@ class TrainFollowService {
             throw failed.reason;
         }
         const resolved = await Promise.all(trips.map((trip, index) => (trip.status === 'fulfilled' && trip.value ? this.resolveLeg(trip.value, follow.legs[index]) : undefined)));
-        return buildItineraryModel(follow, resolved, now);
+        return buildItineraryModel(follow, resolved, now, previous);
     }
 
     private async doRefreshAll(force: boolean) {
@@ -161,7 +161,7 @@ class TrainFollowService {
             }
             if (shouldFetch(model?.fetchedAtMillis, now, force)) {
                 try {
-                    model = follow.kind === 'itinerary' ? await this.fetchItineraryModel(follow, now) : await this.fetchArrivalModel(follow, now);
+                    model = follow.kind === 'itinerary' ? await this.fetchItineraryModel(follow, now, model && 'legs' in model ? model : undefined) : await this.fetchArrivalModel(follow, now);
                     store().saveModel(nativeContext, follow.id, JSON.stringify(model));
                 } catch (error) {
                     failed = true;

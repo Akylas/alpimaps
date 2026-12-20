@@ -1,17 +1,19 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <color name="tf_bg">#1C1B1F</color>
-    <color name="tf_card">#2B2930</color>
-    <color name="tf_card_alt">#36343B</color>
-    <color name="tf_text">#E6E1E5</color>
-    <color name="tf_text_secondary">#CAC4D0</color>
-    <color name="tf_accent">#CFBCFF</color>
-    <color name="tf_accent_container">#4A4458</color>
-    <color name="tf_ok">#8FD9A0</color>
-    <color name="tf_ok_bg">#12381F</color>
-    <color name="tf_warn">#FFC670</color>
-    <color name="tf_warn_bg">#4A2E00</color>
+    <color name="tf_bg">#141A30</color>
+    <color name="tf_card">#232B4A</color>
+    <color name="tf_card_alt">#2D3659</color>
+    <color name="tf_text">#E3E1DC</color>
+    <color name="tf_text_secondary">#C3C8CC</color>
+    <color name="tf_accent">#9DB6FF</color>
+    <color name="tf_on_accent">#07185E</color>
+    <color name="tf_accent_container">#2B3F9E</color>
+    <color name="tf_on_accent_container">#DCE3FF</color>
+    <color name="tf_ok">#9ED5C0</color>
+    <color name="tf_ok_bg">#0F5A45</color>
+    <color name="tf_warn">#FFB877</color>
+    <color name="tf_warn_bg">#6A3B0F</color>
     <color name="tf_bad">#FFB4AB</color>
-    <color name="tf_bad_bg">#5C1A17</color>
-    <color name="tf_line">#4A4458</color>
+    <color name="tf_bad_bg">#93000A</color>
+    <color name="tf_line">#43484C</color>
 </resources>

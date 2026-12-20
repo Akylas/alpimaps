@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
 import type { TransitousLeg, TransitousPlace } from '~/features/trains/TransitousService';
-import { buildItineraryFollow, departureItinerary } from '~/features/trains/trainFollow';
+import { buildItineraryFollow, buildItineraryModel, departureItinerary } from '~/features/trains/trainFollow';
 
 function place(name: string, stopId: string, hour: number): TransitousPlace {
     const time = new Date(2026, 11, 11, hour, 0).toISOString();
@@ -40,5 +40,30 @@ describe('departureItinerary', () => {
         const follow = buildItineraryFollow(departureItinerary(TRIP, VALENCE), 'Valence TGV → Paris Gare de Lyon', 0);
         expect(follow.legs).toHaveLength(1);
         expect(follow.legs[0]).toMatchObject({ from: 'Valence TGV', fromStopId: 'b', to: 'Paris Gare de Lyon', scheduledDepartureMillis: Date.parse(VALENCE.scheduledDeparture) });
+    });
+});
+
+describe('buildItineraryModel tracks', () => {
+    const follow = buildItineraryFollow(departureItinerary(TRIP, GRENOBLE), 'Grenoble → Paris', 0);
+    const resolved = (departureTrack?: string, arrivalTrack?: string, scheduledTrack?: string) => [
+        { departure: { ...GRENOBLE, track: departureTrack, scheduledTrack }, arrival: { ...PARIS, track: arrivalTrack } }
+    ];
+
+    it('keeps the track the train arrives on beside the one it leaves from', () => {
+        const model = buildItineraryModel(follow, resolved('4', '2'), 0);
+        expect(model.legs[0]).toMatchObject({ track: '4', arrivalTrack: '2' });
+    });
+
+    it('remembers the leaving track a fetch later changed', () => {
+        const first = buildItineraryModel(follow, resolved('4'), 0);
+        expect(first.legs[0].trackWas).toBeUndefined();
+        const second = buildItineraryModel(follow, resolved('5'), 1, first);
+        expect(second.legs[0]).toMatchObject({ track: '5', trackWas: '4' });
+        // still the new track on the next fetch: the old one is still told
+        expect(buildItineraryModel(follow, resolved('5'), 2, second).legs[0].trackWas).toBe('4');
+    });
+
+    it('takes the scheduled track of the feed as the old one when it has it', () => {
+        expect(buildItineraryModel(follow, resolved('5', undefined, '4'), 0).legs[0].trackWas).toBe('4');
     });
 });
