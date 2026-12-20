@@ -5,8 +5,7 @@
     import { Template } from '@nativescript-community/svelte-native/components';
     import type { NativeViewElementNode } from '@nativescript-community/svelte-native/dom';
     import { HorizontalPosition, VerticalPosition } from '@nativescript-community/ui-popover';
-    import { ContentView, type GestureEventData, type View } from '@nativescript/core';
-    import type { PersistentBottomSheet } from '@nativescript-community/ui-persistent-bottomsheet';
+    import { ContentView, type GestureEventData } from '@nativescript/core';
     // not from the barrel: ui/gestures/index.d.ts redeclares TouchGestureEventData with an unexported
     // Pointer type that startDragging does not accept
     import type { TouchGestureEventData } from '@nativescript/core/ui/gestures/gestures-types';
@@ -94,7 +93,6 @@
     }
     function onItemReordered(event) {
         (event.view as ContentView).content.opacity = 1;
-        lockSheet(false);
     }
     function onItemReorderStarting(event) {
         (event.view as ContentView).content.opacity = 0.6;
@@ -102,33 +100,13 @@
     function isTouchEvent(event: unknown): event is TouchGestureEventData {
         return typeof event === 'object' && event !== null && 'getAllPointers' in event;
     }
-    // the sheet would follow the finger that drags a row
-    let draggedSheet: PersistentBottomSheet;
-    function isSheet(view: View): view is PersistentBottomSheet {
-        return 'gestureEnabled' in view && 'steps' in view;
-    }
-    function lockSheet(locked: boolean) {
-        if (locked) {
-            let view: View = collectionView.nativeView;
-            while (view && !isSheet(view)) {
-                view = view.parent as View;
-            }
-            draggedSheet = view && isSheet(view) ? view : null;
-        }
-        if (draggedSheet) {
-            draggedSheet.gestureEnabled = !locked;
-        }
-    }
     function onGripTouch(item: SourceItem, event: TouchGestureEventData | GestureEventData) {
         if (!isTouchEvent(event)) {
             return;
         }
         // the drag starts with the finger down: the rest of the touch moves the row
         if (event.action === 'down') {
-            lockSheet(true);
             collectionView.nativeView.startDragging(customSources.indexOf(item), event.getAllPointers()?.[0]);
-        } else if (event.action === 'up' || event.action === 'cancel') {
-            lockSheet(false);
         }
     }
     function onLinkTap(event) {
