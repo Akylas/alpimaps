@@ -2,6 +2,8 @@ import { get } from 'svelte/store';
 import { closeBottomSheet } from '@nativescript-community/ui-bottomsheet/svelte';
 import { showError } from '@shared/utils/showError';
 import { clearItineraryLayer, showItineraryOnMap } from '~/features/trains/itinerary';
+import { clearLineOnMap, showStopsOnMap } from '~/features/trains/lineOnMap';
+import { stopsOfLeg } from '~/features/trains/livePosition';
 import { showTransitSheet } from '~/features/trains/showTransitSheet';
 import type { TransitousLeg, TransitousStopTime } from '~/features/trains/TransitousService';
 import { transitousService } from '~/features/trains/TransitousService';
@@ -69,6 +71,11 @@ export async function showRailTrip(stopTime: TransitousStopTime, { arrivals, sta
         await mapContext.selectItem({ item, isFeatureInteresting: true, showButtons: true });
         // the sheet is not up yet: the fit follows it
         mapContext.zoomToItem({ item, followInsets: true });
+        // the stops of the train, over its path: drawn last, the sheet that closed took what the transit sheets draw with it
+        showStopsOnMap(
+            stopsOfLeg(leg).map((stop, index) => ({ id: `${leg.tripId}:${index}`, name: stop.name, lat: stop.lat, lon: stop.lon })),
+            leg.routeColor ? `#${leg.routeColor}` : undefined
+        );
     } catch (err) {
         showError(err);
     }
@@ -119,6 +126,10 @@ registerMapFeature({
 registerMapModule('railTrip', {
     onSelectedItem: (item) => {
         if (!isRailTrip(item)) {
+            // the stops are the train's: those of a line page are the page's
+            if (shownTrip) {
+                clearLineOnMap();
+            }
             shownTrip = null;
             clearItineraryLayer(TRIP_LAYER_OWNER);
         }
