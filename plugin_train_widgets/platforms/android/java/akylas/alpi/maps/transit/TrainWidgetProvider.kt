@@ -48,6 +48,11 @@ class TrainWidgetProvider : AppWidgetProvider() {
                 views.setOnClickPendingIntent(R.id.tf_root, openAppIntent(context))
                 return views
             }
+            // the launcher keeps what the empty state hid: show it again
+            views.setInt(R.id.tf_root, "setBackgroundResource", R.drawable.tf_widget_bg)
+            views.setViewVisibility(R.id.tf_header, View.VISIBLE)
+            views.setViewVisibility(R.id.tf_list, View.VISIBLE)
+            views.setViewVisibility(R.id.tf_empty, View.GONE)
             val palette = Palette(context)
             val timeFormat = DateFormat.getTimeFormat(context)
             val lastFetch = rows.maxOf { it.fetchedAtMillis }
