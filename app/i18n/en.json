@@ -1983,5 +1983,19 @@
     "followed_position_stopped": "at %s",
     "followed_position_moving": "after %s",
     "followed_position_not_left": "not left yet",
-    "followed_updated": "updated %s"
+    "followed_updated": "updated %s",
+    "train_leaves_in": "leaves in %s",
+    "train_late": "+%s min late",
+    "train_leaves_detail": "leaves %s %s · arrives %s",
+    "train_leaves_detail_late": "leaves %s %s (was %s) · arrives %s",
+    "train_next_stop": "next stop %s %s · arrives %s",
+    "train_here": "train is here · tap a stop to see it on the map",
+    "train_you_board": "you board here",
+    "train_you_get_off": "you get off here",
+    "train_follow_note": "a notification and the widget tell you if it is late or cancelled",
+    "train_following_tap": "following · tap to stop",
+    "train_following_count": "%s of %s trains",
+    "train_stops_count": "%s stops",
+    "train_recenter": "centre on the train",
+    "train_journey_following": "following · %s"
 }

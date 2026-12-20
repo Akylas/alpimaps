@@ -10,6 +10,7 @@
     import RoundButton from '~/components/ui/RoundButton.svelte';
     import Segmented from '~/components/ui/Segmented.svelte';
     import LineChip from '~/features/trains/LineChip.svelte';
+    import FollowingRow from '~/features/trains/FollowingRow.svelte';
     import TransitousAttribution from '~/features/trains/TransitousAttribution.svelte';
     import { showRailTrip } from '~/features/trains/rail';
     import { stationStatus, delayText } from '~/features/trains/stopBoard';
@@ -20,6 +21,7 @@
     import { latestRequest } from '~/features/trains/latestRequest';
     import { lc } from '~/helpers/locale';
     import { onNetworkChanged } from '~/services/NetworkService';
+    import type { TransitPage } from '~/features/trains/transitSheet';
     import type { MapPos } from '~/utils/geo';
     import { showSnack } from '~/utils/ui';
     import { colors, fonts } from '~/variables';
@@ -27,6 +29,7 @@
     export let position: MapPos;
     export let name: string;
     export let onBack: () => void = null;
+    export let onPush: (page: TransitPage) => void;
 
     // a board that is minutes old is wrong: keep it live while the sheet is open
     const REFRESH_INTERVAL = 60 * 1000;
@@ -175,7 +178,7 @@
         value={arrivals ? 'arrivals' : 'departures'} />
     <collectionview id="scrollView" itemIdGenerator={(item, index) => index} {items} row={2}>
         <Template let:item>
-            <gridlayout class="transit-train" columns={showBell ? '76,*,auto,auto' : '76,*,auto'} rippleColor={colorPrimary} on:tap={() => showRailTrip(item.stopTime, { arrivals, stationName: name, position })}>
+            <gridlayout class="transit-train" columns={showBell ? '76,*,auto,auto' : '76,*,auto'} rippleColor={colorPrimary} on:tap={() => showRailTrip(item.stopTime, { arrivals, position, stationName: name })}>
                 <stacklayout verticalAlignment="middle">
                     <label class={item.cancelled ? 'transit-train-time cancelled' : 'transit-train-time'} text={item.clock} />
                     <label class="transit-cancelled" marginTop={3} text={lc('cancelled')} visibility={item.cancelled ? 'visible' : 'collapse'} />
@@ -212,6 +215,9 @@
     {:else if times && !times.length}
         <label class="transit-empty" row={2} text={lc('no_trains_found')} verticalAlignment="middle" />
     {/if}
-    <TransitousAttribution live={showBell || anyRealTime} note={footer} row={3} />
+    <stacklayout row={3}>
+        <FollowingRow onTap={() => onPush({ id: 'followed' })} />
+        <TransitousAttribution live={showBell || anyRealTime} note={footer} />
+    </stacklayout>
     <activityindicator busy={true} horizontalAlignment="center" row={2} verticalAlignment="middle" visibility={loading && !times ? 'visible' : 'hidden'} />
 </gridlayout>

@@ -138,3 +138,32 @@ export function stopsOfLeg(leg: TransitousLeg): TimedStop[] {
     const places = [leg.from, ...(leg.intermediateStops ?? []), leg.to];
     return places.map((place, index) => timedStop(place, index === 0, index === places.length - 1));
 }
+
+/** The path cut where the train is: what it has done (it ends at the train) and what is left (it starts there). */
+export function splitPathAt(path: number[][], point: { lat: number; lon: number }): { behind: number[][]; ahead: number[][] } {
+    const here = [point.lon, point.lat];
+    let best = 0;
+    let bestDistance = Infinity;
+    for (let index = 0; index < path.length - 1; index++) {
+        const [startLon, startLat] = path[index];
+        const [endLon, endLat] = path[index + 1];
+        const deltaLon = endLon - startLon;
+        const deltaLat = endLat - startLat;
+        const length = deltaLon ** 2 + deltaLat ** 2;
+        // planar, which is all a segment of a path needs
+        const ratio = length ? Math.max(0, Math.min(1, ((point.lon - startLon) * deltaLon + (point.lat - startLat) * deltaLat) / length)) : 0;
+        const candidate = (startLon + deltaLon * ratio - point.lon) ** 2 + (startLat + deltaLat * ratio - point.lat) ** 2;
+        if (candidate < bestDistance) {
+            bestDistance = candidate;
+            best = index;
+        }
+    }
+    const behind = path.slice(0, best + 1);
+    const ahead = path.slice(best + 1);
+    // a train on a vertex of the path adds none
+    const onVertex = (vertex: number[]) => vertex[0] === here[0] && vertex[1] === here[1];
+    return {
+        behind: onVertex(behind[behind.length - 1]) ? behind : [...behind, here],
+        ahead: ahead.length && onVertex(ahead[0]) ? ahead : [here, ...ahead]
+    };
+}

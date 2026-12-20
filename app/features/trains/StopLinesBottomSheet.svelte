@@ -11,6 +11,7 @@
     import PageHeader from '~/components/ui/PageHeader.svelte';
     import RoundButton from '~/components/ui/RoundButton.svelte';
     import LineChip from '~/features/trains/LineChip.svelte';
+    import FollowingRow from '~/features/trains/FollowingRow.svelte';
     import TransitousAttribution from '~/features/trains/TransitousAttribution.svelte';
     import { type StopLine, getStopLines, getStopRoutes, getTomorrowStopLines, resolveLine, routesToLines } from '~/features/trains/lines';
     import { latestRequest } from '~/features/trains/latestRequest';
@@ -215,6 +216,9 @@
     {:else if items && !items.length}
         <label class="transit-empty" row={2} text={lc('no_departures_found')} verticalAlignment="middle" />
     {/if}
-    <TransitousAttribution live={anyRealTime && !closed} note={footer} row={3} />
+    <stacklayout row={3}>
+        <FollowingRow onTap={() => onPush({ id: 'followed' })} />
+        <TransitousAttribution live={anyRealTime && !closed} note={footer} />
+    </stacklayout>
     <activityindicator busy={true} horizontalAlignment="center" row={2} verticalAlignment="middle" visibility={loading && !rows ? 'visible' : 'hidden'} />
 </gridlayout>

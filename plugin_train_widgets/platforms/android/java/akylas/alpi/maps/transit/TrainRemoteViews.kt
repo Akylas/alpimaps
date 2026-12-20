@@ -70,10 +70,13 @@ internal fun struck(text: String) = SpannableString(text).apply { setSpan(Strike
 
 const val EXTRA_FOLLOW_ID = "akylas.alpi.maps.transit.FOLLOW_ID"
 const val EXTRA_FOLLOW_LIST = "akylas.alpi.maps.transit.FOLLOW_LIST"
+// not the launcher's action: for a running app, a launcher intent only brings the task forward, and never reaches onNewIntent
+const val ACTION_OPEN_FOLLOW = "akylas.alpi.maps.transit.OPEN_FOLLOW"
 
 /** Opens the app: on the Following list (no id), or on one followed train. A request code per target, since extras do not tell two intents apart. */
 internal fun openAppIntent(context: Context, followId: String? = null): android.app.PendingIntent {
     val intent = context.packageManager.getLaunchIntentForPackage(context.packageName)
+    intent?.setAction(ACTION_OPEN_FOLLOW)
     if (followId == null) {
         intent?.putExtra(EXTRA_FOLLOW_LIST, true)
     } else {

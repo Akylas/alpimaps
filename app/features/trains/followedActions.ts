@@ -1,5 +1,7 @@
+import { navigate } from '@shared/utils/svelte/ui';
 import { closeBottomSheet } from '@nativescript-community/ui-bottomsheet/svelte';
 import { journeyArriveBy, journeyTime } from '~/features/trains/itinerary';
+import { showTransitSheet } from '~/features/trains/showTransitSheet';
 import { transitousService } from '~/features/trains/TransitousService';
 import { type ItineraryFollow, findLegStops } from '~/features/trains/trainFollow';
 import { getMapContext } from '~/mapModules/MapModule';
@@ -26,4 +28,13 @@ export async function replanFromChange(follow: ItineraryFollow, legIndex: number
     journeyTime.set(null);
     journeyArriveBy.set(false);
     directionsPanel.computeMode();
+}
+
+/** A followed train, or journey, as a page of its own with a map. `fromList`: it was opened from the Following sheet, which closes for it and comes back when the page is left. */
+export async function showTrainPage(followId: string, { fromList = false }: { fromList?: boolean } = {}) {
+    const TrainPage = (await import('~/features/trains/TrainPage.svelte')).default;
+    if (fromList) {
+        closeBottomSheet();
+    }
+    navigate({ page: TrainPage, props: { followId, onLeave: fromList ? () => showTransitSheet({ id: 'followed' }, getMapContext().getMainPage()) : null } });
 }

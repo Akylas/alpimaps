@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { estimatePosition, stopsOfLeg } from '~/features/trains/livePosition';
+import { estimatePosition, splitPathAt, stopsOfLeg } from '~/features/trains/livePosition';
 import type { TransitousLeg, TransitousPlace } from '~/features/trains/TransitousService';
 
 const MINUTE = 60 * 1000;
@@ -79,5 +79,18 @@ describe('stopsOfLeg', () => {
     it('takes the scheduled time when the feed gives no other', () => {
         const planned = { ...leg, from: place('A', 0, { scheduledDeparture: iso(0) }), intermediateStops: [] } as TransitousLeg;
         expect(stopsOfLeg(planned)[0]).toMatchObject({ departureMillis: at(0) });
+    });
+});
+
+describe('splitPathAt', () => {
+    it('cuts the path where the train is: behind it and ahead of it share the point', () => {
+        const { ahead, behind } = splitPathAt(path, { lat: 0, lon: 1.5 });
+        expect(behind).toEqual([...path.slice(0, 2), [1.5, 0]]);
+        expect(ahead).toEqual([[1.5, 0], ...path.slice(2)]);
+    });
+
+    it('has nothing behind at the start and nothing ahead at the end', () => {
+        expect(splitPathAt(path, { lat: 0, lon: 0 }).behind).toEqual([[0, 0]]);
+        expect(splitPathAt(path, { lat: 0, lon: 3 }).ahead).toEqual([[3, 0]]);
     });
 });

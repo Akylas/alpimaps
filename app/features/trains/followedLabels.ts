@@ -25,7 +25,7 @@ export function statusPill(card: FollowedCard): { text: string; kind: string } {
 /** `75` is `1 h 15`: the minutes left, as the big number of a card and its unit */
 export function timeLeft(minutes: number): { value: string; unit: string } {
     if (minutes < 100) {
-        return { value: `${minutes}`, unit: lc('followed_minutes_short') };
+        return { value: `${minutes}`, unit: lc('followed_minutes_short').toLowerCase() };
     }
     const hours = Math.floor(minutes / 60);
     return { value: `${hours}:${String(minutes % 60).padStart(2, '0')}`, unit: 'h' };

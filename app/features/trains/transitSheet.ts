@@ -27,6 +27,5 @@ export type TransitPage = PageSpec &
         | { id: 'station'; name: string; position: MapPos; arrivals?: boolean }
         | { id: 'line'; line: StopLine; directionIndex?: number; position?: MapPos }
         | { id: 'timetable'; line: StopLine; directionIndex?: number; position?: MapPos; stopId?: string; stopName?: string }
-        | { id: 'followed'; open?: string }
-        | { id: 'followedTrain'; followId: string }
+        | { id: 'followed' }
     );

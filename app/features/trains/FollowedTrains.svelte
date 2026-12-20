@@ -3,24 +3,20 @@
     // The widget and the notifications show the same cards.
     import { showError } from '@shared/utils/showError';
     import dayjs from 'dayjs';
-    import { onDestroy, onMount } from 'svelte';
+    import { onDestroy } from 'svelte';
     import PageHeader from '~/components/ui/PageHeader.svelte';
     import RoundButton from '~/components/ui/RoundButton.svelte';
     import FollowedCardView from '~/features/trains/FollowedCardView.svelte';
     import TransitousAttribution from '~/features/trains/TransitousAttribution.svelte';
     import { trainFollowService } from '~/features/trains/TrainFollowService';
     import { buildFollowedCards } from '~/features/trains/followed';
-    import { replanFromChange } from '~/features/trains/followedActions';
+    import { replanFromChange, showTrainPage } from '~/features/trains/followedActions';
     import { MAX_FOLLOWS } from '~/features/trains/trainFollow';
     import { lc } from '~/helpers/locale';
     import { showSnack } from '~/utils/ui';
     import { colors } from '~/variables';
-    import type { PageSpec } from '~/components/ui/PageStack.svelte';
 
     export let onBack: () => void = null;
-    export let onPush: (page: PageSpec) => void;
-    /** a train to open at once: the widget and the notifications lead to one */
-    export let open: string = null;
 
     const REFRESH_TICK = 20 * 1000;
     const { followed } = trainFollowService;
@@ -30,7 +26,6 @@
     let refreshing = false;
     const timer = setInterval(() => (now = Date.now()), REFRESH_TICK);
     onDestroy(() => clearInterval(timer));
-    onMount(() => open && onPush({ id: 'followedTrain', followId: open }));
 
     $: cards = buildFollowedCards($followed.follows, $followed.models, now);
     $: lastFetch = Math.max(0, ...Object.values($followed.models).map((model) => model.fetchedAtMillis ?? 0));
@@ -73,7 +68,7 @@
                 <FollowedCardView
                     {card}
                     {now}
-                    onDetails={() => onPush({ id: 'followedTrain', followId: card.id })}
+                    onDetails={() => showTrainPage(card.id, { fromList: true }).catch(showError)}
                     onReplan={card.legIndex === undefined ? null : () => replan(card.id, card.legIndex)}
                     onStop={() => stop(card.id)} />
             {/each}

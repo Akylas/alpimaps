@@ -512,3 +512,35 @@
         color: black;
     }
 }
+
+// ---- the stops of a train on its page: a line down the left with a dot per stop
+
+.train-stop {
+    min-height: 44;
+    padding: 4 0;
+
+    &.selected {
+        border-radius: 12;
+        background-color: var(--colorPrimaryContainer);
+
+        .ns-eink & {
+            border-width: 1.5;
+            border-color: black;
+            background-color: white;
+        }
+    }
+}
+
+.train-stop-line {
+    width: 2;
+    background-color: var(--colorOutlineVariant);
+
+    .ns-eink & {
+        width: 3;
+        background-color: black;
+    }
+}
+
+.train-here {
+    min-height: 36;
+}
