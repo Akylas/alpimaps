@@ -6,8 +6,8 @@
     import { showToolTip } from '~/utils/ui';
     import { actionBarButtonHeight, colors, fonts } from '~/variables';
 
-    let { colorAccentContainer, colorOnSurface, colorOnSurfaceVariant, colorPrimary } = $colors;
-    $: ({ colorAccentContainer, colorOnSurface, colorOnSurfaceVariant, colorPrimary } = $colors);
+    let { colorAccentContainer, colorOnPrimary, colorOnSurface, colorOnSurfaceVariant, colorPrimary } = $colors;
+    $: ({ colorAccentContainer, colorOnPrimary, colorOnSurface, colorOnSurfaceVariant, colorPrimary } = $colors);
 
     export let orientation = 'vertical';
     export let buttons = [];
@@ -48,6 +48,26 @@
 
     function visibleButtons(but = buttons) {
         return but.filter((b) => b.visible !== false);
+    }
+
+    // a count on a button (the trains followed): a disc on its corner, black on e-ink
+    const BADGE_RADIUS = 9;
+    let badgePaint: Paint;
+    let badgeTextPaint: Paint;
+    function drawBadge(canvas: Canvas, count: number, centerX: number, centerY: number) {
+        if (!badgePaint) {
+            badgePaint = new Paint();
+            badgePaint.setStyle(Style.FILL);
+            badgeTextPaint = new Paint();
+            badgeTextPaint.setTextAlign(Align.CENTER);
+            badgeTextPaint.textSize = 12;
+            badgeTextPaint.setFontWeight('bold');
+        }
+        badgePaint.color = isEInk ? 'black' : colorPrimary;
+        badgeTextPaint.color = isEInk ? 'white' : colorOnPrimary;
+        canvas.drawCircle(centerX, centerY, BADGE_RADIUS, badgePaint);
+        const metrics = badgeTextPaint.getFontMetrics();
+        canvas.drawText(`${count}`, centerX, centerY - (metrics.ascent + metrics.descent) / 2, badgeTextPaint);
     }
 
     function onDraw({ canvas, object }: { canvas: Canvas; object: CanvasView }) {
@@ -95,6 +115,9 @@
                 deltaX += offsetX;
                 deltaY += offsetY;
                 canvas.drawText(button.text, deltaX, deltaY, iconPaint);
+                if (button.badge > 0) {
+                    drawBadge(canvas, button.badge, orientation === 'vertical' ? buttonSize * 0.74 : (position + 0.74) * buttonSize, orientation === 'vertical' ? (position + 0.26) * buttonSize : buttonSize * 0.26);
+                }
                 position++;
             }
             if (separatorColor) {

@@ -1790,6 +1790,8 @@
     "train_stops_count": "%s arrêts",
     "train_recenter": "centrer sur le train",
     "train_journey_following": "suivi · %s",
+    "gesture_transit_lines_title": "Afficher ou cacher les lignes de transport",
+    "gesture_transit_lines_desc": "Touchez le bouton transports pour son menu. Un appui long affiche les lignes autour de vous, ou les cache à nouveau.",
     "buildings": "constructions",
     "close": "fermer",
     "stars": "étoiles",

@@ -15,6 +15,8 @@ export interface MapSideButton {
     order?: number;
     visible?: boolean;
     isSelected?: boolean;
+    /** a count on the corner of the button, none when 0 */
+    badge?: number;
     selectedColor?: string;
     color?: string;
     gray?: boolean;

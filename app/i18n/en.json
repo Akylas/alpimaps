@@ -1997,5 +1997,7 @@
     "train_following_count": "%s of %s trains",
     "train_stops_count": "%s stops",
     "train_recenter": "centre on the train",
-    "train_journey_following": "following · %s"
+    "train_journey_following": "following · %s",
+    "gesture_transit_lines_title": "Show or hide the transit lines",
+    "gesture_transit_lines_desc": "Tap the transit button for its menu. Long-press it to show the lines around you, or hide them again."
 }

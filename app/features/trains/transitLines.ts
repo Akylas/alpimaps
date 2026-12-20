@@ -6,6 +6,7 @@ import type { Feature, LineString } from 'geojson';
 import { derived, get, writable } from 'svelte/store';
 import type { StopLine } from '~/features/trains/lines';
 import { transitousService } from '~/features/trains/TransitousService';
+import { trainFollowService } from '~/features/trains/TrainFollowService';
 import { createOverlayLayer } from '~/features/trains/overlayLayer';
 import { DEFAULT_COLOR, type LineArea, ROUTE_TYPES, TRANSIT_MODES, type TransitMode, dedupeFeatures, featuresOfModes } from '~/features/trains/transitLinesData';
 import { lc } from '~/helpers/locale';
@@ -378,13 +379,16 @@ registerMapFeature({
 registerMapFeature({
     id: 'transitLines',
     // in the place of the bar's dots: the lines, and which of them, in a popover
-    sideButtons: derived([showingTransitLines], ([$showingTransitLines]) => [
+    sideButtons: derived([showingTransitLines, trainFollowService.followedIds], ([$showingTransitLines, $followedIds]) => [
         {
             id: 'transit_lines',
             order: 80,
             text: 'mdi-train-bus',
             tooltip: lc('lines'),
             isSelected: $showingTransitLines,
+            badge: $followedIds.length,
+            // a long press shows the lines around, or hides them: the menu is for the modes and the followed trains
+            onLongPress: () => (get(showingTransitLines) ? hideTransitLines() : showTransitLines()),
             onTap: async (_event, _button, anchor) => {
                 try {
                     await (await import('~/features/trains/openTransitLinesMenu')).showTransitLinesPopover(anchor);
