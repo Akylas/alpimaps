@@ -1,10 +1,9 @@
 <script context="module" lang="ts">
     import { share } from '@akylas/nativescript-app-utils/share';
     import { Template } from '@nativescript-community/svelte-native/components';
-    import { pickFolder } from '@nativescript-community/ui-document-picker';
     import { showBottomSheet } from '@nativescript-community/ui-bottomsheet/svelte';
-    import { alert, confirm, prompt } from '@nativescript-community/ui-dialogs';
-    import { AccessibilityRole, ApplicationSettings, Folder, Utils, path } from '@nativescript/core';
+    import { prompt } from '@nativescript-community/ui-dialogs';
+    import { AccessibilityRole, ApplicationSettings, Utils } from '@nativescript/core';
     import BaseSettingsPage from '@shared/components/BaseSettingsPage.svelte';
     import { presentInAppSponsorBottomsheet } from '@shared/utils/inapp-purchase';
     import { startSentry, stopSentry } from '@shared/utils/sentry';
@@ -24,6 +23,7 @@
     import { getRootSettings } from '~/components/settings/rootSettings';
     import { exportSettings, importSettings } from '~/components/settings/settingsBackup';
     import { sendFeedback } from '~/components/settings/feedback';
+    import { pickItemsDataPath, resetItemsDataPath } from '~/components/settings/itemsDataFolder';
     import { getSubSettings as buildSubSettings } from '~/components/settings/subSettings';
     import { getDescription, getTitle, itemTemplateSelector } from '~/components/settings/settingsItems';
     import AppBar from '~/components/ui/AppBar.svelte';
@@ -31,7 +31,6 @@
     import AppPage from '~/components/ui/AppPage.svelte';
     import { panelPopoverStyle, showSettings, showSnack } from '~/utils/ui';
     import { confirmRestartApp, hideLoading, openLink } from '~/utils/ui/index.common';
-    import { getAndroidRealPath, getItemsDataFolder, moveFileOrFolder, resetItemsDataFolder, setItemsDataFolder } from '~/utils/utils';
     import { pickLocalDataFolder } from '~/mapModules/localData/folder';
     import { colors, fonts } from '~/variables';
 
@@ -104,39 +103,9 @@
     async function onLongPress(item, event) {
         try {
             switch (item.id) {
-                case 'items_data_path': {
-                    let result = await confirm({
-                        message: lc('reset_setting', item.title),
-                        okButtonText: lc('ok'),
-                        cancelButtonText: lc('cancel')
-                    });
-                    if (!result) {
-                        return;
-                    }
-                    const current = getItemsDataFolder();
-                    const resultPath = resetItemsDataFolder();
-                    if (resultPath && resultPath !== current) {
-                        item.description = resultPath;
-                        updateItem(item, 'id');
-
-                        result = await confirm({
-                            message: lc('move_items_data_files', current, resultPath),
-                            okButtonText: lc('ok'),
-                            cancelButtonText: lc('cancel')
-                        });
-                        if (result) {
-                            Folder.fromPath(current)
-                                .getEntitiesSync()
-                                .forEach((entity) => {
-                                    if (entity.name === 'db' || entity.name === 'item_images') {
-                                        moveFileOrFolder(entity.path, path.join(resultPath, entity.name));
-                                    }
-                                });
-                        }
-                        confirmRestartApp();
-                    }
+                case 'items_data_path':
+                    await resetItemsDataPath(item, updateItem);
                     break;
-                }
                 default:
                     // a slider goes back to its default, wherever its value lives
                     if (item.type === 'slider' && item.id === 'setting') {
@@ -230,46 +199,9 @@
                     }
                     break;
                 }
-                case 'items_data_path': {
-                    const result = await pickFolder({
-                        permissions: {
-                            read: true,
-                            write: true,
-                            recursive: true,
-                            persistable: true
-                        }
-                    });
-                    const resultPath = result.folders[0];
-                    if (resultPath) {
-                        const toUsePath = getAndroidRealPath(resultPath);
-                        const current = getItemsDataFolder();
-                        if (toUsePath !== current) {
-                            setItemsDataFolder(toUsePath);
-                            item.description = toUsePath;
-                            updateItem(item, 'id');
-
-                            const confirmed = await confirm({
-                                message: lc('move_items_data_files', current, toUsePath),
-                                okButtonText: lc('ok'),
-                                cancelButtonText: lc('cancel')
-                            });
-                            if (confirmed) {
-                                Folder.fromPath(current)
-                                    .getEntitiesSync()
-                                    .forEach((entity) => {
-                                        if (entity.name === 'db' || entity.name === 'item_images') {
-                                            moveFileOrFolder(entity.path, path.join(toUsePath, entity.name), resultPath + '/' + entity.name);
-                                        }
-                                    });
-                            }
-                            alert({
-                                title: lc('setting_update'),
-                                message: lc('please_restart_app')
-                            });
-                        }
-                    }
+                case 'items_data_path':
+                    await pickItemsDataPath(item, updateItem);
                     break;
-                }
                 case 'token': {
                     const result = await prompt({
                         title: lc('token_key', lc(item.token)),
