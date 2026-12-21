@@ -1282,7 +1282,7 @@
                 use:swallowTaps>
                 <!-- the travel mode: the chosen one names itself and says it has settings under a hold -->
                 <gridlayout colSpan={2} columns="auto,*">
-                    <RoundButton class="dir-back" icon="ph-arrow-left" plain={true} size="bar" verticalAlignment="middle" onTap={() => cancel()} />
+                    <RoundButton class="dir-back" accessibilityLabel={lc('back')} icon="ph-arrow-left" plain={true} size="bar" verticalAlignment="middle" onTap={() => cancel()} />
                     <gridlayout col={1} marginLeft={8} verticalAlignment="middle">
                         <ChoiceBar
                             card={false}
@@ -1336,8 +1336,16 @@
                             <gridlayout class="dir-point" col={1} columns="auto,*,auto,auto" height={DIR_POINT_HEIGHT * $fontScaleMaxed} on:tap={(event) => openSearchFromItem(event, item)}>
                                 <label class="dir-point-grip" fontFamily={$fonts.ph} text="ph-dots-six-vertical" />
                                 <label class="dir-point-title ignoreA11yFontScale" col={1} fontSize={15 * $fontScaleMaxed} lineBreak="end" maxLines={1} text={formatter.getItemTitle(item)} />
-                                <RoundButton col={2} icon="ph-eye" plain={true} selected={item.properties.showOnMap} size="compact" onTap={() => toggleWayPointShowOnMap(item)} />
-                                <RoundButton col={3} icon="ph-trash" plain={true} size="compact" onTap={() => clearWayPoint(item)} />
+                                <RoundButton
+                                    accessibilityLabel={lc('show_on_map')}
+                                    col={2}
+                                    icon="ph-eye"
+                                    plain={true}
+                                    selected={item.properties.showOnMap}
+                                    size="compact"
+                                    onTap={() => toggleWayPointShowOnMap(item)}
+                                />
+                                <RoundButton accessibilityLabel={lc('remove_waypoint')} col={3} icon="ph-trash" plain={true} size="compact" onTap={() => clearWayPoint(item)} />
                             </gridlayout>
                         </gridlayout>
                     </Template>
@@ -1361,6 +1369,7 @@
                     </gridlayout>
                 </gridlayout>
                 <RoundButton
+                    accessibilityLabel={lc('reverse_route')}
                     col={1}
                     disabled={nbWayPoints < 2}
                     horizontalAlignment="right"
@@ -1398,13 +1407,31 @@
                         onTap={() => (activeMode ? computeMode() : computeRoutes())} />
                     <activityindicator busy={true} color={isEInk ? 'white' : colorOnPrimary} height={28} horizontalAlignment="center" verticalAlignment="middle" visibility={loading ? 'visible' : 'hidden'} width={28} />
                     {#if !activeMode}
-                        <RoundButton col={1} disabled={!canUndo || loading} icon="ph-arrow-counter-clockwise" marginLeft={8} size="bar" tonal={true} onTap={undoRoute} />
-                        <RoundButton col={2} disabled={!canRedo || loading} icon="ph-arrow-clockwise" marginLeft={8} size="bar" tonal={true} onTap={redoRoute} />
-                        <RoundButton col={3} icon="ph-dots-three-vertical" marginLeft={8} size="bar" tonal={true} onTap={showMoreOptions} />
+                        <RoundButton
+                            accessibilityLabel={lc('undo')}
+                            col={1}
+                            disabled={!canUndo || loading}
+                            icon="ph-arrow-counter-clockwise"
+                            marginLeft={8}
+                            size="bar"
+                            tonal={true}
+                            onTap={undoRoute}
+                        />
+                        <RoundButton accessibilityLabel={lc('redo')} col={2} disabled={!canRedo || loading} icon="ph-arrow-clockwise" marginLeft={8} size="bar" tonal={true} onTap={redoRoute} />
+                        <RoundButton accessibilityLabel={lc('more')} col={3} icon="ph-dots-three-vertical" marginLeft={8} size="bar" tonal={true} onTap={showMoreOptions} />
                     {:else if $modeHistoryItems?.length > 0}
-                        <RoundButton col={3} icon="ph-clock-counter-clockwise" marginLeft={8} size="bar" tonal={true} onTap={() => activeMode.history.show()} />
+                        <RoundButton accessibilityLabel={lc('history')} col={3} icon="ph-clock-counter-clockwise" marginLeft={8} size="bar" tonal={true} onTap={() => activeMode.history.show()} />
                     {/if}
-                    <RoundButton col={4} disabled={!canExpandList} icon={listExpanded ? 'ph-caret-up' : 'ph-caret-down'} marginLeft={8} size="bar" tonal={true} onTap={toggleListExpanded} />
+                    <RoundButton
+                        accessibilityLabel={listExpanded ? lc('fold') : lc('expand')}
+                        col={4}
+                        disabled={!canExpandList}
+                        icon={listExpanded ? 'ph-caret-up' : 'ph-caret-down'}
+                        marginLeft={8}
+                        size="bar"
+                        tonal={true}
+                        onTap={toggleListExpanded}
+                    />
                 </gridlayout>
             </gridlayout>
             <DirectionsStrip {loading} {panelState} {stripCap} {stripHeight} {summary} onSwipe={onStripSwipe} onTap={onStripTap} />
