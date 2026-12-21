@@ -9,6 +9,7 @@ import java.io.ByteArrayOutputStream
 import java.io.InputStream
 import java.util.zip.ZipInputStream
 import org.json.JSONArray
+import org.json.JSONObject
 
 /**
  * Reads what Android hands the app for a pass: a `.pkpass` (a zip with a `pass.json`), several of them (`SEND_MULTIPLE`), or a
@@ -51,21 +52,14 @@ object TicketImport {
 
     private fun isPassName(name: String) = name.endsWith(".pkpass", true) || name.endsWith(".pkpasses", true)
 
-    private fun isPassIntent(context: Context, intent: Intent): Boolean {
-        val action = intent.action
-        if (action != Intent.ACTION_SEND && action != Intent.ACTION_SEND_MULTIPLE && action != Intent.ACTION_VIEW) {
-            return false
-        }
-        if (intent.getBooleanExtra(EXTRA_CONSUMED, false)) {
-            return false
-        }
-        val type = intent.type?.lowercase()
-        if (type == PASS_MIME || type == PASSES_MIME) {
-            return true
-        }
-        // a file manager or a mail app often calls it `application/octet-stream`: its name tells
-        return urisOf(intent).any { isPassName(displayName(context, it)) }
-    }
+    private const val OCTET_MIME = "application/octet-stream"
+
+    // what a file shared with no type, as bytes, or as a zip is called by the apps that do not know pkpass: its content tells
+    private val SNIFFED_TYPES = setOf(OCTET_MIME, "application/zip", "application/x-zip-compressed", "binary/octet-stream")
+    // files other handlers of the app take (a track, a map): not a pass even when shared as bytes
+    private val OTHER_EXTENSIONS = listOf(".gpx", ".geojson", ".kml", ".kmz", ".json", ".txt")
+
+    private fun isOtherFile(name: String) = OTHER_EXTENSIONS.any { name.endsWith(it, true) }
 
     private fun readAll(stream: InputStream, limit: Int): ByteArray? {
         val out = ByteArrayOutputStream()
@@ -108,38 +102,72 @@ object TicketImport {
         }
     }
 
-    /** The `pass.json` texts of these files, as a JSON array. A file that cannot be read adds nothing. */
-    @JvmStatic
-    fun readPasses(context: Context, uris: Array<String>): String {
+
+    /** The zip magic number: only a zip can be a pass, so any other file is dropped after four bytes, whatever its size */
+    private fun isZip(stream: InputStream): Boolean {
+        val header = ByteArray(4)
+        var read = 0
+        while (read < 4) {
+            val count = stream.read(header, read, 4 - read)
+            if (count < 0) {
+                return false
+            }
+            read += count
+        }
+        return header[0] == 0x50.toByte() && header[1] == 0x4B.toByte() && header[2] == 0x03.toByte() && header[3] == 0x04.toByte()
+    }
+
+    private fun readPassesOf(context: Context, texts: List<String>): List<String> {
         val found = ArrayList<String>()
-        for (text in uris) {
+        for (text in texts) {
             try {
                 // the file picker hands over paths of copies in the cache
                 val uri = if (text.startsWith("/")) Uri.fromFile(java.io.File(text)) else Uri.parse(text)
+                val magic = context.contentResolver.openInputStream(uri)?.use { isZip(it) } ?: continue
+                if (!magic) {
+                    continue
+                }
                 val bytes = context.contentResolver.openInputStream(uri)?.use { readAll(it, MAX_FILE_BYTES) } ?: continue
                 collect(bytes, 0, found)
             } catch (error: Exception) {
                 // a revoked permission, a file gone: the others are still read
             }
         }
-        return JSONArray(found).toString()
+        return found
     }
 
+    /** The `pass.json` texts of these files, as a JSON array. A file that cannot be read, or is not a zip, adds nothing. */
+    @JvmStatic
+    fun readPasses(context: Context, uris: Array<String>): String = JSONArray(readPassesOf(context, uris.toList())).toString()
+
     /**
-     * What a share or an "open with" carries, as `readPasses` says it; `null` when the intent is not about passes.
-     * The intent is marked and stripped of what it held, so that an activity that is created again does not import twice.
+     * What a share or an "open with" carries, as `{"passes": [...], "explicit": bool}`; `null` when the intent is not for passes.
+     * `explicit`: it said it is one (the type, or the name of the file); else it was only looked into, because the type is the
+     * generic one apps give any file. The intent is marked and stripped of what it held, so that an activity created again does not
+     * import twice. A file opened (VIEW) that is not a pass is left to the others (a track, a map).
      */
     @JvmStatic
     fun consume(context: Context, intent: Intent?): String? {
-        if (intent == null || !isPassIntent(context, intent)) {
+        val action = intent?.action
+        if (intent == null || intent.getBooleanExtra(EXTRA_CONSUMED, false) || (action != Intent.ACTION_SEND && action != Intent.ACTION_SEND_MULTIPLE && action != Intent.ACTION_VIEW)) {
             return null
         }
-        val uris = urisOf(intent).map { it.toString() }.toTypedArray()
-        val json = readPasses(context, uris)
+        val uris = urisOf(intent)
+        val type = intent.type?.lowercase()
+        val names = uris.map { displayName(context, it) }
+        val explicit = type == PASS_MIME || type == PASSES_MIME || names.any { isPassName(it) }
+        val sniffed = type == null || type in SNIFFED_TYPES
+        if (uris.isEmpty() || !(explicit || (sniffed && names.none { isOtherFile(it) }))) {
+            return null
+        }
+        val passes = readPassesOf(context, uris.map { it.toString() })
+        if (passes.isEmpty() && !explicit && action == Intent.ACTION_VIEW) {
+            return null
+        }
         intent.putExtra(EXTRA_CONSUMED, true)
         intent.data = null
         intent.removeExtra(Intent.EXTRA_STREAM)
         intent.clipData = null
-        return json
+        return JSONObject().put("passes", JSONArray(passes)).put("explicit", explicit).toString()
     }
 }
