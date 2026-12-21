@@ -25,8 +25,8 @@ export class MainActivity extends androidx.appcompat.app.AppCompatActivity {
         Application.android.init(this.getApplication());
 
         const intent = this.getIntent() || context.getPackageManager().getLaunchIntentForPackage(__APP_ID__);
-        // passes shared to the app (cold start): read now, while the permission on the files holds. Some bytes with no pass in them: nothing to open for
-        const strayShare = consumePassIntent(this.getIntent());
+        // passes shared to the app (cold start): read now, while the permission on the files holds
+        consumePassIntent(this.getIntent());
         if (intent) {
             const data = this.getIntent().getStringExtra('android.intent.extra.TEXT') || this.getIntent().getStringExtra('android.intent.extra.PROCESS_TEXT');
             if (data) {
@@ -47,13 +47,10 @@ export class MainActivity extends androidx.appcompat.app.AppCompatActivity {
         // DynamicColors
         // com.google.android.material.color.DynamicColors.applyIfAvailable(this);
         // this.getWindow().setStatusBarColor(getThemeColor(this, 'colorPrimaryDark'));
-        if (strayShare) {
-            this.finish();
-        }
     }
 
     public onNewIntent(intent: android.content.Intent): void {
-        // passes shared to the app (warm start); a file with no pass in it only gets a short message
+        // passes shared to the app (warm start)
         consumePassIntent(intent);
         // shared text of an app already running: handled as in onCreate
         const sharedText = intent.getStringExtra('android.intent.extra.TEXT');

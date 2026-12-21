@@ -173,21 +173,6 @@
                 <data android:mimeType="application/vnd.apple.pkpass"/>
                 <data android:mimeType="application/vnd.apple.pkpasses"/>
             </intent-filter>
-            <!-- Gmail, Files, Drive, WhatsApp... share and open a .pkpass as plain bytes, and Android cannot filter by file name: the app looks into
-                 the file (`TicketImport.kt`), and lets go of what is not a pass -->
-            <intent-filter>
-                <action android:name="android.intent.action.SEND"/>
-                <action android:name="android.intent.action.SEND_MULTIPLE"/>
-                <category android:name="android.intent.category.DEFAULT"/>
-                <data android:mimeType="application/octet-stream"/>
-            </intent-filter>
-            <intent-filter>
-                <action android:name="android.intent.action.VIEW"/>
-                <category android:name="android.intent.category.DEFAULT"/>
-                <category android:name="android.intent.category.BROWSABLE"/>
-                <data android:scheme="content"/>
-                <data android:mimeType="application/octet-stream"/>
-            </intent-filter>
             <!-- a file manager or a mail app that does not know the type: the name tells -->
             <intent-filter>
                 <action android:name="android.intent.action.VIEW"/>

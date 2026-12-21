@@ -1,6 +1,4 @@
 import { Utils } from '@nativescript/core';
-import { lc } from '~/helpers/locale';
-import { parseShare, shareOutcome } from '~/features/trains/tickets/passShare';
 
 // Kept light on purpose: the activity loads it before anything else, to read the passes of a share while the permission on its files is valid.
 type Listener = (passJsons: string[]) => void;
@@ -8,38 +6,29 @@ type Listener = (passJsons: string[]) => void;
 let pending: string[] | undefined;
 let listener: Listener | undefined;
 
-/**
- * Reads the passes an intent carries (a share, an "open with"), once. Does nothing for any other intent.
- * Returns true for a stray file (some bytes shared to the app, no pass in them): the caller lets the activity go, nothing was imported and
- * nothing is shown.
- */
-export function consumePassIntent(intent: android.content.Intent): boolean {
+/** Reads the passes an intent carries (a share, an "open with"), once. Does nothing for any other intent. */
+export function consumePassIntent(intent: android.content.Intent) {
     if (!__ANDROID__ || !intent) {
-        return false;
+        return;
     }
-    let share: ReturnType<typeof parseShare>;
+    let json: string;
     try {
-        share = parseShare(akylas.alpi.maps.transit.TicketImport.consume(Utils.android.getApplicationContext(), intent));
+        json = akylas.alpi.maps.transit.TicketImport.consume(Utils.android.getApplicationContext(), intent);
     } catch (error) {
         DEV_LOG && console.error('consumePassIntent', error);
-        return false;
+        return;
     }
-    if (!share) {
-        return false;
+    if (json === null || json === undefined) {
+        return;
     }
-    const outcome = shareOutcome(share);
-    DEV_LOG && console.log('consumePassIntent', share.passes.length, 'pass(es)', outcome);
-    if (outcome === 'stray') {
-        android.widget.Toast.makeText(Utils.android.getApplicationContext(), lc('ticket_import_empty'), android.widget.Toast.LENGTH_SHORT).show();
-        return true;
-    }
+    const passes: string[] = JSON.parse(json);
+    DEV_LOG && console.log('consumePassIntent', passes.length, 'pass(es)');
     if (listener) {
-        listener(share.passes);
+        listener(passes);
     } else {
-        // an empty list is kept too: a file that says it is a pass with nothing readable in it still has to be told to the user
-        pending = [...(pending ?? []), ...share.passes];
+        // an empty list is kept too: a share with nothing readable in it still has to be told to the user
+        pending = [...(pending ?? []), ...passes];
     }
-    return false;
 }
 
 /** Who handles the passes once the app can show something: the ones that came first are handed over at once. */
