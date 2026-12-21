@@ -245,15 +245,6 @@
         }
     }
 
-    // $: {
-    //     if (showClickedFeatures === false) {
-    //         currentClickedFeatures = null;
-    //         if (selectedClickMarker) {
-    //             selectedClickMarker.visible = false;
-    //         }
-    //     }
-    // }
-
     const onAppUrl = tryCatchFunction(
         createAppUrlHandler({
             getMap: () => massifMap,
@@ -393,14 +384,6 @@
         uninstallMacMouse?.();
         mapContext.runOnModules('onMapDestroyed');
 
-        // localVectorLayer = null;
-        // if (localVectorDataSource) {
-        //     localVectorDataSource = null;
-        // }
-        // if (massifMap) {
-        //     massifMap = null;
-        // }
-        // selectedPosMarker = null;
         if (DEV_LOG) {
             global.__onLiveSync = defaultLiveSync;
         }
@@ -556,20 +539,6 @@
     }
 
 
-    //    $: {
-    //        try {
-    //            massifMap && mapContext?.innerDecoder?.setStyleParameter('routes_type', $routesType + '');
-    //        } catch (error) {
-    //           console.error(error, error.stack);
-    //       }
-    //    }
-    //    $: {
-    //        try {
-    //            massifMap && mapContext?.innerDecoder?.setStyleParameter('route_shields', $showRouteShields ? '1' : '0');
-    //       } catch (error) {
-    //            console.error(error, error.stack);
-    //       }
-    //    }
     $: massifMap?.set('renderProjectionMode', $projectionModeSpherical ? 'RENDER_PROJECTION_MODE_SPHERICAL' : 'RENDER_PROJECTION_MODE_PLANAR');
 
     layerProps.on('change', (event: any) => {
@@ -584,14 +553,6 @@
             }
         }
     });
-    // $: {
-    //   const visible = $showRoutes;
-    //    getLayers('routes').forEach((l) => {
-    //           l.layer.visible = visible;
-    //        });
-    //      massifMap?.requestRedraw();
-    //   }
-    //    $: customLayersModule?.toggleHillshadeSlope($showSlopePercentages);
     $: itemModule?.setVisibility($showItemsLayer);
     // `rotationGestures`, not `rotatable`: the latter blocks EVERY rotation, compass reset included
     $: massifMap?.set('rotationGestures', $rotateEnabled);
