@@ -265,7 +265,7 @@
                     <stacklayout col={2} marginLeft={8} orientation="horizontal" verticalAlignment="middle">
                         <RoundButton accessibilityLabel={lc('barometer')} icon="ph-gauge" selected={listeningForBarometer} size="compact" onTap={switchBarometer} />
                         {#if listeningForBarometer}
-                            <RoundButton icon="ph-flip-vertical" size="compact" onTap={getNearestAirportPressure} />
+                            <RoundButton accessibilityLabel={lc('airport')} icon="ph-flip-vertical" size="compact" onTap={getNearestAirportPressure} />
                         {/if}
                     </stacklayout>
                 {/if}

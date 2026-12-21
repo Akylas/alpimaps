@@ -1098,6 +1098,7 @@
                         height="100%"
                         shape="none"
                         text="mdi-crosshairs-gps"
+                        tooltip={lc('show_on_map')}
                         width={60}
                         on:tap={zoomToItem}
                     />
@@ -1108,6 +1109,7 @@
                         height="100%"
                         shape="none"
                         text={$itemLock ? 'mdi-lock-off-outline' : 'mdi-lock-outline'}
+                        tooltip={$itemLock ? lc('item_unlock') : lc('item_lock')}
                         width={60}
                         on:tap={() => ($itemLock = !$itemLock)}
                     />
@@ -1131,6 +1133,7 @@
                         <RoundButton
                             id={action.id}
                             class="info-action"
+                            accessibilityLabel={actionLabel(action)}
                             icon={action.text}
                             iconFontFamily={$fonts.mdi}
                             size="bar"

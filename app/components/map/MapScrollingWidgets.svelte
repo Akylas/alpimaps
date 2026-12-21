@@ -11,7 +11,7 @@
     import { Label } from '@nativescript-community/ui-label';
     import { HorizontalPosition, VerticalPosition } from '@nativescript-community/ui-popover';
     import { alert } from '@nativescript-community/ui-dialogs';
-    import { ApplicationSettings, GridLayout, StackLayout, Utils, View } from '@nativescript/core';
+    import { AccessibilityRole, ApplicationSettings, GridLayout, StackLayout, Utils, View } from '@nativescript/core';
     import type { GestureEventData } from '@nativescript/core';
     import { showError } from '@shared/utils/showError';
     import { navigate } from '@shared/utils/svelte/ui';
@@ -317,6 +317,8 @@
         <!-- a turn arrow in a tinted diamond. The margin is the room of the shadow: a parent clips what is drawn outside its bounds -->
         <gridlayout
             id="directions"
+            accessibilityLabel={lc('directions')}
+            accessibilityRole={AccessibilityRole.Button}
             height={MAP_DIRECTIONS_BUTTON + MAP_SHADOW * 2}
             horizontalAlignment="center"
             margin={`0 ${MAP_GAP - MAP_SHADOW} ${MAP_GAP - MAP_SHADOW} ${MAP_GAP - MAP_SHADOW}`}
@@ -337,6 +339,7 @@
         <stacklayout bind:this={watchingButtons} visibility="collapse">
             <!-- the shape the position dot takes: the arrow of the heading-up map. The glyph points up-left: 45 sets it upright -->
             <RoundButton
+                accessibilityLabel={lc('heading_up')}
                 floating={true}
                 horizontalAlignment="center"
                 icon={$navigationModeStore ? 'phf-navigation-arrow' : 'ph-navigation-arrow'}
@@ -361,7 +364,7 @@
             <!-- iOS 26: the surface is a glass button, which reacts to the touch only when it is the view touched: the content takes none, the button tells the halves apart -->
             <Surface interactive={true} kind="floating" margin={MAP_SHADOW} onLongPress={onCapsuleLongPress} onTap={onCapsuleTap} shape="capsule">
                 <gridlayout isUserInteractionEnabled={!(__IOS__ && isGlass)} rows={`*,${MAP_CAPSULE_WIDTH}`}>
-                    <gridlayout bind:this={travelModeView} id="travelMode" on:longPress={showTravelModeHelp} on:tap={onTravelModeTap}>
+                    <gridlayout bind:this={travelModeView} id="travelMode" accessibilityLabel={lc('travel_mode')} accessibilityRole={AccessibilityRole.Button} on:longPress={showTravelModeHelp} on:tap={onTravelModeTap}>
                         <gridlayout>
                             <label
                                 color={colorOnSurface}
@@ -390,7 +393,7 @@
                             {/if}
                         </gridlayout>
                     </gridlayout>
-                    <gridlayout row={1} on:tap={askUserLocation} on:longPress={onWatchLocation}>
+                    <gridlayout accessibilityLabel={lc('user_location')} accessibilityRole={AccessibilityRole.Button} row={1} on:tap={askUserLocation} on:longPress={onWatchLocation}>
                         <!-- scaled and faded as one when watching starts; the e-ink ring around the disc is its border -->
                         <gridlayout bind:this={locationFill} class="map-locate-fill" height={MAP_CAPSULE_WIDTH - 8} opacity={0} width={MAP_CAPSULE_WIDTH - 8}>
                             <gridlayout class={__IOS__ && isGlass ? 'map-locate-disc glass' : 'map-locate-disc'} {...discGlassProps} />
@@ -424,8 +427,26 @@
     </stacklayout>
     <stacklayout id="stack2" horizontalAlignment="left" marginTop={80} row={2} verticalAlignment="bottom" visibility={$isNavigating ? 'collapse' : 'visible'}>
         <!-- <mdbutton on:tap={open3DMap} class="small-floating-btn" color={colorPrimary} text="mdi-video-3d" /> -->
-        <RoundButton id="list" floating={true} icon="ph-list-checks" margin={`0 ${MAP_GAP} ${MAP_GAP} ${MAP_GAP}`} onLongPress={onListItemLongPress} onTap={showItemsList} size="bar" />
-        <RoundButton id="layers" floating={true} icon="ph-stack" margin={`0 ${MAP_GAP} ${MAP_GAP} ${MAP_GAP}`} onLongPress={() => mapContext.selectStyle()} onTap={showMapRightMenu} size="bar" />
+        <RoundButton
+            id="list"
+            accessibilityLabel={lc('items')}
+            floating={true}
+            icon="ph-list-checks"
+            margin={`0 ${MAP_GAP} ${MAP_GAP} ${MAP_GAP}`}
+            onLongPress={onListItemLongPress}
+            onTap={showItemsList}
+            size="bar"
+        />
+        <RoundButton
+            id="layers"
+            accessibilityLabel={lc('layers')}
+            floating={true}
+            icon="ph-stack"
+            margin={`0 ${MAP_GAP} ${MAP_GAP} ${MAP_GAP}`}
+            onLongPress={() => mapContext.selectStyle()}
+            onTap={showMapRightMenu}
+            size="bar"
+        />
     </stacklayout>
 
     <!-- grows to the left of the capsule, level with its location half: the button under the thumb never moves -->
@@ -452,7 +473,18 @@
         verticalAlignment="bottom"
         visibility={totalDownloadProgress > 0 ? 'visible' : 'collapse'}>
         <label color={colorOnSurface} fontSize={13} padding={10} text={lc('downloading_area', Math.round(totalDownloadProgress))} verticalTextAlignment="center" />
-        <mdbutton class="mdi" col={1} color={colorOnSurface} fontSize={13} marginRight={10} text="mdi-close" variant="text" width={40} on:tap={stopDatasourceDownload} />
+        <mdbutton
+            class="mdi"
+            accessibilityLabel={lc('cancel')}
+            col={1}
+            color={colorOnSurface}
+            fontSize={13}
+            marginRight={10}
+            text="mdi-close"
+            variant="text"
+            width={40}
+            on:tap={stopDatasourceDownload}
+        />
     </gridlayout>
 
     <gridlayout

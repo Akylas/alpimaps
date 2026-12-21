@@ -22,5 +22,15 @@
 
 <stacklayout {...$$restProps} visibility={shown && $recordingState === null ? 'visible' : 'collapse'}>
     <!-- the red dot; e-ink has only black -->
-    <RoundButton color={isEInk ? null : $colors.colorError} floating={true} horizontalAlignment="center" icon="phf-record" iconFontFamily={$fonts.phf} margin={`0 ${MAP_GAP} ${MAP_GAP} ${MAP_GAP}`} size="bar" onTap={start} />
+    <RoundButton
+        accessibilityLabel={lc('start_recording')}
+        color={isEInk ? null : $colors.colorError}
+        floating={true}
+        horizontalAlignment="center"
+        icon="phf-record"
+        iconFontFamily={$fonts.phf}
+        margin={`0 ${MAP_GAP} ${MAP_GAP} ${MAP_GAP}`}
+        size="bar"
+        onTap={start}
+    />
 </stacklayout>
