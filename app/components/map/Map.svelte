@@ -461,6 +461,7 @@
                 // the modules drop what they hold and rebuild their layers on this one in `onMapReady`
                 mapContext.runOnModules('onMapDestroyed');
                 layerStack.clear();
+                selection.reset();
             }
             mapViewInstance = e.object;
             massifMap = api.attach(e.object);

@@ -374,6 +374,11 @@ export function createMapSelection({ addLayer, closeItemSheet, endPendingFit, ge
         },
         hideMarker,
         moveMarkerTo,
+        /** a new native map (an activity re-create): the ring and its layer died with the old one */
+        reset() {
+            selectedPosMarker = null;
+            localVectorLayer = null;
+        },
         selectItem,
         setSelectedItem,
         showMarkerAt,

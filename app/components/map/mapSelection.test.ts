@@ -120,4 +120,17 @@ describe('createMapSelection', () => {
         await selection.selectItem({ item: place({ id: 2 }) });
         expect(get(selectedItem)).toBeNull();
     });
+
+    it('rebuilds its ring and layer on a new native map', async () => {
+        const { deps, marker, selection } = setup();
+        await selection.selectItem({ item: place({ id: 1 }), isFeatureInteresting: true });
+        selection.reset();
+        marker.set.mockImplementation(() => {
+            throw new Error('BAD_HANDLE');
+        });
+        expect(() => selection.unselectItem()).not.toThrow();
+        marker.set.mockReset();
+        await selection.selectItem({ item: place({ id: 2 }), isFeatureInteresting: true });
+        expect(deps.addLayer).toHaveBeenCalledTimes(2);
+    });
 });
