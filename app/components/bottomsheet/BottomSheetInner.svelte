@@ -17,6 +17,8 @@
     import { NativeViewElementNode } from '@nativescript-community/svelte-native/dom';
     import { Writable, get } from 'svelte/store';
     import { type HeaderCollapse, collapseAt, planCollapse } from '~/components/bottomsheet/bottomSheetCollapse';
+    import { type SheetAction, builtInSheetActions, getMainActionId, itemSheetState } from '~/components/bottomsheet/itemSheetActions';
+    import { ACTIONS_HEIGHT, OVERFLOW_ID, actionLabel, headerHeight, layoutActions, sheetSteps, stepIndexOfCard, titleRowHeight } from '~/components/bottomsheet/itemSheetLayout';
     import ItemSheetHeader from '~/components/bottomsheet/ItemSheetHeader.svelte';
     import RouteStatTiles from '~/components/bottomsheet/RouteStatTiles.svelte';
     import Button from '~/components/ui/Button.svelte';
@@ -44,7 +46,7 @@
         showItemInformation
     } from '~/mapModules/itemActions';
     import { itemActionGroup, sortItemActions } from '~/mapModules/itemActionOrder';
-    import { type MapItemAction, featureClaimsItem, featureItemActions, featureKeptBuiltInActions, featureLeadingActions } from '~/mapModules/mapFeatures';
+    import { featureClaimsItem, featureItemActions, featureKeptBuiltInActions, featureLeadingActions } from '~/mapModules/mapFeatures';
     import type { Item, RouteInstruction } from '~/models/Item';
     import { networkService } from '~/services/NetworkService';
     import { packageService } from '~/services/PackageService';
@@ -77,11 +79,6 @@
 
     $: ({ colorError, colorOnError, colorOnPrimary, colorPrimary } = $colors);
     const WEB_HEIGHT = 400;
-    // the title block: the grabber, the title and its line (the sheet's top is the grabber's 8 over a 22 padding)
-    const INFOVIEW_HEIGHT = 76;
-    // the route header's stat tiles, under its title block: 4 of air over and under the 44 high tiles
-    const ROUTE_TILES_HEIGHT = 52;
-    const ROUTE_TITLE_HEIGHT = 76;
     // what is left of the header at the top of the sheet once it has faded: the grabber's room
     const COLLAPSED_TOP = 20;
     // the clip of the swipe menu around the header, which draws nothing of its own
@@ -89,68 +86,11 @@
     const CARD_MARGIN = 6;
     /** the space above each card after the first, part of its row so the steps stay exact */
     const CARD_GAP = 4;
-    // the actions row: a filled main button and a tonal one with their label, then round icon buttons
-    const ACTION_BUTTON_HEIGHT = 40;
-    const ACTION_BUTTON_GAP = 8;
-    const ACTION_ROW_PADDING = 16;
-    const ACTION_LABEL_PADDING = 16;
-    // the glyph of a labelled button and the space after it
-    const ACTION_ICON_WIDTH = 22;
-    const ACTION_ROUND_GAP = 4;
-    // the round buttons of Android are wider than high, as drawn (keep in step with `.info-action`)
-    const ACTION_ROUND_WIDTH = __ANDROID__ ? 48 : 40;
-    // the buttons' 6 over and under
-    const ACTIONS_HEIGHT = ACTION_BUTTON_HEIGHT + 12;
-    const OVERFLOW_ID = '__overflow';
-    // the words of the labelled buttons; the others fall back on their own label, then their tooltip
-    const ACTION_LABELS: Record<string, () => string> = {
-        information: () => lc('information'),
-        plan: () => lc('plan'),
-        navigate: () => lc('start'),
-        edit: () => lc('edit'),
-        add_waypoint: () => lc('add_waypoint'),
-        remove_waypoint: () => lc('remove_waypoint')
-    };
-    function actionLabel(action: { id: string; label?: string; tooltip?: string }) {
-        return action.label ?? ACTION_LABELS[action.id]?.() ?? action.tooltip;
-    }
     // the label as the buttons draw it (16, semibold), measured: the words are not as wide as a letter count says
     const labelPaint = new Paint();
     labelPaint.setTextSize(16);
     labelPaint.setFontWeight('600');
-    // the button's width: its padding, its icon and the space after it, and the label's text
-    function labelledWidth(action: { id: string; label?: string; tooltip?: string }, scale: number) {
-        return ACTION_LABEL_PADDING * 2 + ACTION_ICON_WIDTH + Math.ceil(labelPaint.measureText(actionLabel(action)) * scale);
-    }
-    function layoutActions(actions: typeof itemActions, mainId: string, width: number, scale: number) {
-        const main = actions.find((action) => action.id === mainId);
-        // a route's is its page, a place's its address or information
-        let tonal = actions.find((action) => action.id === 'plan') ?? actions.find((action) => action.id === 'address') ?? actions.find((action) => action.id === 'information');
-        // the last button's gap hangs over the padding
-        const room = width - ACTION_ROW_PADDING * 2;
-        const slot = ACTION_ROUND_WIDTH + ACTION_ROUND_GAP;
-        const labelledTotal = (candidates: typeof actions) => candidates.reduce((total, action) => total + labelledWidth(action, scale) + ACTION_BUTTON_GAP, 0);
-        // too narrow for both words and the "…": the tonal one goes round
-        if (tonal && labelledTotal([main, tonal].filter((action) => !!action)) + slot - ACTION_ROUND_GAP > room) {
-            tonal = undefined;
-        }
-        const labelled = [main, tonal].filter((action) => !!action);
-        const used = labelledTotal(labelled);
-        const rest = actions.filter((action) => !labelled.includes(action));
-        if (used + rest.length * slot - ACTION_ROUND_GAP <= room) {
-            return { labelled, round: rest, overflow: [] };
-        }
-        // the last slot is the "…"
-        const count = Math.max(0, Math.floor((room - used + ACTION_ROUND_GAP) / slot) - 1);
-        return { labelled, round: rest.slice(0, count), overflow: rest.slice(count) };
-    }
-    // the title row grows with the lines of a long title, the title block reports what it takes
-    function titleRowHeight(it: Item, reported: number) {
-        return Math.max(it?.route ? ROUTE_TITLE_HEIGHT : INFOVIEW_HEIGHT, reported);
-    }
-    function headerHeight(it: Item, reported: number) {
-        return titleRowHeight(it, reported) + (it?.route ? ROUTE_TILES_HEIGHT : 0);
-    }
+    const measureLabel = (text: string) => labelPaint.measureText(text);
 
     const mapContext = getMapContext();
     // looked up on use: the items module registers after this component is created
@@ -277,14 +217,14 @@
             // DEV_LOG && console.log('updateSelectedItem', !!item, Date.now());
             if (item) {
                 swipemenu?.nativeView?.close('right', 0);
-                itemIsRoute = !!item?.route;
-                // a waymarked route of the routes tiles: there is nothing to plan until it is saved
-                itemIsTileRoute = itemIsRoute && !item.id && (!!item.route.osmid || item.properties?.layer === 'route' || item.properties?.layer === 'routes');
-                itemIsEditingItem = !!item?.properties.editingId && item?.properties.editingId === mapContext.getEditingItem()?.id;
-                itemCanBeEdited = !!item && !!item.id && !itemIsEditingItem;
-                itemCanBeAdded = !!item && ((!item.id && !item.route?.osmid) || !!itemIsEditingItem);
-                itemCanQueryProfile = itemIsRoute && !!item?.id;
-                itemCanQueryStats = itemIsRoute && !!item?.id;
+                const state = itemSheetState(item, mapContext.getEditingItem()?.id);
+                itemIsRoute = state.isRoute;
+                itemIsTileRoute = state.isTileRoute;
+                itemIsEditingItem = state.isEditingItem;
+                itemCanBeEdited = state.canBeEdited;
+                itemCanBeAdded = state.canBeAdded;
+                itemCanQueryProfile = state.canQueryProfile;
+                itemCanQueryStats = state.canQueryStats;
                 updateSteps();
                 reloadCards();
                 if (currentLocation) {
@@ -315,12 +255,6 @@
     $: itemNeedsInstructions = !$isNavigating && !!item && isNavigableRoute(item) && !item.instructions?.length;
 
     // the built-in actions run through `actionHandlers`, a feature's own through its `onTap`
-    interface SheetAction extends Partial<MapItemAction> {
-        id: string;
-        text: string;
-        when: boolean;
-        label?: string;
-    }
     // kept out of the reactive statement below: referencing them there makes the linter trace into
     // functions that assign `item`, which would be a loop
     const actionHandlers: Record<string, { tap: (event?) => void; long?: (event?) => void }> = {
@@ -344,59 +278,29 @@
 
     $: featureActions = featureItemActions(item);
     let builtInActions: SheetAction[];
-    $: builtInActions = [
-        { id: 'information', when: !!item && !itemIsRoute, text: 'mdi-information-outline', tooltip: lc('information') },
-        { id: 'plan', when: itemIsRoute && !itemIsTileRoute, text: 'mdi-calendar-clock', tooltip: lc('plan') },
-        {
-            id: 'save',
-            when: itemCanBeAdded,
-            text: itemIsEditingItem ? 'mdi-content-save-outline' : 'mdi-map-plus',
-            label: itemIsEditingItem ? lc('save') : lc('add'),
-            tooltip: itemIsEditingItem ? lc('save') : lc('add')
-        },
-        { id: 'navigate', when: itemCanBeNavigated, text: 'mdi-navigation', tooltip: lc('start_navigation') },
-        { id: 'instructions', when: itemNeedsInstructions, text: 'mdi-sign-direction', tooltip: lc('get_directions_for_track') },
-        { id: 'profile', when: itemIsRoute && itemCanQueryProfile, text: 'mdi-chart-areaspline', tooltip: lc('elevation_profile') },
-        { id: 'stats', when: itemIsRoute && itemCanQueryStats, text: 'mdi-chart-bar-stacked', tooltip: lc('road_stats') },
-        { id: 'hide', when: !!item?.id && itemIsRoute, text: 'mdi-eye-off', tooltip: lc('hide') },
-        { id: 'edit', when: itemCanBeEdited, text: 'mdi-pencil', tooltip: lc('edit') },
-        { id: 'web', when: !!item && (!itemIsRoute || (!!item.properties?.name && item.properties.hasRealName !== false)), text: 'ph-globe-hemisphere-west', tooltip: lc('search_web') },
-        { id: 'wikipedia', when: !itemIsRoute && !!item?.properties?.name, text: 'ph-book-open-text', tooltip: lc('wikipedia') },
-        { id: 'weather', when: networkService.canCheckWeather && !itemIsRoute, text: 'mdi-weather-partly-cloudy', tooltip: lc('weather') },
-        { id: 'astronomy', when: !itemIsRoute, text: 'mdi-weather-night', tooltip: lc('astronomy') },
-        { id: 'compass', when: !itemIsRoute || !item?.id || !!currentLocation, text: 'ph-compass', tooltip: lc('compass') },
-        { id: 'address', when: !!item && !itemIsRoute && !item.properties?.address, text: 'mdi-home-search-outline', label: lc('address'), tooltip: lc('get_address') },
-        { id: 'share', when: true, text: 'mdi-share-variant', tooltip: lc('share') }
-    ];
+    $: builtInActions = builtInSheetActions({
+        canBeAdded: itemCanBeAdded,
+        canBeEdited: itemCanBeEdited,
+        canBeNavigated: itemCanBeNavigated,
+        canCheckWeather: networkService.canCheckWeather,
+        canQueryProfile: itemCanQueryProfile,
+        canQueryStats: itemCanQueryStats,
+        hasLocation: !!currentLocation,
+        isEditingItem: itemIsEditingItem,
+        isRoute: itemIsRoute,
+        isTileRoute: itemIsTileRoute,
+        item,
+        needsInstructions: itemNeedsInstructions
+    });
     // an item a feature claims (a journey drawn from the itineraries sheet is not a place): only the feature's actions apply, and the built-in ones it keeps
     $: itemActions = sortItemActions(
         [...builtInActions.filter((action) => action.when && (!featureClaimsItem(item) || featureKeptBuiltInActions(item).includes(action.id))), ...featureActions.map((action) => ({ ...action, when: true }))],
         // the order is in itemActionOrder.ts
         featureLeadingActions(item)
     );
-    // what the filled button does for this item: save while editing, start a route, add a point to the route being planned, add a new place, else edit
     $: mainActionId = getMainActionId(itemIsEditingItem, itemCanBeNavigated, itemCanBeAdded, itemCanBeEdited, featureActions);
-    function getMainActionId(isEditing: boolean, canNavigate: boolean, canAdd: boolean, canEdit: boolean, actions: { id: string; main?: boolean }[]) {
-        switch (true) {
-            case isEditing:
-                return 'save';
-            // a waypoint of the route being planned: its own sheet action, not the save or navigate of a place
-            case actions.some((action) => action.id === 'remove_waypoint'):
-                return 'remove_waypoint';
-            case canNavigate:
-                return 'navigate';
-            case actions.some((action) => action.id === 'add_waypoint'):
-                return 'add_waypoint';
-            case canAdd:
-                return 'save';
-            case canEdit:
-                return 'edit';
-            default:
-                return actions.find((action) => action.main)?.id ?? null;
-        }
-    }
     $: labelScale = Math.min($fontScaleMaxed, 1.3);
-    $: ({ labelled: labelledActions, overflow: overflowActions, round: roundActions } = layoutActions(itemActions, mainActionId, sheetWidth, labelScale));
+    $: ({ labelled: labelledActions, overflow: overflowActions, round: roundActions } = layoutActions(itemActions, mainActionId, sheetWidth, labelScale, measureLabel));
     $: roundButtons = overflowActions.length ? [...roundActions, { id: OVERFLOW_ID, text: 'mdi-dots-horizontal', tooltip: lc('more') }] : roundActions;
 
     function runAction(action, event) {
@@ -593,19 +497,7 @@
         cards = routeSheetCards($routeFeatures, { item }, CARD_GAP);
         cards.forEach(({ card, height, id }) => height > 0 && cardComponents.load(id, card.component));
         positionCardShown = cards.some((layout) => layout.height > 0 && layout.card.followsPosition);
-        // 0 always stays the first step: the sheet treats `steps[0] === 0` as its closed state and
-        // gets stuck if it is missing
-        const result = [0];
-        let total = headerHeight(item, titleBlockHeight);
-        result.push(total + bottomInset);
-        total += ACTIONS_HEIGHT;
-        result.push(total + bottomInset);
-        cards.forEach((layout) => {
-            if (layout.height > 0) {
-                total += layout.height;
-                result.push(total + bottomInset);
-            }
-        });
+        const result = sheetSteps(cards, headerHeight(item, titleBlockHeight), bottomInset);
         // if (listViewAvailable) {
         //     total += WEB_HEIGHT;
         //     result.push(total);
@@ -643,16 +535,7 @@
     }
     /** The step that ends on the card, -1 when it is not shown. Steps start at 0, the header and the actions. */
     export function cardStepIndex(id: string) {
-        let index = 2;
-        for (const layout of cards) {
-            if (layout.height > 0) {
-                index++;
-            }
-            if (layout.id === id) {
-                return layout.height > 0 ? index : -1;
-            }
-        }
-        return -1;
+        return stepIndexOfCard(cards, id);
     }
 
     let updatingItem = false;
