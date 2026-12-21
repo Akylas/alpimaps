@@ -4,6 +4,7 @@
     // to the chosen mode and follows a drag), through `ui-bottomnavigationbar`. Elsewhere (Android: a connected button group of
     // Material 3 Expressive): the chosen one opens to show its name next to its icon.
     // A value and a callback, no store. An option has the glyph `icon` and, for the system bar, the native `image` (`res://ph_…`).
+    import { AccessibilityRole, AccessibilityState } from '@nativescript/core';
     import { isEInk, isGlass } from '~/helpers/theme';
     import { colors, fonts } from '~/variables';
     import { classes } from './classes';
@@ -54,7 +55,7 @@
         <!-- the chosen one is wider: it holds its name -->
         <gridlayout columns={options.map((option) => (option.value === value ? '2.6*' : '*')).join(',')}>
             {#each options as option, index}
-                <gridlayout class={classes('ui-choice', index === 0 && 'first', index === options.length - 1 && 'last', option.value === value && 'selected')} col={index} on:tap={() => option.value !== value && onChange?.(option.value)} on:longPress={(event) => option.value === value && onSettings?.(event)}>
+                <gridlayout accessibilityLabel={option.title} accessibilityRole={AccessibilityRole.Button} accessibilityState={option.value === value ? AccessibilityState.Selected : AccessibilityState.Unchecked} accessible={true} class={classes('ui-choice', index === 0 && 'first', index === options.length - 1 && 'last', option.value === value && 'selected')} col={index} on:tap={() => option.value !== value && onChange?.(option.value)} on:longPress={(event) => option.value === value && onSettings?.(event)}>
                     <label class="ui-choice-label" horizontalAlignment="center" lineBreak="end" maxLines={1} verticalAlignment="middle">
                         <span fontFamily={$fonts.ph} fontSize={20} text={option.icon} />
                         <span fontSize={15} text={option.value === value ? '  ' + option.title : ''} />

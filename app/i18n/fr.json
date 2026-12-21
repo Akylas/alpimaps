@@ -249,6 +249,7 @@
     "share_position": "partager la position",
     "near_place": "près de %1$s",
     "directions_expand": "afficher le panneau d'itinéraire",
+    "directions_collapse": "masquer le panneau d'itinéraire",
     "directions_settings": "tous les paramètres liés aux instructions",
     "dirt": "terre",
     "distance": "distance",

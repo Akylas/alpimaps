@@ -287,6 +287,7 @@
     "share_position": "share position",
     "near_place": "near %1$s",
     "directions_expand": "show the directions panel",
+    "directions_collapse": "hide the directions panel",
     "directions_settings": "all directions related settings",
     "dirt": "dirt",
     "disabled": "disabled",

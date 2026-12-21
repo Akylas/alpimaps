@@ -1,6 +1,9 @@
 <script lang="ts">
     // The bottom of the directions panel: the grabber of the expanded panel, and all that remains of it once collapsed (the route as a summary).
-    import { AccessibilityRole, type SwipeGestureEventData } from '@nativescript/core';
+    import type { NativeViewElementNode } from '@nativescript-community/svelte-native/dom';
+    import { AccessibilityRole, type GridLayout, type SwipeGestureEventData } from '@nativescript/core';
+    import { updateContentDescription } from '@nativescript/core/accessibility';
+    import { afterUpdate } from 'svelte';
     import { lc } from '~/helpers/locale';
     import { colors, fontScaleMaxed, fonts } from '~/variables';
 
@@ -18,12 +21,21 @@
 
     let { colorOnSurface } = $colors;
     $: ({ colorOnSurface } = $colors);
+
+    // Android keeps the first label of a view: the content description is made again when the state changes it
+    let grabber: NativeViewElementNode<GridLayout>;
+    afterUpdate(() => {
+        if (__ANDROID__ && grabber?.nativeView) {
+            updateContentDescription(grabber.nativeView, true);
+        }
+    });
 </script>
 
 <!-- the grabber of the expanded panel, and all that remains of it once collapsed -->
 <gridlayout
+    bind:this={grabber}
     accessible={true}
-    accessibilityLabel={lc('directions_expand')}
+    accessibilityLabel={lc(panelState === 'expanded' ? 'directions_collapse' : 'directions_expand')}
     accessibilityRole={AccessibilityRole.Button}
     columns="*,auto"
     height={panelState === 'collapsed' ? stripHeight + stripCap : GRABBER_HEIGHT}
