@@ -310,7 +310,7 @@
         <Template let:item>
             <canvasview
                 class="transit-stop"
-                backgroundColor={item.yours || item.expanded ? new Color(colorPrimary).setAlpha(24).hex : null}
+                backgroundColor={item.yours || item.expanded ? new Color(colorPrimary).setAlpha(24).hex : 'transparent'}
                 columns="*,auto"
                 rippleColor={colorPrimary}
                 on:tap={() => toggleStop(item)}>
