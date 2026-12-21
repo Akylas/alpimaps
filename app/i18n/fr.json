@@ -1117,6 +1117,7 @@
     "immersive_mode": "mode immersif",
     "navigation_background_update_interval": "intervalle GPS en arrière-plan",
     "icon_size": "taille des icônes",
+    "illumination_direction": "direction de la lumière",
     "navigation_map_tilt": "inclinaison de la carte",
     "navigation_off_route_by": "%1$s hors itinéraire",
     "gps_background_update_minTime_desc": "durée minimale entre deux mises à jour GPS en arrière-plan",
