@@ -85,6 +85,8 @@ internal fun itineraryRow(context: Context, follow: JSONObject, model: JSONObjec
             else -> "ok" to context.getString(R.string.tf_hint_unknown)
         }
         changeStatus = status
+        // the seats of the next train, from its tickets: no code here, a notification shows on the lock screen
+        val nextSeats = TrainTicketStore.legForTrip(context, next.optString("tripId").ifEmpty { null })?.seatLine(context)
         change = TrainChange(
             station = legFollow.optString("to"),
             arriveMillis = arrival,
@@ -100,7 +102,7 @@ internal fun itineraryRow(context: Context, follow: JSONObject, model: JSONObjec
             scheduledMinutes = scheduledMinutes,
             status = status,
             cancelled = cancelledNext,
-            hint = hint,
+            hint = if (nextSeats == null) hint else hint + "\n" + context.getString(R.string.tf_next_seats, nextName, nextSeats),
             showReplan = status == "veryLate"
         )
     }
@@ -127,6 +129,7 @@ internal fun itineraryRow(context: Context, follow: JSONObject, model: JSONObjec
     } else {
         null
     }
+    val ticket = TrainTicketStore.legForTrip(context, legFollow.optString("tripId").ifEmpty { null })
     return TrainRow(
         id = follow.getString("id"),
         trainName = legFollow.optString("trainName"),
@@ -149,6 +152,8 @@ internal fun itineraryRow(context: Context, follow: JSONObject, model: JSONObjec
         legTo = legFollow.optString("to").ifEmpty { null },
         change = change,
         countdownMillis = time,
-        detailText = detail
+        detailText = detail,
+        seatLine = ticket?.seatLine(context),
+        ticketLegKey = ticket?.takeIf { it.codes.isNotEmpty() }?.key
     )
 }

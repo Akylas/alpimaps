@@ -33,7 +33,10 @@ internal data class TrainRow(
     /** the time on the row, when still to come: the countdown beside it ticks by itself, with no redraw */
     val countdownMillis: Long = 0L,
     /** a small line under the time: where the train comes from */
-    val detailText: String? = null
+    val detailText: String? = null,
+    /** the seats of the train, from its tickets; and the key of its ticket leg, when it has codes to show */
+    val seatLine: String? = null,
+    val ticketLegKey: String? = null
 )
 
 object TrainFollowStore {
@@ -117,6 +120,7 @@ object TrainFollowStore {
     /** widgets and notifications both follow the store: a notification must work with no widget placed */
     private fun onChanged(context: Context) {
         TrainWidgetProvider.updateAll(context)
+        TicketsWidgetProvider.updateAll(context)
         TrainNotifier.update(context)
     }
 

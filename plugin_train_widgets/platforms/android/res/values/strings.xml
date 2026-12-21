@@ -48,4 +48,30 @@
     <string name="tf_on_board_arrive">On board · to %1$s</string>
     <string name="tf_replan_here">Re-plan from here</string>
     <string name="tf_detail_leaves">%1$s leaves %2$s</string>
+
+    <string name="tf_coach_number">Coach %1$s</string>
+    <string name="tf_coach_seat">C %1$s · S %2$s</string>
+    <plurals name="tf_seats">
+        <item quantity="one">Seat %1$s</item>
+        <item quantity="other">Seats %1$s</item>
+    </plurals>
+    <string name="tf_ticket">Ticket</string>
+    <string name="tf_show_ticket">Show ticket</string>
+    <string name="tf_next_seats">Next: %1$s · %2$s</string>
+    <string name="tf_tickets_widget_label">Tickets</string>
+    <string name="tf_tickets_widget_description">The code of the train you are taking, with its seats.</string>
+    <string name="tf_tickets_title">Tickets · %1$d of %2$d</string>
+    <string name="tf_tickets_hint">Tap the code to open it full screen · arrows for the other codes</string>
+    <string name="tf_tickets_locked">Tap to show</string>
+    <string name="tf_tickets_locked_hint">Unlock first</string>
+    <string name="tf_tickets_empty">No ticket. Share a .pkpass to Alpi Maps.</string>
+    <string name="tf_tickets_previous">Previous code</string>
+    <string name="tf_tickets_next">Next code</string>
+    <string name="tf_tickets_now">NOW</string>
+    <string name="tf_tickets_next_label">NEXT</string>
+    <string name="tf_tickets_coach_caption">COACH</string>
+    <string name="tf_tickets_seat_caption">SEAT</string>
+    <string name="tf_tickets_travellers">%1$d travellers, one code</string>
+    <string name="tf_tickets_who">%1$s · C %2$s S %3$s</string>
+    <string name="tf_tickets_code_of">%1$s code</string>
 </resources>

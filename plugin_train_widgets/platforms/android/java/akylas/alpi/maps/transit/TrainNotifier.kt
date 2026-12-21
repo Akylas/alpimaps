@@ -43,7 +43,8 @@ internal object TrainNotifier {
         val summary = listOf(
             if (row.isCancelled()) null else timeFormat.format(Date(row.timeMillis)),
             row.statusLabel(context, now),
-            row.track?.let { context.getString(R.string.tf_track, it) }
+            row.track?.let { context.getString(R.string.tf_track, it) },
+            row.seatLine
         ).filterNotNull().joinToString(" · ")
         val title = row.notificationTitle(context, now, timeFormat)
 
@@ -73,6 +74,7 @@ internal object TrainNotifier {
             .setCategory(Notification.CATEGORY_STATUS)
             .setVisibility(Notification.VISIBILITY_PUBLIC)
             .setContentIntent(openTrain)
+            .apply { row.ticketLegKey?.let { addAction(action(context, R.drawable.tf_ic_open, R.string.tf_show_ticket, ticketIntent(context, it))) } }
             .addAction(action(context, R.drawable.tf_ic_open, R.string.tf_open, openTrain))
             .addAction(action(context, R.drawable.tf_ic_close, R.string.tf_remove, TrainFollowActionReceiver.removeIntent(context, row.id)))
         if (Build.VERSION.SDK_INT >= 24) {
