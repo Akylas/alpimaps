@@ -106,7 +106,13 @@ class TrainFollowService {
 
     /** `force`: the user asked, so a fetch happens even when the last one is recent */
     refreshAll(force: boolean) {
-        this.refreshing ??= this.doRefreshAll(force).finally(() => (this.refreshing = null));
+        this.refreshing ??= this.doRefreshAll(force).finally(() => {
+            this.refreshing = null;
+            // a follow asked for far ahead may be due: it starts once this refresh is done (it waits for one itself)
+            if (trainFollowSupported) {
+                import('~/features/trains/tickets/ticketArming').then((arming) => arming.armDueFollows()).catch((error) => DEV_LOG && console.error('armDueFollows', error));
+            }
+        });
         return this.refreshing;
     }
 
@@ -187,6 +193,10 @@ class TrainFollowService {
             } else {
                 planNext(nextRefreshAt(now, arrivalMillisOf(follow, model && !('legs' in model) ? model : undefined), expiresAtOf(follow, model)));
             }
+        }
+        if (trainFollowSupported) {
+            // the day a follow asked for far ahead starts is a wake-up too
+            planNext(await import('~/features/trains/tickets/ticketArming').then((arming) => arming.nextArmAt()).catch(() => undefined));
         }
         if (failed) {
             nextAt = Math.min(nextAt ?? now + RETRY_DELAY, now + RETRY_DELAY);

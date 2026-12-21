@@ -1,6 +1,7 @@
 import { registerMapModule } from '~/mapModules/registry';
 import { importPasses } from '~/features/trains/tickets/ticketImport';
 import { onPassesShared } from '~/features/trains/tickets/passInbox';
+import { armDueFollows } from '~/features/trains/tickets/ticketArming';
 import { ticketService } from '~/features/trains/tickets/ticketService';
 import { trainFollowSupported } from '~/features/trains/trainFollowSupported';
 
@@ -10,6 +11,7 @@ if (trainFollowSupported) {
     registerMapModule('passIntent', {
         onMapReady() {
             onPassesShared((passJsons) => importPasses(passJsons));
+            armDueFollows().catch((error) => DEV_LOG && console.error('armDueFollows', error));
             ticketService.prune().catch((error) => DEV_LOG && console.error('ticketService.prune', error));
         },
         onMapDestroyed() {

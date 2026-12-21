@@ -86,6 +86,10 @@ class TicketService {
         }
     }
 
+    currentLegs() {
+        return get(this.legs);
+    }
+
     trips() {
         return groupTrips(get(this.legs));
     }

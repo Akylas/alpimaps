@@ -13,6 +13,7 @@
     import { trainFollowService } from '~/features/trains/TrainFollowService';
     import { buildFollowedCards } from '~/features/trains/followed';
     import { replanFromChange, showTrainPage } from '~/features/trains/followedActions';
+    import { groupByDay, tripKeyOf } from '~/features/trains/tickets/importSelection';
     import { followTicketTrip, pickPassFiles } from '~/features/trains/tickets/ticketImport';
     import { seatLineOf } from '~/features/trains/tickets/ticketLabels';
     import { groupTrips, legArrivalOf, tripTitle } from '~/features/trains/tickets/ticketLegs';
@@ -21,9 +22,10 @@
     import { ticketService } from '~/features/trains/tickets/ticketService';
     import { trainFollowSupported } from '~/features/trains/trainFollowSupported';
     import { MAX_FOLLOWS } from '~/features/trains/trainFollow';
+    import { formatDuration } from '~/helpers/formatter';
     import { lc } from '~/helpers/locale';
     import { showSnack } from '~/utils/ui';
-    import { colors } from '~/variables';
+    import { colors, fonts } from '~/variables';
 
     export let onBack: () => void = null;
 
@@ -58,6 +60,17 @@
     // ---- the tickets: the seats of each train of a followed trip, and the trips with tickets that are not followed
     const { legs: ticketLegs, showCodes } = ticketService;
     $: upcoming = tripsWithFollows(groupTrips($ticketLegs), $followed.follows).filter((entry) => !entry.followId);
+    // everything under the day it starts: the followed trips, and the tickets not followed (some with a follow armed for the day before)
+    function startOfFollow(id: string) {
+        const follow = $followed.follows.find((candidate) => candidate.id === id);
+        return follow?.kind === 'itinerary' ? follow.legs[0].scheduledDepartureMillis : (follow?.scheduledArrivalMillis ?? now);
+    }
+    $: items = [
+        ...cards.map((card) => ({ kind: 'follow' as const, key: card.id, start: startOfFollow(card.id), card })),
+        ...upcoming.map(({ trip }) => ({ kind: 'ticket' as const, key: tripKeyOf(trip), start: trip.legs[0].departureMillis, trip, armAt: trip.legs[0].followAtMillis }))
+    ];
+    $: groups = groupByDay(items, (item) => item.start, now);
+    const daysAway = (days: number) => (days <= 0 ? lc('ticket_today') : days === 1 ? lc('ticket_tomorrow') : lc('ticket_in_days', days));
     function ticketsOf(id: string) {
         const follow = $followed.follows.find((candidate) => candidate.id === id);
         return follow?.kind === 'itinerary' ? legsForFollow(follow, $ticketLegs) : [];
@@ -102,15 +115,55 @@
     </PageHeader>
     <scrollview id="scrollView" row={1}>
         <stacklayout>
-            {#each cards as card (card.id)}
-                <FollowedCardView
-                    {card}
-                    {now}
-                    onDetails={() => showTrainPage(card.id, { fromList: true }).catch(showError)}
-                    onReplan={card.legIndex === undefined ? null : () => replan(card.id, card.legIndex)}
-                    onStop={() => stop(card.id)}
-                    onTickets={ticketsOf(card.id).length ? () => openTickets(card) : null}
-                    seats={seatsOf(card.id)} />
+            {#each groups as group (group.dayMillis)}
+                <label class="transit-sub" fontWeight="bold" margin="8 20 4 20" text={`${dayjs(group.dayMillis).format('ddd D MMM')} · ${daysAway(group.daysAway)}`.toUpperCase()} />
+                {#each group.items as item (item.key)}
+                    {#if item.kind === 'follow'}
+                        <FollowedCardView
+                            card={item.card}
+                            {now}
+                            onDetails={() => showTrainPage(item.card.id, { fromList: true }).catch(showError)}
+                            onReplan={item.card.legIndex === undefined ? null : () => replan(item.card.id, item.card.legIndex)}
+                            onStop={() => stop(item.card.id)}
+                            onTickets={ticketsOf(item.card.id).length ? () => openTickets(item.card) : null}
+                            seats={seatsOf(item.card.id)} />
+                    {:else}
+                        <stacklayout class="followed-card">
+                            <label class="followed-title" lineBreak="end" maxLines={2} text={tripTitle(item.trip)} />
+                            <label
+                                class="transit-sub"
+                                text={[
+                                    `${dayjs(item.trip.legs[0].departureMillis).format('HH:mm')} → ${dayjs(legArrivalOf(item.trip.legs[item.trip.legs.length - 1])).format('HH:mm')}`,
+                                    formatDuration((legArrivalOf(item.trip.legs[item.trip.legs.length - 1]) - item.trip.legs[0].departureMillis) / 1000),
+                                    item.trip.legs.length > 1 ? lc(item.trip.legs.length === 2 ? 'ticket_change_one' : 'ticket_changes_n', item.trip.legs.length - 1) : lc('ticket_direct')
+                                ].join(' · ')} />
+                            {#each item.trip.legs as leg (leg.key)}
+                                <stacklayout marginTop={6} orientation="horizontal">
+                                    <LineChip name={leg.product ?? leg.trainNumber ?? ''} fontSize={11} height={20} marginRight={6} verticalAlignment="middle" />
+                                    <label
+                                        class="transit-sub"
+                                        lineBreak="end"
+                                        maxLines={1}
+                                        text={[leg.trainNumber, `${dayjs(leg.departureMillis).format('HH:mm')} ${leg.from}`, seatLineOf(leg)].filter(Boolean).join(' · ')}
+                                        verticalAlignment="middle" />
+                                </stacklayout>
+                            {/each}
+                            <label class="transit-sub" color={colorOnSurfaceVariant} marginTop={6}>
+                                <span fontFamily={$fonts.ph} text={item.armAt ? 'ph-bell-ringing ' : 'ph-ticket '} />
+                                <span text={item.armAt ? lc('ticket_follow_starts', dayjs(item.armAt).format('ddd D MMM · HH:mm')) : lc('ticket_only')} />
+                            </label>
+                            <gridlayout columns="*,*" marginTop={12}>
+                                <Button
+                                    icon="ph-qr-code"
+                                    kind="filled"
+                                    label={lc('tickets')}
+                                    marginRight={4}
+                                    onTap={() => showTicketsPage({ legKeys: item.trip.legs.map((leg) => leg.key), fromList: true }).catch(showError)} />
+                                <Button col={1} icon="ph-bell" kind="tonal" label={lc('ticket_follow')} marginLeft={4} onTap={() => followTicketTrip(item.trip)} />
+                            </gridlayout>
+                        </stacklayout>
+                    {/if}
+                {/each}
             {/each}
             {#if !$followed.follows.length}
                 <label class="transit-empty" text={lc('followed_empty')} />
@@ -127,37 +180,6 @@
                     textAlignment="center" />
             {/if}
             {#if trainFollowSupported}
-                {#if upcoming.length}
-                    <label class="transit-sub" fontWeight="bold" margin="8 20 4 20" text={lc('ticket_upcoming').toUpperCase()} />
-                {/if}
-                {#each upcoming as { trip } (trip.legs[0].key)}
-                    <stacklayout class="followed-card">
-                        <label class="followed-title" lineBreak="end" maxLines={2} text={tripTitle(trip)} />
-                        <label
-                            class="transit-sub"
-                            text={`${dayjs(trip.legs[0].departureMillis).format('ddd D MMM')} · ${dayjs(trip.legs[0].departureMillis).format('HH:mm')} → ${dayjs(legArrivalOf(trip.legs[trip.legs.length - 1])).format('HH:mm')}`} />
-                        {#each trip.legs as leg (leg.key)}
-                            <stacklayout marginTop={6} orientation="horizontal">
-                                <LineChip name={leg.product ?? leg.trainNumber ?? ''} fontSize={11} height={20} marginRight={6} verticalAlignment="middle" />
-                                <label
-                                    class="transit-sub"
-                                    lineBreak="end"
-                                    maxLines={1}
-                                    text={[leg.trainNumber, `${dayjs(leg.departureMillis).format('HH:mm')} ${leg.from}`, seatLineOf(leg)].filter(Boolean).join(' · ')}
-                                    verticalAlignment="middle" />
-                            </stacklayout>
-                        {/each}
-                        <gridlayout columns="*,*" marginTop={12}>
-                            <Button
-                                icon="ph-qr-code"
-                                kind="filled"
-                                label={lc('tickets')}
-                                marginRight={4}
-                                onTap={() => showTicketsPage({ legKeys: trip.legs.map((leg) => leg.key), fromList: true }).catch(showError)} />
-                            <Button col={1} icon="ph-bell" kind="tonal" label={lc('ticket_follow')} marginLeft={4} onTap={() => followTicketTrip(trip)} />
-                        </gridlayout>
-                    </stacklayout>
-                {/each}
                 <label
                     borderColor={colorOnSurfaceVariant}
                     borderRadius={20}
