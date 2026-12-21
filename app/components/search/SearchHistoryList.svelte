@@ -16,7 +16,8 @@
         <label class="ui-section-label" text={lc('search_history')} verticalAlignment="bottom" />
         <Button col={1} kind="text" label={lc('clear_history')} marginTop={6} size="small" verticalAlignment="top" onTap={() => dispatch('clear')} />
     </gridlayout>
-    {#each items as item, index (`${item.title}${item.geometry.coordinates.join()}`)}
+    <!-- not keyed: svelte-native cannot move a view inside its parent, and adding to the history reorders the rows -->
+    {#each items as item, index}
         <SearchRow
             actionIcon="ph-dots-three-vertical"
             carded={true}
