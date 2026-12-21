@@ -2,6 +2,7 @@
     // A page with a map: the map is pinned under the bar and only the content under it scrolls (the default slot, a scrollview or a list).
     // The button over the map takes it to the whole page, the content stepping aside, and back. `hidden` folds the map away.
     // Buttons of the page's own go in the `buttons` slot, under the first one.
+    import { lc } from '~/helpers/locale';
     import RoundButton from './RoundButton.svelte';
 
     /** the map's height beside the content */
@@ -24,9 +25,16 @@
         <slot name="map" />
         <slot name="overlay" />
         <stacklayout class="ui-pinned-buttons" horizontalAlignment="right" verticalAlignment="top">
-            <RoundButton class="ui-pinned-button" floating icon={expanded ? 'ph-arrows-in-simple' : 'ph-arrows-out-simple'} size="bar" onTap={toggle} />
+            <RoundButton
+                class="ui-pinned-button"
+                accessibilityLabel={expanded ? lc('map_shrink') : lc('map_expand')}
+                floating
+                icon={expanded ? 'ph-arrows-in-simple' : 'ph-arrows-out-simple'}
+                size="bar"
+                onTap={toggle}
+            />
             {#if expanded && onMainMap}
-                <RoundButton class="ui-pinned-button" floating icon="ph-map-trifold" size="bar" onTap={onMainMap} />
+                <RoundButton class="ui-pinned-button" accessibilityLabel={lc('show_on_map')} floating icon="ph-map-trifold" size="bar" onTap={onMainMap} />
             {/if}
             <slot name="buttons" />
         </stacklayout>

@@ -3,6 +3,8 @@
     // under it, a value chip and the slider, or the system's switch. Nothing gets a column of its own below the title line, so the slider spans
     // the full width. A changed row has an arrow back to its start; a long press on the title or the chip does the same. `compact`: the
     // density of a popover, with a dot on a changed row. The slider takes the range of the setting, not whole steps (`sliderScale`).
+    import { AccessibilityRole } from '@nativescript/core';
+    import { lc } from '~/helpers/locale';
     import { fonts } from '~/variables';
     import { classes } from './classes';
     import { fromSliderValue, sliderScale, toSliderValue } from './sliderScale';
@@ -87,15 +89,42 @@
         <span class="ui-srow-info" fontFamily={$fonts.ph} text={onInfo ? ' ph-info' : ''} />
     </label>
     <!-- always there: a row in a list template keeps its structure from one item to the next -->
-    <label class="ui-srow-reset" col={2} fontFamily={$fonts.ph} text="ph-arrow-counter-clockwise" visibility={changed && onReset ? 'visible' : 'collapse'} on:tap={() => onReset?.()} />
+    <label
+        class="ui-srow-reset"
+        accessibilityLabel={lc('reset')}
+        accessibilityRole={AccessibilityRole.Button}
+        col={2}
+        fontFamily={$fonts.ph}
+        text="ph-arrow-counter-clockwise"
+        visibility={changed && onReset ? 'visible' : 'collapse'}
+        on:tap={() => onReset?.()}
+    />
     <stacklayout col={1} colSpan={slider ? 4 : 3} row={1} visibility={caption || description ? 'visible' : 'collapse'} on:longPress={() => onReset?.()}>
         <label class="ui-srow-description" text={caption ?? ''} textWrap={true} visibility={caption ? 'visible' : 'collapse'} />
         <label class="ui-srow-description" text={description ?? ''} textWrap={true} visibility={description ? 'visible' : 'collapse'} />
     </stacklayout>
     {#if slider}
         <label class="ui-chip ui-srow-value" col={3} text={valueText} on:longPress={() => onReset?.()} on:tap={() => onValueTap?.()} />
-        <label class="ui-srow-settings" col={4} fontFamily={$fonts.ph} text="ph-sliders-horizontal" visibility={onSettings ? 'visible' : 'collapse'} on:tap={() => onSettings?.()} />
-        <slider colSpan={5} maxValue={scale.max} minValue={scale.min} row={2} stepSize={scale.step} value={toSliderValue(scale, slider.value)} on:valueChange={handleSlide} />
+        <label
+            class="ui-srow-settings"
+            accessibilityLabel={lc('settings')}
+            accessibilityRole={AccessibilityRole.Button}
+            col={4}
+            fontFamily={$fonts.ph}
+            text="ph-sliders-horizontal"
+            visibility={onSettings ? 'visible' : 'collapse'}
+            on:tap={() => onSettings?.()}
+        />
+        <slider
+            accessibilityLabel={title}
+            colSpan={5}
+            maxValue={scale.max}
+            minValue={scale.min}
+            row={2}
+            stepSize={scale.step}
+            value={toSliderValue(scale, slider.value)}
+            on:valueChange={handleSlide}
+        />
         {#if defaultPosition !== null}
             <gridlayout class="ui-srow-ticks" colSpan={5} columns={tickColumns} row={3}>
                 <absolutelayout class="ui-srow-tick" col={1} horizontalAlignment="left" />
@@ -108,6 +137,15 @@
             </gridlayout>
         {/if}
     {:else}
-        <switch {checked} col={4} isUserInteractionEnabled={!rowTap} marginLeft={10} rowSpan={2} verticalAlignment="top" on:checkedChange={(event) => onSwitch?.(event.value)} />
+        <switch
+            accessibilityLabel={title}
+            {checked}
+            col={4}
+            isUserInteractionEnabled={!rowTap}
+            marginLeft={10}
+            rowSpan={2}
+            verticalAlignment="top"
+            on:checkedChange={(event) => onSwitch?.(event.value)}
+        />
     {/if}
 </gridlayout>
