@@ -10,7 +10,7 @@ import { get } from 'svelte/store';
 
 import { getCachedOSMElement, osmItemKey, setCachedOSMElement, updateOSMDetailsState } from '~/helpers/osmDetails';
 import { applyRouteFocus, setRouteFocus } from '~/routeFeatures/lens/lensStyle';
-import { routeFeatureChanges, routeFeatures, routeMapFeatures } from '~/routeFeatures/registry';
+import { routeFeatures, routeMapFeatures } from '~/routeFeatures/registry';
 import { legendVersion } from '~/stores/legendStore';
 import { navigationItem } from '~/stores/navigationStore';
 
@@ -26,13 +26,12 @@ import MapModule, { type MapDecoder, getMapContext } from './MapModule';
 import { itemsAsGPX, itemsAsGeoJSON } from './itemsExport';
 import { getRoutePositions } from './routePositions';
 import { routeOverlayFeatures } from './routeOverlayFeatures';
+import { watchSelectedRouteRedraw } from './routeRedraw';
 import { getOSMElement, ignoredOSMKeys, osmElementProperties } from './overpass';
 import { type MapPos, fromBounds, toPosition } from '~/utils/geo';
 const mapContext = getMapContext();
 
 const TAG = '[ItemsModule]';
-/** ms of calm after a route feature's change before the selected route is drawn again */
-const ROUTE_FEATURE_REFRESH_DELAY = 120;
 
 /** what an OSM element adds to an item's properties, and when it was read */
 export interface OSMItemDetails {
@@ -110,52 +109,10 @@ export default class ItemsModule extends MapModule {
         //     mapContext.addLayer(this.localVectorLayer, 'items');
         // }
         this.initDb();
-        // a feature switched on or off changes what is drawn with the selected route
-        let first = true;
-        this.unsubscribeRouteFeatures?.();
-        this.unsubscribeRouteFeatures = routeFeatures.subscribe(() => {
-            const selected = mapContext.getSelectedItem();
-            if (!first && selected?.route) {
-                this.onItemSelected(selected);
-            }
-            first = false;
-        });
-        // and so does a change one of them announces: another lens, a section focused
-        let firstChange = true;
-        let pendingRefresh: ReturnType<typeof setTimeout>;
-        this.unsubscribeRouteFeatureChanges?.();
-        const unsubscribe = routeFeatureChanges.subscribe(() => {
-            if (firstChange) {
-                firstChange = false;
-                return;
-            }
-            // a slider dragged announces a change at each step: the route is drawn once the changes stop
-            clearTimeout(pendingRefresh);
-            pendingRefresh = setTimeout(() => {
-                const selected = mapContext.getSelectedItem();
-                if (selected?.route) {
-                    this.onItemSelected(selected);
-                }
-            }, ROUTE_FEATURE_REFRESH_DELAY);
-        });
-        this.unsubscribeRouteFeatureChanges = () => {
-            clearTimeout(pendingRefresh);
-            unsubscribe();
-        };
-        // following a route moves what is drawn with it to the navigation layer, and back
-        let firstNavigation = true;
-        this.unsubscribeNavigation?.();
-        this.unsubscribeNavigation = navigationItem.subscribe(() => {
-            // with nothing selected too: the route focus the navigation set goes when it stops
-            if (!firstNavigation) {
-                this.onItemSelected(mapContext.getSelectedItem());
-            }
-            firstNavigation = false;
-        });
+        this.unsubscribeRedraw?.();
+        this.unsubscribeRedraw = watchSelectedRouteRedraw((selected) => this.onItemSelected(selected));
     }
-    private unsubscribeNavigation: () => void;
-    private unsubscribeRouteFeatures: () => void;
-    private unsubscribeRouteFeatureChanges: () => void;
+    private unsubscribeRedraw: () => void;
     onDbInitListeners = [];
     onDbInit(callback) {
         if (this.dbInitialized) {
@@ -166,12 +123,8 @@ export default class ItemsModule extends MapModule {
     }
     onMapDestroyed() {
         super.onMapDestroyed();
-        this.unsubscribeRouteFeatures?.();
-        this.unsubscribeRouteFeatures = null;
-        this.unsubscribeRouteFeatureChanges?.();
-        this.unsubscribeRouteFeatureChanges = null;
-        this.unsubscribeNavigation?.();
-        this.unsubscribeNavigation = null;
+        this.unsubscribeRedraw?.();
+        this.unsubscribeRedraw = null;
         this.db && this.db.disconnect();
 
         if (this.localVectorDataSource) {
