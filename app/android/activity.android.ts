@@ -1,4 +1,5 @@
 import { AndroidActivityCallbacks, Application, Frame, Utils, setActivityCallbacks } from '@nativescript/core';
+import { consumePassIntent } from '~/features/trains/tickets/passInbox';
 
 function getThemeColor(context, colorResId) {
     const ta = context.obtainStyledAttributes([Utils.android.resources.getId(':attr/' + colorResId)]);
@@ -24,6 +25,8 @@ export class MainActivity extends androidx.appcompat.app.AppCompatActivity {
         Application.android.init(this.getApplication());
 
         const intent = this.getIntent() || context.getPackageManager().getLaunchIntentForPackage(__APP_ID__);
+        // passes shared to the app (cold start): read now, while the permission on the files holds
+        consumePassIntent(this.getIntent());
         if (intent) {
             const data = this.getIntent().getStringExtra('android.intent.extra.TEXT') || this.getIntent().getStringExtra('android.intent.extra.PROCESS_TEXT');
             if (data) {
@@ -47,6 +50,8 @@ export class MainActivity extends androidx.appcompat.app.AppCompatActivity {
     }
 
     public onNewIntent(intent: android.content.Intent): void {
+        // passes shared to the app (warm start)
+        consumePassIntent(intent);
         // shared text of an app already running: handled as in onCreate
         const sharedText = intent.getStringExtra('android.intent.extra.TEXT');
         if (sharedText) {
