@@ -22,6 +22,7 @@
 
 <!-- the grabber of the expanded panel, and all that remains of it once collapsed -->
 <gridlayout
+    accessible={true}
     accessibilityLabel={lc('directions_expand')}
     accessibilityRole={AccessibilityRole.Button}
     columns="*,auto"

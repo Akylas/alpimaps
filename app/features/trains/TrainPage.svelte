@@ -424,7 +424,7 @@
                                     </stacklayout>
                                 </canvasview>
                                 {#if view.rows.movingAfter === row.index}
-                                    <canvasview class="train-here" accessibilityLabel={lc('train_recenter')} accessibilityRole={AccessibilityRole.Button} on:tap={() => centreOnTrain()}>
+                                    <canvasview class="train-here" accessible={true} accessibilityLabel={lc('train_recenter')} accessibilityRole={AccessibilityRole.Button} on:tap={() => centreOnTrain()}>
                                         <line horizontalAlignment="left" startX={32} startY={0} stopX={32} stopY="100%" strokeColor={view.color} strokeWidth={4} />
                                         <circle antiAlias={true} fillColor={view.color} left={32} radius={9} strokeColor={view.color} strokeWidth={3} top="50%" />
                                         <label class="transit-stop-note" marginLeft={64} text={lc('train_here')} textWrap={true} verticalAlignment="middle" />

@@ -50,7 +50,7 @@
                         <gridlayout class="ui-menu-hairline" />
                     {/if}
                     {#each group as action (action.id)}
-                        <gridlayout accessibilityLabel={action.name} class={classes('ui-menu-row', action.danger && 'danger')} columns="auto,*,auto" on:tap={() => onPick(action)}>
+                        <gridlayout accessible={true} accessibilityLabel={action.name} class={classes('ui-menu-row', action.danger && 'danger')} columns="auto,*,auto" on:tap={() => onPick(action)}>
                             <label class="ui-menu-row-icon" fontFamily={action.iconFontFamily ?? $fonts.ph} text={action.icon ?? ''} />
                             <label class="ui-menu-row-title" col={1} lineBreak="end" maxLines={1} text={action.name} />
                             <label

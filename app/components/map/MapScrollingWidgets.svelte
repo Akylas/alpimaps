@@ -317,6 +317,7 @@
         <!-- a turn arrow in a tinted diamond. The margin is the room of the shadow: a parent clips what is drawn outside its bounds -->
         <gridlayout
             id="directions"
+            accessible={true}
             accessibilityLabel={lc('directions')}
             accessibilityRole={AccessibilityRole.Button}
             height={MAP_DIRECTIONS_BUTTON + MAP_SHADOW * 2}
@@ -364,7 +365,7 @@
             <!-- iOS 26: the surface is a glass button, which reacts to the touch only when it is the view touched: the content takes none, the button tells the halves apart -->
             <Surface interactive={true} kind="floating" margin={MAP_SHADOW} onLongPress={onCapsuleLongPress} onTap={onCapsuleTap} shape="capsule">
                 <gridlayout isUserInteractionEnabled={!(__IOS__ && isGlass)} rows={`*,${MAP_CAPSULE_WIDTH}`}>
-                    <gridlayout bind:this={travelModeView} id="travelMode" accessibilityLabel={lc('travel_mode')} accessibilityRole={AccessibilityRole.Button} on:longPress={showTravelModeHelp} on:tap={onTravelModeTap}>
+                    <gridlayout bind:this={travelModeView} id="travelMode" accessible={true} accessibilityLabel={lc('travel_mode')} accessibilityRole={AccessibilityRole.Button} on:longPress={showTravelModeHelp} on:tap={onTravelModeTap}>
                         <gridlayout>
                             <label
                                 color={colorOnSurface}
@@ -393,7 +394,7 @@
                             {/if}
                         </gridlayout>
                     </gridlayout>
-                    <gridlayout accessibilityLabel={lc('user_location')} accessibilityRole={AccessibilityRole.Button} row={1} on:tap={askUserLocation} on:longPress={onWatchLocation}>
+                    <gridlayout accessible={true} accessibilityLabel={lc('user_location')} accessibilityRole={AccessibilityRole.Button} row={1} on:tap={askUserLocation} on:longPress={onWatchLocation}>
                         <!-- scaled and faded as one when watching starts; the e-ink ring around the disc is its border -->
                         <gridlayout bind:this={locationFill} class="map-locate-fill" height={MAP_CAPSULE_WIDTH - 8} opacity={0} width={MAP_CAPSULE_WIDTH - 8}>
                             <gridlayout class={__IOS__ && isGlass ? 'map-locate-disc glass' : 'map-locate-disc'} {...discGlassProps} />
