@@ -38,20 +38,10 @@
     import { registerRouteDragModule } from '~/mapModules/RouteDragModule';
     import type { LayerType } from '~/mapModules/layerStack';
     import { LayerStack } from '~/mapModules/layerStack';
-    import {
-        ClickType,
-        type ElementClickData,
-        type FeatureClickData,
-        type MapClickData,
-        type MapMoveReason,
-        getMapContext,
-        setMapContext
-    } from '~/mapModules/MapModule';
+    import { ClickType, type MapMoveReason, getMapContext, setMapContext } from '~/mapModules/MapModule';
     import { registerMapModule } from '~/mapModules/registry';
     import { installMacMouse } from './macMouse';
-    import { FeaturePicker, clearIgnoreNextMapClick, consumeIgnoreNextMapClick, isOverlayPickerPending } from '~/mapModules/featurePicker';
-    import { featureMenuItems, featureShowsItemButtons, featureSideButtons } from '~/mapModules/mapFeatures';
-    import { isLensFeature } from '~/routeFeatures/lens/sections';
+    import { featureMenuItems, featureSideButtons } from '~/mapModules/mapFeatures';
     // registers the built-in map features; imported for side effect
     import '~/mapModules/features/admin';
     import '~/mapModules/features/colorBoost';
@@ -82,8 +72,7 @@
     import { itemLock, layerProps, preloading, projectionModeSpherical, rotateEnabled, showItemsLayer } from '~/stores/mapStore';
     import { showLegend } from '~/stores/legendStore';
     import { mapTiltRange, peakFinderActive, peakFinderArActive, terrain3dActive, terrainTouchMode } from '~/stores/terrainStore';
-    import { type MapBounds, type MapPos, fromPosition, toPosition } from '~/utils/geo';
-    import { showMapPointMenu } from '~/mapModules/mapPointMenu';
+    import { type MapBounds, fromPosition } from '~/utils/geo';
     import { hideLoading, onBackButton, showLoading } from '~/utils/ui';
     import { clearTimeout, setTimeout } from '~/utils/utils';
     import { colors, fonts, windowInset, windowSize } from '../../variables';
@@ -91,6 +80,7 @@
     import MapResultPager from '../search/MapResultPager.svelte';
     import { createAppUrlHandler } from './appUrl';
     import { createMapCamera } from './mapCamera';
+    import { createMapClicks } from './mapClicks';
     import { createMapMenus } from './mapMenus';
     import { createMapSelection } from './mapSelection';
     import { DEFAULT_STYLE, DEFAULT_VARIANT, createMapStyle } from './mapStyle';
@@ -149,6 +139,16 @@
     });
     const { selectItem, setSelectedItem } = selection;
     export const unselectItem = selection.unselectItem;
+    const { onMainMapClicked, onMapSecondaryClick, onVectorElementClicked, onVectorTileClicked, onVectorTileElementClicked } = createMapClicks({
+        mapContext,
+        selectedItem,
+        selection,
+        getMap: () => massifMap,
+        getMapView: () => mapViewInstance,
+        getItemModule: () => itemModule,
+        getBottomSheetInner: () => bottomSheetInner,
+        unFocusSearch
+    });
 
 
     let bottomSheetStepIndex = 0;
@@ -587,54 +587,6 @@
         massifMap.onClick((e) => onMainMapClicked({ data: { clickType: e.clickType as ClickType, position: fromPosition(e.getPos('clickPos')) } }));
     }
 
-    function onMainMapClicked(e: { data: MapClickData }) {
-        const { clickType, position } = e.data;
-        // DEV_LOG && console.log('onMainMapClicked', clickType, JSON.stringify(position), ignoreNextMapClick);
-        // handleClickedFeatures(position);
-        if (consumeIgnoreNextMapClick()) {
-            return;
-        }
-        unFocusSearch();
-        if (selection.didIgnoreAlreadySelected) {
-            selection.didIgnoreAlreadySelected = false;
-            return;
-        }
-        const handledByModules = mapContext.runOnModules('onMapClicked', e);
-        // console.log('mapTile', latLngToTileXY(position.lat, position.lon, massifMap.zoom), clickType === ClickType.SINGLE, handledByModules, !!selectedItem);
-        if (!handledByModules && clickType === ClickType.SINGLE) {
-            selectItem({ item: { geometry: { type: 'Point', coordinates: [position.lon, position.lat] }, properties: {} }, isFeatureInteresting: !$selectedItem });
-        } else if (!handledByModules && clickType === ClickType.LONG) {
-            showLongPressMenu(position);
-        }
-    }
-    // a long press: a pin where it is, and what can be done there. While a route is edited the directions panel takes it as a waypoint instead
-    async function showLongPressMenu(position: MapPos) {
-        try {
-            const screenPoint = massifMap.camera().mapToScreen(toPosition(position));
-            selection.showMarkerAt(position);
-            await showMapPointMenu(position, mapViewInstance, { x: Utils.layout.toDeviceIndependentPixels(screenPoint.x), y: Utils.layout.toDeviceIndependentPixels(screenPoint.y) });
-        } catch (error) {
-            showError(error);
-        } finally {
-            // the pin stays only on the place that got selected
-            const current = $selectedItem;
-            if (current?.geometry?.type === 'Point' && !current.route) {
-                selection.moveMarkerTo(current.geometry.coordinates as [number, number]);
-            } else {
-                selection.hideMarker();
-            }
-        }
-    }
-    // right-click selects the place under the cursor and lists what the sheet can do with it, there
-    async function onMapSecondaryClick(point: { x: number; y: number }, position: MapPos) {
-        try {
-            unFocusSearch();
-            await selectItem({ item: { geometry: { type: 'Point', coordinates: [position.lon, position.lat] }, properties: {} }, isFeatureInteresting: true });
-            await bottomSheetInner?.showActionsMenu(mapViewInstance, point);
-        } catch (error) {
-            showError(error);
-        }
-    }
     function onSelectedItemChanged(oldValue: IItem, value: IItem) {
         mapContext.runOnModules('onSelectedItem', value, oldValue);
     }
@@ -746,199 +698,6 @@
 
     // $: shouldShowNavigationBarOverlay = $navigationBarHeight !== 0 && !!selectedItem;
 
-    const routePicker = new FeaturePicker({
-        id: 'routes',
-        key: (item) => item.route.osmid,
-        label: (item) => item.properties.name,
-        select: (item) => selectItem({ item, isFeatureInteresting: true, setMapSelected: true })
-    });
-    // function handleClickedFeatures(position: GeoLocation) {
-    //     let fakeIndex = 0;
-    //     // currentClickedFeatures = [...new Map(clickedFeatures.map((item) => [JSON.stringify(item), item])).values()];
-    //     if (!selectedClickMarker) {
-    //         getOrCreateLocalVectorLayer();
-    //         const styleBuilder = new TextStyleBuilder({
-    //             color: 'black',
-    //             scaleWithDPI: true,
-    //             borderWidth: 0,
-    //             strokeWidth: 0,
-    //             fontSize: 20,
-    //             anchorPointX: 0.3,
-    //             anchorPointY: -0.1
-    //         });
-    //         selectedClickMarker = new Text<LatLonKeys>({ position, projection, styleBuilder, text: '+' });
-    //         localVectorDataSource.add(selectedClickMarker);
-    //     } else {
-    //         selectedClickMarker.position = position;
-    //         selectedClickMarker.visible = true;
-    //     }
-    //     // clickedFeatures = [];
-    // }
-
-    // These three handlers must return a real boolean: `e.consumed` goes to native as a Boolean and
-    // `undefined` unboxes to null, crashing the UI thread (`runOnModules` returns `unknown`).
-    function onVectorTileClicked(data: FeatureClickData): boolean {
-        DEV_LOG && console.log('onVectorTileClicked', data);
-        if (isOverlayPickerPending()) {
-            return false;
-        }
-        const { clickType, featureData, featureGeometry, featureId, featureLayerName, featurePosition, layer, position } = data;
-
-        const handledByModules = !!mapContext.runOnModules('onVectorTileClicked', data);
-        DEV_LOG &&
-            console.log(
-                'onVectorTileClicked',
-                clickType,
-                featureLayerName,
-                featureId,
-                featureData.class,
-                featureData.subclass,
-                // featureData,
-                JSON.stringify(position),
-                JSON.stringify(featurePosition),
-                handledByModules
-            );
-        if (!handledByModules && clickType === ClickType.SINGLE) {
-            const currentProperties = $selectedItem?.properties;
-            const currentGeometry = $selectedItem?.geometry;
-            if (
-                !!$selectedItem &&
-                (selection.didIgnoreAlreadySelected ||
-                    (currentProperties && featureData.osmid && featureData.osmid === currentProperties.osmid) ||
-                    featureId === currentProperties.id ||
-                    (featureData.name === currentProperties.name &&
-                        currentGeometry &&
-                        currentGeometry.type === 'Point' &&
-                        currentGeometry.coordinates[1] === featurePosition.lat &&
-                        currentGeometry.coordinates[0] === featurePosition.lon))
-            ) {
-                selection.didIgnoreAlreadySelected = true;
-                return false;
-            }
-            featureData.layer = featureLayerName;
-            if (featureLayerName === 'route') {
-                DEV_LOG && console.log('handling route ');
-                const added = routePicker.add({
-                    properties: {
-                        ...featureData
-                    },
-                    _nativeGeometry: featureGeometry,
-                    route: {
-                        osmid: featureData.osmid || featureData.ref || featureData.name
-                    },
-                    layer
-                });
-                return false;
-            }
-
-            //    const isFeatureInteresting = featureLayerName === 'poi' || featureLayerName === 'mountain_peak' || featureLayerName === 'housenumber' || (!!featureData.name && !selectedRoutes);
-            const isFeatureInteresting = !routePicker.pending;
-            // DEV_LOG && console.log('isFeatureInteresting', featureLayerName, featureData.name, isFeatureInteresting, featureGeometry.constructor.name, featurePosition, position);
-            if (isFeatureInteresting) {
-                clearIgnoreNextMapClick();
-                routePicker.cancel();
-                const result: IItem = {
-                    properties: { featureId, ...featureData },
-                    geometry: {
-                        type: 'Point',
-                        // GeoJSON geometry: test its `type`, not its constructor name
-                        coordinates: isFeatureInteresting && !/Line|Polygon/.test(featureGeometry?.type ?? '') ? [featurePosition.lon, featurePosition.lat] : [position.lon, position.lat]
-                    }
-                };
-                selectItem({
-                    item: result,
-                    isFeatureInteresting,
-                    showButtons: featureShowsItemButtons(result),
-                    setMapSelected: /park|water_name|waterway/.test(featureLayerName)
-                });
-            }
-            unFocusSearch();
-            // if (isFeatureInteresting && showClickedFeatures) {
-            //     selection.didIgnoreAlreadySelected = true;
-            //     return false;
-            // }
-            // return true to only look at first vector found
-            return isFeatureInteresting;
-        }
-        return handledByModules;
-    }
-    function onVectorElementClicked(data: ElementClickData): boolean {
-        const { clickType, elementPosition, metaData, position } = data;
-        DEV_LOG && console.log('onVectorElementClicked', clickType, position, metaData);
-        Object.keys(metaData).forEach((k) => {
-            if (metaData[k][0] === '{' || metaData[k][0] === '[') {
-                metaData[k] = JSON.parse(metaData[k]);
-            }
-        });
-
-        const handledByModules = mapContext.runOnModules('onVectorElementClicked', data);
-        // if (DEV_LOG) {
-        //     console.log('handledByModules', handledByModules);
-        // }
-        if (!!metaData.instruction) {
-            return true;
-        }
-        if (!handledByModules && clickType === ClickType.SINGLE && Object.keys(metaData).length > 0) {
-            const item: IItem = {
-                geometry: {
-                    type: 'Point',
-                    coordinates: [elementPosition.lon, elementPosition.lat]
-                },
-                properties: metaData
-            };
-            // }
-            if (item.id && $selectedItem && $selectedItem.id === item.id) {
-                return true;
-            }
-            // if (item.properties?.route) {
-            //     item.properties.route.positions = (element as Line<LatLonKeys>).getPoses() as any;
-            // }
-            selectItem({ item, isFeatureInteresting: true });
-            unFocusSearch();
-            return true;
-        }
-        return !!handledByModules;
-    }
-    function onVectorTileElementClicked(data: FeatureClickData): boolean {
-        const { clickType, featureData, featurePosition, position } = data;
-        DEV_LOG && console.log('onVectorTileElementClicked', clickType, position, featurePosition, featureData.id);
-        // a slice or a plate of the lens is not an item: the lens card of the selected route reads the tap
-        if (isLensFeature(featureData)) {
-            mapContext.runOnModules('onVectorTileElementClicked', data);
-            return true;
-        }
-        const feature = itemModule.getFeature(featureData.id);
-        if (!feature) {
-            return false;
-        }
-        // Object.keys(feature.properties).forEach((k) => {
-        //     if (feature.properties[k][0] === '{' || feature.properties[k][0] === '[') {
-        //         feature.properties[k] = JSON.parse(feature.properties[k]);
-        //     }
-        // });
-        const handledByModules = !!mapContext.runOnModules('onVectorTileElementClicked', data);
-        // if (DEV_LOG) {
-        //     console.log('handledByModules', handledByModules);
-        // }
-        if (!!featureData.instruction) {
-            return true;
-        }
-        DEV_LOG && console.log('onVectorTileElementClicked', clickType, JSON.stringify(position), JSON.stringify(featurePosition), featureData.id, handledByModules, $selectedItem?.id);
-        if (!handledByModules && clickType === ClickType.SINGLE) {
-            const item: IItem = feature;
-            // }
-            if (item.id && $selectedItem && $selectedItem.id === item.id) {
-                return true;
-            }
-            // if (item.properties?.route) {
-            //     item.properties.route.positions = (element as Line<LatLonKeys>).getPoses() as any;
-            // }
-            selectItem({ item, isFeatureInteresting: true });
-            unFocusSearch();
-            return true;
-        }
-        return handledByModules;
-    }
     function unFocusSearch() {
         // executeOnMainThread(function () {
         // DEV_LOG && console.log('unFocusSearch', searchView?.hasFocus());
