@@ -5,6 +5,7 @@
     import { showLayersSheet } from '~/components/layers/showLayersSheet';
     import { classes } from '~/components/ui/classes';
     import RoundButton from '~/components/ui/RoundButton.svelte';
+    import { lc } from '~/helpers/locale';
     import { panoramaImagery } from '~/mapModules/CustomLayersModule';
     import { getMapContext } from '~/mapModules/MapModule';
     import { peakFinderSource } from '~/stores/terrainStore';
@@ -47,5 +48,5 @@
         <span text={$peakFinderSource ?? ''} />
         <span fontFamily={$fonts.ph} text=" ph-caret-down" />
     </label>
-    <RoundButton col={2} disabled={!$panoramaImagery} icon="ph-sliders-horizontal" onTap={showOptions} plain={true} size="bar" />
+    <RoundButton accessibilityLabel={lc('settings')} col={2} disabled={!$panoramaImagery} icon="ph-sliders-horizontal" onTap={showOptions} plain={true} size="bar" />
 </gridlayout>

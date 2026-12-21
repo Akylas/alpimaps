@@ -153,7 +153,7 @@
                 on:returnPress={onReturnPress}
                 on:textChange={(event) => setFilter(event['value'])} />
 
-            <IconButton col={2} color={colorOnSurfaceVariant} isVisible={!!filter?.length} size={40} text="mdi-close" verticalAlignment="middle" on:tap={clearFilter} />
+            <IconButton col={2} color={colorOnSurfaceVariant} isVisible={!!filter?.length} size={40} text="mdi-close" tooltip={lc('clear')} verticalAlignment="middle" on:tap={clearFilter} />
         </gridlayout>
     </svelte:fragment>
     <svelte:fragment slot="lefticon" let:item>

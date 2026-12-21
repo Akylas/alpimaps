@@ -215,10 +215,10 @@
         </cgroup>
         <cspan fontSize={14} text={!!currentLocation && currentLocation.altitude + 'm'} textAlignment="left" verticalAlignment="bottom" visibility={!!currentLocation ? 'visible' : 'hidden'} />
         <stacklayout horizontalAlignment="left" orientation="horizontal" verticalAlignment="top">
-            <IconButton color={listeningForBarometer ? colorPrimary : undefined} text="mdi-gauge" on:tap={switchBarometer} />
-            <IconButton text="mdi-airplane" on:tap={getNearestAirportPressure} />
-            <IconButton text="mdi-refresh" on:tap={resetReference} />
-            <IconButton color={$watchingLocation || $queryingLocation ? colorPrimary : undefined} text="mdi-crosshairs-gps" on:tap={askUserLocation} />
+            <IconButton color={listeningForBarometer ? colorPrimary : undefined} text="mdi-gauge" tooltip={lc('barometer')} on:tap={switchBarometer} />
+            <IconButton text="mdi-airplane" tooltip={lc('airport')} on:tap={getNearestAirportPressure} />
+            <IconButton text="mdi-refresh" tooltip={lc('refresh')} on:tap={resetReference} />
+            <IconButton color={$watchingLocation || $queryingLocation ? colorPrimary : undefined} text="mdi-crosshairs-gps" tooltip={lc('user_location')} on:tap={askUserLocation} />
         </stacklayout>
     </canvaslabel>
 </gesturerootview>

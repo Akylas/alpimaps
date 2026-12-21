@@ -1,5 +1,7 @@
 <script lang="ts">
     // the peak finder sky panel header: a primary icon, a bold title, a muted subtitle
+    import { lc } from '~/helpers/locale';
+
     export let icon: string = null;
     export let iconFontFamily: string = null;
     export let title: string = null;
@@ -17,6 +19,6 @@
         <slot />
     </stacklayout>
     {#if onClose}
-        <mdbutton class="actionBarButton" col={3} text="mdi-chevron-down" variant="text" width={44} on:tap={onClose} />
+        <mdbutton class="actionBarButton" accessibilityLabel={lc('close')} col={3} text="mdi-chevron-down" variant="text" width={44} on:tap={onClose} />
     {/if}
 </gridlayout>

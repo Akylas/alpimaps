@@ -79,13 +79,18 @@
         </gridlayout>
         <label color={colorOnSurfaceVariant} fontSize={13} margin="8 16 0 16" row={3} text={lc('gestures_hint')} textWrap={true} />
         <gridlayout columns="auto,*,auto" margin="0 8" android:marginBottom={windowInsetBottom} row={4}>
-            <IconButton isHidden={true} isVisible={index > 0} text="mdi-chevron-left" on:tap={() => gotoPage(index - 1)} />
+            <IconButton isHidden={true} isVisible={index > 0} text="mdi-chevron-left" tooltip={lc('previous')} on:tap={() => gotoPage(index - 1)} />
             <stacklayout col={1} horizontalAlignment="center" orientation="horizontal" verticalAlignment="middle">
                 {#each tutorialPages as dotPage, dotIndex (dotPage.id)}
                     <gridlayout backgroundColor={dotIndex === index ? colorPrimary : colorOutline} borderRadius={4} height={8} margin="0 4" width={8} on:tap={() => gotoPage(dotIndex)} />
                 {/each}
             </stacklayout>
-            <IconButton col={2} text={index < tutorialPages.length - 1 ? 'mdi-chevron-right' : 'mdi-check'} on:tap={() => (index < tutorialPages.length - 1 ? gotoPage(index + 1) : goBack())} />
+            <IconButton
+                col={2}
+                text={index < tutorialPages.length - 1 ? 'mdi-chevron-right' : 'mdi-check'}
+                tooltip={index < tutorialPages.length - 1 ? lc('next') : lc('ok')}
+                on:tap={() => (index < tutorialPages.length - 1 ? gotoPage(index + 1) : goBack())}
+            />
         </gridlayout>
     </gridlayout>
 </page>
