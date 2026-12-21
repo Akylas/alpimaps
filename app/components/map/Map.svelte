@@ -92,16 +92,14 @@
     import { showLegend } from '~/stores/legendStore';
     import { mapTiltRange, peakFinderActive, peakFinderArActive, terrain3dActive, terrainTouchMode } from '~/stores/terrainStore';
     import { type MapBounds, type MapPos, fromPosition, geometryBounds, getBoundsZoomLevel, toBounds, toPosition } from '~/utils/geo';
-    import { parseUrlQueryParameters } from '~/utils/http';
     import { showMapPointMenu } from '~/mapModules/mapPointMenu';
     import { hideLoading, onBackButton, showLoading, showPopoverMenu, showSnack } from '~/utils/ui';
     import { clearTimeout, setTimeout } from '~/utils/utils';
     import { colors, fonts, windowInset, windowSize } from '../../variables';
     import { focusOffsetOf, getFocusInsets, onFocusInsetsChanged, setFocusInset, viewportOf } from '~/mapModules/focusInsets';
     import MapResultPager from '../search/MapResultPager.svelte';
+    import { createAppUrlHandler } from './appUrl';
     import { DEFAULT_STYLE, DEFAULT_VARIANT, createMapStyle } from './mapStyle';
-
-    const GEO_TEXT_REGEXP = /([+-]?([0-9]*[.])?[0-9])+\,([+-]?([0-9]*[.])?[0-9]+)(?:\(.*\))/;
 </script>
 
 <script lang="ts">
@@ -256,141 +254,14 @@
     // }
 
     const onAppUrl = tryCatchFunction(
-        async (link: string) => {
-            // if (__ANDROID__) {
-            //     const activity = Application.android.startActivity;
-            //     const visible = activity && activity.getWindow().getDecorView().getRootView().isShown();
-            //     if (!visible) {
-            //         if (args && args.eventName === AndroidApplication.activityStartedEvent) {
-            //             //ignoring newIntent in background as we already received start activity event with intent
-            //             return;
-            //         } else {
-            //         }
-            //     }
-            // }
-            DEV_LOG && console.log('Got the following appURL', link);
-            // a trip shared from SNCF Connect: offer to follow its trains
-            if (__ANDROID__ && link.includes('sncf-connect.com')) {
-                const legs = (await import('~/features/trains/sharedTrip')).parseSncfTripShare(link);
-                if (legs) {
-                    (await import('~/features/trains/sharedTripOffer')).offerSharedTrip(legs);
-                    return;
-                }
-            }
-            const loaded = !!massifMap;
-            const isGeoUrl = link.startsWith('geo:');
-            let locationMatch = isGeoUrl ? null : link.match(GEO_TEXT_REGEXP);
-            let query: string;
-            if (isGeoUrl || locationMatch) {
-                let pos: MapPos;
-                let posName: string;
-                let searchQuery: string;
-                if (isGeoUrl) {
-                    const latlong = link.split(':')[1].split(',').map(parseFloat) as [number, number];
-                    if (latlong[0] !== 0 || latlong[1] !== 0) {
-                        pos = { lat: latlong[0], lon: latlong[1] };
-                    }
-                    const params = parseUrlQueryParameters(link);
-                    if (params.hasOwnProperty('z')) {
-                        const zoom = parseFloat(params.z);
-                        if (loaded) {
-                            massifMap.camera().zoom(zoom);
-                        } else {
-                            ApplicationSettings.setNumber('mapZoom', zoom);
-                        }
-                    }
-                    if (params.q) {
-                        locationMatch = params.q.match(GEO_TEXT_REGEXP);
-                        if (!locationMatch && !pos) {
-                            query = params.q;
-                        }
-                    }
-                }
-                if (locationMatch) {
-                    pos = { lat: parseFloat(locationMatch[2]), lon: parseFloat(locationMatch[1]) };
-                    if (locationMatch[3]) {
-                        posName = decodeURIComponent(locationMatch[3]).replace(/\+/g, ' ');
-                    }
-                }
-                if (pos) {
-                    const item = {
-                        properties: {
-                            name: posName
-                        },
-                        geometry: {
-                            coordinates: [pos.lon, pos.lat]
-                        } as any
-                    };
-                    if (loaded) {
-                        ApplicationSettings.remove('selectPosOnLoad');
-                        massifMap.camera().position(toPosition(pos));
-                        selectItem({
-                            item,
-                            isFeatureInteresting: true
-                        });
-                        // geo:lat,lon?pf=1 opens the panorama directly: debug aid to reproduce the exact
-                        // same viewpoint with one adb command, &ph=<degrees> aims it
-                        if (isGeoUrl && parseUrlQueryParameters(link).pf) {
-                            const { enterPeakFinder } = await import('~/mapModules/features/peakFinder');
-                            const heading = parseFloat(parseUrlQueryParameters(link).ph);
-                            await enterPeakFinder(item as any, isNaN(heading) ? undefined : heading);
-                        }
-                    } else {
-                        // happens before map ready
-                        ApplicationSettings.setString('mapFocusPos', JSON.stringify(pos));
-                        ApplicationSettings.setString('selectPosOnLoad', JSON.stringify(item));
-                    }
-                }
-                if (searchQuery) {
-                    query = decodeURIComponent(searchQuery).replace(/\+/g, ' ');
-                }
-            } else if (/(http(s?):\/\/)?((maps\.google\..*?\/)|((www\.)?google\..*?\/maps\/)|(goo.gl\/maps\/)).*/.test(link)) {
-                const params = parseUrlQueryParameters(link);
-                Object.keys(params).forEach((k) => {
-                    const value = params[k];
-                    if (k === 'saddr') {
-                        if (value) {
-                            if (/[\d.-]+,[\d.-]+/.test(value)) {
-                                const pos = value.split(',').map(parseFloat);
-                                massifMap.camera().position([pos[1], pos[0]]);
-                                directionsPanel.addStartPoint({
-                                    lat: pos[0],
-                                    lon: pos[1]
-                                });
-                            }
-                        }
-                    } else if (k === 'daddr') {
-                        if (value) {
-                            if (/[\d.-]+,[\d.-]+/.test(value)) {
-                                const pos = value.split(',').map(parseFloat);
-                                massifMap.camera().position([pos[1], pos[0]]);
-                                directionsPanel.addStopPoint({
-                                    lat: pos[0],
-                                    lon: pos[1]
-                                });
-                            }
-                        }
-                    }
-                });
-            } else if (link.endsWith('.gpx')) {
-                showLoading();
-                await itemModule.importGPXFile(link);
-            } else if (link.endsWith('.geojson')) {
-                showLoading();
-                await itemModule.importGeoJSONFile(link);
-            } else {
-                query = decodeURIComponent(link).replace(/\+/g, ' ');
-            }
-            if (query) {
-                if (loaded) {
-                    ApplicationSettings.remove('searchOnLoad');
-                    searchView.searchForQuery(query);
-                } else {
-                    ApplicationSettings.setString('searchOnLoad', query);
-                }
-                searchView.searchForQuery(query);
-            }
-        },
+        createAppUrlHandler({
+            getMap: () => massifMap,
+            getDirectionsPanel: () => directionsPanel,
+            getSearchView: () => searchView,
+            getItemModule: () => itemModule,
+            selectItem,
+            showLoading
+        }),
         undefined,
         hideLoading
     );
