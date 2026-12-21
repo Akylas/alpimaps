@@ -8,9 +8,7 @@ import type { Feature, FeatureCollection } from 'geojson';
 import SqlQuery from 'kiss-orm/dist/Queries/SqlQuery';
 import { get } from 'svelte/store';
 
-import { osmicon } from '~/helpers/formatter';
 import { getCachedOSMElement, osmItemKey, setCachedOSMElement, updateOSMDetailsState } from '~/helpers/osmDetails';
-import { formatter } from '~/mapModules/ItemFormatter';
 import { applyRouteFocus, setRouteFocus } from '~/routeFeatures/lens/lensStyle';
 import { routeFeatureChanges, routeFeatures, routeMapFeatures } from '~/routeFeatures/registry';
 import { legendVersion } from '~/stores/legendStore';
@@ -27,6 +25,7 @@ import { fonts } from '~/variables';
 import MapModule, { type MapDecoder, getMapContext } from './MapModule';
 import { itemsAsGPX, itemsAsGeoJSON } from './itemsExport';
 import { getRoutePositions } from './routePositions';
+import { routeOverlayFeatures } from './routeOverlayFeatures';
 import { getOSMElement, ignoredOSMKeys, osmElementProperties } from './overpass';
 import { type MapPos, fromBounds, toPosition } from '~/utils/geo';
 const mapContext = getMapContext();
@@ -370,60 +369,7 @@ export default class ItemsModule extends MapModule {
         // the legend explains the lens of the selected route
         legendVersion.update((version) => version + 1);
         if (item?.route) {
-            const features = [];
-            if (item.route.waypoints?.length > 0) {
-                // DEV_LOG && console.log('waypoints', JSON.stringify(item.route.waypoints));
-                item.route.waypoints.forEach((p) => {
-                    if (p.properties.showOnMap) {
-                        features.push({
-                            geometry: p.geometry,
-                            type: 'Feature',
-                            properties: {
-                                ...p.properties,
-                                class: 'waypoint',
-                                icon: p.properties.style?.icon ?? osmicon(formatter.geItemIcon(p), true)
-                            }
-                        });
-                    }
-                });
-            }
-            if (item.route.steps?.length > 0) {
-                features.push(
-                    ...item.route.steps.map((p) => ({
-                        geometry: p.geometry,
-                        type: 'Feature',
-                        properties: {
-                            class: 'step',
-                            distFromStart: p.distFromStart,
-                            distToEnd: p.distToEnd,
-                            level: p.level,
-                            distFromStartStr: p.distFromStartStr,
-                            distToEndStr: p.distToEndStr
-                        }
-                    }))
-                );
-            }
-            if (item.profile?.ascents?.length > 0) {
-                const positions = item.geometry?.['coordinates'];
-                item.profile.ascents.forEach((a) => {
-                    const actualIndex = Math.max(0, Math.min(a.highestPointIndex, positions.length - 1));
-                    const position = positions[actualIndex];
-                    features.push({
-                        geometry: {
-                            type: 'Point',
-                            coordinates: position
-                        },
-                        type: 'Feature',
-                        properties: {
-                            class: 'waypoint',
-                            icon: '',
-                            iconSize: 10,
-                            iconDx: 0.5,
-                            iconDy: -1
-                        }
-                    });
-                });
-            }
+            const features = routeOverlayFeatures(item);
             // while it is followed the navigation layer draws these, over the maneuver arrows
             if (!get(navigationItem)) {
                 features.push(...routeMapFeatures(get(routeFeatures), { item, navigating: false }));
