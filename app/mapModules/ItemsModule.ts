@@ -2,7 +2,7 @@ import { shareFile } from '@akylas/nativescript-app-utils/share';
 import type { MassifLayer, MassifMap, MassifObject, MassifSource } from '@nativescript-community/ui-massifmaps/api';
 import { getImagePipeline } from '@nativescript-community/ui-image';
 import { ShareFile } from '@nativescript-community/ui-share-file';
-import { ApplicationSettings, File, Folder, ImageSource, Screen, knownFolders, path, profile } from '@nativescript/core';
+import { ApplicationSettings, File, Folder, ImageSource, knownFolders, path, profile } from '@nativescript/core';
 import { showError } from '@shared/utils/showError';
 import type { Feature, FeatureCollection } from 'geojson';
 import SqlQuery from 'kiss-orm/dist/Queries/SqlQuery';
@@ -18,7 +18,6 @@ import { navigationItem } from '~/stores/navigationStore';
 
 import { lc } from '@nativescript-community/l';
 import NSQLDatabase from '@shared/db/NSQLDatabase';
-import { getBoundsOfDistance, getDistanceSimple, getMetersPerPixel } from '~/helpers/geolib';
 import { GroupRepository, IItem, Item, ItemRepository, Route, RouteInstruction, RouteProfile, RouteStats } from '~/models/Item';
 import { importGPXToGeojson } from '~/utils/gpx';
 import { parseAnalysis } from '~/utils/routeAnalysis/storage';
@@ -27,16 +26,10 @@ import { clearTimeout, getItemsDataFolder, pick, setTimeout } from '~/utils/util
 import { fonts } from '~/variables';
 import MapModule, { type MapDecoder, getMapContext } from './MapModule';
 import { itemsAsGPX, itemsAsGeoJSON } from './itemsExport';
+import { getRoutePositions } from './routePositions';
 import { getOSMElement, ignoredOSMKeys, osmElementProperties } from './overpass';
-import { type MapPos, fromBounds, fromPosition, toPosition } from '~/utils/geo';
+import { type MapPos, fromBounds, toPosition } from '~/utils/geo';
 const mapContext = getMapContext();
-
-/** registry ids must be unique */
-let localPointId = 0;
-
-function ring(corners: [number, number][]): GeoJSON.Polygon {
-    return { type: 'Polygon', coordinates: [[...corners, corners[0]]] };
-}
 
 const TAG = '[ItemsModule]';
 /** ms of calm after a route feature's change before the selected route is drawn again */
@@ -293,152 +286,8 @@ export default class ItemsModule extends MapModule {
             animated: true // optional iOS
         });
     }
-    /**
-     * A route in vector tiles is split into many features (per tile): find them all by id and stitch
-     * them. The search is bounded by the route extent or the screen, else it scans the world.
-     */
-    async getRoutePositions(item: IItem) {
-        const layer = item.layer;
-        const properties = item.properties;
-        const source = layer.child('dataSource');
-        const maxZoom = source.get('maxZoom') as number;
-        const searchService = mapContext.getMap().object('search', 'search.routePositions', {
-            type: 'vectortile',
-            layer: layer.id,
-            minZoom: maxZoom,
-            maxZoom
-        });
-        let extent: [number, number, number, number] = item.properties.extent as any;
-        let boundsGeoJSON: GeoJSON.Polygon;
-        if (extent) {
-            if (typeof extent === 'string') {
-                if (extent[0] !== '[') {
-                    extent = `[${extent}]` as any;
-                }
-                extent = JSON.parse(extent as any);
-            }
-            boundsGeoJSON = ring([
-                [extent[0], extent[1]],
-                [extent[0], extent[3]],
-                [extent[2], extent[3]],
-                [extent[2], extent[1]]
-            ]);
-        } else {
-            const camera = mapContext.getMap().camera();
-            const position = fromPosition(camera.position());
-            const mpp = getMetersPerPixel(position, camera.zoom());
-            const searchRadius = Math.min(Math.max(mpp * Screen.mainScreen.widthPixels * 2, mpp * Screen.mainScreen.heightPixels * 2), 50000); //meters;
-            const bounds = getBoundsOfDistance(position, searchRadius);
-            boundsGeoJSON = ring([
-                [bounds.northeast.lon, bounds.northeast.lat],
-                [bounds.southwest.lon, bounds.northeast.lat],
-                [bounds.southwest.lon, bounds.southwest.lat],
-                [bounds.northeast.lon, bounds.southwest.lat]
-            ]);
-        }
-        const key = ['route_id', 'osmid', 'id'].find((k) => properties.hasOwnProperty(k));
-        const request = mapContext.getMap().object('search', `search.request.route.${++localPointId}`, {
-            type: 'request',
-            filterExpression: `${key}='${properties[key]}'`,
-            geometry: { type: 'geojson', geojson: boundsGeoJSON },
-            // a request with a geometry and no projection is refused: ours is lon/lat
-            projection: 'EPSG:4326'
-        });
-        // One geometry per feature, read while the result is alive: the collection dies with the
-        // delivery, so nothing here can hand it back.
-        const geometries = (await searchService.callAsync('findFeatures', [request.handle], ((collection) =>
-            collection.collect((feature) => feature.get('geometryGeoJSON'))))) as unknown as string[];
-        request.destroy();
-        source.destroy();
-        if (!geometries?.length) {
-            return null;
-        }
-        const geojson = { features: geometries.map((geometry) => ({ type: 'Feature', geometry: JSON.parse(geometry) })) } as GeoJSON.FeatureCollection<
-            GeoJSON.LineString | GeoJSON.MultiLineString
-        >;
-        const features = geojson.features;
-
-        const listCoordinates: GeoJSON.Position[][] = [];
-        features.forEach((f, i) => {
-            if (f.geometry.type === 'MultiLineString') {
-                listCoordinates.push(...f.geometry.coordinates);
-            } else {
-                listCoordinates.push(f.geometry.coordinates);
-            }
-        });
-        // const test = join_em(listCoordinates);
-        const sorted = listCoordinates.slice();
-        // const indexTest = new Array(sorted.length).fill(0).map((value, i) => i);
-        listCoordinates.forEach((coords, i) => {
-            // try to find the current sorted one where the end point is the closest to our start point.
-            const start = coords[0];
-            let minDist = Number.MAX_SAFE_INTEGER;
-            let foundNearest;
-            listCoordinates.forEach((s2, j) => {
-                if (i === j) {
-                    return;
-                }
-                const end = s2[s2.length - 1];
-                const distance = getDistanceSimple([start[1], start[0]], [end[1], end[0]]);
-                if (distance < minDist) {
-                    minDist = distance;
-                    foundNearest = s2;
-                }
-            });
-            if (foundNearest) {
-                const index = sorted.indexOf(foundNearest);
-                const indexOther = sorted.indexOf(coords);
-                if (index !== -1) {
-                    sorted.splice(index, 1);
-                    sorted.splice(indexOther, 0, foundNearest);
-                    // const removed = indexTest.splice(index, 1);
-                    // indexTest.splice(indexOther, 0, removed[0]);
-                }
-            }
-        });
-        // listCoordinates.forEach((coords, i) => {
-        //     // try to find the current sorted one where the end point is the closest to our start point.
-        //     const end = coords[coords.length - 1];
-        //     let minDist = Number.MAX_SAFE_INTEGER;
-        //     let foundNearest;
-        //     listCoordinates.forEach((s2, j) => {
-        //         if (i === j) {
-        //             return;
-        //         }
-        //         const start = s2[0];
-        //         const distance = getDistanceSimple([start[1], start[0]], [end[1], end[0]]);
-        //         if (distance < minDist) {
-        //             minDist = distance;
-        //             foundNearest = s2;
-        //         }
-        //     });
-        //     if (foundNearest) {
-        //         const index = sorted.indexOf(foundNearest);
-        //         const indexOther = sorted.indexOf(coords);
-        //         if (index !== -1) {
-        //             sorted.splice(index, 1);
-        //             sorted.splice(indexOther + 1, 0, foundNearest);
-        //         }
-        //     }
-        // });
-        // console.log(
-        //     'test2',
-        //     indexTest,
-        //     sorted.map((s, i) => {
-        //         if (i < sorted.length - 1) {
-        //             const start = sorted[i][sorted[i].length - 1];
-        //             const end = sorted[i + 1][0];
-        //             return getDistanceSimple([start[1], start[0]], [end[1], end[0]]);
-        //         }
-        //         return 0;
-        //     })
-        // );
-
-        return {
-            type: 'LineString' as any,
-            coordinates: sorted.flat()
-            // bbox: extent
-        };
+    getRoutePositions(item: IItem) {
+        return getRoutePositions(item);
     }
     async saveItem(item: Mutable<IItem>, onMap = true) {
         const { mdiData: mdi } = get(fonts);
