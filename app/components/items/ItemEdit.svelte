@@ -295,7 +295,7 @@
 <appPage backgroundColor={$colors.colorCanvas}>
     <AppBar title={lc('edit')}>
         {#if !itemIsRoute}
-            <AppBarItem icon="res://ph_globe_hemisphere_west" onTap={fetchOSMDetails} />
+            <AppBarItem icon="res://ph_globe_hemisphere_west" label={lc('osm_details')} onTap={fetchOSMDetails} />
         {/if}
     </AppBar>
     <gridlayout android:paddingBottom={$windowInset.bottom} paddingLeft={$windowInset.left} paddingRight={$windowInset.right} rows="*,auto">

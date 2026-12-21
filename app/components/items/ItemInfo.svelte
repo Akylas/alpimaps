@@ -1,6 +1,7 @@
 <script lang="ts">
     // The page of a place (v8): its map, what it says about itself as tiles and cards, and the way to edit it once it is saved.
     // The cards come from the place's OSM tags (`infoCards.ts`), loaded online the first time and kept with the saved place.
+    import { AccessibilityRole } from '@nativescript/core';
     import { openUrl } from '@akylas/nativescript/utils';
     import { share } from '@akylas/nativescript-app-utils/share';
     import { confirm } from '@nativescript-community/ui-dialogs';
@@ -220,10 +221,10 @@
             <label class="ui-bar-title" lineBreak="end" maxLines={1} text={title} />
             <label class="ui-bar-subtitle" lineBreak="end" maxLines={1} text={subtitle} visibility={subtitle ? 'visible' : 'collapse'} />
         </stacklayout>
-        <AppBarItem icon="res://ph_arrows_clockwise" onTap={() => refresh(true)} />
-        <AppBarItem icon={saved ? 'res://phf_bookmark_simple' : 'res://ph_bookmark_simple'} onTap={onBookmark} />
+        <AppBarItem icon="res://ph_arrows_clockwise" label={lc('refresh')} onTap={() => refresh(true)} />
+        <AppBarItem icon={saved ? 'res://phf_bookmark_simple' : 'res://ph_bookmark_simple'} label={saved ? lc('saved_place') : lc('save')} onTap={onBookmark} />
         {#if saved}
-            <AppBarItem icon="res://ph_pencil_simple" onTap={editItem} />
+            <AppBarItem icon="res://ph_pencil_simple" label={lc('edit')} onTap={editItem} />
         {/if}
     </AppBar>
     <PinnedMap height={MAP_HEIGHT} onMainMap={showOnMap}>
@@ -311,6 +312,8 @@
                                 </stacklayout>
                                 <label
                                     class="item-link-action"
+                                    accessibilityLabel={link.id === 'phone' ? lc('sms') : lc('wikidata')}
+                                    accessibilityRole={AccessibilityRole.Button}
                                     col={2}
                                     fontFamily={$fonts.ph}
                                     text={link.secondaryIcon ?? ''}

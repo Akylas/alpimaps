@@ -776,6 +776,7 @@ LEFT JOIN  (
                         <label class="items-group-summary" text={groupSummary(item)} visibility={groupSummary(item) ? 'visible' : 'collapse'} />
                     </stacklayout>
                     <RoundButton
+                        accessibilityLabel={item.onMap === 0 ? lc('show_on_map') : lc('hide')}
                         col={1}
                         icon={item.onMap === 0 ? 'ph-eye-slash' : 'ph-eye'}
                         plain={true}
@@ -786,6 +787,7 @@ LEFT JOIN  (
                             switchGroupOnMap(item);
                         }} />
                     <RoundButton
+                        accessibilityLabel={item.collapse ? lc('expand') : lc('fold')}
                         col={2}
                         icon={item.collapse ? 'ph-caret-down' : 'ph-caret-up'}
                         plain={true}
@@ -810,8 +812,15 @@ LEFT JOIN  (
                     on:tap={(event) => onItemTap(item, event)}
                     on:longPress={(event) => onItemLongPress(item, event)}>
                     <!-- a hidden item says so, and shows again in one tap -->
-                    <RoundButton icon="ph-eye-slash" plain={true} size="compact" visibility={item.onMap === 0 ? 'visible' : 'collapse'} onTap={() => showItemOnMapAfterTap(item)} />
-                    <RoundButton icon="ph-dots-three-vertical" plain={true} size="compact" onTap={(event) => showItemMoreMenu(item, event)} />
+                    <RoundButton
+                        accessibilityLabel={lc('show_on_map')}
+                        icon="ph-eye-slash"
+                        plain={true}
+                        size="compact"
+                        visibility={item.onMap === 0 ? 'visible' : 'collapse'}
+                        onTap={() => showItemOnMapAfterTap(item)}
+                    />
+                    <RoundButton accessibilityLabel={lc('more')} icon="ph-dots-three-vertical" plain={true} size="compact" onTap={(event) => showItemMoreMenu(item, event)} />
                 </Row>
             </Template>
         </collectionview>
