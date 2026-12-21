@@ -2,7 +2,7 @@ import * as api from '@nativescript-community/ui-massifmaps/api';
 import type { MassifLayer, MassifMap, MassifObject, MassifSource, SpecArg } from '@nativescript-community/ui-massifmaps/api';
 import { showBottomSheet } from '@nativescript-community/ui-bottomsheet/svelte';
 import { alert, confirm, login, prompt } from '@nativescript-community/ui-dialogs';
-import { Application, ApplicationSettings, Color, profile } from '@nativescript/core';
+import { Application, ApplicationSettings, profile } from '@nativescript/core';
 import { ChangeType, ChangedData, ObservableArray } from '@nativescript/core/data/observable-array';
 import { File, Folder, path } from '@nativescript/core/file-system';
 import { get, writable } from 'svelte/store';
@@ -17,8 +17,9 @@ import { packageService } from '~/services/PackageService';
 import { type NutiParamKey, type PropsChangeEvent, clickHandlerLayerFilter, layerProps, nutiProps, preloading } from '~/stores/mapStore';
 import { peakFinderSource, terrainMaxZoom } from '~/stores/terrainStore';
 import { showError } from '@shared/utils/showError';
-import { toDegrees, toRadians } from '~/utils/geo';
 import { getDataFolder, getDefaultMBTilesDir } from '~/utils/utils';
+import { HILLSHADE_OPTIONS, SLOPE_COLORS, SLOPE_STEPS, applyHillshadeSettings, getSlopeHillshadeShader, hillshadeStyleParameters } from '~/mapModules/customLayers/hillshade';
+import { type LayerOption, writeLayerOption } from '~/mapModules/customLayers/layerOptions';
 
 import { SDK_VERSION } from '@akylas/nativescript/utils';
 import { createView, showSnack } from '~/utils/ui';
@@ -46,6 +47,9 @@ import {
 import { disabledLocalData, localMapOnlineFallback, localTerrainOnlineFallback, scanLocalData } from '~/mapModules/localData/scan';
 const mapContext = getMapContext();
 
+export { SLOPE_COLORS, SLOPE_STEPS };
+export { type LayerOption, writeLayerOption };
+
 export enum RoutesType {
     All = 0,
     Bicycle = 1,
@@ -54,50 +58,6 @@ export enum RoutesType {
 
 /** Only a persistent cache can download an area, and only it declares the download events. */
 export type DownloadableSource = MassifSource<'massif::PersistentCacheTileDataSource'>;
-
-export const SLOPE_STEPS = [30, 35, 40, 45];
-export const SLOPE_COLORS = ['#f0e64e', '#e87639', '#ff0000', '#c18bb7'];
-
-let SLOPE_HILLSHADE_SHADER;
-function getSlopeHillshadeShader() {
-    if (!SLOPE_HILLSHADE_SHADER) {
-        SLOPE_HILLSHADE_SHADER = `uniform vec4 u_shadowColor;
-        uniform vec3 u_lightDir;
-        vec4 applyLighting(lowp vec4 color, mediump vec3 normal, mediump vec3 surfaceNormal, mediump float intensity) {
-           mediump float slope = acos(dot(normal, surfaceNormal)) *180.0 / 3.14159 * 1.2;
-           ${SLOPE_STEPS.slice()
-               .reverse()
-               .map((step, index) => {
-                   const color = new Color(SLOPE_COLORS[SLOPE_STEPS.length - 1 - index]);
-                   return `if (slope >= ${step.toFixed(1)}) {return vec4(${color.r / 255}, ${color.g / 255}, ${color.b / 255}, 1.0) * 0.5; }\n`;
-               })
-               .join('')}
-           return vec4(0, 0, 0, 0.0);
-        }`;
-    }
-    return SLOPE_HILLSHADE_SHADER;
-}
-// export const RELIEF_STEPS = [-850, 50, 150, 250, 450, 925, 1850, 2775, 3700, 8700];
-// export const RELIEF_COLORS = ['#22e9df', '#97e697', '#83e183', '#6edc6e', '#59d759', '#45d245', '#F0FAA0', '#E6DCAA', '#DCDCDC', '#FAFAFA', 'white'];
-
-// let RELIEF_HILLSHADE_SHADER;
-// function getReliefeHillshadeShader() {
-//     if (!RELIEF_HILLSHADE_SHADER) {
-//         RELIEF_HILLSHADE_SHADER = `uniform vec4 u_shadowColor;
-//         uniform vec3 u_lightDir;
-//         vec4 applyLighting(lowp vec4 color, mediump vec3 normal, mediump vec3 surfaceNormal, mediump float intensity) {
-//            ${RELIEF_STEPS.slice()
-//                .reverse()
-//                .map((step, index) => {
-//                    const color = new Color(RELIEF_COLORS[RELIEF_STEPS.length - 1 - index]);
-//                    return `if (normal.z >= ${step.toFixed(1)}) {return vec4(${color.r / 255}, ${color.g / 255}, ${color.b / 255}, 1.0) * 0.5; }\n`;
-//                })
-//                .join('')}
-//            return vec4(0, 0, 0, 0.0);
-//         }`;
-//     }
-//     return RELIEF_HILLSHADE_SHADER;
-// }
 
 function getProviderAttribution(pr) {
     return pr.attribution || (pr.urlOptions && pr.urlOptions.attribution);
@@ -117,102 +77,6 @@ const COMPOSITE_SOURCE_TYPE_HILLSHADE = 1;
 // ContourTileDataSource leaves `maxOverzoomLevel` unset, so without this contours stop at the DEM's
 // max zoom (16 online, lower for a local .etiles)
 const CONTOUR_MAX_OVERZOOM = 8;
-
-// the woven layer takes the options carrying a `styleParameter` from the style; a stacked one has them as layer properties
-const HILLSHADE_METHODS = ['STANDARD', 'COMBINED', 'IGOR', 'MULTIDIRECTIONAL', 'BASIC'] as const;
-const DEFAULT_HILLSHADE_METHOD = 'IGOR';
-// the light's altitude too, which MULTIDIRECTIONAL reads (the composite writes the same 45 degrees)
-function illuminationVector(degrees: number): [number, number, number] {
-    return [Math.sin(toRadians(degrees)), Math.cos(toRadians(degrees)), -Math.SQRT1_2];
-}
-// a colour is edited as css, the layer takes argb
-const colorOption = {
-    type: 'color',
-    default: '#000000',
-    transform: (color: string) => new Color(color).argb,
-    transformBack: (argb: number) => new Color(argb).hex
-} satisfies LayerOption;
-const HILLSHADE_OPTIONS = {
-    hillshadeMethod: {
-        type: 'enum',
-        default: DEFAULT_HILLSHADE_METHOD,
-        values: HILLSHADE_METHODS,
-        styleParameter: 'hillshade_method'
-    },
-    illuminationDirection: {
-        min: 0,
-        max: 359,
-        step: 1,
-        default: 143,
-        transform: illuminationVector,
-        // the layer answers [x, y, z]; the angle must stay in 0..359, a slider throws outside its range
-        transformBack: (direction: number[] | { x: number; y: number }) => {
-            const east = Array.isArray(direction) ? direction[0] : direction?.x;
-            const north = Array.isArray(direction) ? direction[1] : direction?.y;
-            return Math.round((toDegrees(Math.atan2(east, north)) + 360) % 360) % 360;
-        }
-    },
-    illuminationMapRotationEnabled: {
-        type: 'switch',
-        default: false
-    },
-    contrast: {
-        min: 0,
-        max: 1,
-        step: 0.01,
-        default: 0.5,
-        styleParameter: 'hillshade_contrast'
-    },
-    heightScale: {
-        min: 0,
-        max: 2,
-        step: 0.01,
-        default: 0.2,
-        styleParameter: 'hillshade_height_scale'
-    },
-    exaggeration: {
-        min: 0,
-        max: 3,
-        step: 0.05,
-        default: 1
-    },
-    zoomLevelBias: {
-        min: 0,
-        max: 5,
-        step: 0.05,
-        default: 0
-    },
-    // the layer only has the pair, `visibleZoomRange`
-    minVisibleZoom: {
-        min: 0,
-        max: 24,
-        step: 1,
-        default: 0,
-        read: (layer: MassifLayer) => layer.get('visibleZoomRange')?.[0],
-        write: (layer: MassifLayer, value: number) => layer.set('visibleZoomRange', [value, layer.get('visibleZoomRange')?.[1] ?? 24])
-    },
-    maxVisibleZoom: {
-        min: 0,
-        max: 24,
-        step: 1,
-        default: 24,
-        read: (layer: MassifLayer) => layer.get('visibleZoomRange')?.[1],
-        write: (layer: MassifLayer, value: number) => layer.set('visibleZoomRange', [layer.get('visibleZoomRange')?.[0] ?? 0, value])
-    },
-    highlightColor: { ...colorOption, styleParameter: 'hillshade_highlight_color' },
-    accentColor: { ...colorOption, styleParameter: 'hillshade_accent_color' },
-    shadowColor: { ...colorOption, styleParameter: 'hillshade_shadow_color' }
-} satisfies Record<string, LayerOption>;
-
-/** Writes an option's value on a layer, through its transform. */
-export function writeLayerOption(layer: MassifLayer, name: string, option: LayerOption, value) {
-    const written = option.transform ? option.transform(value) : value;
-    if (option.write) {
-        option.write(layer, written);
-    } else {
-        layer.set(name, written);
-    }
-}
 
 /** Esri's world imagery, what the Massif demos draw hybrid over. */
 export const DEFAULT_IMAGERY_SOURCE = 'esri.worldimagery';
@@ -255,26 +119,6 @@ function panoramaProvider(provider: Provider): Provider {
         sourceOptions: { ...provider.sourceOptions, maxZoom: Math.min(provider.sourceOptions?.maxZoom ?? PANORAMA_IMAGERY_MAX_ZOOM, PANORAMA_IMAGERY_MAX_ZOOM) },
         layerOptions: { ...provider.layerOptions, maxOverzoomLevel: 0 }
     };
-}
-
-/** A setting of a layer, shown in its options sheet and persisted as `${name}_<option>`. */
-export interface LayerOption {
-    /** a slider unless told otherwise */
-    type?: 'slider' | 'color' | 'enum' | 'switch';
-    min?: number;
-    max?: number;
-    step?: number;
-    /** what the layer is at while no setting exists */
-    default?: number | string | boolean;
-    /** the style parameter that carries it on the woven layer, where unset is the style's own value; `default` backs a stacked layer */
-    styleParameter?: string;
-    /** an enum's constant names */
-    values?: readonly string[];
-    transform?: (value) => unknown;
-    transformBack?: (value) => unknown;
-    /** for an option that is not a layer property of its own name */
-    read?: (layer: MassifLayer) => number;
-    write?: (layer: MassifLayer, value) => void;
 }
 
 export interface SourceItem {
@@ -417,26 +261,6 @@ export default class CustomLayersModule extends MapModule {
         }
     }
 
-    // Unset is the style's own value: `auto` for a text parameter, a negative for a number.
-    private hillshadeStyleParameters(name: string) {
-        const options: Record<string, LayerOption> = HILLSHADE_OPTIONS;
-        const parameters: Record<string, string> = {};
-        for (const [key, option] of Object.entries(options)) {
-            if (!option.styleParameter) {
-                continue;
-            }
-            const text = option.type === 'color' || option.type === 'enum';
-            const storageKey = `${name}_${key}`;
-            if (this.slopeMode && key === 'heightScale') {
-                parameters[option.styleParameter] = '1';
-            } else if (!ApplicationSettings.hasKey(storageKey)) {
-                parameters[option.styleParameter] = text ? 'auto' : '-1';
-            } else {
-                parameters[option.styleParameter] = text ? ApplicationSettings.getString(storageKey, '').toLowerCase() : String(ApplicationSettings.getNumber(storageKey, 0));
-            }
-        }
-        return parameters;
-    }
     // Only what differs is set: a set re-reads the style. A style without a parameter has none to set.
     private setStyleParameters(parameters: Record<string, string>) {
         const decoder = mapContext.mapDecoder;
@@ -460,7 +284,7 @@ export default class CustomLayersModule extends MapModule {
     }
     private applyHillshadeStyleParameters() {
         if (this.slotItem) {
-            this.setStyleParameters(this.hillshadeStyleParameters(this.slotItem.name));
+            this.setStyleParameters(hillshadeStyleParameters(this.slotItem.name, this.slopeMode));
         }
     }
     // the style draws the bathymap's landcover only where the app merges the archive in
@@ -499,41 +323,8 @@ export default class CustomLayersModule extends MapModule {
         this.withExternalChild(this.terrainAttachedTo, HILLSHADE_SLOT, (child) => api.wrap(child.handle, 'massif::HillshadeRasterTileLayer').set('terrainPaintEnabled', paint));
     }
 
-    // same `${name}_<option>` keys the options sheet writes
     private applyHillshadeSettings(layer: MassifLayer<'massif::HillshadeRasterTileLayer'>, name: string, woven = false) {
-        const options = HILLSHADE_OPTIONS;
-        const opacity = ApplicationSettings.getNumber(`${name}_opacity`, 1);
-        const tileFilterModeStr = ApplicationSettings.getString(`${name}_tileFilterMode`, 'bilinear');
-        const storedMethod = ApplicationSettings.getString(`${name}_hillshadeMethod`, options.hillshadeMethod.default);
-        layer.apply({
-            tileFilterMode:
-                tileFilterModeStr === 'bicubic' ? 'RASTER_TILE_FILTER_MODE_BICUBIC' : tileFilterModeStr === 'nearest' ? 'RASTER_TILE_FILTER_MODE_NEAREST' : 'RASTER_TILE_FILTER_MODE_BILINEAR',
-            visibleZoomRange: [
-                ApplicationSettings.getNumber(`${name}_minVisibleZoom`, options.minVisibleZoom.default),
-                ApplicationSettings.getNumber(`${name}_maxVisibleZoom`, options.maxVisibleZoom.default)
-            ],
-            exaggeration: ApplicationSettings.getNumber(`${name}_exaggeration`, options.exaggeration.default),
-            tileSubstitutionPolicy: 'TILE_SUBSTITUTION_POLICY_ALL',
-            illuminationDirection: illuminationVector(ApplicationSettings.getNumber(`${name}_illuminationDirection`, options.illuminationDirection.default)),
-            illuminationMapRotationEnabled: ApplicationSettings.getBoolean(`${name}_illuminationMapRotationEnabled`, options.illuminationMapRotationEnabled.default),
-            opacity,
-            visible: opacity !== 0
-        });
-        if (!woven) {
-            layer.apply({
-                contrast: ApplicationSettings.getNumber(`${name}_contrast`, options.contrast.default),
-                heightScale: ApplicationSettings.getNumber(`${name}_heightScale`, options.heightScale.default),
-                hillshadeMethod: HILLSHADE_METHODS.find((method) => method === storedMethod) ?? DEFAULT_HILLSHADE_METHOD,
-                highlightColor: new Color(ApplicationSettings.getString(`${name}_highlightColor`, options.highlightColor.default)).argb,
-                shadowColor: new Color(ApplicationSettings.getString(`${name}_shadowColor`, options.shadowColor.default)).argb,
-                accentColor: new Color(ApplicationSettings.getString(`${name}_accentColor`, options.accentColor.default)).argb
-            });
-        }
-        layer.set('terrainPaintEnabled', get(terrainMaxZoom) === 0);
-        // not part of the defaults: the layer is left at its own until the user sets one
-        if (ApplicationSettings.hasKey(`${name}_zoomLevelBias`)) {
-            layer.set('zoomLevelBias', ApplicationSettings.getNumber(`${name}_zoomLevelBias`, options.zoomLevelBias.default));
-        }
+        applyHillshadeSettings(layer, name, get(terrainMaxZoom) === 0, woven);
     }
     // a call RESULT is owned by the caller: released so handles do not accumulate per toggle
     private withExternalChild(composite: MassifObject<'massif::CompositeVectorTileLayer'>, slot: string, work: (child: MassifObject<'massif::Layer'>) => void) {
