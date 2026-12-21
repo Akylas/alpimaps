@@ -38,7 +38,6 @@ import { SPEED_WINDOW, ScreenRefresher } from '~/services/navigation/ScreenRefre
 import { autoRerouteSkipReason } from '~/services/navigation/autoReroute';
 import { backgroundUpdateInterval, navigationWatchOptions } from '~/services/navigation/gpsRate';
 import { ZoomController } from '~/services/navigation/ZoomController';
-import { computeDistanceBetween } from '~/utils/geo';
 import {
     NavigationProfileTuning,
     OffRouteDetector,
