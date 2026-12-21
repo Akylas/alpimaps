@@ -75,7 +75,7 @@
     import { type RouteSheetCardLayout, lazyComponents, liveRouteFeatures, routeFeatures, routeSheetCards } from '~/routeFeatures/registry';
     import { screenWidthDips } from '~/variables';
 
-    $: ({ colorError, colorPrimary } = $colors);
+    $: ({ colorError, colorOnError, colorOnPrimary, colorPrimary } = $colors);
     const WEB_HEIGHT = 400;
     // the title block: the grabber, the title and its line (the sheet's top is the grabber's 8 over a 22 padding)
     const INFOVIEW_HEIGHT = 76;
@@ -1081,7 +1081,7 @@
                 <IconButton
                     prop:leftDrawer
                     backgroundColor={isEInk ? 'white' : colorError}
-                    color={isEInk ? 'black' : 'white'}
+                    color={isEInk ? 'black' : colorOnError}
                     height="100%"
                     shape="none"
                     text="mdi-trash-can"
@@ -1094,7 +1094,7 @@
                     <IconButton
                         id="locate"
                         backgroundColor={isEInk ? 'white' : new Color(colorPrimary).setAlpha(180).hex}
-                        color={isEInk ? 'black' : 'white'}
+                        color={isEInk ? 'black' : colorOnPrimary}
                         height="100%"
                         shape="none"
                         text="mdi-crosshairs-gps"
@@ -1105,7 +1105,7 @@
                     <IconButton
                         id="lock"
                         backgroundColor={isEInk ? 'white' : new Color(colorPrimary).setAlpha(180).hex}
-                        color={isEInk ? 'black' : 'white'}
+                        color={isEInk ? 'black' : colorOnPrimary}
                         height="100%"
                         shape="none"
                         text={$itemLock ? 'mdi-lock-off-outline' : 'mdi-lock-outline'}
