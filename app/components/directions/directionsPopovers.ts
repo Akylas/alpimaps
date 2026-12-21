@@ -87,7 +87,15 @@ export async function showSettingSliderPopover({
     });
 }
 
-export async function showRouteOptionsPopover({ anchor, onToggle, switches }: { anchor: View; onToggle: (id: string, value: boolean) => void; switches: { id: string; title: string; subtitle: string; value: boolean }[] }) {
+export async function showRouteOptionsPopover({
+    anchor,
+    onToggle,
+    switches
+}: {
+    anchor: View;
+    onToggle: (id: string, value: boolean) => void;
+    switches: { id: string; title: string; subtitle: string; value: boolean }[];
+}) {
     const SwitchMenu = (await import('~/components/ui/SwitchMenu.svelte')).default;
     await showPopover({
         view: SwitchMenu,
