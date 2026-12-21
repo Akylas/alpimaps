@@ -60,7 +60,7 @@
 
 <gridlayout rows="auto,*,auto">
     <PageHeader icon="phf-bell-ringing" {onBack} {subtitle} title={lc('followed_trains')}>
-        <RoundButton col={2} disabled={refreshing} icon="ph-arrows-clockwise" onTap={refresh} size="bar" />
+        <RoundButton accessibilityLabel={lc('refresh')} col={2} disabled={refreshing} icon="ph-arrows-clockwise" onTap={refresh} size="bar" />
     </PageHeader>
     <scrollview id="scrollView" row={1}>
         <stacklayout>

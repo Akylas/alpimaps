@@ -230,14 +230,21 @@
             <PageHeader subtitle={summary(selected)} title={`${formatTime(selected.startTime)} → ${formatTime(selected.endTime)}`} onBack={showResults}>
                 <stacklayout col={2} orientation="horizontal" verticalAlignment="middle">
                     {#if canFollow(selected)}
-                        <RoundButton icon={selectedFollowed ? 'phf-bell-ringing' : 'ph-bell-ringing'} iconFontFamily={selectedFollowed ? $fonts.phf : $fonts.ph} selected={selectedFollowed} size="bar" onTap={() => toggleFollow(selected)} />
+                        <RoundButton
+                            accessibilityLabel={selectedFollowed ? lc('train_unfollow') : lc('train_follow')}
+                            icon={selectedFollowed ? 'phf-bell-ringing' : 'ph-bell-ringing'}
+                            iconFontFamily={selectedFollowed ? $fonts.phf : $fonts.ph}
+                            selected={selectedFollowed}
+                            size="bar"
+                            onTap={() => toggleFollow(selected)}
+                        />
                     {/if}
-                    <RoundButton icon="ph-path" size="bar" onTap={showSelectedOnMap} />
+                    <RoundButton accessibilityLabel={lc('show_on_map')} icon="ph-path" size="bar" onTap={showSelectedOnMap} />
                 </stacklayout>
             </PageHeader>
         {:else}
             <PageHeader subtitle={`${from.name} → ${to.name}`} title={lc('journeys')} onBack={() => closeBottomSheet()}>
-                <RoundButton col={2} icon="ph-arrows-clockwise" size="bar" onTap={() => refresh(true)} />
+                <RoundButton accessibilityLabel={lc('refresh')} col={2} icon="ph-arrows-clockwise" size="bar" onTap={() => refresh(true)} />
             </PageHeader>
             <wraplayout class="journey-options" row={1}>
                 <JourneyOptions sheet={true} />

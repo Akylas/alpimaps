@@ -163,7 +163,7 @@
 
 <gridlayout rows="auto,auto,*,auto">
     <PageHeader {onBack} icon="phf-train" subtitle={lc('transit_station_subtitle', updated)} title={name}>
-        <RoundButton col={2} icon="ph-arrows-clockwise" size="bar" onTap={() => refresh(true)} />
+        <RoundButton accessibilityLabel={lc('refresh')} col={2} icon="ph-arrows-clockwise" size="bar" onTap={() => refresh(true)} />
     </PageHeader>
     <Segmented
         marginBottom={8}
@@ -200,7 +200,16 @@
                     <label class="transit-track-value" text={item.track} />
                 </stacklayout>
                 {#if showBell}
-                    <RoundButton col={3} iconFontFamily={item.followed ? $fonts.phf : null} icon={item.followed ? 'phf-bell-ringing' : 'ph-bell'} onTap={() => toggleFollow(item.stopTime)} plain={!item.followed} selected={item.followed} size="bar" />
+                    <RoundButton
+                        accessibilityLabel={item.followed ? lc('train_unfollow') : lc('train_follow')}
+                        col={3}
+                        iconFontFamily={item.followed ? $fonts.phf : null}
+                        icon={item.followed ? 'phf-bell-ringing' : 'ph-bell'}
+                        onTap={() => toggleFollow(item.stopTime)}
+                        plain={!item.followed}
+                        selected={item.followed}
+                        size="bar"
+                    />
                 {/if}
             </gridlayout>
         </Template>
