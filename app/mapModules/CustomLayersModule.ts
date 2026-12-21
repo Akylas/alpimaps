@@ -813,6 +813,8 @@ export default class CustomLayersModule extends MapModule {
         hybridImagery.set(null);
         panoramaImagery.set(null);
         this.customSources.splice(0, this.customSources.length);
+        // the sources are rebuilt from the saved ones by the next `onMapReady`
+        this.listenForSourceChanges = false;
     }
 
     /** What the Add a layer page lists: every base map, the ones already in the stack marked. */

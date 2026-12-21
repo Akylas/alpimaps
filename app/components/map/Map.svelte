@@ -456,6 +456,12 @@
 
     async function onMainMapReady(e) {
         try {
+            if (massifMap) {
+                // an activity re-create: the previous native map and everything built on it is gone, so
+                // the modules drop what they hold and rebuild their layers on this one in `onMapReady`
+                mapContext.runOnModules('onMapDestroyed');
+                layerStack.clear();
+            }
             mapViewInstance = e.object;
             massifMap = api.attach(e.object);
             // massifMap.set('drawDistance', 4);
@@ -476,12 +482,7 @@
             }
 
             const { pos, zoom, bearing } = mapCamera.restoreCamera();
-            DEV_LOG && console.log('onMainMapReady', JSON.stringify(pos), zoom, bearing, layerStack.layers.length, theme);
-            // re-add what modules registered before the map existed, and after an activity re-create
-            layerStack.layers.forEach((added) => {
-                addLayer(added.layer, added.layerId, true);
-            });
-
+            DEV_LOG && console.log('onMainMapReady', JSON.stringify(pos), zoom, bearing, layerStack.getLayers().length, theme);
             tryCatch(async () => {
                 packageService.start();
                 if (!ApplicationSettings.hasKey('mapStyle')) {
@@ -629,7 +630,7 @@
         // });
     }
 
-    const addLayer = (layer: MassifLayer, layerId: LayerType, force = false) => layerStack.addLayer(layer, layerId, force);
+    const addLayer = (layer: MassifLayer, layerId: LayerType) => layerStack.addLayer(layer, layerId);
     const insertLayer = (layer: MassifLayer, layerId: LayerType, index: number) => layerStack.insertLayer(layer, layerId, index);
     const removeLayer = (layer: MassifLayer) => layerStack.removeLayer(layer);
     const moveLayer = (layer: MassifLayer, newIndex: number) => layerStack.moveLayer(layer, newIndex);
