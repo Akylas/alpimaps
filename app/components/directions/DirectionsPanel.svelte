@@ -1,7 +1,6 @@
 <script context="module" lang="ts">
     import { Template } from '@nativescript-community/svelte-native/components';
     import { NativeViewElementNode } from '@nativescript-community/svelte-native/dom';
-    import type { MassifLayer, MassifSource } from '@nativescript-community/ui-massifmaps/api';
     import { CollectionView } from '@nativescript-community/ui-collectionview';
     import { HorizontalPosition, VerticalPosition } from '@nativescript-community/ui-popover';
     import { showPopover } from '@nativescript-community/ui-popover/svelte';
@@ -58,6 +57,7 @@
     } from '~/utils/routing';
     import type { ValhallaProfile } from '~/utils/routing';
     import { formatSettingValue, settingCaptions, settingScale } from './profileSettings';
+    import { DirectionsRouteLayer } from './routeLayer';
     import { type ActivityTypes, type BicycleType, type PedestrianType, USED_SETTINGS, alternativeRouteOptions, buildCostingOptions, buildRouteItem, computeStepsOnePass, routingResultToJSON, settingDefaultValue } from './routeCosting';
     import { type MapPos, boundsOfPositions, computeDistanceBetween, fromPosition } from '~/utils/geo';
     import { computeInsertionIndex } from '~/mapModules/features/routeWaypoint';
@@ -97,8 +97,6 @@
     $: ({ colorError, colorOnPrimary, colorOnSurface, colorOnSurfaceVariant, colorPrimary } = $colors);
     const mapContext = getMapContext();
     const dispatch = createEventDispatcher();
-    let _routeDataSource: MassifSource<'massif::GeoJSONVectorTileDataSource'>;
-    let _routeLayer: MassifLayer<'massif::VectorTileLayer'>;
     let waypoints: ObservableArray<WayPoint> = new ObservableArray([]);
     let nbWayPoints = 0;
     let features: ItemFeature[] = [];
@@ -227,27 +225,8 @@
 
     // let steps= [peekHeight];
 
-    onDestroy(() => {
-        if (_routeDataSource) {
-            _routeDataSource = null;
-        }
+    onDestroy(() => routeLayer.destroy());
 
-        if (_routeLayer) {
-            // _routeLayer.setVectorElementEventListener(null);
-            _routeLayer = null;
-        }
-    });
-
-    function getRouteDataSource() {
-        if (!_routeDataSource) {
-            _routeDataSource = mapContext.getMap().source('source.directions', { type: 'geojson', defaultLayerBuffer: 0, simplifyTolerance: 2, minZoom: 0, maxZoom: 24 });
-            _routeDataSource.createLayer('directions');
-        }
-        return _routeDataSource;
-    }
-
-    // while a point of the route is dragged, the route steps back behind the preview that replaces a part of it
-    const DRAG_DIMMED_OPACITY = 0.3;
     const routeDragHost: RouteDragHost = {
         getRoute() {
             if (!visible || loading || activeMode) {
@@ -271,50 +250,28 @@
             };
         },
         setRouteDimmed(dimmed) {
-            _routeLayer?.opacity(dimmed ? DRAG_DIMMED_OPACITY : 1);
+            routeLayer.setDimmed(dimmed);
         },
         commit: (index, position) => insertWayPointAndRecompute(index, position)
     };
 
-    function updateRouteLayer() {
-        cancel();
-        const oldLayer = _routeLayer;
-        _routeLayer = null;
-        getRouteLayer(false);
-        mapContext.replaceLayer(oldLayer, _routeLayer);
-    }
-    function getRouteLayer(add = true) {
-        if (!_routeLayer) {
-            _routeLayer = mapContext.getMap().buildLayer(`layer.directions.${mapContext.innerDecoder.handle}`, {
-                type: 'vector',
-                source: getRouteDataSource().id,
-                style: mapContext.innerDecoder.id,
-                labelRenderOrder: 'VECTOR_TILE_RENDER_ORDER_LAST',
-                clickRadius: ApplicationSettings.getNumber('route_click_radius', 16),
-                layerBlendingSpeed: 0,
-                labelBlendingSpeed: 0
-            });
-            _routeLayer.onFeatureClick((e) => {
-                const info = mapContext.featureClickData(e);
-                const feature = features.find((f) => f.properties.id === info.featureData.id);
-                if (feature && info.clickType === ClickType.LONG && repeatWayPoint(feature)) {
-                    e.consumed = true;
-                    return;
-                }
-                if (feature) {
-                    mapContext.selectItem({ item: feature as any, isFeatureInteresting: true });
-                    e.consumed = true;
-                    return;
-                }
-                e.consumed = mapContext.vectorTileElementClicked(info);
-            });
-            if (add) {
-                mapContext.addLayer(_routeLayer, 'directions');
+    const routeLayer = new DirectionsRouteLayer(mapContext, {
+        onFeatureClick(e) {
+            const info = mapContext.featureClickData(e);
+            const feature = features.find((f) => f.properties.id === info.featureData.id);
+            if (feature && info.clickType === ClickType.LONG && repeatWayPoint(feature)) {
+                e.consumed = true;
+                return;
             }
-            mapContext.mapModule('routeDrag')?.attach(routeDragHost);
-        }
-        return _routeLayer;
-    }
+            if (feature) {
+                mapContext.selectItem({ item: feature as any, isFeatureInteresting: true });
+                e.consumed = true;
+                return;
+            }
+            e.consumed = mapContext.vectorTileElementClicked(info);
+        },
+        onLayerBuilt: () => mapContext.mapModule('routeDrag')?.attach(routeDragHost)
+    });
     function reversePoints() {
         if (waypoints.length > 1) {
             waypoints.splice(0, waypoints.length, ...waypoints.reverse());
@@ -1017,24 +974,12 @@
             loading = false;
         }
     }
-    function ensureRouteLayer() {
-        return getRouteLayer() !== null;
-    }
     function setLayerGeoJSONString() {
-        ensureRouteLayer();
-        // TODO: fix the timeout should not be needed, but without the first setLayerGeoJSONString wont show anything
-        setTimeout(() => {
-            _routeDataSource.setGeoJSON(1, {
-                type: 'FeatureCollection',
-                features
-            });
-        }, 0);
+        routeLayer.setGeoJSON(() => features);
     }
     function clearRouteDatasource() {
-        if (_routeDataSource) {
+        if (routeLayer.clear()) {
             features = [];
-            _routeDataSource.deleteLayer(1);
-            _routeDataSource.createLayer('directions');
         }
     }
     function clearCurrentRoutes(shouldUpdateGeoJSONLayer = true) {
