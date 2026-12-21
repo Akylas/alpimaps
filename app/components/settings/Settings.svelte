@@ -4,12 +4,10 @@
     import { pickFolder } from '@nativescript-community/ui-document-picker';
     import { showBottomSheet } from '@nativescript-community/ui-bottomsheet/svelte';
     import { alert, confirm, prompt } from '@nativescript-community/ui-dialogs';
-    import { TextField } from '@nativescript-community/ui-textfield';
-    import { TextView } from '@nativescript-community/ui-textview';
-    import { AccessibilityRole, ApplicationSettings, Folder, ScrollView, StackLayout, Utils, path } from '@nativescript/core';
+    import { AccessibilityRole, ApplicationSettings, Folder, Utils, path } from '@nativescript/core';
     import BaseSettingsPage from '@shared/components/BaseSettingsPage.svelte';
     import { presentInAppSponsorBottomsheet } from '@shared/utils/inapp-purchase';
-    import { Sentry, startSentry, stopSentry } from '@shared/utils/sentry';
+    import { startSentry, stopSentry } from '@shared/utils/sentry';
     import { showError } from '@shared/utils/showError';
     import { GeoHandler } from '~/handlers/GeoHandler';
     import { l, lc, onMapLanguageChanged, selectLanguage, selectMapLanguage, slc } from '~/helpers/locale';
@@ -25,13 +23,14 @@
     import { withIcons } from '~/components/settings/settingsIcons';
     import { getRootSettings } from '~/components/settings/rootSettings';
     import { exportSettings, importSettings } from '~/components/settings/settingsBackup';
+    import { sendFeedback } from '~/components/settings/feedback';
     import { getSubSettings as buildSubSettings } from '~/components/settings/subSettings';
     import { getDescription, getTitle, itemTemplateSelector } from '~/components/settings/settingsItems';
     import AppBar from '~/components/ui/AppBar.svelte';
     import AppBarItem from '~/components/ui/AppBarItem.svelte';
     import AppPage from '~/components/ui/AppPage.svelte';
     import { panelPopoverStyle, showSettings, showSnack } from '~/utils/ui';
-    import { confirmRestartApp, createView, hideLoading, openLink } from '~/utils/ui/index.common';
+    import { confirmRestartApp, hideLoading, openLink } from '~/utils/ui/index.common';
     import { getAndroidRealPath, getItemsDataFolder, moveFileOrFolder, resetItemsDataFolder, setItemsDataFolder } from '~/utils/utils';
     import { pickLocalDataFolder } from '~/mapModules/localData/folder';
     import { colors, fonts } from '~/variables';
@@ -204,58 +203,9 @@
                 case 'map_language':
                     await selectMapLanguage();
                     break;
-                case 'feedback': {
-                    if (SENTRY_ENABLED) {
-                        const view = createView(ScrollView);
-                        const stackLayout = createView(StackLayout, {
-                            padding: 10
-                        });
-                        const commentsTF = createView(TextView, {
-                            hint: lc('comments'),
-                            variant: 'outline',
-                            height: 150,
-                            returnKeyType: 'done'
-                        });
-                        const emailTF = createView(TextField, {
-                            hint: lc('email'),
-                            variant: 'outline',
-                            autocapitalizationType: 'none',
-                            autocorrect: false,
-                            keyboardType: 'email',
-                            returnKeyType: 'next'
-                        });
-                        const nameTF = createView(TextField, {
-                            hint: lc('name'),
-                            variant: 'outline',
-                            returnKeyType: 'next'
-                        });
-                        stackLayout.addChild(nameTF);
-                        stackLayout.addChild(emailTF);
-                        stackLayout.addChild(commentsTF);
-                        view.content = stackLayout;
-                        const result = await confirm({
-                            title: lc('send_feedback'),
-                            okButtonText: l('send'),
-                            cancelButtonText: l('cancel'),
-                            view
-                        });
-                        if (result && nameTF.text?.length && commentsTF.text?.length) {
-                            const eventId = Sentry.captureMessage('User Feedback');
-
-                            Sentry.captureUserFeedback({
-                                event_id: eventId,
-                                name: nameTF.text,
-                                email: emailTF.text,
-                                comments: commentsTF.text
-                            });
-                            Sentry.flush();
-                            showSnack({ message: l('feedback_sent') });
-                        }
-                    } else {
-                        openLink(GIT_URL + '/issues');
-                    }
+                case 'feedback':
+                    await sendFeedback();
                     break;
-                }
                 case 'gestures': {
                     await showGesturesTutorial();
                     break;
