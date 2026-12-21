@@ -51,7 +51,7 @@ import {
     navigationZoomMinLookAhead
 } from '~/stores/navigationStore';
 import { watchingLocation } from '~/stores/mapStore';
-import { getRhumbLineBearing } from '~/helpers/geolib';
+import { type LegFrame, legFrameRequirement, zoomToFrameMeters } from '~/services/navigation/zoomFraming';
 import { computeDistanceBetween, fromPosition } from '~/utils/geo';
 import {
     NavigationProfileTuning,
@@ -76,12 +76,6 @@ export const NavigationOffRouteEvent = 'navigationOffRoute';
 /** a detour or a whole new route was applied, `data.auto` telling whether the user asked for it */
 export const NavigationReroutedEvent = 'navigationRerouted';
 
-/** fraction of the screen height that lies ahead of the user, given the navigation focus offset */
-const AHEAD_SCREEN_FRACTION = 0.75;
-/** fraction of the *full* screen width a point must stay within, ie 80% of the half width; the rest is margin */
-const LATERAL_SCREEN_FRACTION = 0.4;
-/** vertices of the current leg the framing looks at, so its cost does not follow the route's density */
-const LEG_FRAME_SAMPLES = 20;
 /** ignore zoom changes smaller than this so the camera does not hunt */
 const ZOOM_MIN_DELTA = 0.25;
 /** zooming out must hold for this many fixes: otherwise the view pops out the instant a turn completes */
@@ -896,56 +890,12 @@ export class NavigationService extends Observable {
         });
     }
 
-    // Look-ahead only covers road straight ahead: the leg's vertices give the forward and lateral
-    // ground the zoom must satisfy. Null when crawling a long stretch (would zoom out too far).
     private legFrameRequirement(progress: RouteProgress, speed: number) {
-        const route = this.route;
-        const instruction = progress.instruction;
-        const location = get(navigationLocation);
-        const bearing = this.lastBearing;
-        if (!route || !instruction || progress.stale || !location || bearing < 0) {
-            return null;
-        }
-        const tuning = this.profileTuning;
-        if (speed < tuning.slowSpeed && progress.distanceToNextInstruction > tuning.longStretch) {
-            return null;
-        }
-        const positions = route.activePositions;
-        const size = positions?.length ?? 0;
-        // on a detour the maneuvers and the polyline are the detour's, so the index has to be too
-        const fromIndex = progress.onDetour ? progress.detourIndex : progress.onPathIndex;
-        const toIndex = Math.min(instruction.index, size - 1);
-        if (size < 2 || fromIndex < 0 || toIndex <= fromIndex) {
-            return null;
-        }
-        // every vertex of the leg, but at most LEG_FRAME_SAMPLES of them: a dense track would otherwise
-        // cost thousands of distances per fix for an answer a handful of points already gives
-        const step = Math.max(1, Math.ceil((toIndex - fromIndex) / LEG_FRAME_SAMPLES));
-        let forward = 0;
-        let lateral = 0;
-        const measure = (index: number) => {
-            const vertex = positions[index];
-            const distance = computeDistanceBetween(location, vertex);
-            if (!(distance > 0)) {
-                return;
-            }
-            // the map is drawn heading up, so "ahead" and "to the side" are relative to where we go
-            const angle = (getRhumbLineBearing(location, vertex) - bearing) * Math.PI * (1 / 180);
-            forward = Math.max(forward, distance * Math.cos(angle));
-            lateral = Math.max(lateral, Math.abs(distance * Math.sin(angle)));
-        };
-        for (let index = fromIndex + step; index < toIndex; index += step) {
-            measure(index);
-        }
-        // the maneuver itself, always: the step rarely divides the leg evenly, and the end of the leg is
-        // the one point this whole computation exists to keep on screen
-        measure(toIndex);
-        return forward > 0 || lateral > 0 ? { forward, lateral } : null;
+        return legFrameRequirement({ progress, speed, positions: this.route?.activePositions, location: get(navigationLocation), bearing: this.lastBearing, tuning: this.profileTuning });
     }
 
-    // measures what the map shows rather than modelling the screen (density/tile size independent);
-    // the most demanding constraint wins, so the leg can only widen the view
-    private zoomToFrame(lookAheadMeters: number, legFrame: { forward: number; lateral: number }) {
+    // measures what the map shows rather than modelling the screen (density/tile size independent)
+    private zoomToFrame(lookAheadMeters: number, legFrame: LegFrame) {
         const map = getMapContext().getMap();
         if (!map || !(lookAheadMeters > 0)) {
             return null;
@@ -963,17 +913,7 @@ export class NavigationService extends Observable {
         if (!(metersPerScreenWidth > 0)) {
             return null;
         }
-        const currentZoom = camera.zoom();
-        const metersAhead = metersPerScreenWidth * (height / width) * AHEAD_SCREEN_FRACTION;
-        const metersLateral = metersPerScreenWidth * LATERAL_SCREEN_FRACTION;
-        let zoom = currentZoom + Math.log2(metersAhead / lookAheadMeters);
-        if (legFrame?.forward > 0) {
-            zoom = Math.min(zoom, currentZoom + Math.log2(metersAhead / legFrame.forward));
-        }
-        if (legFrame?.lateral > 0) {
-            zoom = Math.min(zoom, currentZoom + Math.log2(metersLateral / legFrame.lateral));
-        }
-        return zoom;
+        return zoomToFrameMeters({ lookAheadMeters, legFrame, currentZoom: camera.zoom(), metersPerScreenWidth, aspect: height / width });
     }
 
     private checkArrival(progress: RouteProgress) {
