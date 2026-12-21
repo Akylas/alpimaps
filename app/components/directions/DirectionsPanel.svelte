@@ -2,8 +2,6 @@
     import { Template } from '@nativescript-community/svelte-native/components';
     import { NativeViewElementNode } from '@nativescript-community/svelte-native/dom';
     import { CollectionView } from '@nativescript-community/ui-collectionview';
-    import { HorizontalPosition, VerticalPosition } from '@nativescript-community/ui-popover';
-    import { showPopover } from '@nativescript-community/ui-popover/svelte';
     import { DismissReasons } from '@nativescript-community/ui-snackbar';
     import {
         AccessibilityRole,
@@ -50,19 +48,18 @@
         getValhallaSettings,
         removeSavedProfile,
         savedProfile,
-        valhallaSettingIcon,
         valhallaSettingToggled
     } from '~/utils/routing';
     import type { ValhallaProfile } from '~/utils/routing';
-    import { formatSettingValue, settingCaptions, settingScale } from './profileSettings';
-    import { ACTIVITIES, PROFILE_CHOICES, changedSettings, effectiveOptions, optionChips, profileLabel, profileSettingValues } from './profileOptions';
+    import { pickJourneyPlace, showProfileSettingsPopover, showRouteOptionsPopover, showSettingSliderPopover } from './directionsPopovers';
+    import { PROFILE_CHOICES, changedSettings, effectiveOptions, optionChips, profileLabel, profileSettingValues } from './profileOptions';
     import { DirectionsRouteLayer } from './routeLayer';
     import { type ActivityTypes, type BicycleType, type PedestrianType, alternativeRouteOptions, buildCostingOptions, buildRouteItem, computeStepsOnePass, routingResultToJSON } from './routeCosting';
     import { type MapPos, boundsOfPositions, computeDistanceBetween, fromPosition } from '~/utils/geo';
     import { computeInsertionIndex } from '~/mapModules/features/routeWaypoint';
     import { ClickType, type ElementClickData, type FeatureClickData, type MapClickData } from '~/mapModules/MapModule';
     import { SETTINGS_DEFAULT_DIRECTION_PROFILE } from '~/utils/constants';
-    import { showSliderPopover, showSnack, showToolTip } from '~/utils/ui';
+    import { showSnack } from '~/utils/ui';
     import { ellipsiseString, promiseSeq } from '~/utils/utils';
     import { colors, fontScaleMaxed, fonts, windowInset } from '~/variables';
 
@@ -1079,40 +1076,31 @@
 
     async function showProfileSettings(profileId: ValhallaProfile, event) {
         try {
-            const SettingsPopover = (await import('~/components/directions/DirectionsSettingsPopover.svelte')).default;
-            await showPopover({
-                view: SettingsPopover,
+            await showProfileSettingsPopover({
                 anchor: event.object,
-                vertPos: VerticalPosition.BELOW,
-                props: {
-                    profile: profileId,
-                    title: profileLabel(profileId),
-                    icon: PROFILE_CHOICES.find((choice) => choice.value === profileId).icon,
-                    activities: ACTIVITIES[profileId]?.map((activityChoice) => ({ ...activityChoice, title: lc(`ps_activity_${activityChoice.value}`) })) ?? null,
-                    activity: profileId === 'bicycle' ? bicycle_type : pedestrian_type,
-                    onActivity: (value: string) => {
-                        // in valhalla the type of bicycle only changes the speed, the surfaces it rides and the defaults of some settings
-                        if (profileId === 'bicycle') {
-                            bicycle_type = value as typeof bicycle_type;
-                            ApplicationSettings.setString('bicycle_type', bicycle_type);
-                        } else {
-                            pedestrian_type = value as typeof pedestrian_type;
-                            ApplicationSettings.setString('pedestrian_type', pedestrian_type);
-                        }
-                    },
-                    getValues: (key: string) => settingValues(profileId, key),
-                    setValue: (key: string, value: number | boolean | null) => {
-                        if (value === null) {
-                            delete profileCostingOptions[profileId][key];
-                        } else {
-                            profileCostingOptions[profileId][key] = value;
-                        }
-                        profileCostingOptions = profileCostingOptions; // for svelte to see the update
-                        saveProfileSettings(profileId);
-                    },
-                    onResetAll: () => resetProfileSettings(profileId),
-                    onInfo: (key: string) => showToolTip(lc(key))
-                }
+                profileId,
+                activity: profileId === 'bicycle' ? bicycle_type : pedestrian_type,
+                onActivity: (value: string) => {
+                    // in valhalla the type of bicycle only changes the speed, the surfaces it rides and the defaults of some settings
+                    if (profileId === 'bicycle') {
+                        bicycle_type = value as typeof bicycle_type;
+                        ApplicationSettings.setString('bicycle_type', bicycle_type);
+                    } else {
+                        pedestrian_type = value as typeof pedestrian_type;
+                        ApplicationSettings.setString('pedestrian_type', pedestrian_type);
+                    }
+                },
+                getValues: (key: string) => settingValues(profileId, key),
+                setValue: (key: string, value: number | boolean | null) => {
+                    if (value === null) {
+                        delete profileCostingOptions[profileId][key];
+                    } else {
+                        profileCostingOptions[profileId][key] = value;
+                    }
+                    profileCostingOptions = profileCostingOptions; // for svelte to see the update
+                    saveProfileSettings(profileId);
+                },
+                onResetAll: () => resetProfileSettings(profileId)
             });
         } catch (error) {
             showError(error);
@@ -1124,31 +1112,17 @@
             if (options === profileCostingOptions) {
                 options = profileCostingOptions[profile];
             }
-            // the same slider as the profile settings: the right end is the more wanted one, a factor or a penalty is drawn reversed
-            const scale = settingScale(key);
-            const { min, max } = scale;
-            const flip = (current: number) => (scale.reversed ? Math.round((min + max - current) * 1e6) / 1e6 : current);
-            const captions = settingCaptions(key);
-            const caption = (end: string) => (captions.literal ? end : lc(`ps_${end}`));
             const { value, defaultValue } = settingValues(profile, key);
-            await showSliderPopover({
-                debounceDuration: 0,
+            await showSettingSliderPopover({
                 anchor: event.object,
-                vertPos: VerticalPosition.BELOW,
-                min,
-                max,
-                step: scale.step,
-                value: flip(Number(value)),
-                defaultValue: flip(Number(defaultValue)),
-                formatter: (end) => caption(end === min ? captions.left : captions.right),
-                valueFormatter: (current) => formatSettingValue(key, flip(current)),
+                key,
+                value,
+                defaultValue,
                 onChange(sliderValue) {
-                    options[key] = flip(sliderValue);
+                    options[key] = sliderValue;
                     profileCostingOptions = profileCostingOptions; // for svelte to see the update
                     saveProfileSettings(profile);
-                },
-                title: lc(`ps_title_${key}`),
-                icon: valhallaSettingIcon[key]
+                }
             });
             // const SliderPopover = (await import('~/components/common/SliderPopover.svelte')).default;
             // await showPopover({
@@ -1187,31 +1161,23 @@
 
     async function showMoreOptions(event) {
         try {
-            const SwitchMenu = (await import('~/components/ui/SwitchMenu.svelte')).default;
             const switches = [
                 { id: 'auto_fetch_profile', title: lc('auto_fetch_profile'), subtitle: lc('auto_fetch_profile_desc'), value: requestProfile },
                 { id: 'auto_fetch_stats', title: lc('auto_fetch_stats'), subtitle: lc('auto_fetch_stats_desc'), value: requestStats },
                 { id: 'route_compute_steps', title: lc('route_compute_steps'), subtitle: lc('route_compute_steps_desc'), value: ApplicationSettings.getBoolean('route_compute_steps', false) }
             ];
-            await showPopover({
-                view: SwitchMenu,
+            await showRouteOptionsPopover({
                 anchor: event.object,
-                horizPos: HorizontalPosition.ALIGN_RIGHT,
-                vertPos: VerticalPosition.BELOW,
-                props: {
-                    title: lc('route_options'),
-                    icon: 'ph-sliders-horizontal',
-                    switches,
-                    onToggle(id: string, value: boolean) {
-                        ApplicationSettings.setBoolean(id, value);
-                        switch (id) {
-                            case 'auto_fetch_profile':
-                                requestProfile = value;
-                                break;
-                            case 'auto_fetch_stats':
-                                requestStats = value;
-                                break;
-                        }
+                switches,
+                onToggle(id: string, value: boolean) {
+                    ApplicationSettings.setBoolean(id, value);
+                    switch (id) {
+                        case 'auto_fetch_profile':
+                            requestProfile = value;
+                            break;
+                        case 'auto_fetch_stats':
+                            requestStats = value;
+                            break;
                     }
                 }
             });
@@ -1220,23 +1186,7 @@
         }
     }
 
-    // stations, stops and cities first: these are what a journey starts and ends at
-    async function pickPlace(event): Promise<any> {
-        const SearchModal = (await import('~/components/search/SearchModal.svelte')).default;
-        const position = fromPosition(mapContext.getMap().camera().position()) as GeoLocation;
-        const anchorView = event.object as View;
-        return showPopover({
-            vertPos: VerticalPosition.ALIGN_TOP,
-            horizPos: HorizontalPosition.ALIGN_LEFT,
-            view: SearchModal,
-            anchor: anchorView,
-            props: {
-                width: Utils.layout.toDeviceIndependentPixels(anchorView.getMeasuredWidth()),
-                position,
-                rankMode: 'journey'
-            }
-        });
-    }
+    const pickPlace = (event) => pickJourneyPlace(event.object as View, () => fromPosition(mapContext.getMap().camera().position()) as GeoLocation);
     // the row after a lone first point: searching it adds the other end, no need to tap the map
     async function searchSecondPoint(event) {
         try {

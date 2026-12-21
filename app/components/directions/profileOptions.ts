@@ -5,7 +5,7 @@ import { defaultProfileCostingOptions, valhallaSettingIcon, valhallaSettingIsOn,
 import type { ValhallaProfile } from '~/utils/routing';
 import { type ActivityTypes, USED_SETTINGS, settingDefaultValue } from './routeCosting';
 
-type Options = { [key: string]: unknown };
+type Options = { [key: string]: any };
 
 /** The activities of a profile, as the settings popover lets the user pick one */
 export const ACTIVITIES: { [profileId: string]: { value: string; icon: string }[] } = {
