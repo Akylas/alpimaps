@@ -86,7 +86,7 @@ export function groupPasses(passes: ParsedPass[]): TicketLeg[] {
             legs.set(key, leg);
         }
         if (pass.code) {
-            const { passenger, coach, seat, travelClass } = pass;
+            const { coach, passenger, seat, travelClass } = pass;
             addCode(leg.codes, pass.code, [{ ...(passenger ? { name: passenger } : {}), ...(coach ? { coach } : {}), ...(seat ? { seat } : {}), ...(travelClass ? { travelClass } : {}) }]);
         }
     }
@@ -142,4 +142,9 @@ export function groupTrips(legs: TicketLeg[]): TicketTrip[] {
 
 export function tripTitle(trip: TicketTrip) {
     return `${trip.legs[0].from} → ${trip.legs[trip.legs.length - 1].to}`;
+}
+
+/** the time between getting off train `index` of a trip and the next one leaving */
+export function connectionMinutes(trip: TicketTrip, index: number) {
+    return Math.round((trip.legs[index + 1].departureMillis - legArrivalOf(trip.legs[index])) / 60000);
 }

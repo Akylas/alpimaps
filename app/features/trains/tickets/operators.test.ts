@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { detectOperator } from '~/features/trains/tickets/operators';
+import { detectOperator, realtimeSourceOf } from '~/features/trains/tickets/operators';
 
 describe('detectOperator', () => {
     const sncf = { organizationName: 'SNCF Connect', passTypeIdentifier: 'pass.com.voyages-sncf.app' };
@@ -26,6 +26,18 @@ describe('detectOperator', () => {
     });
 
     it('leaves the other operators to Transitous', () => {
-        expect(detectOperator({ organizationName: 'Deutsche Bahn', passTypeIdentifier: 'pass.de.bahn', product: 'ICE', trainNumber: '1601' })).toEqual({ id: 'other', family: 'other', realtime: 'transitous' });
+        expect(detectOperator({ organizationName: 'Deutsche Bahn', passTypeIdentifier: 'pass.de.bahn', product: 'ICE', trainNumber: '1601' })).toEqual({
+            id: 'other',
+            family: 'other',
+            realtime: 'transitous'
+        });
+    });
+});
+
+describe('realtimeSourceOf', () => {
+    it('says where the delays of an operator come from', () => {
+        expect(realtimeSourceOf('ter')).toBe('sncf-gtfs-rt');
+        expect(realtimeSourceOf('tgv-inoui')).toBe('sncf-gtfs-rt');
+        expect(realtimeSourceOf('other')).toBe('transitous');
     });
 });

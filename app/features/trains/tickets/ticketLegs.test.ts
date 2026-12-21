@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { sncfPass } from '~/features/trains/tickets/passFixtures';
 import { type ParsedPass, parsePass } from '~/features/trains/tickets/pkpass';
-import { groupPasses, groupTrips, mergeLegs, tripTitle } from '~/features/trains/tickets/ticketLegs';
+import { connectionMinutes, groupPasses, groupTrips, mergeLegs, tripTitle } from '~/features/trains/tickets/ticketLegs';
 
 function pass(options: Parameters<typeof sncfPass>[0] = {}): ParsedPass {
     const outcome = parsePass(sncfPass(options));
@@ -23,7 +23,11 @@ describe('groupPasses', () => {
         ]);
         expect(legs).toHaveLength(1);
         expect(legs[0]).toMatchObject({ product: 'TGV INOUI', trainNumber: '5306', from: 'Saint-Pierre des Corps', to: 'Lyon Part Dieu', reference: 'ABC123' });
-        expect(legs[0].codes.map((entry) => entry.travellers)).toEqual([[{ name: 'Alice Martin', coach: '8', seat: '892' }], [{ name: 'Bob Durand', coach: '8', seat: '889' }], [{ name: 'Cleo Roy', coach: '8', seat: '888' }]]);
+        expect(legs[0].codes.map((entry) => entry.travellers)).toEqual([
+            [{ name: 'Alice Martin', coach: '8', seat: '892' }],
+            [{ name: 'Bob Durand', coach: '8', seat: '889' }],
+            [{ name: 'Cleo Roy', coach: '8', seat: '888' }]
+        ]);
     });
 
     it('makes one code for several travellers when they share it', () => {
@@ -101,5 +105,12 @@ describe('groupTrips', () => {
     it('chains three trains', () => {
         const third = { ...TER, from: 'GRENOBLE', to: 'CHAMBERY CHALLES LES EAUX', number: 'n° 17999', departure: '2026-12-25T20:10:00+01:00', arrival: '2026-12-25T21:00:00+01:00' };
         expect(groupTrips(groupPasses([pass(TGV), pass(TER), pass(third)]))[0].legs).toHaveLength(3);
+    });
+});
+
+describe('connectionMinutes', () => {
+    it('is the time between getting off a train and the next one leaving', () => {
+        const [trip] = groupTrips(groupPasses([pass(TGV), pass(TER)]));
+        expect(connectionMinutes(trip, 0)).toBe(46);
     });
 });

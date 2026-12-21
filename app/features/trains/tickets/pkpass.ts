@@ -103,7 +103,7 @@ function titleCase(name: string, keepSmallWords: boolean) {
     }
     return name
         .toLowerCase()
-        .replace(/(^|[\s-])(\p{L})(\p{L}*)/gu, (match, separator: string, first: string, rest: string, offset: number) =>
+        .replace(/(^|[\s-])([^\s'’-])([^\s'’-]*)/g, (match, separator: string, first: string, rest: string, offset: number) =>
             keepSmallWords && offset > 0 && SMALL_WORDS.has(first + rest) && separator === ' ' ? match : separator + first.toUpperCase() + rest
         );
 }
@@ -120,7 +120,8 @@ function findField(fields: Field[], keys: RegExp) {
 }
 
 function codeOf(pass: RawPass): TicketCode | undefined {
-    const barcode = pass.barcodes?.find((candidate) => candidate.message && BARCODE_FORMATS[candidate.format]) ?? (pass.barcode?.message && BARCODE_FORMATS[pass.barcode.format] ? pass.barcode : undefined);
+    const barcode =
+        pass.barcodes?.find((candidate) => candidate.message && BARCODE_FORMATS[candidate.format]) ?? (pass.barcode?.message && BARCODE_FORMATS[pass.barcode.format] ? pass.barcode : undefined);
     if (!barcode) {
         return undefined;
     }

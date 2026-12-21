@@ -22,8 +22,8 @@ export interface SncfPassOptions {
 export function sncfPass(options: SncfPassOptions = {}): string {
     const {
         arrival = '2026-12-25T19:39:00+01:00',
-        code = '\u0001FAKE\u0000CODEé',
         coach,
+        code = '\u0001FAKE\u0000CODEé',
         departure = '2026-12-25T18:16:00+01:00',
         from = 'LYON PART DIEU',
         number = 'n° 17633',

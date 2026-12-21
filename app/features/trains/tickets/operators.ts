@@ -43,3 +43,8 @@ export function detectOperator({ description, organizationName, passTypeIdentifi
     const id: OperatorId = known ? known[1] : trainNumber && TER_NUMBER.test(trainNumber) ? 'ter' : 'sncf';
     return { id, family: 'sncf', realtime: 'sncf-gtfs-rt' };
 }
+
+/** The source of the delays for a stored operator id: what a follow of a ticket's train is told. */
+export function realtimeSourceOf(id: OperatorId): RealtimeSource {
+    return id === 'other' ? 'transitous' : 'sncf-gtfs-rt';
+}
