@@ -106,7 +106,7 @@
 
     function stroke(line: LegendLine, maxWidth: number) {
         paint.setStyle(Style.STROKE);
-        paint.color = line.color ?? '#000';
+        paint.color = line.color ?? colorOnSurface;
         paint.strokeWidth = Math.min(line.width ?? 1, maxWidth);
         paint.setAlpha(Math.round((line.opacity ?? 1) * 255));
         paint.setPathEffect(line.dasharray?.length ? new DashPathEffect(line.dasharray, 0) : null);

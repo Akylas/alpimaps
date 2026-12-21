@@ -33,6 +33,8 @@
     $: ({ colorBackground, colorOnSurface, colorOnSurfaceVariant, colorOnSurfaceVariant2, colorOutline, colorOutlineVariant, colorPrimary } = $colors);
     // the axis labels are the secondary ink, black on e-ink
     $: axisTextColor = isEInk ? colorOnSurface : colorOnSurfaceVariant;
+    $: highlightPaint.setColor(axisTextColor);
+    $: nstringPaint.setColor(axisTextColor);
 
     /** what ui-chart fills a line set with by default, out of 255 */
     const DEFAULT_FILL_ALPHA = 85;
@@ -72,12 +74,10 @@
     const cursorPaint = new Paint();
     cursorPaint.setStrokeWidth(1.5);
     const highlightPaint = new Paint();
-    highlightPaint.setColor('#aaa');
     highlightPaint.setStrokeWidth(1);
     highlightPaint.setTextSize(10);
 
     const nstringPaint = new Paint();
-    nstringPaint.setColor('#aaa');
     nstringPaint.setStrokeWidth(1);
     nstringPaint.setTextSize(12);
 
