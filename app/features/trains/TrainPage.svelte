@@ -22,7 +22,7 @@
     import { buildFollowedCards, legRowsOf } from '~/features/trains/followed';
     import { replanFromChange } from '~/features/trains/followedActions';
     import { timeLeft } from '~/features/trains/followedLabels';
-    import { estimatePosition, stopsOfLeg } from '~/features/trains/livePosition';
+    import { estimatePosition, pathBetweenStops, stopsOfLeg } from '~/features/trains/livePosition';
     import { departureItinerary, followIdOf, itineraryFollowId } from '~/features/trains/trainFollow';
     import { trainFollowSupported } from '~/features/trains/trainFollowSupported';
     import { trainStatusOf } from '~/features/trains/trainStatus';
@@ -114,7 +114,10 @@
                 tracks[index] = track;
             }
         });
-        return { ref, trip, color: ref.color ?? (trip.routeColor ? `#${trip.routeColor}` : legColors()[index % 2]), stops, coordinates, boardingIndex, destinationIndex, position, status, tracks, rows: stopRowsOf(stops, position, { boardingIndex, destinationIndex, tracks }) };
+        // a journey shows what is ridden of a train, not the stops it ran before and after
+        const first = journey ? boardingIndex : 0;
+        const last = journey ? destinationIndex : stops.length - 1;
+        return { ref, trip, first, last, color: ref.color ?? (trip.routeColor ? `#${trip.routeColor}` : legColors()[index % 2]), stops, coordinates, boardingIndex, destinationIndex, position, status, tracks, rows: stopRowsOf(stops, position, { boardingIndex, destinationIndex, tracks }) };
     });
     $: current = views[currentIndex];
 
@@ -126,8 +129,8 @@
                   {
                       id: view.ref.tripId,
                       color: view.color,
-                      coordinates: view.coordinates,
-                      stops: view.stops.map((stop, stopIndex) => ({ id: `${view.ref.tripId}:${stopIndex}`, name: stop.name, lat: stop.lat, lon: stop.lon }))
+                      coordinates: view.first === 0 && view.last === view.stops.length - 1 ? view.coordinates : pathBetweenStops(view.stops, view.coordinates, view.first, view.last),
+                      stops: view.stops.flatMap((stop, stopIndex) => (stopIndex < view.first || stopIndex > view.last ? [] : [{ id: `${view.ref.tripId}:${stopIndex}`, name: stop.name, lat: stop.lat, lon: stop.lon }]))
                   }
               ]
             : []
@@ -374,9 +377,9 @@
                             <LineChip color={view.ref.color} fontSize={13} height={24} marginRight={8} name={view.ref.name ?? ''} textColor={view.ref.textColor} verticalAlignment="top" />
                             <stacklayout col={1}>
                                 <label class="followed-title" fontSize={16} text={`${rows[viewIndex]?.from ?? ''} → ${rows[viewIndex]?.to ?? ''}`} textWrap={true} />
-                                <label class="transit-sub" text={[view.ref.number, view.trip ? lc('train_stops_count', view.stops.length - 1) : ''].filter(Boolean).join(' · ')} />
+                                <label class="transit-sub" text={[view.ref.number, view.trip ? lc('train_stops_count', Math.max(0, view.last - view.first - 1)) : ''].filter(Boolean).join(' · ')} />
                                 <stacklayout marginTop={6} orientation="horizontal" visibility={view.trip ? 'visible' : 'collapse'}>
-                                    <Button icon="ph-caret-down" kind="text" label={lc('train_stops_count', view.trip ? view.stops.length - 1 : 0)} onTap={() => (expandedLegs = { ...expandedLegs, [view.ref.tripId]: !expandedLegs[view.ref.tripId] })} size="small" />
+                                    <Button icon="ph-caret-down" kind="text" label={lc('train_stops_count', view.trip ? Math.max(0, view.last - view.first - 1) : 0)} onTap={() => (expandedLegs = { ...expandedLegs, [view.ref.tripId]: !expandedLegs[view.ref.tripId] })} size="small" />
                                     <Button icon="ph-map-pin" kind="text" label={lc('transit_show_on_map')} onTap={() => showLeg(view)} size="small" />
                                 </stacklayout>
                             </stacklayout>
@@ -387,15 +390,15 @@
                     {/if}
                     {#if view.trip && (!journey || expandedLegs[view.ref.tripId])}
                         <stacklayout>
-                            {#each view.rows.rows as row (row.index)}
+                            {#each view.rows.rows.slice(view.first, view.last + 1) as row (row.index)}
                                 <!-- the timeline is drawn by the row, as on the line page (`LineDetails.svelte`): a line from stop to stop and a dot -->
                                 <canvasview
                                     class={selectedStopId === `${view.ref.tripId}:${row.index}` ? 'train-stop selected' : 'train-stop'}
                                     columns="*,auto,auto"
                                     opacity={row.state === 'passed' ? 0.5 : 1}
                                     on:tap={() => selectStop(view, row.index)}>
-                                    <line horizontalAlignment="left" startX={32} startY={0} stopX={32} stopY={22} strokeColor={view.color} strokeWidth={4} visibility={row.index === 0 ? 'hidden' : 'visible'} />
-                                    <line horizontalAlignment="left" startX={32} startY={22} stopX={32} stopY="100%" strokeColor={view.color} strokeWidth={4} visibility={row.index === view.stops.length - 1 ? 'hidden' : 'visible'} />
+                                    <line horizontalAlignment="left" startX={32} startY={0} stopX={32} stopY={22} strokeColor={view.color} strokeWidth={4} visibility={row.index === view.first ? 'hidden' : 'visible'} />
+                                    <line horizontalAlignment="left" startX={32} startY={22} stopX={32} stopY="100%" strokeColor={view.color} strokeWidth={4} visibility={row.index === view.last ? 'hidden' : 'visible'} />
                                     <circle
                                         antiAlias={true}
                                         fillColor={row.boarding || row.destination || row.state === 'here' ? view.color : colorSurfaceContainerLow}
@@ -416,7 +419,7 @@
                                     </stacklayout>
                                     <label class="transit-stop-note" col={1} margin="14 10 0 0" text={row.track ? `${lc('followed_track')} ${row.track}` : ''} verticalAlignment="top" visibility={row.track ? 'visible' : 'collapse'} />
                                     <stacklayout class="transit-stop-time" col={2}>
-                                        <label class="transit-stop-clock" color={colorOnSurfaceVariant} horizontalAlignment="right" text={clock(row.index === view.stops.length - 1 ? row.arrivalMillis : row.departureMillis)} />
+                                        <label class="transit-stop-clock" color={colorOnSurfaceVariant} horizontalAlignment="right" text={clock(row.index === view.last ? row.arrivalMillis : row.departureMillis)} />
                                     </stacklayout>
                                 </canvasview>
                                 {#if view.rows.movingAfter === row.index}

@@ -61,6 +61,12 @@ function stopVertices(stops: TimedStop[], path: number[][]) {
     });
 }
 
+/** The part of a train's path that runs from one of its stops to another, both included: what a traveller rides when boarding mid-trip. */
+export function pathBetweenStops(stops: TimedStop[], path: number[][], fromIndex: number, toIndex: number): number[][] {
+    const vertices = stopVertices(stops, path);
+    return path.slice(vertices[fromIndex], vertices[toIndex] + 1);
+}
+
 /** Where a train is at `now`, from the times of its stops and the path it runs on (`[lon, lat]` points). */
 export function estimatePosition(stops: TimedStop[], path: number[][], now: number): TrainPosition | undefined {
     if (stops.length < 2 || path.length < 2) {

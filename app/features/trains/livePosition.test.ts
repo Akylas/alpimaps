@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { estimatePosition, splitPathAt, stopsOfLeg } from '~/features/trains/livePosition';
+import { estimatePosition, pathBetweenStops, splitPathAt, stopsOfLeg } from '~/features/trains/livePosition';
 import type { TransitousLeg, TransitousPlace } from '~/features/trains/TransitousService';
 
 const MINUTE = 60 * 1000;
@@ -92,5 +92,16 @@ describe('splitPathAt', () => {
     it('has nothing behind at the start and nothing ahead at the end', () => {
         expect(splitPathAt(path, { lat: 0, lon: 0 }).behind).toEqual([[0, 0]]);
         expect(splitPathAt(path, { lat: 0, lon: 3 }).ahead).toEqual([[3, 0]]);
+    });
+});
+
+describe('pathBetweenStops', () => {
+    it('keeps the part of the path between two stops, the stops included', () => {
+        expect(pathBetweenStops(stops, path, 1, 2)).toEqual(path.slice(1));
+        expect(pathBetweenStops(stops, path, 0, 1)).toEqual(path.slice(0, 2));
+    });
+
+    it('keeps the whole path from the first stop to the last', () => {
+        expect(pathBetweenStops(stops, path, 0, 2)).toEqual(path);
     });
 });
