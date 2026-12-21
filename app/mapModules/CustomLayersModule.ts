@@ -20,6 +20,7 @@ import { showError } from '@shared/utils/showError';
 import { getDataFolder, getDefaultMBTilesDir } from '~/utils/utils';
 import { HILLSHADE_OPTIONS, SLOPE_COLORS, SLOPE_STEPS, applyHillshadeSettings, getSlopeHillshadeShader, hillshadeStyleParameters } from '~/mapModules/customLayers/hillshade';
 import { type LayerOption, writeLayerOption } from '~/mapModules/customLayers/layerOptions';
+import { buildProvider, getProviderAttribution, httpSourceSpec, isOverlayProvider, isVectorUrl, panoramaProvider, templateString, tokenReplacement } from '~/mapModules/customLayers/providers';
 
 import { SDK_VERSION } from '@akylas/nativescript/utils';
 import { createView, showSnack } from '~/utils/ui';
@@ -59,16 +60,6 @@ export enum RoutesType {
 /** Only a persistent cache can download an area, and only it declares the download events. */
 export type DownloadableSource = MassifSource<'massif::PersistentCacheTileDataSource'>;
 
-function getProviderAttribution(pr) {
-    return pr.attribution || (pr.urlOptions && pr.urlOptions.attribution);
-}
-
-function templateString(str: string, data) {
-    return str.replace(/{(\w*)}/g, function (m, key) {
-        return data.hasOwnProperty(key) ? data[key] : m;
-    });
-}
-
 // slot names are LAYER NAMES in the style (`#hillshade`, `#contour`): an undeclared one is never drawn.
 // The number is `massif::CompositeSourceType`, passed as an int (the facade has no enum argument kind).
 const HILLSHADE_SLOT = 'hillshade';
@@ -86,10 +77,6 @@ export const hybridImagery = writable<SourceItem>(null);
 /** The imagery under the peak finder's realistic look, while it is on the panorama. */
 export const panoramaImagery = writable<SourceItem>(null);
 
-function isVectorUrl(url: string) {
-    return url.indexOf('.mvt') >= 0 || url.indexOf('.pbf') >= 0;
-}
-
 // flips asynchronously while mbtiles are scanned: UI must react to the store, not read a snapshot
 export const mapCapabilities = writable({ hasLocalData: false, hasTerrain: false, hasRoute: false });
 
@@ -104,22 +91,6 @@ export const LOCAL_TERRAIN_NAME = 'Hillshade';
 
 // the style fades the bathymap's `global_landcover` out over z8-9 (`lowzoom_landcover`), tile zoom 8 here
 const BATHYMAP_LAST_ZOOM = 8;
-
-/**
- * Finest imagery the peak finder asks for: a first-person camera looking down takes a camera zoom of 20+, and
- * past this the drape would bake hundreds of tiles of upsampled pixels (0.8 m per texel at z17, lat 45).
- */
-const PANORAMA_IMAGERY_MAX_ZOOM = 17;
-
-/** No overzoom targets either: the SDK asks terrain layers for tiles past the data's max zoom, each one a bake of the same pixels. */
-function panoramaProvider(provider: Provider): Provider {
-    return {
-        ...provider,
-        cacheable: true,
-        sourceOptions: { ...provider.sourceOptions, maxZoom: Math.min(provider.sourceOptions?.maxZoom ?? PANORAMA_IMAGERY_MAX_ZOOM, PANORAMA_IMAGERY_MAX_ZOOM) },
-        layerOptions: { ...provider.layerOptions, maxOverzoomLevel: 0 }
-    };
-}
 
 export interface SourceItem {
     downloading?: boolean;
@@ -382,11 +353,7 @@ export default class CustomLayersModule extends MapModule {
                 return null;
             }
             tokens.forEach((tok) => {
-                let toReplace = this.tokenKeys[tok];
-                if (tok === 'americanaosm' && toReplace.indexOf('{x}') === -1) {
-                    toReplace = toReplace + '/planet/{z}/{x}/{y}.mvt';
-                }
-                url = url.replace(`{${tok}}`, toReplace);
+                url = url.replace(`{${tok}}`, tokenReplacement(tok, this.tokenKeys[tok]));
             });
         }
         return { url: templateString(url, { s: 'a', x: '528', y: '367', z: '10', ...provider.urlOptions }), headers: provider.sourceOptions?.httpHeaders };
@@ -431,31 +398,15 @@ export default class CustomLayersModule extends MapModule {
                     showSnack({ message: lc('missing_api_token') });
                     return;
                 }
-                let toReplace = this.tokenKeys[tok];
-                if (tok === 'americanaosm' && toReplace.indexOf('{x}') === -1) {
-                    toReplace = toReplace + '/planet/{z}/{x}/{y}.mvt';
-                }
                 // if (Array.isArray(url)) {
                 //     url = url.map((u) => u.replace(`{${tok}}`, toReplace));
                 // } else {
-                url = url.replace(`{${tok}}`, toReplace);
+                url = url.replace(`{${tok}}`, tokenReplacement(tok, this.tokenKeys[tok]));
                 // }
             }
         }
         const vectorDataSource = isVectorUrl(url);
-        // spec keys must use the SDK's declared name: `HTTPHeaders`
-        const { encoding, httpHeaders, subdomains, ...sourceOptions } = (provider.sourceOptions ?? {}) as any;
-        const httpSpec = {
-            type: 'http' as const,
-            url,
-            ...sourceOptions,
-            ...(httpHeaders ? { HTTPHeaders: httpHeaders } : {}),
-            // the tables spell a subdomain set as 'abcd'; the SDK's property is a list
-            ...(subdomains ? { subdomains: typeof subdomains === 'string' ? subdomains.split('') : subdomains } : {}),
-            // DEM encoding is META DATA (`ElevationDecoder::Resolve` reads `dem_encoding`),
-            // TileDataSource has no `encoding` property
-            ...(encoding ? { metaData: { dem_encoding: encoding } } : {})
-        };
+        const httpSpec = httpSourceSpec(url, provider.sourceOptions);
         const downloadable = provider.downloadable || !PRODUCTION || this.devMode;
         // cached unless the provider's license forbids it (`cacheable: false`)
         const cacheable = provider.cacheable !== false || this.devMode;
@@ -567,115 +518,17 @@ export default class CustomLayersModule extends MapModule {
     baseProviders: { [k: string]: Provider } = {};
     overlayProviders: { [k: string]: Provider } = {};
     isOverlay(providerName, provider: Provider) {
-        if (!!provider.isOverlay || (provider.layerOptions && provider.layerOptions.opacity && provider.layerOptions.opacity < 1)) {
-            return true;
-        }
-        return false;
+        return isOverlayProvider(provider);
     }
     addProvider(arg, providers: { [k: string]: Provider }) {
-        const parts = arg.split('.');
-        const id = arg.toLowerCase();
-
-        const providerName = parts[0];
-        const variantName = parts[1];
-        let name = providerName;
-        if (variantName) {
-            name += ' ' + variantName;
-        }
-
-        const data = providers[providerName];
-        if (!data) {
-            throw new Error('No such provider (' + providerName + ')');
-        }
-        const provider: Provider = {
-            name,
-            id,
-            category: data.category,
-            url: data.url,
-            sourceOptions: {
-                minZoom: 0,
-                maxZoom: 22,
-                ...data.sourceOptions
-            },
-            attribution: data.attribution,
-            tokenKey: data.tokenKey,
-            urlOptions: data.urlOptions,
-            layerOptions: data.layerOptions,
-            downloadable: data.downloadable,
-            devHidden: data.devHidden,
-            cacheable: data.cacheable
-        };
-
-        if (data.legend) {
-            provider.legend = templateString(data.legend, provider.urlOptions);
-        }
-        // if (data.cacheable !== undefined) {
-        // provider.cacheable = data.cacheable || !PRODUCTION;
-        // } else {
-        //     provider.cacheable = !PRODUCTION;
-        // }
-        if (data.hillshade === true) {
-            provider.hillshade = true;
-            provider.terrarium = data.terrarium;
-        }
-        // if (data.downloadable !== undefined) {
-        //     provider.downloadable = data.downloadable || !PRODUCTION || this.devMode;
-        // } else {
-        //     provider.downloadable = !PRODUCTION;
-        // }
-        // if (data.devHidden !== undefined) {
-        //     provider.devHidden = data.devHidden;
-        // }
-
-        if (variantName && 'variants' in data) {
-            const variant = data.variants[variantName];
-            if (!variant) {
-                throw new Error('No such variant of ' + providerName + ' (' + variantName + ')');
-            }
-            if (typeof variant === 'string') {
-                provider.urlOptions = {
-                    variant,
-                    ...provider.urlOptions
-                };
-            } else {
-                provider.url = variant.url || provider.url;
-                provider.attribution = variant.attribution || provider.attribution;
-                provider.sourceOptions = { ...provider.sourceOptions, ...variant.sourceOptions };
-                provider.layerOptions = { ...provider.layerOptions, ...variant.layerOptions };
-                provider.urlOptions = { variant: variantName, ...provider.urlOptions, ...variant.urlOptions };
-            }
-            // } else if (typeof provider.url === 'function') {
-            // provider.url = provider.url(parts.splice(1, parts.length - 1).join('.'));
-        }
-        if (!provider.url) {
+        const provider = buildProvider(arg, providers);
+        if (!provider) {
             return;
         }
-        // const forceHTTP = provider.options.forceHTTP;
-        // if ((provider.url as string).indexOf('//') === 0) {
-        //     provider.url = (forceHTTP ? 'http:' : 'https:') + provider.url;
-        //     // provider.url = forceHTTP ? 'http:' : 'https:' + provider.url;
-        // }
-        if (provider.urlOptions) {
-            provider.url = templateString(provider.url, provider.urlOptions);
-            if (provider.url.indexOf('{variant}') >= 0) {
-                return;
-            }
-        } else if (provider.url.indexOf('{variant}') >= 0) {
-            return;
-        }
-        const attributionReplacer = function (attr) {
-            if (!attr || attr.indexOf('{attribution.') === -1) {
-                return attr;
-            }
-            return attr.replace(/\{attribution.(\w*)\}/, function (match, attributionName) {
-                return attributionReplacer(getProviderAttribution(providers[attributionName]));
-            });
-        };
-        provider.attribution = attributionReplacer(getProviderAttribution(provider));
         if (this.isOverlay(arg, provider)) {
-            this.overlayProviders[id] = provider;
+            this.overlayProviders[provider.id] = provider;
         } else {
-            this.baseProviders[id] = provider;
+            this.baseProviders[provider.id] = provider;
         }
     }
     async getSourcesLibrary() {
