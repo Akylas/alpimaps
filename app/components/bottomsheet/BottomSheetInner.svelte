@@ -15,7 +15,7 @@
     import { onDestroy, onMount, tick } from 'svelte';
     import { NativeViewElementNode } from '@nativescript-community/svelte-native/dom';
     import { type HeaderCollapse, collapseAt, planCollapse } from '~/components/bottomsheet/bottomSheetCollapse';
-    import { type SheetAction, builtInSheetActions, getMainActionId, itemSheetState } from '~/components/bottomsheet/itemSheetActions';
+    import { type SheetAction, builtInSheetActions, getMainActionId, itemSheetState } from '~/components/bottomsheet/itemSheetActionRules';
     import { ACTIONS_HEIGHT, OVERFLOW_ID, headerHeight, layoutActions, sheetSteps, stepIndexOfCard, titleRowHeight } from '~/components/bottomsheet/itemSheetLayout';
     import ItemSheetActions from '~/components/bottomsheet/ItemSheetActions.svelte';
     import ItemSheetHeader from '~/components/bottomsheet/ItemSheetHeader.svelte';

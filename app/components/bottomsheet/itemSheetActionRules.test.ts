@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from 'vitest';
 
 vi.mock('~/helpers/locale', () => ({ lc: (key: string) => key }));
 
-const { builtInSheetActions, getMainActionId, itemSheetState } = await import('./itemSheetActions');
+const { builtInSheetActions, getMainActionId, itemSheetState } = await import('./itemSheetActionRules');
 
 const place = (extra: Record<string, any> = {}) => ({ properties: { name: 'Col', ...extra } }) as any;
 const route = (extra: Record<string, any> = {}) => ({ route: {}, properties: {}, ...extra }) as any;
