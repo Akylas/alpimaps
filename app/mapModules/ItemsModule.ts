@@ -4,12 +4,12 @@ import { getImagePipeline } from '@nativescript-community/ui-image';
 import { ShareFile } from '@nativescript-community/ui-share-file';
 import { ApplicationSettings, File, Folder, ImageSource, Screen, knownFolders, path, profile } from '@nativescript/core';
 import { showError } from '@shared/utils/showError';
-import type { Feature, FeatureCollection, Point as GeometryPoint, LineString } from 'geojson';
+import type { Feature, FeatureCollection, LineString } from 'geojson';
 import SqlQuery from 'kiss-orm/dist/Queries/SqlQuery';
 import { get } from 'svelte/store';
 
 import { osmicon } from '~/helpers/formatter';
-import { getCachedOSMElement, osmElementTypes, osmItemKey, setCachedOSMElement, updateOSMDetailsState } from '~/helpers/osmDetails';
+import { getCachedOSMElement, osmItemKey, setCachedOSMElement, updateOSMDetailsState } from '~/helpers/osmDetails';
 import { formatter } from '~/mapModules/ItemFormatter';
 import { applyRouteFocus, setRouteFocus } from '~/routeFeatures/lens/lensStyle';
 import { routeFeatureChanges, routeFeatures, routeMapFeatures } from '~/routeFeatures/registry';
@@ -20,13 +20,13 @@ import { lc } from '@nativescript-community/l';
 import NSQLDatabase from '@shared/db/NSQLDatabase';
 import { getBoundsOfDistance, getDistanceSimple, getMetersPerPixel } from '~/helpers/geolib';
 import { GroupRepository, IItem, Item, ItemRepository, Route, RouteInstruction, RouteProfile, RouteStats } from '~/models/Item';
-import { maxAgeMonth, networkService } from '~/services/NetworkService';
 import { JSONtoXML, importGPXToGeojson } from '~/utils/gpx';
 import { parseAnalysis } from '~/utils/routeAnalysis/storage';
 import { showSnack } from '~/utils/ui';
 import { clearTimeout, getItemsDataFolder, pick, setTimeout } from '~/utils/utils';
 import { fonts } from '~/variables';
 import MapModule, { type MapDecoder, getMapContext } from './MapModule';
+import { getOSMElement, ignoredOSMKeys, osmElementProperties } from './overpass';
 import { type MapPos, fromBounds, fromPosition, toPosition } from '~/utils/geo';
 const mapContext = getMapContext();
 
@@ -40,99 +40,6 @@ function ring(corners: [number, number][]): GeoJSON.Polygon {
 const TAG = '[ItemsModule]';
 /** ms of calm after a route feature's change before the selected route is drawn again */
 const ROUTE_FEATURE_REFRESH_DELAY = 120;
-
-// tried in order: the next one starts when the previous failed or is still silent after the hedge delay
-const overpassEndpoints = ['https://overpass-api.de/api/interpreter', 'https://overpass.private.coffee/api/interpreter', 'https://overpass.openstreetmap.fr/api/interpreter'];
-const OVERPASS_HEDGE_DELAY = 1500;
-const OVERPASS_MIN_INTERVAL = 300;
-const OSM_DETAILS_CACHE_SIZE = 100;
-
-interface OverpassElement {
-    type: string;
-    id: number;
-    lat?: number;
-    lon?: number;
-    center?: { lat: number; lon: number };
-    tags?: Record<string, string>;
-}
-
-let lastOverpassStart = 0;
-let overpassRequestCount = 0;
-async function waitOverpassTurn() {
-    const now = Date.now();
-    const startAt = Math.max(now, lastOverpassStart + OVERPASS_MIN_INTERVAL);
-    lastOverpassStart = startAt;
-    if (startAt > now) {
-        await new Promise((resolve) => setTimeout(resolve, startAt - now));
-    }
-}
-
-async function overpassRequest(data: string, force: boolean) {
-    await waitOverpassTurn();
-    const headers = {
-        'Cache-Control': networkService.getCacheControl(maxAgeMonth, maxAgeMonth - 1, force),
-        'User-Agent': __APP_ID__
-    };
-    const requestId = ++overpassRequestCount;
-    const tags: string[] = [];
-    return new Promise<{ elements: OverpassElement[] }>((resolve, reject) => {
-        let nextIndex = 0;
-        let pending = 0;
-        let settled = false;
-        let lastError;
-        let hedgeTimer;
-        const startNext = () => {
-            clearTimeout(hedgeTimer);
-            if (settled || nextIndex >= overpassEndpoints.length) {
-                return;
-            }
-            const tag = `overpass_${requestId}_${nextIndex}`;
-            tags.push(tag);
-            pending++;
-            networkService
-                .request({ url: overpassEndpoints[nextIndex++], method: 'GET', tag, headers, queryParams: { data } })
-                .then((result) => {
-                    if (!Array.isArray(result?.elements) || /runtime error/.test(result.remark ?? '')) {
-                        throw new Error('invalid overpass response');
-                    }
-                    return result;
-                })
-                .then(
-                    (result) => {
-                        if (!settled) {
-                            settled = true;
-                            clearTimeout(hedgeTimer);
-                            networkService.clearRequests(...tags.filter((t) => t !== tag));
-                            resolve(result);
-                        }
-                    },
-                    (error) => {
-                        pending--;
-                        lastError = error;
-                        if (settled) {
-                            return;
-                        }
-                        if (nextIndex < overpassEndpoints.length) {
-                            startNext();
-                        } else if (pending === 0) {
-                            settled = true;
-                            reject(lastError);
-                        }
-                    }
-                );
-            if (nextIndex < overpassEndpoints.length) {
-                hedgeTimer = setTimeout(startNext, OVERPASS_HEDGE_DELAY);
-            }
-        };
-        startNext();
-    });
-}
-
-function escapeOverpassString(value: string) {
-    return value.replace(/\\/g, '\\\\').replace(/"/g, '\\"').replace(/\n/g, '\\n');
-}
-
-const osmDetailsCache = new Map<string, Promise<OverpassElement | undefined>>();
 
 /** what an OSM element adds to an item's properties, and when it was read */
 export interface OSMItemDetails {
@@ -1016,48 +923,10 @@ export default class ItemsModule extends MapModule {
         await this.itemRepository.setItemGroup(item, groupName);
         this.notify({ eventName: 'itemChanged', item });
     }
-    ignoredOSMKeys = ['source', 'building', 'wall', 'bench', 'shelter_type', 'amenity', 'check_date', 'note', 'comment', 'ele', 'tourism'];
+    ignoredOSMKeys = ignoredOSMKeys;
 
     async getOSMDetails(item: IItem, mapZoom?: number, force = false) {
-        const properties = item.properties;
-        const coordinates = (item.geometry as GeometryPoint).coordinates;
-        const distance = mapZoom ? Math.max(14 - mapZoom, 1) * 20 : properties.class === 'country' ? 500 : 40;
-        const osmType = osmElementTypes[properties.osm_type];
-        const osmId = /^\d+$/.test(String(properties.osm_id)) ? properties.osm_id : undefined;
-        const key = osmType && osmId ? `${osmType}/${osmId}` : `${coordinates[1]},${coordinates[0]},${distance},${properties.name}`;
-        let promise = force ? undefined : osmDetailsCache.get(key);
-        if (!promise) {
-            promise = this.fetchOSMElement(item, coordinates, distance, force, osmType && osmId ? `${osmType}(${osmId});out tags center;` : undefined);
-            osmDetailsCache.set(key, promise);
-            if (osmDetailsCache.size > OSM_DETAILS_CACHE_SIZE) {
-                const [oldest] = osmDetailsCache.keys();
-                osmDetailsCache.delete(oldest);
-            }
-            const created = promise;
-            created.catch(() => {
-                if (osmDetailsCache.get(key) === created) {
-                    osmDetailsCache.delete(key);
-                }
-            });
-        }
-        const result = await promise;
-        if (properties.int_name) {
-            properties.name_int = properties.int_name;
-            delete properties.int_name;
-        }
-        return result;
-    }
-
-    /** the item's properties an OSM element completes */
-    osmElementProperties(item: IItem, element: { id: number; tags?: Record<string, string> }) {
-        const properties: Record<string, any> = {};
-        for (const [key, value] of Object.entries(element.tags ?? {})) {
-            if (!key.startsWith('addr:') && !this.ignoredOSMKeys.includes(key) && value !== item.properties?.class) {
-                properties[key] = value;
-            }
-        }
-        properties.osmid = element.id;
-        return properties;
+        return getOSMElement(item, mapZoom, force);
     }
 
     /** getOSMDetails, with the lookup state for the views and the saved copy for offline */
@@ -1075,7 +944,7 @@ export default class ItemsModule extends MapModule {
             if (!item.route) {
                 setCachedOSMElement(key, { id: element.id, type: element.type, tags: element.tags, fetchedAt });
             }
-            return { properties: this.osmElementProperties(item, element), fetchedAt };
+            return { properties: osmElementProperties(item, element), fetchedAt };
         } catch (error) {
             updateOSMDetailsState(key, { loading: false, missed: true });
             throw error;
@@ -1087,7 +956,7 @@ export default class ItemsModule extends MapModule {
         const entry = await getCachedOSMElement(key);
         if (entry) {
             updateOSMDetailsState(key, { missed: !entry.tags.opening_hours, fetchedAt: entry.fetchedAt });
-            return { properties: this.osmElementProperties(item, entry), fetchedAt: entry.fetchedAt };
+            return { properties: osmElementProperties(item, entry), fetchedAt: entry.fetchedAt };
         }
     }
 
@@ -1113,28 +982,6 @@ export default class ItemsModule extends MapModule {
         return details;
     }
 
-    private async fetchOSMElement(item: IItem, coordinates: number[], distance: number, force: boolean, idStatement?: string) {
-        if (idStatement) {
-            const { elements } = await overpassRequest(`[out:json][timeout:10];${idStatement}`, force);
-            const element = elements.find((e) => e.tags);
-            if (element) {
-                return element;
-            }
-        }
-        const name = item.properties.name;
-        const around = `(around:${distance},${coordinates[1]},${coordinates[0]})`;
-        const nameFilter = name ? `="${escapeOverpassString(name)}"` : '';
-        const data = `[out:json][timeout:10];${['way', 'node'].map((type) => `${type}["name"${nameFilter}]${around};out tags center;`).join('')}`;
-        const { elements } = await overpassRequest(data, force);
-        const matches = name
-            ? elements.filter((e) => e.tags && e.tags.name === name)
-            : elements
-                  .filter((e) => e.tags)
-                  .sort((a, b) => getDistanceSimple(a.center || a, coordinates) - getDistanceSimple(b.center || b, coordinates))
-                  .sort((a, b) => (a.type === b.type ? 0 : a.type === 'node' ? -1 : 1));
-        // TODO: try to find the one with the same class / subclass
-        return matches[0];
-    }
     // async getFacebookDetails(item: Item, mapZoom?: number) {
     //     const coordinates = (item.geometry as GeometryPoint).coordinates;
     //     const distance = mapZoom ? Math.max(14 - mapZoom, 1) * 20 : item.properties.class === 'country' ? 500 : 40;
