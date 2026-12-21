@@ -4,7 +4,6 @@
     import { CollectionView } from '@nativescript-community/ui-collectionview';
     import { DismissReasons } from '@nativescript-community/ui-snackbar';
     import {
-        AccessibilityRole,
         Application,
         ApplicationSettings,
         Color,
@@ -51,6 +50,7 @@
         valhallaSettingToggled
     } from '~/utils/routing';
     import type { ValhallaProfile } from '~/utils/routing';
+    import DirectionsStrip from './DirectionsStrip.svelte';
     import { pickJourneyPlace, showProfileSettingsPopover, showRouteOptionsPopover, showSettingSliderPopover } from './directionsPopovers';
     import { PROFILE_CHOICES, changedSettings, effectiveOptions, optionChips, profileLabel, profileSettingValues } from './profileOptions';
     import { DirectionsRouteLayer } from './routeLayer';
@@ -80,8 +80,6 @@
     const MIN_WAYPOINT_DISTANCE = 10;
     // what stays of the panel under the status bar once a route is computed
     const STRIP_HEIGHT = 36;
-    /** The grabber of the expanded panel: the handle, with room to take hold of it */
-    const GRABBER_HEIGHT = 28;
     /** Set once the tip about computing online has been shown */
     const SETTING_ONLINE_ROUTE_TIP = 'tip_online_route_seen';
     /** Characters of each end of the collapsed summary */
@@ -1409,43 +1407,7 @@
                     <RoundButton col={4} disabled={!canExpandList} icon={listExpanded ? 'ph-caret-up' : 'ph-caret-down'} marginLeft={8} size="bar" tonal={true} onTap={toggleListExpanded} />
                 </gridlayout>
             </gridlayout>
-            <!-- the grabber of the expanded panel, and all that remains of it once collapsed -->
-            <gridlayout
-                accessibilityLabel={lc('directions_expand')}
-                accessibilityRole={AccessibilityRole.Button}
-                columns="*,auto"
-                height={panelState === 'collapsed' ? stripHeight + stripCap : GRABBER_HEIGHT}
-                ios:iosIgnoreSafeArea={true}
-                isEnabled={!loading}
-                rows="auto,*"
-                on:tap={onStripTap}
-                on:swipe={onStripSwipe}>
-                <absolutelayout class="ui-grabber" colSpan={2} marginTop={panelState === 'collapsed' ? stripCap + 1 : 6} verticalAlignment="top" />
-                <label
-                    class="ignoreA11yFontScale"
-                    color={buttonsColor}
-                    fontSize={15 * $fontScaleMaxed}
-                    lineBreak="end"
-                    marginLeft={16}
-                    maxLines={1}
-                    row={1}
-                    verticalTextAlignment="center"
-                    visibility={panelState === 'collapsed' ? 'visible' : 'hidden'}>
-                    <span fontFamily={$fonts.ph} fontSize={18 * $fontScaleMaxed} text={summary.icon + '  '} />
-                    <span text={summary.text} />
-                </label>
-                <label
-                    class="ignoreA11yFontScale"
-                    col={1}
-                    color={buttonsColor}
-                    fontFamily={$fonts.ph}
-                    fontSize={20 * $fontScaleMaxed}
-                    marginRight={16}
-                    row={1}
-                    text="ph-caret-down"
-                    verticalTextAlignment="center"
-                    visibility={panelState === 'collapsed' ? 'visible' : 'hidden'} />
-            </gridlayout>
+            <DirectionsStrip {loading} {panelState} {stripCap} {stripHeight} {summary} onSwipe={onStripSwipe} onTap={onStripTap} />
         </stacklayout>
 </Surface>
 {/if}
