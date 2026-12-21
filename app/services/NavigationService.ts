@@ -15,7 +15,6 @@ import {
     navigationAutoPauseSpeed,
     navigationAutoReroute,
     navigationAutoRerouteMaxDistance,
-    navigationAutoZoom,
     navigationBackgroundUpdateInterval,
     navigationDetour,
     navigationFinishedRide,
@@ -33,26 +32,16 @@ import {
     navigationRerouting,
     navigationState,
     navigationStats,
-    navigationZoomDenseManeuverDistance,
-    navigationZoomFactor,
-    navigationZoomLookAhead,
-    navigationZoomManeuverFrameRatio,
-    navigationZoomManeuverVisibleDistance,
-    navigationZoomMax,
-    navigationZoomMaxLookAhead,
-    navigationZoomMin,
-    navigationZoomMinLookAhead
 } from '~/stores/navigationStore';
 import { watchingLocation } from '~/stores/mapStore';
 import { SPEED_WINDOW, ScreenRefresher } from '~/services/navigation/ScreenRefresher';
-import { type LegFrame, legFrameRequirement, zoomToFrameMeters } from '~/services/navigation/zoomFraming';
-import { computeDistanceBetween, fromPosition } from '~/utils/geo';
+import { ZoomController } from '~/services/navigation/ZoomController';
+import { computeDistanceBetween } from '~/utils/geo';
 import {
     NavigationProfileTuning,
     OffRouteDetector,
     RouteProgress,
     chooseRejoinTarget,
-    computeNavigationLookAhead,
     isNavigableRoute,
     navigationProfileTuning
 } from '~/utils/navigation';
@@ -69,10 +58,6 @@ export const NavigationOffRouteEvent = 'navigationOffRoute';
 /** a detour or a whole new route was applied, `data.auto` telling whether the user asked for it */
 export const NavigationReroutedEvent = 'navigationRerouted';
 
-/** ignore zoom changes smaller than this so the camera does not hunt */
-const ZOOM_MIN_DELTA = 0.25;
-/** zooming out must hold for this many fixes: otherwise the view pops out the instant a turn completes */
-const ZOOM_OUT_HOLD_FIXES = 3;
 /** ms: gps rate while navigation is auto-paused, just enough to notice we started moving again */
 const PAUSED_UPDATE_INTERVAL = 10000;
 /** ms: nothing reads the speed of a pause the user asked for, so the dot only has to stay roughly live */
@@ -100,8 +85,6 @@ export class NavigationService extends Observable {
     /** how the route is travelled decides what counts as far and as slow, see `navigationProfileTuning` */
     private mProfileTuning: NavigationProfileTuning = null;
     private speeds: number[] = [];
-    private currentZoom = 0;
-    private zoomOutHoldCount = 0;
     private belowPauseSpeedSince = 0;
     private autoPaused = false;
     private arrived = false;
@@ -110,6 +93,15 @@ export class NavigationService extends Observable {
     private readonly offRouteDetector = new OffRouteDetector(() => ({ distance: get(navigationOffRouteDistance), fixes: get(navigationOffRouteFixes) }));
     /** decides when the screen is refreshed, and remembers what it needs between two fixes */
     private readonly screen = new ScreenRefresher(() => ({ geoHandler: this.geoHandler, appInBackground: this.appInBackground, bearing: this.lastBearing, speeds: this.speeds }));
+    /** keeps the road ahead in frame */
+    private readonly zoom = new ZoomController(() => ({
+        speed: this.medianSpeed(),
+        positions: this.route?.activePositions,
+        bearing: this.lastBearing,
+        tuning: this.profileTuning,
+        profile: this.routeProfile,
+        userLocationModule: this.userLocationModule
+    }));
     private wasOffRoute = false;
     /** where the user left the route, so we can tell going astray from stepping aside */
     private offRouteLocation: GeoLocation = null;
@@ -314,7 +306,7 @@ export class NavigationService extends Observable {
         DEV_LOG && console.log(TAG, 'resume');
         this.autoPaused = false;
         this.belowPauseSpeedSince = 0;
-        this.zoomOutHoldCount = 0;
+        this.zoom.resetHold();
         if (this.geoHandler.isSessionPaused()) {
             this.geoHandler.resumeSession();
         }
@@ -333,8 +325,7 @@ export class NavigationService extends Observable {
     private reset() {
         this.mProfileTuning = null;
         this.speeds = [];
-        this.currentZoom = 0;
-        this.zoomOutHoldCount = 0;
+        this.zoom.reset();
         this.belowPauseSpeedSince = 0;
         this.autoPaused = false;
         this.arrived = false;
@@ -490,7 +481,7 @@ export class NavigationService extends Observable {
             }
 
             this.checkOffRoute(progress, location);
-            this.updateZoom(progress);
+            this.zoom.update(progress);
             this.checkArrival(progress);
             this.screen.check(progress, speed, location);
             this.checkAutoPause(speed);
@@ -786,105 +777,6 @@ export class NavigationService extends Observable {
         }
         const sorted = [...this.speeds].sort((a, b) => a - b);
         return sorted[Math.floor(sorted.length / 2)];
-    }
-
-    private updateZoom(progress: RouteProgress) {
-        if (!get(navigationAutoZoom)) {
-            DEV_LOG && console.log(TAG, 'zoom: auto zoom disabled');
-            return;
-        }
-        const speed = this.medianSpeed();
-        // off route the maneuver distances describe a point the user is walking away from: let the
-        // speed alone decide how much road to frame until they are back on it
-        const onRoute = progress.stale ? { onPathIndex: progress.onPathIndex } : progress;
-        const lookAhead = this.computeLookAhead(onRoute, speed);
-        const legFrame = this.legFrameRequirement(onRoute, speed);
-        const zoom = this.zoomToFrame(lookAhead, legFrame);
-        if (zoom === null) {
-            DEV_LOG && console.log(TAG, 'zoom: could not measure the map', lookAhead);
-            return;
-        }
-        const target = Math.min(Math.max(zoom, get(navigationZoomMin)), get(navigationZoomMax));
-        const current = this.currentZoom || getMapContext().getMap()?.camera().zoom() || target;
-        const delta = target - current;
-        DEV_LOG &&
-            console.log(
-                TAG,
-                'zoom',
-                JSON.stringify({
-                    speed: Math.round(speed * 10) / 10,
-                    profile: this.routeProfile,
-                    toNext: Math.round(progress.distanceToNextInstruction),
-                    toFollowing: Math.round(progress.distanceToFollowingInstruction),
-                    lookAhead: Math.round(lookAhead),
-                    legForward: legFrame ? Math.round(legFrame.forward) : null,
-                    legLateral: legFrame ? Math.round(legFrame.lateral) : null,
-                    raw: Math.round(zoom * 100) / 100,
-                    target: Math.round(target * 100) / 100,
-                    current: Math.round(current * 100) / 100,
-                    delta: Math.round(delta * 100) / 100,
-                    following: this.userLocationModule?.userFollow
-                })
-            );
-        if (Math.abs(delta) < ZOOM_MIN_DELTA) {
-            this.zoomOutHoldCount = 0;
-            return;
-        }
-        if (delta < 0 && ++this.zoomOutHoldCount < ZOOM_OUT_HOLD_FIXES) {
-            DEV_LOG && console.log(TAG, 'zoom: holding zoom out', this.zoomOutHoldCount, '/', ZOOM_OUT_HOLD_FIXES);
-            return;
-        }
-        this.zoomOutHoldCount = 0;
-        this.currentZoom = target;
-        const userLocationModule = this.userLocationModule;
-        if (userLocationModule) {
-            DEV_LOG && console.log(TAG, 'zoom: applying', target);
-            userLocationModule.navigationZoom = target;
-        }
-    }
-
-    /** The framed distance, with every distance setting scaled to how the route is travelled. */
-    private computeLookAhead(progress: RouteProgress, speed: number) {
-        const distanceFactor = this.profileTuning.distance;
-        return computeNavigationLookAhead({
-            speed,
-            distanceToNextInstruction: progress.distanceToNextInstruction,
-            distanceToFollowingInstruction: progress.distanceToFollowingInstruction,
-            lookAheadSeconds: get(navigationZoomLookAhead),
-            // a time based look ahead already follows the speed, so the profile only scales distances
-            denseManeuverDistance: get(navigationZoomDenseManeuverDistance) * distanceFactor,
-            maneuverVisibleDistance: get(navigationZoomManeuverVisibleDistance) * distanceFactor,
-            minLookAhead: get(navigationZoomMinLookAhead) * distanceFactor,
-            maxLookAhead: get(navigationZoomMaxLookAhead) * distanceFactor,
-            maneuverFrameRatio: get(navigationZoomManeuverFrameRatio),
-            zoomFactor: get(navigationZoomFactor)
-        });
-    }
-
-    private legFrameRequirement(progress: RouteProgress, speed: number) {
-        return legFrameRequirement({ progress, speed, positions: this.route?.activePositions, location: get(navigationLocation), bearing: this.lastBearing, tuning: this.profileTuning });
-    }
-
-    // measures what the map shows rather than modelling the screen (density/tile size independent)
-    private zoomToFrame(lookAheadMeters: number, legFrame: LegFrame) {
-        const map = getMapContext().getMap();
-        if (!map || !(lookAheadMeters > 0)) {
-            return null;
-        }
-        const { height, width } = map.size();
-        if (!width || !height) {
-            return null;
-        }
-        const camera = map.camera();
-        const y = height / 2;
-        // measured horizontally at mid screen, where the navigation tilt distorts the least
-        const left = fromPosition(camera.screenToMap(width * 0.25, y));
-        const right = fromPosition(camera.screenToMap(width * 0.75, y));
-        const metersPerScreenWidth = computeDistanceBetween(left, right) * 2;
-        if (!(metersPerScreenWidth > 0)) {
-            return null;
-        }
-        return zoomToFrameMeters({ lookAheadMeters, legFrame, currentZoom: camera.zoom(), metersPerScreenWidth, aspect: height / width });
     }
 
     private checkArrival(progress: RouteProgress) {
