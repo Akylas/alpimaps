@@ -38,7 +38,7 @@
     import { registerRouteDragModule } from '~/mapModules/RouteDragModule';
     import type { LayerType } from '~/mapModules/layerStack';
     import { LayerStack } from '~/mapModules/layerStack';
-    import { ClickType, type MapMoveReason, getMapContext, setMapContext } from '~/mapModules/MapModule';
+    import { getMapContext, setMapContext } from '~/mapModules/MapModule';
     import { registerMapModule } from '~/mapModules/registry';
     import { installMacMouse } from './macMouse';
     import { featureMenuItems, featureSideButtons } from '~/mapModules/mapFeatures';
@@ -72,7 +72,7 @@
     import { itemLock, layerProps, preloading, projectionModeSpherical, rotateEnabled, showItemsLayer } from '~/stores/mapStore';
     import { showLegend } from '~/stores/legendStore';
     import { mapTiltRange, peakFinderActive, peakFinderArActive, terrain3dActive, terrainTouchMode } from '~/stores/terrainStore';
-    import { type MapBounds, fromPosition } from '~/utils/geo';
+    import type { MapBounds } from '~/utils/geo';
     import { hideLoading, onBackButton, showLoading } from '~/utils/ui';
     import { clearTimeout, setTimeout } from '~/utils/utils';
     import { colors, fonts, windowInset, windowSize } from '../../variables';
@@ -81,6 +81,7 @@
     import { createAppUrlHandler } from './appUrl';
     import { createMapCamera } from './mapCamera';
     import { createMapClicks } from './mapClicks';
+    import { subscribeToMapEvents } from './mapEvents';
     import { createMapMenus } from './mapMenus';
     import { createMapSelection } from './mapSelection';
     import { DEFAULT_STYLE, DEFAULT_VARIANT, createMapStyle } from './mapStyle';
@@ -490,7 +491,16 @@
             // massifMap.set('drawDistance', 4);
             api.log().apply({ showDebug: DEV_LOG, showInfo: DEV_LOG, showWarn: DEV_LOG, showError: DEV_LOG });
             mapContext.setMapDefaultOptions(massifMap);
-            subscribeToMapEvents();
+            subscribeToMapEvents(massifMap, {
+                mapContext,
+                unFocusSearch,
+                endPendingFit: mapCamera.endPendingFit,
+                saveCameraState: mapCamera.saveCameraState,
+                onMapClicked: onMainMapClicked,
+                onRotationChanged: (rotation) => {
+                    currentMapRotation = rotation;
+                }
+            });
             if (__CATALYST__) {
                 uninstallMacMouse = installMacMouse(mapViewInstance, onMapSecondaryClick, () => ($terrain3dActive ? $terrainTouchMode : 'classic'));
             }
@@ -545,48 +555,6 @@
             console.error(error, error.stack);
         }
     }
-    let mapMoved = false;
-
-    // `map.moved` fires above frame rate during a drag, hence the throttle. The camera is saved on
-    // `map.stable` (once per movement), not `map.idle`, which also fires when tiles finish loading.
-    function subscribeToMapEvents() {
-        massifMap.subscribe(
-            'map.moved',
-            (e) => {
-                mapContext.runOnModules('onMapMove', { data: { reason: e.reason as MapMoveReason } });
-                mapMoved = true;
-                currentMapRotation = Math.round(massifMap.camera().rotation() * 100) / 100;
-            },
-            { throttle: 100 }
-        );
-        massifMap.onInteraction((e) => {
-            // an interaction is by definition the user: the SDK only raises it from the touch pipeline
-            if (!mapMoved) {
-                unFocusSearch();
-            }
-            mapCamera.endPendingFit();
-            mapContext.runOnModules('onMapInteraction', {
-                data: {
-                    panAction: e.panAction,
-                    zoomAction: e.zoomAction,
-                    rotateAction: e.rotateAction,
-                    tiltAction: e.tiltAction,
-                    animationStarted: e.animationStarted
-                }
-            });
-            mapMoved = true;
-        });
-        massifMap.onStable((e) => {
-            if (mapMoved) {
-                mapMoved = false;
-                mapCamera.saveCameraState();
-            }
-            mapContext.runOnModules('onMapStable', { data: { reason: e.reason as MapMoveReason } });
-        });
-        massifMap.onIdle((e) => mapContext.runOnModules('onMapIdle', e));
-        massifMap.onClick((e) => onMainMapClicked({ data: { clickType: e.clickType as ClickType, position: fromPosition(e.getPos('clickPos')) } }));
-    }
-
     function onSelectedItemChanged(oldValue: IItem, value: IItem) {
         mapContext.runOnModules('onSelectedItem', value, oldValue);
     }
