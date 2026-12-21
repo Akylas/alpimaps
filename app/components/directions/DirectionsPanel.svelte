@@ -50,7 +50,9 @@
         valhallaSettingToggled
     } from '~/utils/routing';
     import type { ValhallaProfile } from '~/utils/routing';
+    import DirectionsSearchRow from './DirectionsSearchRow.svelte';
     import DirectionsStrip from './DirectionsStrip.svelte';
+    import DirectionsWayPointRow from './DirectionsWayPointRow.svelte';
     import { pickJourneyPlace, showProfileSettingsPopover, showRouteOptionsPopover, showSettingSliderPopover } from './directionsPopovers';
     import { PROFILE_CHOICES, changedSettings, effectiveOptions, optionChips, profileLabel, profileSettingValues } from './profileOptions';
     import { DirectionsRouteLayer } from './routeLayer';
@@ -61,7 +63,7 @@
     import { SETTINGS_DEFAULT_DIRECTION_PROFILE } from '~/utils/constants';
     import { showSnack } from '~/utils/ui';
     import { ellipsiseString, promiseSeq } from '~/utils/utils';
-    import { colors, fontScaleMaxed, fonts, windowInset } from '~/variables';
+    import { colors, fontScaleMaxed, windowInset } from '~/variables';
 
     interface ItemFeature extends Feature {
         route?: Route;
@@ -87,8 +89,8 @@
 </script>
 
 <script lang="ts">
-    let { colorError, colorOnPrimary, colorOnSurface, colorOnSurfaceVariant, colorPrimary } = $colors;
-    $: ({ colorError, colorOnPrimary, colorOnSurface, colorOnSurfaceVariant, colorPrimary } = $colors);
+    let { colorOnPrimary } = $colors;
+    $: ({ colorOnPrimary } = $colors);
     const mapContext = getMapContext();
     const dispatch = createEventDispatcher();
     let waypoints: ObservableArray<WayPoint> = new ObservableArray([]);
@@ -133,8 +135,6 @@
     let bicycleIcon = 'alpimaps-touring';
     let requestProfile = ApplicationSettings.getBoolean('auto_fetch_profile', false);
     let requestStats = ApplicationSettings.getBoolean('auto_fetch_stats', false);
-
-    $: buttonsColor = colorOnSurface;
 
     export let editingItem: IItem = null;
     export let translationY = 0;
@@ -1308,66 +1308,25 @@
                     on:itemReorderStarting={onItemReorderStarting}
                     on:itemReordered={onItemReordered}>
                     <Template let:item>
-                        <gridlayout columns="30,*">
-                            <!-- the line of the route: where it starts, the stops, where it ends -->
-                            <canvaslabel color={buttonsColor}>
-                                <cspan
-                                    fontFamily={$fonts.ph}
-                                    fontSize={12 * $fontScaleMaxed}
-                                    horizontalAlignment="center"
-                                    text="ph-dots-three-vertical"
-                                    verticalAlignment="top"
-                                    visibility={item.properties.isStart ? 'hidden' : 'visible'} />
-                                <cspan
-                                    fontFamily={$fonts.ph}
-                                    fontSize={12 * $fontScaleMaxed}
-                                    horizontalAlignment="center"
-                                    text="ph-dots-three-vertical"
-                                    verticalAlignment="bottom"
-                                    visibility={item.properties.isStop ? 'hidden' : 'visible'} />
-                                <cspan
-                                    color={isEInk ? buttonsColor : item.properties.isStop ? colorError : item.properties.isStart ? colorPrimary : colorOnSurfaceVariant}
-                                    fontFamily={item.properties.isStart ? $fonts.ph : $fonts.phf}
-                                    fontSize={(item.properties.isStop ? 22 : item.properties.isStart ? 20 : 10) * $fontScaleMaxed}
-                                    horizontalAlignment="center"
-                                    text={item.properties.isStop ? 'phf-map-pin' : item.properties.isStart ? 'ph-target' : 'phf-circle'}
-                                    verticalAlignment="middle" />
-                            </canvaslabel>
-                            <gridlayout class="dir-point" col={1} columns="auto,*,auto,auto" height={DIR_POINT_HEIGHT * $fontScaleMaxed} on:tap={(event) => openSearchFromItem(event, item)}>
-                                <label class="dir-point-grip" fontFamily={$fonts.ph} text="ph-dots-six-vertical" />
-                                <label class="dir-point-title ignoreA11yFontScale" col={1} fontSize={15 * $fontScaleMaxed} lineBreak="end" maxLines={1} text={formatter.getItemTitle(item)} />
-                                <RoundButton
-                                    accessibilityLabel={lc('show_on_map')}
-                                    col={2}
-                                    icon="ph-eye"
-                                    plain={true}
-                                    selected={item.properties.showOnMap}
-                                    size="compact"
-                                    onTap={() => toggleWayPointShowOnMap(item)}
-                                />
-                                <RoundButton accessibilityLabel={lc('remove_waypoint')} col={3} icon="ph-trash" plain={true} size="compact" onTap={() => clearWayPoint(item)} />
-                            </gridlayout>
-                        </gridlayout>
+                        <DirectionsWayPointRow
+                            {item}
+                            pointHeight={DIR_POINT_HEIGHT * $fontScaleMaxed}
+                            onDelete={() => clearWayPoint(item)}
+                            onSearch={(event) => openSearchFromItem(event, item)}
+                            onToggleShowOnMap={() => toggleWayPointShowOnMap(item)} />
                     </Template>
                 </collectionview>
                 <!-- the second row after a lone first point: search the other end, no need to tap the map -->
-                <gridlayout
+                <DirectionsSearchRow
                     colSpan={2}
-                    columns="30,*"
                     height={ROW_HEIGHT * $fontScaleMaxed}
                     marginRight={48}
                     marginTop={ROW_HEIGHT * $fontScaleMaxed}
+                    pointHeight={DIR_POINT_HEIGHT * $fontScaleMaxed}
                     row={1}
                     verticalAlignment="top"
-                    visibility={nbWayPoints === 1 ? 'visible' : 'collapse'}>
-                    <canvaslabel color={buttonsColor}>
-                        <cspan fontFamily={$fonts.ph} fontSize={12 * $fontScaleMaxed} horizontalAlignment="center" text="ph-dots-three-vertical" verticalAlignment="top" />
-                        <cspan color={isEInk ? buttonsColor : colorError} fontFamily={$fonts.phf} fontSize={22 * $fontScaleMaxed} horizontalAlignment="center" text="phf-map-pin" verticalAlignment="middle" />
-                    </canvaslabel>
-                    <gridlayout class="dir-point empty" col={1} height={DIR_POINT_HEIGHT * $fontScaleMaxed} on:tap={searchSecondPoint}>
-                        <label class="dir-point-title ignoreA11yFontScale" color={colorOnSurfaceVariant} fontSize={15 * $fontScaleMaxed} lineBreak="end" marginLeft={16} maxLines={1} text={lc('search_destination')} />
-                    </gridlayout>
-                </gridlayout>
+                    visibility={nbWayPoints === 1 ? 'visible' : 'collapse'}
+                    onSearch={searchSecondPoint} />
                 <RoundButton
                     accessibilityLabel={lc('reverse_route')}
                     col={1}
