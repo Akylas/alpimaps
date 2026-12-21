@@ -38,3 +38,19 @@ export function elevationSpace(delta: number, minRange: number, inCard: boolean)
     const around = Math.max(0, Math.min(minRange, CARD_MIN_RANGE) - delta) / 2;
     return { spaceMin: around, spaceMax: around };
 }
+
+/** km between x labels: whatever gives about the count of them */
+const X_INTERVALS = [0.1, 0.2, 0.5, 1, 2, 3, 5, 10, 15, 20, 25, 50, 100];
+
+/** Meters between the labels of the distance axis, the least of the usual steps that gives no more than `labelCount` of them. */
+export function distanceInterval(totalDistance: number, labelCount: number): number {
+    const target = totalDistance / labelCount / 1000;
+    return X_INTERVALS.filter((candidate) => candidate >= target).sort((first, second) => first - second)[0] * 1000;
+}
+
+/** Meters between the labels of the elevation axis, in 50 m steps when they are close, else in 100 m ones. */
+export function elevationInterval(delta: number, minRange: number, labelCount: number): number {
+    const span = Math.max(minRange, delta) / labelCount;
+    const step = span < 100 ? 50 : 100;
+    return Math.round(span / step) * step;
+}

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { axisElevations, elevationSpace } from './axisMarks';
+import { axisElevations, distanceInterval, elevationInterval, elevationSpace } from './axisMarks';
 
 describe('axisElevations', () => {
     it('marks the extremes and a round elevation between them', () => {
@@ -28,5 +28,26 @@ describe('elevationSpace', () => {
     it('keeps the user minimum range on the full chart, over the route', () => {
         expect(elevationSpace(100, 250, false)).toEqual({ spaceMin: 100, spaceMax: 150 });
         expect(elevationSpace(400, 250, false)).toEqual({ spaceMin: 100, spaceMax: 0 });
+    });
+});
+
+describe('distanceInterval', () => {
+    it('takes the least usual step that keeps the labels to their count', () => {
+        expect(distanceInterval(12000, 4)).toBe(3000);
+        expect(distanceInterval(12100, 4)).toBe(5000);
+    });
+    it('steps no less than 100 m', () => {
+        expect(distanceInterval(200, 4)).toBe(100);
+    });
+});
+
+describe('elevationInterval', () => {
+    it('steps by 50 m while the labels are close', () => {
+        expect(elevationInterval(100, 250, 5)).toBe(50);
+        expect(elevationInterval(100, 250, 3)).toBe(100);
+    });
+    it('steps by 100 m once the route is taller than its minimum range', () => {
+        expect(elevationInterval(1000, 250, 5)).toBe(200);
+        expect(elevationInterval(1260, 250, 5)).toBe(300);
     });
 });

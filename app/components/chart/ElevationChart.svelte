@@ -16,7 +16,7 @@
     import { ApplicationSettings, Color, Utils } from '@nativescript/core';
     import { createEventDispatcher } from '@shared/utils/svelte/ui';
     import { NativeViewElementNode } from '@nativescript-community/svelte-native/dom';
-    import { convertDurationSeconds, convertElevation, formatDistance } from '~/helpers/formatter';
+    import { convertElevation, formatDistance } from '~/helpers/formatter';
     import { getBounds } from '~/helpers/geolib';
     import { isEInk, onThemeChanged } from '~/helpers/theme';
     import { lensInGreys } from '~/stores/mapStore';
@@ -24,11 +24,23 @@
     import type { IItem as Item } from '~/models/Item';
     import type { ProfileBracket, ProfileFillStop, ProfileMark, ProfileOverlay } from '~/routeFeatures/registry';
     import { showError } from '@shared/utils/showError';
-    import { gradeBucketIndex, gradeColor, gradeShades } from '~/utils/grade';
     import { colors, fontScale, fonts } from '~/variables';
     import { lc } from '~/helpers/locale';
     import { SDK_VERSION } from '@akylas/nativescript/utils';
-    import { axisElevations, elevationSpace } from '~/components/chart/axisMarks';
+    import { axisElevations, distanceInterval, elevationInterval, elevationSpace } from '~/components/chart/axisMarks';
+    import {
+        DEFAULT_FILL_ALPHA,
+        MARK_HEIGHT,
+        bubbleLines,
+        clampStretch,
+        colouredFillAlpha,
+        elevationExtent,
+        fillColouring,
+        highlightSpans,
+        laneTop,
+        markIndexAt,
+        markLanes
+    } from '~/components/chart/chartLogic';
     let { colorBackground, colorOnSurface, colorOnSurfaceVariant, colorOnSurfaceVariant2, colorOutline, colorOutlineVariant, colorPrimary } = $colors;
     $: ({ colorBackground, colorOnSurface, colorOnSurfaceVariant, colorOnSurfaceVariant2, colorOutline, colorOutlineVariant, colorPrimary } = $colors);
     // the axis labels are the secondary ink, black on e-ink
@@ -36,21 +48,8 @@
     $: highlightPaint.setColor(axisTextColor);
     $: nstringPaint.setColor(axisTextColor);
 
-    /** what ui-chart fills a line set with by default, out of 255 */
-    const DEFAULT_FILL_ALPHA = 85;
-    /** the line carries the colour of a section at full strength, its fill is the wash under it */
-    const GRADE_FILL_ALPHA = 95;
-    /** a lens that has its own colours (a surface, a road) is read from its fill as much as from the line */
-    const LENS_FILL_ALPHA = 150;
-    /** a lens that lays its own drawing over the profile leaves the grades this much of their fill */
-    const FADED_FILL_SHARE = 0.38;
-
-    /** km between x labels: whatever gives about four of them */
-    const xintervals = [0.1, 0.2, 0.5, 1, 2, 3, 5, 10, 15, 20, 25, 50, 100];
+    /** whatever distance step gives about four labels */
     const X_LABEL_COUNT = 4;
-    function closestUpper(arr: number[], target: number): number | undefined {
-        return arr.filter((x) => x >= target).sort((a, b) => a - b)[0];
-    }
 
     // the shared dispatcher hands the payload itself to the listener, not a `CustomEvent`
     interface $$Events {
@@ -95,28 +94,10 @@
     const BRACKET_END = 4;
     const PLATE_PADDING = 4;
     const PLATE_RADIUS = 3;
-    // the marks lie in the room the axis labels leave under the plot
-    const MARK_GAP = 0;
-    const MARK_HEIGHT = 3;
     const MARK_MIN_WIDTH = 4;
-    // the second row is lifted 2 px: it overlaps the foot of the first by half a pixel
-    const MARK_LANE_GAP = -0.5;
-    /** Each kind of mark has a row of its own, in the order the features gave them: two kinds over the same stretch both show. */
-    function markLanes() {
-        const kinds: string[] = [];
-        for (const { kind } of marks) {
-            if (!kinds.includes(kind)) {
-                kinds.push(kind);
-            }
-        }
-        return kinds;
-    }
-    const laneTop = (lane: number) => MARK_GAP + lane * (MARK_HEIGHT + MARK_LANE_GAP);
     /** the room over the plot for the brackets, the bubble of the cursor and the summits' figures: without brackets, the last two */
     const OVERLAY_ROOM = 45;
     const OVERLAY_ROOM_NO_BRACKETS = 28;
-    /** of the plot's height, the bottom part of it, and what is under it, a tap counts as on the marks */
-    const MARK_HIT_HEIGHT = 0.1;
     /**
      * A limit line that is none: the axis draws its limit lines last, over the data, the plates and the axis, so
      * this is the way to the top layer. It is added after the plates.
@@ -232,7 +213,7 @@
                 }
             }
         }
-        const lanes = markLanes();
+        const lanes = markLanes(marks);
         for (const { color, from, kind, to } of marks) {
             const start = Math.max(contentLeft, pixelX(from));
             const end = Math.min(contentRight, pixelX(to));
@@ -251,28 +232,11 @@
     /** The attention mark a tap on the bottom edge of the plot, or under it, is on, -1 for none. */
     function markAt(highlight: Highlight<Entry>) {
         const chartView = chart?.nativeView;
-        if (!marks.length || !chartView || highlight.yTouchPx === undefined) {
+        if (!chartView) {
             return -1;
         }
         const { contentBottom, contentTop } = chartView.viewPortHandler;
-        if (highlight.yTouchPx < contentBottom - (contentBottom - contentTop) * MARK_HIT_HEIGHT) {
-            return -1;
-        }
-        // over the same stretch, the row the finger is nearest to
-        const lanes = markLanes();
-        const fromPlot = highlight.yTouchPx - contentBottom;
-        let found = -1;
-        let foundDistance = Infinity;
-        marks.forEach(({ from, kind, to }, index) => {
-            if (highlight.x >= from && highlight.x <= to) {
-                const distance = Math.abs(fromPlot - (laneTop(lanes.indexOf(kind)) + MARK_HEIGHT / 2));
-                if (distance < foundDistance) {
-                    found = index;
-                    foundDistance = distance;
-                }
-            }
-        });
-        return found;
+        return markIndexAt(marks, highlight.x, highlight.yTouchPx, contentTop, contentBottom);
     }
 
     // the cursor: the way done as a line along the plot's foot up to it, a line up from there to a dark bubble that says where the
@@ -308,8 +272,7 @@
     let cursorShown = false;
     let bubbleBounds: { left: number; top: number; right: number; bottom: number } = null;
     function buildBubble(index: number, entry: { d: number; a: number; g?: number }) {
-        const lensNote = note?.(index);
-        bubble = [[formatDistance(entry.d), convertElevation(entry.a || 0), (entry.g || 0).toFixed(0) + ' %'].join(' · '), ...(lensNote ? [lensNote] : [])];
+        bubble = bubbleLines(entry, note?.(index));
     }
     function drawCursor(canvas: Canvas, { accent, contentBottom, contentLeft, contentTop, ground }: { accent: string; ground: string; contentBottom: number; contentLeft: number; contentTop: number }) {
         const x = Math.min(Math.max(cursorX, contentLeft), chart.nativeView.viewPortHandler.contentRight);
@@ -428,17 +391,11 @@
             leftAxis.resetAxisMinimum();
             leftAxis.resetAxisMaximum();
         } else {
-            const from = Math.max(Math.min(range.fromIndex, data.length - 1), 0);
-            const to = Math.max(Math.min(range.toIndex, data.length - 1), from);
+            const { from, to } = clampStretch(range, data.length);
             xAxis.axisMinimum = data[from].d;
             xAxis.axisMaximum = data[to].d;
             // the whole route's altitude range would flatten a single climb into a straight line
-            let min = Infinity;
-            let max = -Infinity;
-            for (let index = from; index <= to; index++) {
-                min = Math.min(min, data[index].a);
-                max = Math.max(max, data[index].a);
-            }
+            const { max, min } = elevationExtent(data, from, to);
             leftAxis.axisMinimum = min;
             leftAxis.axisMaximum = max;
         }
@@ -454,12 +411,7 @@
         if (!chartView || !data?.length) {
             return;
         }
-        let min = Infinity;
-        let max = -Infinity;
-        for (let index = Math.max(from, 0); index <= Math.min(to, data.length - 1); index++) {
-            min = Math.min(min, data[index].a);
-            max = Math.max(max, data[index].a);
-        }
+        const { max, min } = elevationExtent(data, from, to);
         if (min > max) {
             return;
         }
@@ -504,8 +456,7 @@
             resetHeight();
             return;
         }
-        const from = Math.max(Math.min(range.fromIndex, data.length - 1), 0);
-        const to = Math.max(Math.min(range.toIndex, data.length - 1), from);
+        const { from, to } = clampStretch(range, data.length);
         const stretch = data[to].d - data[from].d;
         const scaleX = stretch > 0 ? (data[data.length - 1].d - data[0].d) / stretch : 1;
         chartView.zoomAndCenter(Math.max(1, scaleX), 1, (data[from].d + data[to].d) / 2, 0, AxisDependency.LEFT);
@@ -775,70 +726,7 @@
             const itemData = highlight?.entry || item?.profile?.data?.[onPathIndex];
 
             if (itemData) {
-                const spans = [
-                    {
-                        fontFamily: $fonts.mdi,
-                        color: colorPrimary,
-                        text: 'mdi-arrow-expand-right'
-                    },
-                    {
-                        text: formatDistance(params.remainingDistance) + '  '
-                    },
-                    {
-                        fontFamily: $fonts.mdi,
-                        color: colorPrimary,
-                        text: 'mdi-triangle-outline'
-                    },
-                    {
-                        text: (itemData.a || 0).toFixed() + 'm' + '  '
-                    },
-                    {
-                        fontFamily: $fonts.mdi,
-                        color: colorPrimary,
-                        text: 'mdi-angle-acute'
-                    },
-                    {
-                        // one decimal, and the section colour, so this agrees with the fill under it
-                        color: gradeColor(itemData.g || 0),
-                        text: (itemData.g || 0).toFixed(1) + '% '
-                    }
-                ];
-                if (!isNaN(itemData.dp) && params.dplus - itemData.dp > 0) {
-                    spans.push(
-                        {
-                            fontFamily: $fonts.mdi,
-                            color: colorPrimary,
-                            text: 'mdi-arrow-top-right'
-                        },
-                        {
-                            text: convertElevation(params.dplus - itemData.dp) + ' '
-                        }
-                    );
-                }
-                if (!isNaN(itemData.dm) && Math.abs(params.dmin - itemData.dm) > 0) {
-                    spans.push(
-                        {
-                            fontFamily: $fonts.mdi,
-                            color: colorPrimary,
-                            text: 'mdi-arrow-bottom-right'
-                        },
-                        {
-                            text: convertElevation(-(params.dmin - itemData.dm)) + ' '
-                        }
-                    );
-                }
-                if (!isNaN(params.remainingTime)) {
-                    spans.unshift(
-                        {
-                            fontFamily: $fonts.mdi,
-                            color: colorPrimary,
-                            text: 'mdi-timer-outline'
-                        },
-                        {
-                            text: convertDurationSeconds(params.remainingTime) + '  '
-                        }
-                    );
-                }
+                const spans = highlightSpans(itemData, params, { iconFont: $fonts.mdi, iconColor: colorPrimary });
                 highlightNString = createNativeAttributedString({
                     spans
                 });
@@ -1054,8 +942,7 @@
             const chartElevationMinRange = ApplicationSettings.getNumber('chart_elevation_min_range', 250);
             const { spaceMin, spaceMax } = elevationSpace(deltaA, chartElevationMinRange, inCard);
             const labelCount = inCard ? 3 : 5;
-            const step = Math.max(chartElevationMinRange, deltaA) / labelCount < 100 ? 50 : 100;
-            const interval = Math.round(Math.max(chartElevationMinRange, deltaA) / labelCount / step) * step;
+            const interval = elevationInterval(deltaA, chartElevationMinRange, labelCount);
             leftAxis.forcedInterval = interval;
             wholeInterval = interval;
             leftAxis.labelCount = labelCount;
@@ -1065,7 +952,7 @@
 
             const totalDistance = it.route.totalDistance;
             const xLabelCount = inCard ? X_LABEL_COUNT : 6;
-            xinterval = closestUpper(xintervals, totalDistance / xLabelCount / 1000) * 1000;
+            xinterval = distanceInterval(totalDistance, xLabelCount);
             xAxis.forcedInterval = xinterval;
             xAxis.labelCount = xLabelCount;
             xAxis.textSize = (inCard ? 10 : 9) * $fontScale;
@@ -1078,29 +965,14 @@
             // the curve is the ink of an e-ink screen: the light blue is a colour there
             const lineColor = greys ? colorOnSurface : '#60B3FC';
             function updateSetColors() {
-                const chosen: ProfileFillStop[] = fill ?? (showProfileGrades ? profile.colors : null);
-                // one stop is a route all of one kind: the colouring takes two to run between, so it is given its end
-                const stops = chosen?.length === 1 ? [chosen[0], { ...chosen[0], d: profileData.length - 1 }] : chosen;
+                const { shades, stops } = fillColouring(fill ?? (showProfileGrades ? profile.colors : null), profileData);
                 fillStops = stops;
-                fillShades = (stops ?? []).map((stop, index) => {
-                    // a lens can run longer than the profile: the match of an imported track has more points than the track
-                    const end = Math.min(stops[index + 1]?.d ?? profileData.length - 1, profileData.length - 1);
-                    let grades = 0;
-                    for (let point = stop.d; point <= end; point++) {
-                        grades += profileData[point].g ?? 0;
-                    }
-                    // a lens that has its own colours has its own shades: the grade's is for what it did not say
-                    const shade = stop.shade ?? gradeShades[gradeBucketIndex(grades / Math.max(1, end - stop.d + 1))] ?? 0;
-                    return shade > 0 ? new Color('#000000').setAlpha(shade).hex : '';
-                });
+                fillShades = shades;
                 if (stops && stops.length > 1) {
                     set.lineWidth = lineWidth;
                     // TODO(cleanup): the cast is carried over; type the stops for the colors setter instead
                     set.colors = stops as any;
-                    // the grade buckets only mean something if they can be told apart, and the chart's
-                    // default fill alpha washes them out. Eink keeps that default: there the fill is a
-                    // grey wedge behind the curve, and darkening it buries the line in it
-                    set.fillAlpha = greys ? DEFAULT_FILL_ALPHA : Math.round((fill ? LENS_FILL_ALPHA : GRADE_FILL_ALPHA) * (fade ? FADED_FILL_SHARE : 1));
+                    set.fillAlpha = colouredFillAlpha(greys, !!fill, fade);
                 } else {
                     set.lineWidth = lineWidth;
                     set.resetColors();
