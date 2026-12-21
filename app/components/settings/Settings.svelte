@@ -17,9 +17,8 @@
     import { GeoHandler } from '~/handlers/GeoHandler';
     import { formatDistance, formatSize } from '~/helpers/formatter';
     import { get } from 'svelte/store';
-    import type { SettingsStore } from '~/stores/settingsStore';
     import { terrain3dSettingRows } from '~/components/map/terrain3dSettingRows';
-    import { type PeakFinderSettingRow, peakFinderSettingRows } from '~/components/peaks/peakFinderSettingRows';
+    import { peakFinderSettingRows } from '~/components/peaks/peakFinderSettingRows';
     import { peakFinderEnabled, routeSunLight, terrain3dEnabled } from '~/stores/terrainStore';
     import { clock_24, getLocaleDisplayName, l, lc, onMapLanguageChanged, selectLanguage, selectMapLanguage, slc } from '~/helpers/locale';
     import { colorTheme, colorThemeChoices, getColorThemeDisplayName, getThemeDisplayName, theme, themeChoices } from '~/helpers/theme';
@@ -45,7 +44,6 @@
         SETTINGS_NETWORK_CACHE_MAX_AGE,
         SETTINGS_TILE_SERVER_AUTO_START,
         SETTINGS_TILE_SERVER_PORT,
-        SETTINGS_UNITS,
         SETTINGS_VALHALLA_MAX_DISTANCE_AUTO,
         SETTINGS_VALHALLA_MAX_DISTANCE_BICYCLE,
         SETTINGS_VALHALLA_MAX_DISTANCE_PEDESTRIAN,
@@ -56,6 +54,7 @@
     import SettingsSegment from '~/components/settings/SettingsSegment.svelte';
     import SettingsSlider from '~/components/settings/SettingsSlider.svelte';
     import { withIcons } from '~/components/settings/settingsIcons';
+    import { ROUTE_FEATURE_PAGE, getDescription, getTitle, itemTemplateSelector, sharedSettingItem, storeSlider, storeSwitch, unitStore } from '~/components/settings/settingsItems';
     import AppBar from '~/components/ui/AppBar.svelte';
     import AppBarItem from '~/components/ui/AppBarItem.svelte';
     import AppPage from '~/components/ui/AppPage.svelte';
@@ -104,16 +103,6 @@
 
     let refresh: (force?: boolean, filter?: string) => void;
 
-    // the shared page opens a popover for a slider and a prompt: here a slider is its own row, with the slider in it
-    function itemTemplateSelector(item: { type?: string; icon?: string }) {
-        if (item.type === 'slider') {
-            return 'slider';
-        }
-        if (item.type) {
-            return item.type === 'prompt' ? 'default' : item.type;
-        }
-        return item.icon ? 'leftIcon' : 'default';
-    }
     // search only makes sense on the root page: a sub page is a handful of rows already
     $: searchEnabled = searchable ?? (!subSettingsOptions && !options);
 
@@ -124,43 +113,6 @@
         refresh?.();
     });
 
-    // units live in a single json setting, hence this set/reset shim; `variables.ts` reloads them
-    // on the `units` key change
-    function unitStore(key: string) {
-        function save() {
-            ApplicationSettings.setString(SETTINGS_UNITS, JSON.stringify(unitsSettings));
-        }
-        return {
-            set(value) {
-                unitsSettings[key] = value;
-                save();
-            },
-            reset() {
-                delete unitsSettings[key];
-                save();
-            }
-        };
-    }
-
-    // map modules read these values through their stores: writing the raw key would persist without
-    // notifying them. `BaseSettingsPage` writes `item.store` when there is one
-    function storeSlider(store: SettingsStore<number>, title: string, min: number, max: number, step: number, formatter?: (value: number) => string) {
-        return {
-            id: 'setting',
-            type: 'slider',
-            key: title,
-            title,
-            store,
-            default: store.defaultValue,
-            min,
-            max,
-            step,
-            formatter,
-            valueFormatter: formatter,
-            currentValue: () => get(store),
-            rightValue: () => (formatter ? formatter(get(store)) : get(store) + '')
-        };
-    }
     const DAY_SECONDS = 24 * 60 * 60;
     const networkCacheDurations = () => [
         { value: 7 * DAY_SECONDS, title: lc('network_cache_week') },
@@ -168,34 +120,6 @@
         { value: DEFAULT_NETWORK_CACHE_MAX_AGE, title: lc('network_cache_months_2') },
         { value: 180 * DAY_SECONDS, title: lc('network_cache_months_6') }
     ];
-    const ROUTE_FEATURE_PAGE = 'route_feature:';
-    function storeSwitch(store: SettingsStore<boolean>, title: string, description?: string) {
-        return { type: 'switch', key: title, title, description, store, value: get(store) };
-    }
-    function sharedSettingItem(row: PeakFinderSettingRow) {
-        switch (row.type) {
-            case 'sectionheader':
-                return { type: 'sectionheader', title: row.title };
-            case 'switch':
-                return storeSwitch(row.store, row.title, row.description);
-            case 'slider':
-                return { ...storeSlider(row.store, row.title, row.min, row.max, row.step, row.format), description: row.description };
-            case 'segment':
-                return {
-                    id: 'setting',
-                    key: row.title,
-                    title: row.title,
-                    description: row.description,
-                    store: row.store,
-                    valueType: 'string',
-                    currentValue: () => get(row.store),
-                    rightValue: () => row.options.find((option) => option.value === get(row.store))?.title ?? get(row.store),
-                    values: row.options.map((option) => ({ title: option.title, value: option.value }))
-                };
-            default:
-                return null;
-        }
-    }
 
     function getSubSettings(id: string): any[] {
         // the page of one route analysis feature, opened from its row or from its lens' menu
@@ -836,22 +760,6 @@
         );
     }
 
-    function getTitle(item) {
-        switch (item.id) {
-            case 'token':
-                return lc(item.token);
-            default:
-                return item.title;
-        }
-    }
-    function getDescription(item) {
-        switch (item.id) {
-            case 'token':
-                return item.value || lc('click_to_set_key');
-            default:
-                return typeof item.description === 'function' ? item.description(item) : item.description;
-        }
-    }
     function updateItem(item, key = 'key') {
         settingsPage?.updateItem?.(item, key);
     }
