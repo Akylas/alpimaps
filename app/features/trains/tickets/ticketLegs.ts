@@ -28,6 +28,8 @@ export interface TicketLeg {
     arrivalMillis?: number;
     reference?: string;
     codes: LegCode[];
+    /** the follow of this trip is asked for and starts then: it was too far to follow when the passes came */
+    followAtMillis?: number;
     /** the trip of the live data, once found */
     tripId?: string;
 }

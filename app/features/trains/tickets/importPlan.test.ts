@@ -95,3 +95,27 @@ describe('pruneLegs', () => {
         expect(pruneLegs(legsOf(TODAY), now, () => now + 30 * 60000).legs).toHaveLength(1);
     });
 });
+
+describe('planImport, what the passes add', () => {
+    const stored = () => planImport([sncfPass({ ...TGV, code: 'a' }), sncfPass({ ...TER, code: 'b' })], [], now).legs;
+
+    it('says a trip is new when none of its trains is stored', () => {
+        expect(planImport([sncfPass(TER)], [], now).trips[0].existing).toBe('none');
+    });
+
+    it('says a trip is already there when the same passes come again', () => {
+        const plan = planImport([sncfPass({ ...TGV, code: 'a' }), sncfPass({ ...TER, code: 'b' })], stored(), now);
+        expect(plan.trips[0].existing).toBe('same');
+    });
+
+    it('says a pass adds when its train is stored but its code is not', () => {
+        const plan = planImport([sncfPass({ ...TER, passenger: 'BOB DURAND', code: 'another' })], stored(), now);
+        expect(plan.trips[0].existing).toBe('adds');
+    });
+
+    it('counts the passes read and keeps the trips that are over to list them', () => {
+        const plan = planImport([sncfPass(OLD), sncfPass(TER), flightPass()], [], now);
+        expect(plan.passCount).toBe(2);
+        expect(plan.leftOut.map((trip) => trip.legs[0].trainNumber)).toEqual(['17616']);
+    });
+});

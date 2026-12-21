@@ -1,5 +1,5 @@
 import { type IgnoreReason, type ParsedPass, parsePass } from '~/features/trains/tickets/pkpass';
-import { type TicketLeg, type TicketTrip, groupPasses, groupTrips, legArrivalOf, mergeLegs } from '~/features/trains/tickets/ticketLegs';
+import { type LegCode, type TicketLeg, type TicketTrip, groupPasses, groupTrips, legArrivalOf, mergeLegs } from '~/features/trains/tickets/ticketLegs';
 import { passedVerdict } from '~/features/trains/tickets/ticketLifecycle';
 
 export interface IgnoredPasses {
@@ -12,6 +12,8 @@ export interface PlannedTrip {
     trip: TicketTrip;
     /** scheduled to have arrived within the day: the live data says whether it really did */
     check: boolean;
+    /** what the tickets already stored hold of it: none, all (nothing to add) or its trains with codes to add */
+    existing: 'none' | 'adds' | 'same';
 }
 
 export interface ImportPlan {
@@ -22,6 +24,10 @@ export interface ImportPlan {
     ignored: IgnoredPasses[];
     /** trips left out because they arrived more than a day ago */
     passed: number;
+    /** the passes read that are train or bus tickets */
+    passCount: number;
+    /** the trips of `passed`, to list them */
+    leftOut: TicketTrip[];
 }
 
 const arrivalOfTrip = (trip: TicketTrip) => legArrivalOf(trip.legs[trip.legs.length - 1]);
@@ -44,25 +50,42 @@ export function planImport(jsons: string[], stored: TicketLeg[], now: number): I
         }
     }
     const incoming = groupPasses(passes);
-    const incomingKeys = new Set(incoming.map((leg) => leg.key));
+    const incomingByKey = new Map(incoming.map((leg) => [leg.key, leg]));
+    const storedByKey = new Map(stored.map((leg) => [leg.key, leg]));
     const trips = groupTrips(mergeLegs(stored, incoming));
     const kept: PlannedTrip[] = [];
-    let passed = 0;
+    const leftOut: TicketTrip[] = [];
     for (const trip of trips) {
         const verdict = passedVerdict({ scheduledArrivalMillis: arrivalOfTrip(trip), now });
-        const touched = trip.legs.some((leg) => incomingKeys.has(leg.key));
+        const touched = trip.legs.some((leg) => incomingByKey.has(leg.key));
         if (verdict === 'drop') {
-            passed += touched ? 1 : 0;
+            if (touched) {
+                leftOut.push(trip);
+            }
         } else {
-            kept.push({ trip, check: verdict === 'check' && touched });
+            kept.push({ trip, check: verdict === 'check' && touched, existing: existingOf(trip, incomingByKey, storedByKey) });
         }
     }
     return {
         legs: kept.flatMap((entry) => entry.trip.legs),
-        trips: kept.filter((entry) => entry.trip.legs.some((leg) => incomingKeys.has(leg.key))),
+        trips: kept.filter((entry) => entry.trip.legs.some((leg) => incomingByKey.has(leg.key))),
         ignored,
-        passed
+        passed: leftOut.length,
+        passCount: passes.length,
+        leftOut
     };
+}
+
+const sameCode = (first: LegCode, second: LegCode) => first.code.format === second.code.format && first.code.message === second.code.message;
+
+/** what the tickets already stored hold of a trip: none of it, all of it (the same passes again), or its trains with codes to add */
+function existingOf(trip: TicketTrip, incoming: Map<string, TicketLeg>, stored: Map<string, TicketLeg>): PlannedTrip['existing'] {
+    const touched = trip.legs.filter((leg) => incoming.has(leg.key));
+    if (!touched.some((leg) => stored.has(leg.key))) {
+        return 'none';
+    }
+    const adds = touched.some((leg) => !stored.has(leg.key) || incoming.get(leg.key).codes.some((entry) => !stored.get(leg.key).codes.some((known) => sameCode(known, entry))));
+    return adds ? 'adds' : 'same';
 }
 
 /**
