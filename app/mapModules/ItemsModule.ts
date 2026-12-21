@@ -432,7 +432,9 @@ export default class ItemsModule extends MapModule {
         const request = mapContext.getMap().object('search', `search.request.route.${++localPointId}`, {
             type: 'request',
             filterExpression: `${key}='${properties[key]}'`,
-            geometry: { type: 'geojson', geojson: boundsGeoJSON }
+            geometry: { type: 'geojson', geojson: boundsGeoJSON },
+            // a request with a geometry and no projection is refused: ours is lon/lat
+            projection: 'EPSG:4326'
         });
         // One geometry per feature, read while the result is alive: the collection dies with the
         // delivery, so nothing here can hand it back.
