@@ -17,6 +17,10 @@
     export let onDetails: () => void;
     export let onStop: () => void;
     export let onReplan: () => void = null;
+    /** the seats of each train of the trip, from its tickets */
+    export let seats: { name: string; number?: string; color?: string; textColor?: string; text: string }[] = [];
+    /** opens the tickets pager on the train being taken; none without tickets */
+    export let onTickets: () => void = null;
 
     $: ({ colorOnSurfaceVariant } = $colors);
     $: pill = statusPill(card);
@@ -64,6 +68,15 @@
     </gridlayout>
     {#if card.change}
         <ChangeCard change={card.change} marginTop={12} {onReplan} />
+    {/if}
+    {#each seats as seat}
+        <stacklayout marginTop={6} orientation="horizontal">
+            <LineChip color={seat.color} fontSize={11} height={20} marginRight={6} name={seat.name} textColor={seat.textColor} verticalAlignment="middle" />
+            <label class="transit-sub" lineBreak="end" maxLines={1} text={seat.text} verticalAlignment="middle" />
+        </stacklayout>
+    {/each}
+    {#if onTickets}
+        <Button horizontalAlignment="stretch" icon="ph-qr-code" kind="filled" label={lc('tickets')} margin="12 0 0 0" onTap={onTickets} />
     {/if}
     <gridlayout columns="*,*" marginTop={12}>
         <Button icon="ph-caret-right" kind="tonal" label={lc('followed_details')} marginRight={4} onTap={onDetails} />
