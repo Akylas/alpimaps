@@ -347,7 +347,7 @@
         <RouteHeroMap slot="map" bind:this={heroMap} {item} />
         <!-- the whole route again, after a section or a point was looked at -->
         <svelte:fragment slot="buttons">
-            <RoundButton class="ui-pinned-button" floating icon="ph-frame-corners" size="bar" onTap={() => heroMap?.showWholeRoute()} />
+            <RoundButton class="ui-pinned-button" accessibilityLabel={lc('route_show_whole')} floating icon="ph-frame-corners" size="bar" onTap={() => heroMap?.showWholeRoute()} />
         </svelte:fragment>
         <scrollview bind:this={scrollView} on:scroll={onScroll}>
             <stacklayout bind:this={content} paddingBottom={16 + FAB_ROOM + (__ANDROID__ ? $windowInset.bottom : 0)}>

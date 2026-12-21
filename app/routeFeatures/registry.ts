@@ -422,7 +422,8 @@ export interface DepartureStatus {
     scoring: boolean;
     /** epoch ms its data was last read, said in the header of the departure looked at. */
     updatedAt?: number;
-    action?: { icon: string; busy?: boolean; run: () => void };
+    /** `label`: what the button does, for a screen reader (it is only a glyph) */
+    action?: { icon: string; label: string; busy?: boolean; run: () => void };
 }
 
 /** How a feature takes part in the choice of a departure. */

@@ -332,7 +332,7 @@
             {/if}
             <!-- what a feature asks to be done: fetch its data again... -->
             {#if action}
-                <RoundButton col={3} icon={action.icon} iconFontFamily={$fonts.mdi} size="compact" tonal onTap={() => runAction(action.run)} />
+                <RoundButton accessibilityLabel={action.label} col={3} icon={action.icon} iconFontFamily={$fonts.mdi} size="compact" tonal onTap={() => runAction(action.run)} />
             {/if}
         </gridlayout>
         <UiChip horizontalAlignment="left" icon="ph-clock-counter-clockwise" label={lc('when_ridden_pick')} onTap={pickRidden} />

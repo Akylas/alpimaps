@@ -154,7 +154,7 @@
         <scrollview marginTop={4} orientation="horizontal" scrollBarIndicatorVisible={false}>
             <stacklayout orientation="horizontal">
                 {#each contacts as contact (contact.id)}
-                    <Pill icon={contact.icon} on:longPress={() => copyTextToClipboard(contact.value)} on:tap={() => onContactTap(contact)} />
+                    <Pill accessibilityLabel={lc(contact.id)} icon={contact.icon} on:longPress={() => copyTextToClipboard(contact.value)} on:tap={() => onContactTap(contact)} />
                 {/each}
             </stacklayout>
         </scrollview>

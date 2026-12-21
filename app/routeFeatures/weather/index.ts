@@ -326,7 +326,9 @@ const weatherDeparture: RouteDeparture = {
             note,
             scoring: !!layer,
             updatedAt: layer?.prov.computedAt,
-            action: networkService.connected ? { icon: busy ? 'mdi-cloud-sync-outline' : 'mdi-cloud-refresh-outline', busy, run: () => !busy && computeLayers(item, ['weather']) } : undefined
+            action: networkService.connected
+                ? { icon: busy ? 'mdi-cloud-sync-outline' : 'mdi-cloud-refresh-outline', label: lc('weather_update'), busy, run: () => !busy && computeLayers(item, ['weather']) }
+                : undefined
         };
     }
 };
