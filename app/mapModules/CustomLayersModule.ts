@@ -17,6 +17,7 @@ import { peakFinderSource, terrainMaxZoom } from '~/stores/terrainStore';
 import { showError } from '@shared/utils/showError';
 import { getDataFolder, getDefaultMBTilesDir } from '~/utils/utils';
 import { HILLSHADE_OPTIONS, SLOPE_COLORS, SLOPE_STEPS } from '~/mapModules/customLayers/hillshade';
+import { type DownloadableSource, SourceDownloader } from '~/mapModules/customLayers/sourceDownloader';
 import { CONTOUR_SLOT, TerrainSlots } from '~/mapModules/customLayers/terrainSlots';
 import { type LayerOption, writeLayerOption } from '~/mapModules/customLayers/layerOptions';
 import { buildProvider, getProviderAttribution, httpSourceSpec, isOverlayProvider, isVectorUrl, panoramaProvider, templateString, tokenReplacement } from '~/mapModules/customLayers/providers';
@@ -56,8 +57,7 @@ export enum RoutesType {
     Hiking = 2
 }
 
-/** Only a persistent cache can download an area, and only it declares the download events. */
-export type DownloadableSource = MassifSource<'massif::PersistentCacheTileDataSource'>;
+export type { DownloadableSource };
 
 /** Esri's world imagery, what the Massif demos draw hybrid over. */
 export const DEFAULT_IMAGERY_SOURCE = 'esri.worldimagery';
@@ -862,87 +862,15 @@ export default class CustomLayersModule extends MapModule {
         };
     }
 
-    currentlyDownloadind: { source: DownloadableSource; provider: Provider };
-
-    private clearDownloadingRow(provider: Provider) {
-        const itemIndex = this.customSources.findIndex((s) => s.provider === provider);
-        if (itemIndex >= 0) {
-            const item = this.customSources.getItem(itemIndex);
-            delete item.downloading;
-            delete item.downloadProgress;
-            this.customSources.setItem(itemIndex, item);
-        }
+    private downloader = new SourceDownloader(this);
+    get currentlyDownloadind() {
+        return this.downloader.currentlyDownloadind;
     }
-
-    async stopDownloads() {
-        if (this.currentlyDownloadind) {
-            const { provider, source } = this.currentlyDownloadind;
-            source.call('stopAllDownloads');
-            source.off('download.started');
-            source.off('download.progress');
-            source.off('download.completed');
-            this.notify({ eventName: 'datasource_download_progress', object: this, data: 0 });
-            this.clearDownloadingRow(provider);
-            this.currentlyDownloadind = null;
-        }
+    stopDownloads() {
+        return this.downloader.stopDownloads();
     }
-
-    async downloadDataSource({ maxZoom, minZoom, provider, source }: { source: DownloadableSource; provider: Provider; minZoom?: number; maxZoom?: number }) {
-        try {
-            if (this.currentlyDownloadind || !source) {
-                return;
-            }
-            await new Promise<void>((resolve, reject) => {
-                try {
-                    this.currentlyDownloadind = { source, provider };
-                    const zoom = maxZoom ?? provider.sourceOptions.maxZoom - 1;
-                    const camera = mapContext.getMap().camera();
-                    const bounds = camera.bounds();
-
-                    source.on('download.started', (e) => {
-                        DEV_LOG && console.log('onDownloadStarting', e.tileCount);
-                        const itemIndex = this.customSources.findIndex((s) => s.provider === provider);
-                        if (itemIndex >= 0) {
-                            const item = this.customSources.getItem(itemIndex);
-                            item.downloading = true;
-                            item.downloadProgress = 0;
-                            this.customSources.setItem(itemIndex, item);
-                        }
-                        this.notify({ eventName: 'datasource_dowload_started', object: this, data: { provider, source } });
-                    });
-                    // throttled: the SDK reports per tile, and the list only has to keep up with the eye
-                    source.subscribe(
-                        'download.progress',
-                        (e) => {
-                            const progress = e.progress;
-                            this.notify({ eventName: 'datasource_download_progress', object: this, data: progress });
-                            const itemIndex = this.customSources.findIndex((s) => s.provider === provider);
-                            if (itemIndex >= 0) {
-                                const item = this.customSources.getItem(itemIndex);
-                                item.downloadProgress = progress;
-                                this.customSources.setItem(itemIndex, item);
-                            }
-                        },
-                        { throttle: 100 }
-                    );
-                    source.on('download.completed', () => {
-                        DEV_LOG && console.log('onDownloadCompleted');
-                        this.currentlyDownloadind = null;
-                        this.clearDownloadingRow(provider);
-                        this.notify({ eventName: 'datasource_download_progress', object: this, data: 0 });
-                        this.notify({ eventName: 'datasource_dowload_finished', object: this, data: { provider, source } });
-                        resolve();
-                    });
-
-                    DEV_LOG && console.log('startDownloadArea', provider, bounds, minZoom, maxZoom, camera.zoom(), zoom);
-                    source.call('startDownloadArea', bounds, Math.round(minZoom ?? camera.zoom()), zoom, 0);
-                } catch (error) {
-                    reject(error);
-                }
-            });
-        } catch (err) {
-            showError(err);
-        }
+    downloadDataSource(args: { source: DownloadableSource; provider: Provider; minZoom?: number; maxZoom?: number }) {
+        return this.downloader.downloadDataSource(args);
     }
 
     // The hybrid variant draws no land: the imagery goes under the whole stack while it is on. Hidden,
