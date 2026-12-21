@@ -49,12 +49,12 @@
     export let subSettingsOptions: string = null;
     export let searchable: boolean = null;
     export let options: any[] = null;
+    let geoHandler: GeoHandler;
     if (!options && subSettingsOptions) {
         options = getSubSettings(subSettingsOptions);
     }
 
     let refresh: (force?: boolean, filter?: string) => void;
-    let geoHandler: GeoHandler;
 
     // search only makes sense on the root page: a sub page is a handful of rows already
     $: searchEnabled = searchable ?? (!subSettingsOptions && !options);
