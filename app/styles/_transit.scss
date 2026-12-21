@@ -513,14 +513,12 @@
     }
 }
 
-// ---- the stops of a train on its page: a line down the left with a dot per stop
+// ---- the stops of a train on its page: the rows are those of the line page (`.transit-stop-*`), the line and the dot are drawn by the row
 
 .train-stop {
-    min-height: 44;
-    padding: 4 0;
+    min-height: 48;
 
     &.selected {
-        border-radius: 12;
         background-color: var(--colorPrimaryContainer);
 
         .ns-eink & {
@@ -528,16 +526,6 @@
             border-color: black;
             background-color: white;
         }
-    }
-}
-
-.train-stop-line {
-    width: 2;
-    background-color: var(--colorOutlineVariant);
-
-    .ns-eink & {
-        width: 3;
-        background-color: black;
     }
 }
 

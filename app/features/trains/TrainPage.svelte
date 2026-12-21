@@ -45,7 +45,7 @@
     const TICK = 15 * 1000;
     const { followed, followedIds } = trainFollowService;
 
-    $: ({ colorOnSurfaceVariant, colorPrimary, colorTertiary } = $colors);
+    $: ({ colorOnSurface, colorOnSurfaceVariant, colorPrimary, colorSurfaceContainerLow, colorTertiary } = $colors);
 
     let now = Date.now();
     let trips: Record<string, TransitousLeg> = {};
@@ -81,7 +81,7 @@
     }
 
     // ---- what each train says, from its trip
-    $: views = refs.map((ref) => {
+    $: views = refs.map((ref, index) => {
         const trip = trips[ref.tripId];
         if (!trip) {
             return { ref, trip: undefined };
@@ -113,18 +113,18 @@
                 tracks[index] = track;
             }
         });
-        return { ref, trip, stops, coordinates, boardingIndex, destinationIndex, position, status, tracks, rows: stopRowsOf(stops, position, { boardingIndex, destinationIndex, tracks }) };
+        return { ref, trip, color: ref.color ?? (trip.routeColor ? `#${trip.routeColor}` : legColors()[index % 2]), stops, coordinates, boardingIndex, destinationIndex, position, status, tracks, rows: stopRowsOf(stops, position, { boardingIndex, destinationIndex, tracks }) };
     });
     $: current = views[currentIndex];
 
     // ---- the map
     const legColors = () => [colorPrimary, colorTertiary];
-    $: mapLegs = views.flatMap<MapLeg>((view, index) =>
+    $: mapLegs = views.flatMap<MapLeg>((view) =>
         view.trip
             ? [
                   {
                       id: view.ref.tripId,
-                      color: view.ref.color ?? (view.trip.routeColor ? `#${view.trip.routeColor}` : legColors()[index % 2]),
+                      color: view.color,
                       coordinates: view.coordinates,
                       stops: view.stops.map((stop, stopIndex) => ({ id: `${view.ref.tripId}:${stopIndex}`, name: stop.name, lat: stop.lat, lon: stop.lon }))
                   }
@@ -357,33 +357,45 @@
                         {/if}
                     {/if}
                     {#if view.trip && (!journey || expandedLegs[view.ref.tripId])}
-                        <stacklayout padding="4 16 0 16">
+                        <stacklayout>
                             {#each view.rows.rows as row (row.index)}
-                                <gridlayout
+                                <!-- the timeline is drawn by the row, as on the line page (`LineDetails.svelte`): a line from stop to stop and a dot -->
+                                <canvasview
                                     class={selectedStopId === `${view.ref.tripId}:${row.index}` ? 'train-stop selected' : 'train-stop'}
-                                    columns="28,*,auto,auto"
+                                    columns="*,auto,auto"
                                     opacity={row.state === 'passed' ? 0.5 : 1}
                                     on:tap={() => selectStop(view, row.index)}>
-                                    <stacklayout class="train-stop-line" horizontalAlignment="center" visibility={row.index === 0 ? 'hidden' : 'visible'} />
-                                    <label
-                                        color={colorPrimary}
-                                        fontFamily={row.boarding || row.destination || row.state === 'here' ? $fonts.phf : $fonts.ph}
-                                        fontSize={row.boarding || row.destination ? 16 : 12}
-                                        horizontalAlignment="center"
-                                        text={row.state === 'here' ? 'phf-train' : row.boarding || row.destination ? 'phf-circle' : 'ph-circle'}
-                                        verticalAlignment="middle" />
-                                    <stacklayout col={1} marginLeft={4} verticalAlignment="middle">
-                                        <label class={row.boarding || row.destination ? 'followed-title' : 'transit-train-dest'} fontSize={row.boarding || row.destination ? 16 : 15} lineBreak="end" maxLines={1} text={row.name ?? ''} />
-                                        <label class="transit-sub" text={stopMarks(view, row)} visibility={row.boarding || row.destination ? 'visible' : 'collapse'} />
+                                    <line horizontalAlignment="left" startX={32} startY={0} stopX={32} stopY={22} strokeColor={view.color} strokeWidth={4} visibility={row.index === 0 ? 'hidden' : 'visible'} />
+                                    <line horizontalAlignment="left" startX={32} startY={22} stopX={32} stopY="100%" strokeColor={view.color} strokeWidth={4} visibility={row.index === view.stops.length - 1 ? 'hidden' : 'visible'} />
+                                    <circle
+                                        antiAlias={true}
+                                        fillColor={row.boarding || row.destination || row.state === 'here' ? view.color : colorSurfaceContainerLow}
+                                        left={32}
+                                        radius={row.boarding || row.destination ? 9 : 7}
+                                        strokeColor={view.color}
+                                        strokeWidth={3}
+                                        top={22} />
+                                    <stacklayout class="transit-stop-names" marginLeft={64}>
+                                        <label
+                                            class="transit-stop-name"
+                                            color={row.boarding || row.destination ? colorPrimary : colorOnSurface}
+                                            fontWeight={row.boarding || row.destination ? 'bold' : 'normal'}
+                                            lineBreak="end"
+                                            maxLines={2}
+                                            text={row.name ?? ''} />
+                                        <label class="transit-stop-note" text={stopMarks(view, row)} visibility={row.boarding || row.destination ? 'visible' : 'collapse'} />
                                     </stacklayout>
-                                    <label class="transit-sub" col={2} marginRight={10} text={row.track ? `${lc('followed_track')} ${row.track}` : ''} verticalAlignment="middle" visibility={row.track && (row.index === 0 || row.index === view.stops.length - 1 || row.boarding || row.destination) ? 'visible' : 'collapse'} />
-                                    <label class="transit-train-time" col={3} fontSize={15} text={clock(row.index === view.stops.length - 1 ? row.arrivalMillis : row.departureMillis)} verticalAlignment="middle" />
-                                </gridlayout>
+                                    <label class="transit-stop-note" col={1} margin="14 10 0 0" text={row.track ? `${lc('followed_track')} ${row.track}` : ''} verticalAlignment="top" visibility={row.track ? 'visible' : 'collapse'} />
+                                    <stacklayout class="transit-stop-time" col={2}>
+                                        <label class="transit-stop-clock" color={colorOnSurfaceVariant} horizontalAlignment="right" text={clock(row.index === view.stops.length - 1 ? row.arrivalMillis : row.departureMillis)} />
+                                    </stacklayout>
+                                </canvasview>
                                 {#if view.rows.movingAfter === row.index}
-                                    <gridlayout class="train-here" columns="28,*" on:tap={() => centreOnTrain()}>
-                                        <label color={colorPrimary} fontFamily={$fonts.phf} fontSize={14} horizontalAlignment="center" text="phf-train" verticalAlignment="middle" />
-                                        <label class="transit-sub" col={1} marginLeft={4} text={lc('train_here')} textWrap={true} verticalAlignment="middle" />
-                                    </gridlayout>
+                                    <canvasview class="train-here" on:tap={() => centreOnTrain()}>
+                                        <line horizontalAlignment="left" startX={32} startY={0} stopX={32} stopY="100%" strokeColor={view.color} strokeWidth={4} />
+                                        <circle antiAlias={true} fillColor={view.color} left={32} radius={9} strokeColor={view.color} strokeWidth={3} top="50%" />
+                                        <label class="transit-stop-note" marginLeft={64} text={lc('train_here')} textWrap={true} verticalAlignment="middle" />
+                                    </canvasview>
                                 {/if}
                             {/each}
                         </stacklayout>
