@@ -3,7 +3,7 @@
     import { Template } from '@nativescript-community/svelte-native/components';
     import { showBottomSheet } from '@nativescript-community/ui-bottomsheet/svelte';
     import { prompt } from '@nativescript-community/ui-dialogs';
-    import { AccessibilityRole, ApplicationSettings, Utils } from '@nativescript/core';
+    import { ApplicationSettings, Utils } from '@nativescript/core';
     import BaseSettingsPage from '@shared/components/BaseSettingsPage.svelte';
     import { presentInAppSponsorBottomsheet } from '@shared/utils/inapp-purchase';
     import { startSentry, stopSentry } from '@shared/utils/sentry';
@@ -16,6 +16,8 @@
     import { onServiceLoaded } from '~/services/BgService.common';
     import { clearNetworkCache } from '~/services/networkCache';
     import { SETTINGS_ENABLE_CRASH_REPORT } from '~/utils/constants';
+    import SettingsFeatureSwitch from '~/components/settings/SettingsFeatureSwitch.svelte';
+    import SettingsHeader from '~/components/settings/SettingsHeader.svelte';
     import SettingsRow from '~/components/settings/SettingsRow.svelte';
     import SettingsSegment from '~/components/settings/SettingsSegment.svelte';
     import SettingsSlider from '~/components/settings/SettingsSlider.svelte';
@@ -29,12 +31,10 @@
     import AppBar from '~/components/ui/AppBar.svelte';
     import AppBarItem from '~/components/ui/AppBarItem.svelte';
     import AppPage from '~/components/ui/AppPage.svelte';
-    import { panelPopoverStyle, showSettings, showSnack } from '~/utils/ui';
+    import { panelPopoverStyle, showSnack } from '~/utils/ui';
     import { confirmRestartApp, hideLoading, openLink } from '~/utils/ui/index.common';
     import { pickLocalDataFolder } from '~/mapModules/localData/folder';
-    import { colors, fonts } from '~/variables';
-
-    const version = __APP_VERSION__ + ' Build ' + __APP_BUILD_NUMBER__;
+    import { colors } from '~/variables';
 </script>
 
 <script lang="ts">
@@ -77,27 +77,10 @@
         settingsPage?.updateItem?.(item, key);
     }
 
-    let nbDevModeTap = 0;
-    let devModeClearTimer;
-    function onTouch(event) {
-        if (event.action !== 'down') {
-            return;
-        }
-        nbDevModeTap += 1;
-        if (devModeClearTimer) {
-            clearTimeout(devModeClearTimer);
-        }
-        if (nbDevModeTap === 6) {
-            const devMode = (customLayers.devMode = !customLayers.devMode);
-            nbDevModeTap = 0;
-            showSnack({ message: devMode ? 'devmode on' : 'devmode off' });
-            refresh?.();
-            return;
-        }
-        devModeClearTimer = setTimeout(() => {
-            devModeClearTimer = null;
-            nbDevModeTap = 0;
-        }, 500);
+    function toggleDevMode() {
+        const devMode = (customLayers.devMode = !customLayers.devMode);
+        showSnack({ message: devMode ? 'devmode on' : 'devmode off' });
+        refresh?.();
     }
 
     async function onLongPress(item, event) {
@@ -226,14 +209,6 @@
         }
     }
 
-    // the checkbox of a feature's row; the row itself opens the feature's page
-    function onFeatureSwitch(item, value: boolean) {
-        if (item.value !== value) {
-            item.value = value;
-            item.store.set(value);
-        }
-    }
-
     async function onCheckBox(item, event) {
         switch (item.id) {
             case SETTINGS_ENABLE_CRASH_REPORT:
@@ -300,51 +275,10 @@
     </Template>
 
     <Template key="featureswitch" let:item>
-        <SettingsRow chevron="ph-caret-right" {item} on:tap={() => showSettings({ title: item.title, id: `settings[${item.page}]`, subSettingsOptions: item.page })}>
-            <stacklayout orientation="horizontal" verticalAlignment="center">
-                <switch accessibilityLabel={item.title} checked={item.value} verticalAlignment="center" on:checkedChange={(event) => onFeatureSwitch(item, event.value)} />
-                <absolutelayout backgroundColor={$colors.colorOutlineVariant} height={26} marginLeft={12} marginRight={4} verticalAlignment="center" width={1} />
-            </stacklayout>
-        </SettingsRow>
+        <SettingsFeatureSwitch {item} />
     </Template>
 
     <Template key="header" let:item>
-        <gridlayout rows="auto,auto">
-            <gridlayout columns="*,auto,auto" margin="10 16 0 16">
-                <stacklayout class="ui-donate" orientation="horizontal" verticalAlignment="center" on:tap={(event) => onTap({ id: 'sponsor' }, event)}>
-                    <label class="ui-donate-heart" fontFamily={$fonts.phf} text="phf-heart" verticalAlignment="center" />
-                    <label class="ui-donate-text" text={item.title} textWrap={true} verticalAlignment="center" />
-                </stacklayout>
-                {#if __ANDROID__}
-                    <image
-                        accessibilityLabel="Liberapay"
-                        accessibilityRole={AccessibilityRole.Button}
-                        borderRadius={6}
-                        col={1}
-                        height={40}
-                        margin="0 10 0 10"
-                        rippleColor="white"
-                        src="~/assets/images/librepay.png"
-                        verticalAlignment="center"
-                        on:tap={(event) => onTap({ id: 'sponsor', type: 'librepay' }, event)}
-                    />
-                    <image
-                        accessibilityLabel="Patreon"
-                        accessibilityRole={AccessibilityRole.Button}
-                        borderRadius={6}
-                        col={2}
-                        height={40}
-                        rippleColor="#f96754"
-                        src="~/assets/images/patreon.png"
-                        on:tap={(event) => onTap({ id: 'sponsor', type: 'patreon' }, event)}
-                    />
-                {/if}
-            </gridlayout>
-
-            <gridlayout marginTop={20} paddingLeft={16} paddingRight={16} row={1} rows="auto,auto" verticalAlignment="center">
-                <image borderRadius={25} col={1} height={50} horizontalAlignment="center" src="res://icon" width={50} />
-                <label fontSize={13} horizontalAlignment="center" marginTop={4} row={1} text={version} on:touch={onTouch} />
-            </gridlayout>
-        </gridlayout>
+        <SettingsHeader title={item.title} onDevMode={toggleDevMode} onSponsor={(type) => onTap({ id: 'sponsor', type }, null)} />
     </Template>
 </BaseSettingsPage>
