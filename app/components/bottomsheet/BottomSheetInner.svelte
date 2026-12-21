@@ -16,11 +16,10 @@
     import { NativeViewElementNode } from '@nativescript-community/svelte-native/dom';
     import { type HeaderCollapse, collapseAt, planCollapse } from '~/components/bottomsheet/bottomSheetCollapse';
     import { type SheetAction, builtInSheetActions, getMainActionId, itemSheetState } from '~/components/bottomsheet/itemSheetActions';
-    import { ACTIONS_HEIGHT, OVERFLOW_ID, actionLabel, headerHeight, layoutActions, sheetSteps, stepIndexOfCard, titleRowHeight } from '~/components/bottomsheet/itemSheetLayout';
+    import { ACTIONS_HEIGHT, OVERFLOW_ID, headerHeight, layoutActions, sheetSteps, stepIndexOfCard, titleRowHeight } from '~/components/bottomsheet/itemSheetLayout';
+    import ItemSheetActions from '~/components/bottomsheet/ItemSheetActions.svelte';
     import ItemSheetHeader from '~/components/bottomsheet/ItemSheetHeader.svelte';
     import RouteStatTiles from '~/components/bottomsheet/RouteStatTiles.svelte';
-    import Button from '~/components/ui/Button.svelte';
-    import RoundButton from '~/components/ui/RoundButton.svelte';
     import Surface from '~/components/ui/Surface.svelte';
     import { showRoutePage } from '~/routeFeatures/page/index';
     import { beginNavigation } from '~/routeFeatures/ride/start';
@@ -54,7 +53,7 @@
     import { showSnack } from '@shared/utils/ui';
     import { surfaceColors } from '~/utils/routing';
     import { hideLoading, openURL, showActionMenu, showLoading, showSlidersPopover, showToolTip } from '~/utils/ui/index.common';
-    import { colors, fontScaleMaxed, fonts } from '~/variables';
+    import { colors, fontScaleMaxed } from '~/variables';
     import IconButton from '../common/IconButton.svelte';
     import { compareArrays } from '~/utils/utils';
     import { itemLock } from '~/stores/mapStore';
@@ -861,32 +860,7 @@
                 </stacklayout>
             </swipemenu>
 
-            <gridlayout class="info-actions" row={1}>
-                <stacklayout id="bottomsheetbuttons" orientation="horizontal" verticalAlignment="middle">
-                    {#each labelledActions as action (action.id)}
-                        <Button
-                            id={action.id}
-                            class="info-action-label"
-                            icon={action.text}
-                            iconFontFamily={$fonts.mdi}
-                            kind={action.id === mainActionId ? 'filled' : 'tonal'}
-                            label={actionLabel(action)}
-                            onLongPress={(event) => longPressAction(action, event)}
-                            onTap={(event) => runAction(action, event)} />
-                    {/each}
-                    {#each roundButtons as action (action.id)}
-                        <RoundButton
-                            id={action.id}
-                            class="info-action"
-                            accessibilityLabel={actionLabel(action)}
-                            icon={action.text}
-                            iconFontFamily={$fonts.mdi}
-                            size="bar"
-                            onLongPress={(event) => longPressAction(action, event)}
-                            onTap={(event) => runAction(action, event)} />
-                    {/each}
-                </stacklayout>
-            </gridlayout>
+            <ItemSheetActions labelled={labelledActions} mainId={mainActionId} round={roundButtons} row={1} onLongPress={longPressAction} onTap={runAction} />
             {#each cards as layout, index (layout.id)}
                 {#if $cardComponents[layout.id]}
                     <svelte:component
