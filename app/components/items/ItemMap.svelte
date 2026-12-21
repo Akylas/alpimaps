@@ -7,6 +7,7 @@
     import { showError } from '@shared/utils/showError';
     import { onDestroy } from 'svelte';
     import { cloneLayerSpec, getMapContext } from '~/mapModules/MapModule';
+    import { followNightLight } from '~/mapModules/features/terrain3dCelestial';
     import { uniqueMapId } from '~/mapModules/mapIds';
     import type { IItem } from '~/models/Item';
     import { toBounds } from '~/utils/geo';
@@ -23,6 +24,7 @@
     const FIT_MARGIN = 20;
     const mapContext = getMapContext();
     let massifMap: MassifMap;
+    let stopNightLight: () => void;
     let source: MassifSource<'massif::GeoJSONVectorTileDataSource'>;
     // what the map made out of the main map's layers, released with it
     const owned: MassifObject[] = [];
@@ -43,6 +45,7 @@
     function onMapReady(event) {
         massifMap = api.attach(event.object, { id: `map.${mapId}` });
         mapContext.setMapDefaultOptions(massifMap);
+        stopNightLight = followNightLight(massifMap);
         // the main map's focus insets are not this map's: it looks at its own centre
         massifMap.set('focusPointOffset', [0, 0]);
         try {
@@ -124,6 +127,7 @@
         map.layers().clear();
         owned.forEach((object) => object.destroy());
         owned.length = 0;
+        stopNightLight?.();
         map.destroy();
     }
     onDestroy(dispose);

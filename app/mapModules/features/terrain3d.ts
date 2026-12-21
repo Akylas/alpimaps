@@ -11,7 +11,7 @@ import { currentRealTheme, isEInk } from '~/helpers/theme';
 import { getMapContext } from '~/mapModules/MapModule';
 import { mapCapabilities } from '~/mapModules/CustomLayersModule';
 import { mapFollowsDarkMode } from '~/stores/mapStore';
-import { celestialSun, mapSun, onCelestialMapDestroyed, onCelestialMapReady, onCelestialMapStable, watchCelestial } from '~/mapModules/features/terrain3dCelestial';
+import { SDK_LIGHT, celestialSun, mapSun, onCelestialMapDestroyed, onCelestialMapReady, onCelestialMapStable, watchCelestial } from '~/mapModules/features/terrain3dCelestial';
 import { registerMapFeature } from '~/mapModules/mapFeatures';
 import { registerMapModule } from '~/mapModules/registry';
 import { NO_SKY_BITMAP, applyCelestialSky, applySkyAndFog, argb, resetShaderSky } from '~/mapModules/terrain/atmosphere';
@@ -328,7 +328,6 @@ function applyAtmosphere(on: boolean) {
 
 // the light's colour and brightness are set only while the moon tints it, then given back to the SDK's defaults: the app never sets them otherwise
 let moonLit = false;
-const SDK_LIGHT = { sunIntensity: 1, sunColor: argb('#FFFFFF'), ambientIntensity: 1, ambientColor: argb('#FFFFFF') };
 
 /**
  * Not tied to 3D: the SDK casts building and model shadows on the flat map too, so the lighting choice

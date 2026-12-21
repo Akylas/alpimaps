@@ -9,6 +9,7 @@
     import { splitPathAt } from '~/features/trains/livePosition';
     import type { MapLeg } from '~/features/trains/trainStops';
     import { cloneLayerSpec, getMapContext } from '~/mapModules/MapModule';
+    import { followNightLight } from '~/mapModules/features/terrain3dCelestial';
     import { uniqueMapId } from '~/mapModules/mapIds';
     import { getUserBitmapUrl } from '~/mapModules/UserLocationModule';
     import { type MapPos, geoJSONBounds, toPosition } from '~/utils/geo';
@@ -36,6 +37,7 @@
     const STOP_ZOOM = 14;
     const mapContext = getMapContext();
     let massifMap: MassifMap;
+    let stopNightLight: () => void;
     let source: MassifSource<'massif::GeoJSONVectorTileDataSource'>;
     let trainMarker: MassifObject<'massif::Point'>;
     let ringMarker: MassifObject<'massif::Point'>;
@@ -118,6 +120,7 @@
     function onMapReady(event) {
         massifMap = api.attach(event.object, { id: `map.${trainId}` });
         mapContext.setMapDefaultOptions(massifMap);
+        stopNightLight = followNightLight(massifMap);
         massifMap.set('focusPointOffset', [0, 0]);
         try {
             let layers = mapContext.getLayers('map');
@@ -201,6 +204,7 @@
         map.layers().clear();
         owned.forEach((object) => object.destroy());
         owned.length = 0;
+        stopNightLight?.();
         map.destroy();
     }
     onDestroy(dispose);

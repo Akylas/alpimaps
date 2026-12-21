@@ -5,6 +5,8 @@ import { getMapContext } from '~/mapModules/MapModule';
 import { mapFollowsDarkMode } from '~/stores/mapStore';
 import { type PeakFinderSkyContext, skyMoment } from '~/mapModules/features/peakFinderCelestial';
 import { setupPeakFinderStars, teardownPeakFinderStars } from '~/mapModules/features/peakFinderStars';
+import { argb } from '~/mapModules/terrain/atmosphere';
+import { PANORAMA_LIGHT_STOPS, skyAt } from '~/mapModules/terrain/skyShaders';
 import { peakFinderActive, skyTime, terrain3dActive, terrainCelestial, terrainStars } from '~/stores/terrainStore';
 import { type SunPosition, sunEvents, sunPositionAt } from '~/utils/astronomy/sun';
 import { fromPosition } from '~/utils/geo';
@@ -54,6 +56,51 @@ export function darkMapOn() {
 /** What the map's light, sky, fog and hillshade are drawn for: the celestial sun of the time in 3D, else the night of a dark app, else nothing (the settings). */
 export function mapSun(): SunPosition | null {
     return celestialSun() ?? (darkMapOn() ? NIGHT_SUN : null);
+}
+
+/** The SDK's own light, which a map that was lit for the night is given back. */
+export const SDK_LIGHT = { sunIntensity: 1, sunColor: argb('#FFFFFF'), ambientIntensity: 1, ambientColor: argb('#FFFFFF') };
+
+/** The small maps of the pages (route hero, item, train): lit by the app's theme as the main map is, not by its settings. */
+const nightMaps = new Set<MassifMap>();
+
+function applyNightLight(map: MassifMap) {
+    const look = darkMapOn() ? skyAt(NIGHT_SUN.altitude) : null;
+    map.light({ type: 'light' }).apply(
+        look
+            ? {
+                  sunOverridingStyle: true,
+                  dayCycleLightsEnabled: true,
+                  dayCycleLightStops: PANORAMA_LIGHT_STOPS,
+                  sunAzimuth: NIGHT_SUN.azimuth,
+                  sunAltitude: NIGHT_SUN.altitude,
+                  sunIntensity: look.sunIntensity,
+                  sunColor: look.sunColor
+              }
+            : { sunOverridingStyle: false, dayCycleLightsEnabled: false, ...SDK_LIGHT }
+    );
+}
+
+/** Night or day on `map` now, and as the app's theme changes. Returns what stops it: call it before the map is destroyed. */
+export function followNightLight(map: MassifMap) {
+    nightMaps.add(map);
+    applyNightLight(map);
+    return () => {
+        nightMaps.delete(map);
+    };
+}
+
+for (const store of [mapFollowsDarkMode, currentRealTheme]) {
+    store.subscribe(() => {
+        nightMaps.forEach((map) => {
+            try {
+                applyNightLight(map);
+            } catch (error) {
+                // a map that went with its page
+                nightMaps.delete(map);
+            }
+        });
+    });
 }
 
 function updateSunTimes() {

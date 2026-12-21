@@ -10,6 +10,7 @@
     import { get } from 'svelte/store';
     import { isEInk } from '~/helpers/theme';
     import { cloneLayerSpec, getMapContext } from '~/mapModules/MapModule';
+    import { followNightLight } from '~/mapModules/features/terrain3dCelestial';
     import { uniqueMapId } from '~/mapModules/mapIds';
     import { getUserBitmapUrl } from '~/mapModules/UserLocationModule';
     import type { IItem } from '~/models/Item';
@@ -31,6 +32,7 @@
     const heroId = uniqueMapId('routeHero');
     const mapContext = getMapContext();
     let massifMap: MassifMap;
+    let stopNightLight: () => void;
     let source: MassifSource<'massif::GeoJSONVectorTileDataSource'>;
     // an element moved in place: no tile of the map is made again
     let cursorMarker: MassifObject<'massif::Point'>;
@@ -40,6 +42,7 @@
     function onMapReady(event) {
         massifMap = api.attach(event.object, { id: `map.${heroId}` });
         mapContext.setMapDefaultOptions(massifMap);
+        stopNightLight = followNightLight(massifMap);
         try {
             let layers = mapContext.getLayers('map');
             if (layers.length === 0) {
@@ -198,6 +201,7 @@
         }
         owned.forEach((object) => release('source', () => object.destroy()));
         owned.length = 0;
+        release('night', () => stopNightLight?.());
         release('map', () => map.destroy());
     }
     onDestroy(dispose);
