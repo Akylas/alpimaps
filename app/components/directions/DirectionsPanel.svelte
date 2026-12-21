@@ -20,7 +20,7 @@
     import { showBottomSheet } from '@nativescript-community/ui-bottomsheet/svelte';
     import { showError } from '@shared/utils/showError';
     import { createEventDispatcher } from '@shared/utils/svelte/ui';
-    import type { Feature, Point } from 'geojson';
+    import type { Feature } from 'geojson';
     import { type ComponentType, onDestroy } from 'svelte';
     import type { Readable } from 'svelte/store';
     import Button from '~/components/ui/Button.svelte';
@@ -29,8 +29,6 @@
     import RoundButton from '~/components/ui/RoundButton.svelte';
     import Surface from '~/components/ui/Surface.svelte';
     import { GeoLocation } from '~/handlers/GeoHandler';
-    import { formatDistance } from '~/helpers/formatter';
-    import { getDistance } from '~/helpers/geolib';
     import { lc } from '~/helpers/locale';
     import { Themes, isEInk, onThemeChanged } from '~/helpers/theme';
     import { type DirectionsMode, type DirectionsPlace, featureDirectionsModes } from '~/mapModules/mapFeatures';
@@ -53,6 +51,7 @@
     import DirectionsSearchRow from './DirectionsSearchRow.svelte';
     import DirectionsStrip from './DirectionsStrip.svelte';
     import DirectionsWayPointRow from './DirectionsWayPointRow.svelte';
+    import { appendHistory, copyWayPoints, createWayPoint, wayPointLines, wayPointPositions, wayPointsFromPlaces } from './wayPoints';
     import { pickJourneyPlace, showProfileSettingsPopover, showRouteOptionsPopover, showSettingSliderPopover } from './directionsPopovers';
     import { PROFILE_CHOICES, changedSettings, effectiveOptions, optionChips, profileLabel, profileSettingValues } from './profileOptions';
     import { DirectionsRouteLayer } from './routeLayer';
@@ -232,7 +231,7 @@
             return {
                 id: item.properties.id,
                 positions: getRoutePositions(item),
-                waypoints: waypoints['_array'].map((waypoint) => ({ lat: waypoint.geometry.coordinates[1], lon: waypoint.geometry.coordinates[0] })),
+                waypoints: wayPointPositions(waypoints['_array']),
                 profile: item.properties.class,
                 costingOptions: item.route.costing_options,
                 totalDistance: item.route.totalDistance,
@@ -283,20 +282,7 @@
     }
 
     function addInternalWayPoint(position: MapPos, metaData?, index?: number) {
-        const id = Date.now() + '';
-        const toAdd: ItemFeature = {
-            type: 'Feature',
-            properties: {
-                id,
-                showOnMap: false,
-                ...metaData
-            },
-            geometry: {
-                type: 'Point',
-                coordinates: [position.lon, position.lat]
-            }
-        };
-        toAdd.properties.name = metaData.title || metaData.name;
+        const toAdd: ItemFeature = createWayPoint(position, metaData);
         if (metaData.isStart) {
             features.unshift(toAdd);
             waypoints.unshift(toAdd as any);
@@ -318,25 +304,7 @@
 
     function updateWayPointLines() {
         features = features.filter((f) => f.geometry.type !== 'LineString');
-        let lastWp: { geometry: Point };
-        waypoints.forEach((w, i) => {
-            if (lastWp) {
-                const id = Date.now() + '' + i;
-                features.push({
-                    type: 'Feature',
-                    properties: {
-                        id,
-                        class: 'waypointline',
-                        text: formatDistance(getDistance(lastWp.geometry.coordinates, w.geometry.coordinates))
-                    },
-                    geometry: {
-                        type: 'LineString',
-                        coordinates: [lastWp.geometry.coordinates, w.geometry.coordinates]
-                    }
-                });
-            }
-            lastWp = w;
-        });
+        features.push(...wayPointLines(waypoints['_array']));
     }
     export function addInternalStartPoint(position: MapPos, metaData?) {
         const firstPoint = waypoints.getItem(0);
@@ -705,7 +673,7 @@
         let route: { route: Route; instructions: RouteInstruction[]; stats?: RouteStats; profile?: RouteProfile };
         let positions;
         const { style, ...options } = optionsWithStyle;
-        const points = waypoints['_array'].map((r) => ({ lat: r.geometry.coordinates[1], lon: r.geometry.coordinates[0] }));
+        const points = wayPointPositions(waypoints['_array']);
         const costing_options = buildCostingOptions(profile, activityTypes(), costingOptions, profileCostingOptions[profile], options);
 
         let startTime = Date.now();
@@ -786,12 +754,7 @@
     }
     /** Replaces the route's points, and picks the mode asked for. */
     export function setPlaces(places: DirectionsPlace[], modeId?: string) {
-        const id = Date.now();
-        const restored: ItemFeature[] = places.map(({ name, position }, index) => ({
-            type: 'Feature',
-            properties: { id: id + index + '', showOnMap: false, isStart: index === 0, isStop: index === places.length - 1, name },
-            geometry: { type: 'Point', coordinates: [position.lon, position.lat] }
-        }));
+        const restored: ItemFeature[] = wayPointsFromPlaces(places);
         waypoints.splice(0, waypoints.length);
         waypoints.push(...(restored as any));
         nbWayPoints = restored.length;
@@ -809,7 +772,7 @@
         const routeItem = getRouteItem();
         const [lon, lat] = item.geometry.coordinates;
         const position = { lat, lon };
-        const points: MapPos[] = waypoints['_array'].map((waypoint) => ({ lat: waypoint.geometry.coordinates[1], lon: waypoint.geometry.coordinates[0] }));
+        const points = wayPointPositions(waypoints['_array']);
         if (points.some((point) => computeDistanceBetween(point, position) < MIN_WAYPOINT_DISTANCE)) {
             return null;
         }
@@ -845,9 +808,6 @@
             setLayerGeoJSONString();
         }
     }
-    function copyWayPoints(source: any[]) {
-        return source.map((waypoint) => ({ ...waypoint, properties: { ...waypoint.properties } }));
-    }
     function takeSnapshot(): RouteSnapshot {
         return { waypoints: copyWayPoints(waypoints['_array']), routes: features.filter((feature) => feature.route), focused: focusedRoute };
     }
@@ -868,7 +828,7 @@
     }
     /** A route was computed and is shown: it is what an undo comes back to. A drag only gets here on release, with the route it computes. */
     function pushHistory() {
-        history = [...history.slice(0, historyIndex + 1), takeSnapshot()].slice(-MAX_HISTORY);
+        history = appendHistory(history, historyIndex, takeSnapshot(), MAX_HISTORY);
         historyIndex = history.length - 1;
     }
     export function undoRoute() {
