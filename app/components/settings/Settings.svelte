@@ -8,7 +8,7 @@
     import { alert, confirm, prompt } from '@nativescript-community/ui-dialogs';
     import { TextField, TextFieldProperties } from '@nativescript-community/ui-textfield';
     import { TextView } from '@nativescript-community/ui-textview';
-    import { ApplicationSettings, Device, File, Folder, ScrollView, StackLayout, Utils, path } from '@nativescript/core';
+    import { AccessibilityRole, ApplicationSettings, Device, File, Folder, ScrollView, StackLayout, Utils, path } from '@nativescript/core';
     import BaseSettingsPage from '@shared/components/BaseSettingsPage.svelte';
     import { presentInAppSponsorBottomsheet } from '@shared/utils/inapp-purchase';
     import { Sentry, startSentry, stopSentry } from '@shared/utils/sentry';
@@ -91,8 +91,8 @@
     export let title = null;
     export let id = 'settingsPage';
     export let actionBarButtons = [
-        { icon: 'res://ph_share_network', id: 'share' },
-        { icon: 'res://ph_github_logo', id: 'github' }
+        { icon: 'res://ph_share_network', id: 'share', label: lc('share') },
+        { icon: 'res://ph_github_logo', id: 'github', label: 'GitHub' }
     ];
     export let subSettingsOptions: string = null;
     export let searchable: boolean = null;
@@ -1319,7 +1319,7 @@
         onSearch={(text) => settingsPage.refresh(true, text)}
         onSearchCancel={() => settingsPage.refresh(true, null)}>
         {#each actionBarButtons as button (button.id)}
-            <AppBarItem icon={button.icon} onTap={(event) => onTap({ id: button.id }, event)} />
+            <AppBarItem icon={button.icon} label={button.label} onTap={(event) => onTap({ id: button.id }, event)} />
         {/each}
     </AppBar>
 
@@ -1334,7 +1334,7 @@
     <Template key="featureswitch" let:item>
         <SettingsRow chevron="ph-caret-right" {item} on:tap={() => showSettings({ title: item.title, id: `settings[${item.page}]`, subSettingsOptions: item.page })}>
             <stacklayout orientation="horizontal" verticalAlignment="center">
-                <switch checked={item.value} verticalAlignment="center" on:checkedChange={(event) => onFeatureSwitch(item, event.value)} />
+                <switch accessibilityLabel={item.title} checked={item.value} verticalAlignment="center" on:checkedChange={(event) => onFeatureSwitch(item, event.value)} />
                 <absolutelayout backgroundColor={$colors.colorOutlineVariant} height={26} marginLeft={12} marginRight={4} verticalAlignment="center" width={1} />
             </stacklayout>
         </SettingsRow>
@@ -1349,6 +1349,8 @@
                 </stacklayout>
                 {#if __ANDROID__}
                     <image
+                        accessibilityLabel="Liberapay"
+                        accessibilityRole={AccessibilityRole.Button}
                         borderRadius={6}
                         col={1}
                         height={40}
@@ -1356,8 +1358,18 @@
                         rippleColor="white"
                         src="~/assets/images/librepay.png"
                         verticalAlignment="center"
-                        on:tap={(event) => onTap({ id: 'sponsor', type: 'librepay' }, event)} />
-                    <image borderRadius={6} col={2} height={40} rippleColor="#f96754" src="~/assets/images/patreon.png" on:tap={(event) => onTap({ id: 'sponsor', type: 'patreon' }, event)} />
+                        on:tap={(event) => onTap({ id: 'sponsor', type: 'librepay' }, event)}
+                    />
+                    <image
+                        accessibilityLabel="Patreon"
+                        accessibilityRole={AccessibilityRole.Button}
+                        borderRadius={6}
+                        col={2}
+                        height={40}
+                        rippleColor="#f96754"
+                        src="~/assets/images/patreon.png"
+                        on:tap={(event) => onTap({ id: 'sponsor', type: 'patreon' }, event)}
+                    />
                 {/if}
             </gridlayout>
 
