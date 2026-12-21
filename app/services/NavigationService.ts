@@ -4,6 +4,7 @@ import { get } from 'svelte/store';
 import { type GeoHandler, type GeoLocation, type Session, UserLocationdEvent } from '~/handlers/GeoHandler';
 import { getMapContext } from '~/mapModules/MapModule';
 import type { ValhallaProfile } from '~/utils/routing';
+import { computeDistanceBetween } from '~/utils/geo';
 import { IItem, Item, RoutingAction } from '~/models/Item';
 import { NavigationDetour, NavigationRoute, positionsToGeoJSONLine } from '~/services/navigation/NavigationRoute';
 import { packageService } from '~/services/PackageService';
@@ -93,6 +94,8 @@ export class NavigationService extends Observable {
     /** one reroute at a time, and never one per fix while the last one is still failing */
     private rerouting = false;
     private lastRerouteAttempt = 0;
+    /** where the last detour was computed from: it stays the answer until the user is back on the route */
+    private lastDetourOrigin: GeoLocation = null;
     /** time of the last fix acted on, so one replayed by a watch restart can be told from a new one */
     private lastFixTime = 0;
     /** background gps rate currently registered, so a restart only happens when it actually changes */
@@ -318,6 +321,7 @@ export class NavigationService extends Observable {
         this.wasOffRoute = false;
         this.rerouting = false;
         this.lastRerouteAttempt = 0;
+        this.lastDetourOrigin = null;
         this.offRouteLocation = null;
         navigationRejoinTarget.set(null);
         navigationRerouting.set(false);
@@ -468,15 +472,18 @@ export class NavigationService extends Observable {
 
     private computeProgress(location: GeoLocation): RouteProgress {
         const route = this.route;
-        let state = this.offRouteDetector.update(location, route.activePositions);
+        let state = route.measure(this.offRouteDetector, location);
         if (route.hasDetour) {
             const done = route.shouldDropDetour(state, location, this.offRouteDetector.toleranceFor(location));
             // leaving the detour too: the user is not taking it, so stop measuring against it and go
             // back to the plain off-route handling, which can offer them another one
             if (done || state.offRoute) {
                 DEV_LOG && console.log(TAG, done ? 'detour done' : 'detour left', 'resuming the route at', route.detour.rejoinIndex);
+                if (done) {
+                    this.lastDetourOrigin = null;
+                }
                 this.setDetour(null, route.detour.rejoinIndex);
-                state = this.offRouteDetector.update(location, route.activePositions);
+                state = route.measure(this.offRouteDetector, location);
             }
         }
         // while off route the figures keep coming from where the user left the route: blanking the whole
@@ -512,6 +519,10 @@ export class NavigationService extends Observable {
             this.offRouteLocation = offRoute ? location : null;
             if (!offRoute) {
                 this.lastRerouteAttempt = 0;
+                // measured against a detour, "back on route" only says the user is on that one
+                if (!this.route?.hasDetour) {
+                    this.lastDetourOrigin = null;
+                }
             }
             DEV_LOG && console.log(TAG, offRoute ? 'off route by' : 'back on route, was', Math.round(progress.distanceFromRoute ?? 0), 'm near index', progress.onPathIndex);
             this.notify({ eventName: NavigationOffRouteEvent, object: this, data: progress });
@@ -550,6 +561,7 @@ export class NavigationService extends Observable {
             offRouteSince: this.offRouteDetector.offRouteSince,
             offRouteLocation: this.offRouteLocation,
             location,
+            lastDetourOrigin: this.lastDetourOrigin,
             target: get(navigationRejoinTarget),
             maxDistance: get(navigationAutoRerouteMaxDistance),
             hasOfflineRouting: () => !!packageService.offlineRoutingSearchService()
@@ -593,7 +605,10 @@ export class NavigationService extends Observable {
                 DEV_LOG && console.log(TAG, 'back to route dropped, no longer needed');
                 return false;
             }
-            this.setDetour({ positions, instructions: instructionsFromResult(instructions), rejoinIndex: target.index, totalDistance, totalTime });
+            this.lastDetourOrigin = location;
+            // routing starts from the nearest road, which a user off road is that far from
+            const startGap = computeDistanceBetween(location, positions[0]);
+            this.setDetour({ positions, instructions: instructionsFromResult(instructions), rejoinIndex: target.index, totalDistance, totalTime, startGap });
             this.notify({ eventName: NavigationReroutedEvent, object: this, data: { auto, kind: 'detour' } });
             if (__ANDROID__ && this.appInBackground) {
                 this.screen.refresh('rerouted back to the route');

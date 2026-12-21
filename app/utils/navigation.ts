@@ -557,9 +557,10 @@ export class OffRouteDetector {
         );
     }
 
-    update(location: MapPos & { horizontalAccuracy?: number; bearing?: number; speed?: number }, positions: MapPos[], now = Date.now()): OffRouteState {
+    /** @param minTolerance meters this fix is allowed to be from the route whatever the settings say, for a route known to start away from the user */
+    update(location: MapPos & { horizontalAccuracy?: number; bearing?: number; speed?: number }, positions: MapPos[], now = Date.now(), minTolerance = 0): OffRouteState {
         const before = this.lastOnPathIndex;
-        const tolerance = this.toleranceFor(location);
+        const tolerance = Math.max(this.toleranceFor(location), minTolerance);
         const bearing = this.bearingFor(location);
         const maxAhead = this.projectionLookAhead(location, now);
         this.lastUpdateTime = now;

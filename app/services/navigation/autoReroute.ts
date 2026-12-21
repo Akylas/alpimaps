@@ -6,6 +6,8 @@ const REROUTE_RETRY_INTERVAL = 30000;
 const AUTO_REROUTE_MIN_OFF_ROUTE_TIME = 20000;
 /** meters travelled since leaving the route that earn an attempt before that delay is up */
 const AUTO_REROUTE_MIN_OFF_ROUTE_DISTANCE = 100;
+/** meters to walk from where the last way back was computed before another is worth asking for */
+const AUTO_REROUTE_MIN_MOVE = 50;
 
 /**
  * Why an off-route user is not rerouted automatically yet, undefined when they should be. Only when
@@ -20,6 +22,7 @@ export function autoRerouteSkipReason({
     offRouteSince,
     offRouteLocation,
     location,
+    lastDetourOrigin,
     target,
     maxDistance,
     hasOfflineRouting
@@ -36,6 +39,8 @@ export function autoRerouteSkipReason({
     /** where the user left the route */
     offRouteLocation: MapPos;
     location: MapPos;
+    /** where the last way back was computed from, until the user is back on the route */
+    lastDetourOrigin?: MapPos;
     /** the point of the route the user is sent back to */
     target: { position: MapPos };
     /** meters, the farthest rejoin point worth an automatic reroute */
@@ -50,6 +55,14 @@ export function autoRerouteSkipReason({
     }
     if (onDetour) {
         return 'already on a detour';
+    }
+    // a detour that was dropped (left, undone) leaves the user where it was computed: the same place
+    // gives the same detour, and the user has already turned it down
+    if (lastDetourOrigin) {
+        const moved = computeDistanceBetween(lastDetourOrigin, location);
+        if (moved < AUTO_REROUTE_MIN_MOVE) {
+            return `has not moved since the last way back, ${Math.round(moved)} m`;
+        }
     }
     if (now - lastAttempt < REROUTE_RETRY_INTERVAL) {
         return `last attempt was ${Math.round((now - lastAttempt) / 1000)} s ago`;

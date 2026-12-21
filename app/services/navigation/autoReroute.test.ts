@@ -49,6 +49,14 @@ describe('autoRerouteSkipReason', () => {
         expect(autoRerouteSkipReason(situation({ lastAttempt: NOW - 40_000, offRouteSince: NOW - 5_000 }))).toBeUndefined();
     });
 
+    it('does not ask again for a way back from where the last one was computed', () => {
+        // the detour was left or undone, and the same place gives the same detour
+        expect(autoRerouteSkipReason(situation({ lastDetourOrigin: at(20) }))).toContain('has not moved');
+        expect(autoRerouteSkipReason(situation({ lastDetourOrigin: at(20), offRouteSince: NOW - 600_000 }))).toContain('has not moved');
+        expect(autoRerouteSkipReason(situation({ lastDetourOrigin: at(-20) }))).toBeUndefined();
+        expect(autoRerouteSkipReason(situation({ lastDetourOrigin: null }))).toBeUndefined();
+    });
+
     it('needs a rejoin point that is near enough, in a straight line', () => {
         expect(autoRerouteSkipReason(situation({ target: null }))).toBe('no rejoin target');
         expect(autoRerouteSkipReason(situation({ maxDistance: 100 }))).toContain('away');
