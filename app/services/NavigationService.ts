@@ -35,6 +35,7 @@ import {
 } from '~/stores/navigationStore';
 import { watchingLocation } from '~/stores/mapStore';
 import { SPEED_WINDOW, ScreenRefresher } from '~/services/navigation/ScreenRefresher';
+import { autoRerouteSkipReason } from '~/services/navigation/autoReroute';
 import { ZoomController } from '~/services/navigation/ZoomController';
 import { computeDistanceBetween } from '~/utils/geo';
 import {
@@ -70,12 +71,6 @@ const FAR_FROM_MANEUVER_INTERVAL_FACTOR = 4;
 const MAX_BACKGROUND_UPDATE_INTERVAL = 20000;
 /** meters from the end at which we consider the route done */
 const ARRIVAL_DISTANCE = 30;
-/** ms between two automatic reroute attempts, so a failing one does not run on every fix */
-const REROUTE_RETRY_INTERVAL = 30000;
-/** ms off route before the first automatic reroute: stepping aside for a moment must cost nothing */
-const AUTO_REROUTE_MIN_OFF_ROUTE_TIME = 20000;
-/** meters travelled since leaving the route that earn an attempt before that delay is up */
-const AUTO_REROUTE_MIN_OFF_ROUTE_DISTANCE = 100;
 
 export class NavigationService extends Observable {
     geoHandler: GeoHandler;
@@ -564,50 +559,23 @@ export class NavigationService extends Observable {
         });
     }
 
-    // only when the way back is short; anything further is left to the navigation bar buttons
     private checkAutoReroute(location: GeoLocation) {
-        if (!get(navigationAutoReroute)) {
-            DEV_LOG && console.log(TAG, 'auto reroute skipped, disabled');
-            return;
-        }
-        if (this.rerouting) {
-            DEV_LOG && console.log(TAG, 'auto reroute skipped, one is already running');
-            return;
-        }
-        if (this.route?.hasDetour) {
-            DEV_LOG && console.log(TAG, 'auto reroute skipped, already on a detour');
-            return;
-        }
         const now = Date.now();
-        if (now - this.lastRerouteAttempt < REROUTE_RETRY_INTERVAL) {
-            DEV_LOG && console.log(TAG, 'auto reroute skipped, last attempt was', Math.round((now - this.lastRerouteAttempt) / 1000), 's ago');
-            return;
-        }
-        // leaving the route for a moment — a photo, a shortcut across a bend, a bad fix — is not being
-        // lost, and routing it costs the same battery as routing something the user needs
-        if (!this.lastRerouteAttempt) {
-            const offRouteFor = this.offRouteDetector.offRouteSince ? now - this.offRouteDetector.offRouteSince : 0;
-            const travelled = this.offRouteLocation ? computeDistanceBetween(this.offRouteLocation, location) : 0;
-            if (offRouteFor < AUTO_REROUTE_MIN_OFF_ROUTE_TIME && travelled < AUTO_REROUTE_MIN_OFF_ROUTE_DISTANCE) {
-                DEV_LOG && console.log(TAG, 'auto reroute skipped, off route for only', Math.round(offRouteFor / 1000), 's and', Math.round(travelled), 'm');
-                return;
-            }
-        }
-        const target = get(navigationRejoinTarget);
-        if (!target) {
-            DEV_LOG && console.log(TAG, 'auto reroute skipped, no rejoin target');
-            return;
-        }
-        // straight line, on purpose: it is what we know before routing, and routing is what we are
-        // deciding whether to pay for
-        const distance = computeDistanceBetween(location, target.position);
-        if (distance > get(navigationAutoRerouteMaxDistance)) {
-            DEV_LOG && console.log(TAG, 'auto reroute skipped, rejoin point is', Math.round(distance), 'm away');
-            return;
-        }
-        if (!packageService.offlineRoutingSearchService()) {
-            // online routing off route is exactly where there is no network: never wait on it silently
-            DEV_LOG && console.log(TAG, 'auto reroute skipped, no offline routing');
+        const skipReason = autoRerouteSkipReason({
+            enabled: get(navigationAutoReroute),
+            rerouting: this.rerouting,
+            onDetour: !!this.route?.hasDetour,
+            now,
+            lastAttempt: this.lastRerouteAttempt,
+            offRouteSince: this.offRouteDetector.offRouteSince,
+            offRouteLocation: this.offRouteLocation,
+            location,
+            target: get(navigationRejoinTarget),
+            maxDistance: get(navigationAutoRerouteMaxDistance),
+            hasOfflineRouting: () => !!packageService.offlineRoutingSearchService()
+        });
+        if (skipReason) {
+            DEV_LOG && console.log(TAG, 'auto reroute skipped,', skipReason);
             return;
         }
         this.lastRerouteAttempt = now;
