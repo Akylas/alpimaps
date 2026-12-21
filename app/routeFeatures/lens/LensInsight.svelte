@@ -31,10 +31,35 @@
 <gridlayout height={40} {...$$restProps}>
     {#if focus}
         <gridlayout columns="40,*,40,40">
-            <label class="lens-step" accessibilityLabel={lc('previous')} accessibilityRole={AccessibilityRole.Button} fontFamily={$fonts.ph} text="ph-caret-left" on:tap={() => dispatch('previous')} />
+            <label
+                class="lens-step"
+                allowRepeatTaps={true}
+                accessibilityLabel={lc('previous')}
+                accessibilityRole={AccessibilityRole.Button}
+                fontFamily={$fonts.ph}
+                text="ph-caret-left"
+                on:tap={() => dispatch('previous')}
+            />
             <label class="lens-focus-title" col={1} lineBreak="end" maxLines={1} text={focus.text} />
-            <label class="lens-step" accessibilityLabel={lc('next')} accessibilityRole={AccessibilityRole.Button} col={2} fontFamily={$fonts.ph} text="ph-caret-right" on:tap={() => dispatch('next')} />
-            <label class="lens-step close" accessibilityLabel={lc('close')} accessibilityRole={AccessibilityRole.Button} col={3} fontFamily={$fonts.ph} text="ph-x" on:tap={() => dispatch('clearFocus')} />
+            <label
+                class="lens-step"
+                allowRepeatTaps={true}
+                accessibilityLabel={lc('next')}
+                accessibilityRole={AccessibilityRole.Button}
+                col={2}
+                fontFamily={$fonts.ph}
+                text="ph-caret-right"
+                on:tap={() => dispatch('next')}
+            />
+            <label
+                class="lens-step close"
+                accessibilityLabel={lc('close')}
+                accessibilityRole={AccessibilityRole.Button}
+                col={3}
+                fontFamily={$fonts.ph}
+                text="ph-x"
+                on:tap={() => dispatch('clearFocus')}
+            />
         </gridlayout>
     {:else if headline}
         <gridlayout columns="*,auto" padding="0 12" rippleColor={colorPrimary} on:tap={() => more && !headline.action && dispatch('more')}>
@@ -53,7 +78,8 @@
                         text={fact.text}
                         tint={fact.tint ?? (fact.color || fact.iconColor ? null : neutralFill)}
                         unit={fact.unit}
-                        value={fact.value} />
+                        value={fact.value}
+                    />
                 {/each}
             </stacklayout>
             {#if headline.action}

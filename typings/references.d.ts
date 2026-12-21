@@ -114,3 +114,10 @@ interface LatLonKeys {
 //     function getMoonIllumination(timeAndDate: Date): MoonIllumination;
 //     function getMoonTimes(date: Date, latitude: number, longitude: number, inUTC?: boolean): MoonTimes;
 // }
+
+declare namespace svelteNative.JSX {
+    interface ViewAttributes {
+        /** opts out of the app's tap throttle (`utils/ui/tapThrottle`): a stepper tapped in a row */
+        allowRepeatTaps?: boolean;
+    }
+}

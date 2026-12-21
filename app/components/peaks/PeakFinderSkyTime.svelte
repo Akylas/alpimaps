@@ -42,9 +42,9 @@
 
 <gridlayout class="pk-time" columns="auto,*,auto,auto" padding={title ? '6 16 0 16' : 0} rows="auto,auto,auto" {...$$restProps}>
     <label class="pk-time-title" colSpan={4} text={title} visibility={title ? 'visible' : 'collapse'} />
-    <RoundButton accessibilityLabel={lc('previous')} icon="ph-caret-left" onTap={() => shiftDays(-1)} plain={true} row={1} size="bar" />
+    <RoundButton accessibilityLabel={lc('previous')} allowRepeatTaps={true} icon="ph-caret-left" onTap={() => shiftDays(-1)} plain={true} row={1} size="bar" />
     <label class="pk-time-date" col={1} row={1} text={formatDate(moment, 'll')} />
-    <RoundButton accessibilityLabel={lc('next')} col={2} icon="ph-caret-right" onTap={() => shiftDays(1)} plain={true} row={1} size="bar" />
+    <RoundButton accessibilityLabel={lc('next')} allowRepeatTaps={true} col={2} icon="ph-caret-right" onTap={() => shiftDays(1)} plain={true} row={1} size="bar" />
     <Button class="pk-time-now" col={3} color={$skyTime === null ? colorOnSurfaceVariant : colorPrimary} kind="text" label={lc('now')} onTap={() => skyTime.set(null)} row={1} size="small" />
     <slider accessibilityLabel={lc('time')} colSpan={3} color={colorPrimary} maxValue={1435} minValue={0} row={2} value={minutes} on:valueChange={setMinutes} />
     <stacklayout col={3} row={2} verticalAlignment="center">

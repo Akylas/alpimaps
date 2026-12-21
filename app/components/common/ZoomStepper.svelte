@@ -17,7 +17,7 @@
 </script>
 
 <stacklayout orientation="horizontal" verticalAlignment="middle" {...$$restProps}>
-    <RoundButton accessibilityLabel={lc('zoom_out')} icon="ph-minus" onTap={() => step(-1)} size="compact" tonal />
+    <RoundButton accessibilityLabel={lc('zoom_out')} allowRepeatTaps={true} icon="ph-minus" onTap={() => step(-1)} size="compact" tonal />
     <label class="ui-stepper-value" text={unset ? lc('notset') : String($store)} on:tap={() => store.set(-1)} />
-    <RoundButton accessibilityLabel={lc('zoom_in')} icon="ph-plus" onTap={() => step(1)} size="compact" tonal />
+    <RoundButton accessibilityLabel={lc('zoom_in')} allowRepeatTaps={true} icon="ph-plus" onTap={() => step(1)} size="compact" tonal />
 </stacklayout>
