@@ -2,6 +2,8 @@ import { request } from '@nativescript-community/perms';
 import { Utils } from '@nativescript/core';
 import { writable } from 'svelte/store';
 import { addSncfRealtime } from '~/features/trains/SncfRealtimeService';
+import type { RealtimeSource } from '~/features/trains/tickets/operators';
+import { realtimeOverlay } from '~/features/trains/tickets/realtime';
 import { type TransitousItinerary, type TransitousLeg, type TransitousPlace, type TransitousStopTime, transitousService } from '~/features/trains/TransitousService';
 import {
     type ArrivalFollow,
@@ -71,8 +73,10 @@ class TrainFollowService {
         return this.add(buildArrivalFollow(stopTime, stopName, Date.now()));
     }
 
-    followItinerary(itinerary: TransitousItinerary, title: string) {
-        return this.add(buildItineraryFollow(itinerary, title, Date.now()));
+    /** `realtime`: where the delays of a train come from, by trip, for those whose operator is known (a ticket says it) */
+    followItinerary(itinerary: TransitousItinerary, title: string, realtime: Record<string, RealtimeSource> = {}) {
+        const follow = buildItineraryFollow(itinerary, title, Date.now());
+        return this.add(follow && { ...follow, legs: follow.legs.map((leg) => (realtime[leg.tripId] ? { ...leg, realtime: realtime[leg.tripId] } : leg)) });
     }
 
     private async add(follow?: TrainFollow): Promise<FollowResult> {
@@ -126,7 +130,7 @@ class TrainFollowService {
             if (!place) {
                 return undefined;
             }
-            const [withDelay] = await addSncfRealtime(
+            const [withDelay] = await realtimeOverlay(leg.realtime)(
                 [{ place, mode: trip.mode, realTime: trip.realTime, headsign: trip.headsign ?? '', tripId: trip.tripId, tripShortName: trip.tripShortName, cancelled: trip.cancelled }],
                 arrivals
             );
