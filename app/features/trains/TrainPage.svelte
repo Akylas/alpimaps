@@ -12,6 +12,7 @@
     import PinnedMap from '~/components/ui/PinnedMap.svelte';
     import Progress from '~/components/ui/Progress.svelte';
     import RoundButton from '~/components/ui/RoundButton.svelte';
+    import Surface from '~/components/ui/Surface.svelte';
     import ChangeCard from '~/features/trains/ChangeCard.svelte';
     import LineChip from '~/features/trains/LineChip.svelte';
     import TrackTile from '~/features/trains/TrackTile.svelte';
@@ -308,6 +309,34 @@
             {selectedStop}
             train={mapTrain} />
         <RoundButton slot="buttons" class="ui-pinned-button" floating icon="ph-crosshair" size="bar" onTap={centreOnTrain} />
+        <stacklayout slot="overlay" isPassThroughParentEnabled={true} padding="0 12 {12 + (__ANDROID__ ? $windowInset.bottom : 0)} 12" verticalAlignment="bottom" visibility={expanded && status ? 'visible' : 'collapse'}>
+            <!-- rows="auto": a star row would fill the whole map, `FloatingCard`'s height being its caller's -->
+            <Surface class="ui-floating-card" kind="floating" rows="auto" verticalAlignment="bottom">
+                <stacklayout padding={14}>
+                    <gridlayout columns="auto,*,auto" rows="auto">
+                        <LineChip color={chip?.color} fontSize={13} height={24} marginRight={8} name={chip?.name ?? ''} textColor={chip?.textColor} verticalAlignment="middle" visibility={chip ? 'visible' : 'collapse'} />
+                        <label class="transit-sub" col={1} lineBreak="end" maxLines={1} text={subtitle} verticalAlignment="middle" />
+                        <label class="followed-status late" col={2} text={lc('followed_delay', status?.delayMinutes ?? 0)} verticalAlignment="middle" visibility={status && status.delayMinutes >= 2 && status.kind !== 'cancelled' ? 'visible' : 'collapse'} />
+                    </gridlayout>
+                    <gridlayout columns="*,auto" marginTop={8} rows="auto">
+                        <stacklayout verticalAlignment="middle">
+                            <label class="followed-title" fontSize={16} text={headline} textWrap={true} />
+                            <label class="transit-sub" marginTop={2} text={detail} textWrap={true} />
+                        </stacklayout>
+                        <TrackTile caption={waiting ? lc('followed_track') : lc('followed_arrive')} col={1} dim={status?.kind === 'cancelled'} height={64} marginLeft={12} value={tileValue} width={64} />
+                    </gridlayout>
+                    {#if trainFollowSupported && !journey && (isFollowed || (stopTime && current?.trip))}
+                        <Button
+                            horizontalAlignment="stretch"
+                            icon={isFollowed ? 'ph-bell-slash' : 'ph-bell'}
+                            kind={isFollowed ? 'tonal' : 'filled'}
+                            label={isFollowed ? lc('train_following_tap') : lc('train_follow')}
+                            margin="10 0 0 0"
+                            onTap={toggleFollow} />
+                    {/if}
+                </stacklayout>
+            </Surface>
+        </stacklayout>
         <scrollview>
             <stacklayout paddingBottom={24 + (__ANDROID__ ? $windowInset.bottom : 0)}>
                 <Progress indeterminate={true} visibility={loading ? 'visible' : 'collapse'} />

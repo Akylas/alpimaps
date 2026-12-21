@@ -22,6 +22,7 @@
 <gridlayout class={className} ios:iosOverflowSafeAreaEnabled={false} rows={expanded ? '*,auto' : 'auto,*'} {...$$restProps}>
     <gridlayout class="ui-pinned-map" height={expanded ? 'auto' : height} visibility={hidden ? 'collapse' : 'visible'}>
         <slot name="map" />
+        <slot name="overlay" />
         <stacklayout class="ui-pinned-buttons" horizontalAlignment="right" verticalAlignment="top">
             <RoundButton class="ui-pinned-button" floating icon={expanded ? 'ph-arrows-in-simple' : 'ph-arrows-out-simple'} size="bar" onTap={toggle} />
             {#if expanded && onMainMap}
