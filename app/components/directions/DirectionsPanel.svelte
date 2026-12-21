@@ -51,14 +51,13 @@
         removeSavedProfile,
         savedProfile,
         valhallaSettingIcon,
-        valhallaSettingIsOn,
-        valhallaSettingLevel,
         valhallaSettingToggled
     } from '~/utils/routing';
     import type { ValhallaProfile } from '~/utils/routing';
     import { formatSettingValue, settingCaptions, settingScale } from './profileSettings';
+    import { ACTIVITIES, PROFILE_CHOICES, changedSettings, effectiveOptions, optionChips, profileLabel, profileSettingValues } from './profileOptions';
     import { DirectionsRouteLayer } from './routeLayer';
-    import { type ActivityTypes, type BicycleType, type PedestrianType, USED_SETTINGS, alternativeRouteOptions, buildCostingOptions, buildRouteItem, computeStepsOnePass, routingResultToJSON, settingDefaultValue } from './routeCosting';
+    import { type ActivityTypes, type BicycleType, type PedestrianType, alternativeRouteOptions, buildCostingOptions, buildRouteItem, computeStepsOnePass, routingResultToJSON } from './routeCosting';
     import { type MapPos, boundsOfPositions, computeDistanceBetween, fromPosition } from '~/utils/geo';
     import { computeInsertionIndex } from '~/mapModules/features/routeWaypoint';
     import { ClickType, type ElementClickData, type FeatureClickData, type MapClickData } from '~/mapModules/MapModule';
@@ -170,9 +169,6 @@
     }
 
     const activityTypes = (): ActivityTypes => ({ pedestrian: pedestrian_type, bicycle: bicycle_type });
-    function valhallaSettingsDefaultValue(profile: ValhallaProfile, key, currentOptions?) {
-        return settingDefaultValue(profile, key, activityTypes(), currentOptions);
-    }
     function switchValhallaSetting(key: string, options: any = profileCostingOptions) {
         try {
             if (options === profileCostingOptions) {
@@ -183,7 +179,7 @@
                 const index = settings.indexOf(options[key]);
                 options[key] = settings[(index + 1) % settings.length];
             } else {
-                options[key] = valhallaSettingToggled(key, profile, effectiveOptions(options, key));
+                options[key] = valhallaSettingToggled(key, profile, effectiveOptions(profile, options, key, activityTypes()));
             }
             profileCostingOptions = profileCostingOptions; // for svelte to see the update
             saveProfileSettings(profile);
@@ -1079,26 +1075,7 @@
         }
     }
 
-    // what a setting is at, and where it starts (what a route uses when it was never changed)
-    function profileSettingValues(profileId: ValhallaProfile, key: string) {
-        const options = profileCostingOptions[profileId];
-        const defaultValue = defaultProfileCostingOptions[profileId]?.[key] ?? valhallaSettingsDefaultValue(profileId, key, options);
-        return { value: options[key] ?? defaultValue, defaultValue };
-    }
-    const ACTIVITIES: { [profileId: string]: { value: string; icon: string }[] } = {
-        pedestrian: [
-            { value: 'normal', icon: 'ph-person-simple-walk' },
-            { value: 'mountainairing', icon: 'ph-person-simple-hike' },
-            { value: 'running', icon: 'ph-person-simple-run' }
-        ],
-        bicycle: [
-            { value: 'enduro', icon: 'ph-lightning' },
-            { value: 'road', icon: 'ph-road-horizon' },
-            { value: 'normal', icon: 'ph-bicycle' },
-            { value: 'gravel', icon: 'ph-path' },
-            { value: 'mountain', icon: 'ph-mountains' }
-        ]
-    };
+    const settingValues = (profileId: ValhallaProfile, key: string) => profileSettingValues(profileId, profileCostingOptions[profileId], key, activityTypes());
 
     async function showProfileSettings(profileId: ValhallaProfile, event) {
         try {
@@ -1123,7 +1100,7 @@
                             ApplicationSettings.setString('pedestrian_type', pedestrian_type);
                         }
                     },
-                    getValues: (key: string) => profileSettingValues(profileId, key),
+                    getValues: (key: string) => settingValues(profileId, key),
                     setValue: (key: string, value: number | boolean | null) => {
                         if (value === null) {
                             delete profileCostingOptions[profileId][key];
@@ -1153,7 +1130,7 @@
             const flip = (current: number) => (scale.reversed ? Math.round((min + max - current) * 1e6) / 1e6 : current);
             const captions = settingCaptions(key);
             const caption = (end: string) => (captions.literal ? end : lc(`ps_${end}`));
-            const { value, defaultValue } = profileSettingValues(profile, key);
+            const { value, defaultValue } = settingValues(profile, key);
             await showSliderPopover({
                 debounceDuration: 0,
                 anchor: event.object,
@@ -1315,46 +1292,6 @@
         refreshCollectionView();
     });
 
-    function profileLabel(id: string) {
-        switch (id) {
-            case 'auto':
-                return lc('car');
-            case 'motorcycle':
-                return lc('motorcycle');
-            case 'pedestrian':
-                return lc('walk');
-            default:
-                return lc('bicycle');
-        }
-    }
-
-    // the short names the option chips carry
-    const OPTION_LABELS = {
-        use_highways: 'highways',
-        use_tolls: 'tolls',
-        use_roads: 'roads',
-        use_hills: 'hills',
-        non_network_penalty: 'off_network',
-        weight: 'weight',
-        avoid_bad_surfaces: 'surfaces',
-        driveway_factor: 'driveways',
-        step_penalty: 'steps'
-    };
-    // the chips of each profile: the settings a tap turns and a hold sets exactly
-    const PROFILE_OPTIONS: { [profile in ValhallaProfile]?: string[] } = {
-        auto: ['use_highways', 'use_tolls'],
-        motorcycle: ['use_highways', 'use_tolls'],
-        bicycle: ['use_roads', 'use_hills', 'non_network_penalty', 'weight', 'avoid_bad_surfaces'],
-        pedestrian: ['driveway_factor', 'use_hills', 'weight', 'step_penalty']
-    };
-
-    // `image` is what the system's segmented control draws for an icon-only segment (iOS)
-    const PROFILE_CHOICES: { value: ValhallaProfile; icon: string; image: string }[] = [
-        { value: 'auto', icon: 'ph-car', image: 'res://ph_car' },
-        { value: 'motorcycle', icon: 'ph-motorcycle', image: 'res://ph_motorcycle' },
-        { value: 'pedestrian', icon: 'ph-person-simple-walk', image: 'res://ph_person_simple_walk' },
-        { value: 'bicycle', icon: 'ph-bicycle', image: 'res://ph_bicycle' }
-    ];
     // a feature's mode (public transport) comes after the profiles
     $: choices = [
         ...PROFILE_CHOICES.map((choice) => ({ ...choice, title: profileLabel(choice.value) })),
@@ -1370,30 +1307,8 @@
         }
     }
 
-    // a setting nobody changed is not in the profile's options: it is at the value a route starts with
-    // (the profile's options are an argument: a reactive statement only follows what it names itself)
-    // eslint-disable-next-line @typescript-eslint/no-unused-vars
-    function effectiveOptions(options: { [key: string]: unknown }, key: string, ..._activityTypes: string[]) {
-        return { [key]: options[key] ?? valhallaSettingsDefaultValue(profile, key, options) };
-    }
-    // a setting is changed when it is not what the profile starts with
-    function isSettingChanged(profileId: ValhallaProfile, options: { [key: string]: unknown }, key: string) {
-        const startValue = defaultProfileCostingOptions[profileId]?.[key] ?? valhallaSettingsDefaultValue(profileId, key, options);
-        return options[key] !== undefined && options[key] !== startValue;
-    }
-    // the arguments after the options only make svelte run it again when the type of activity (which changes the defaults) does
-    // eslint-disable-next-line @typescript-eslint/no-unused-vars
-    function changedSettings(profileId: ValhallaProfile, options: { [key: string]: unknown }, ..._activityTypes: string[]) {
-        return USED_SETTINGS[profileId].concat(USED_SETTINGS.common).filter((key) => isSettingChanged(profileId, options, key));
-    }
-    $: profileChanged = !activeMode && changedSettings(profile, profileCostingOptions[profile], pedestrian_type, bicycle_type).length > 0;
-    $: optionChips = activeMode
-        ? []
-        : (PROFILE_OPTIONS[profile] ?? []).map((key) => {
-              const options = effectiveOptions(profileCostingOptions[profile], key, pedestrian_type, bicycle_type);
-              // on: turned up at all within its range, what a tap toggles; the meter is where it is in that range
-              return { key, icon: valhallaSettingIcon[key], label: lc(OPTION_LABELS[key]), level: valhallaSettingLevel(key, profile, options), on: valhallaSettingIsOn(key, profile, options) };
-          });
+    $: profileChanged = !activeMode && changedSettings(profile, profileCostingOptions[profile], { pedestrian: pedestrian_type, bicycle: bicycle_type }).length > 0;
+    $: chips = activeMode ? [] : optionChips(profile, profileCostingOptions[profile], { pedestrian: pedestrian_type, bicycle: bicycle_type });
 </script>
 
 <!-- the panel hangs from the top of the screen, docked: rounded at the bottom only (UX rule 1) -->
@@ -1516,7 +1431,7 @@
                                 <svelte:component this={modeOptions} />
                             {/if}
                         {:else}
-                            {#each optionChips as chip (chip.key)}
+                            {#each chips as chip (chip.key)}
                                 <OptionChip icon={chip.icon} label={chip.label} level={chip.level} on={chip.on} onLongPress={(event) => setSliderCostingOptions(chip.key, event)} onTap={() => switchValhallaSetting(chip.key)} />
                             {/each}
                             <OptionChip icon="ph-timer" label={lc('shortest')} on={costingOptions.shortest} onTap={() => (costingOptions.shortest = !costingOptions.shortest)} />
