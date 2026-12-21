@@ -7,8 +7,7 @@
     import { getUniversalLink, registerUniversalLinkCallback } from '@nativescript-community/universal-links';
     import { Application, ApplicationSettings, Color, GridLayout, Page, Utils } from '@nativescript/core';
     import type { AndroidActivityBackPressedEventData, OrientationChangedEventData } from '@nativescript/core/application/application-interfaces';
-    import { Screen } from '@nativescript/core/platform';
-    import { SDK_VERSION, debounce } from '@nativescript/core/utils';
+    import { SDK_VERSION } from '@nativescript/core/utils';
     import { isSentryEnabled } from '@shared/utils/sentry';
     import { showError } from '@shared/utils/showError';
     import { globalObservable } from '@shared/utils/svelte/ui';
@@ -83,14 +82,15 @@
     import { itemLock, layerProps, preloading, projectionModeSpherical, rotateEnabled, showItemsLayer } from '~/stores/mapStore';
     import { showLegend } from '~/stores/legendStore';
     import { mapTiltRange, peakFinderActive, peakFinderArActive, terrain3dActive, terrainTouchMode } from '~/stores/terrainStore';
-    import { type MapBounds, type MapPos, fromPosition, geometryBounds, getBoundsZoomLevel, toBounds, toPosition } from '~/utils/geo';
+    import { type MapBounds, type MapPos, fromPosition, toPosition } from '~/utils/geo';
     import { showMapPointMenu } from '~/mapModules/mapPointMenu';
     import { hideLoading, onBackButton, showLoading } from '~/utils/ui';
     import { clearTimeout, setTimeout } from '~/utils/utils';
     import { colors, fonts, windowInset, windowSize } from '../../variables';
-    import { focusOffsetOf, getFocusInsets, onFocusInsetsChanged, setFocusInset, viewportOf } from '~/mapModules/focusInsets';
+    import { focusOffsetOf, getFocusInsets, onFocusInsetsChanged, setFocusInset } from '~/mapModules/focusInsets';
     import MapResultPager from '../search/MapResultPager.svelte';
     import { createAppUrlHandler } from './appUrl';
+    import { createMapCamera } from './mapCamera';
     import { createMapMenus } from './mapMenus';
     import { DEFAULT_STYLE, DEFAULT_VARIANT, createMapStyle } from './mapStyle';
 </script>
@@ -123,6 +123,8 @@
     let searchView: Search;
     const mapContext = getMapContext();
     const mapStyle = createMapStyle(mapContext);
+    const mapCamera = createMapCamera({ getMap: () => massifMap, getWindowInsetTop: () => windowInsetTop });
+    export const zoomToItem = mapCamera.zoomToItem;
     const featureMenuItemsStore = featureMenuItems('overflow');
     const mainMenuItemsStore = featureMenuItems('main');
     const featureSideButtonsStore = featureSideButtons();
@@ -312,7 +314,7 @@
             vectorElementClicked: onVectorElementClicked,
             vectorTileElementClicked: onVectorTileElementClicked,
             vectorTileClicked: onVectorTileClicked,
-            getMapViewPort,
+            getMapViewPort: mapCamera.getMapViewPort,
             // getCurrentLayer,
             selectStyle: mapStyle.selectStyle,
             selectItem,
@@ -496,31 +498,6 @@
             bottomSheetStepIndex = step - 1;
         }
     }
-    // never closer to an edge than the widget band under the status bar and the side margins
-    function getMapViewPort() {
-        const { height, width } = massifMap.size();
-        const viewPort = viewportOf({ width: Utils.layout.toDeviceIndependentPixels(width), height: Utils.layout.toDeviceIndependentPixels(height) }, getFocusInsets(), {
-            top: windowInsetTop + 90,
-            bottom: 0,
-            left: 40,
-            right: 40
-        });
-        return {
-            left: Utils.layout.toDevicePixels(viewPort.left),
-            top: Utils.layout.toDevicePixels(viewPort.top),
-            width: Utils.layout.toDevicePixels(viewPort.width),
-            height: Utils.layout.toDevicePixels(viewPort.height)
-        };
-    }
-    const saveSettings = debounce(function () {
-        if (!massifMap) {
-            return;
-        }
-        const camera = massifMap.camera();
-        ApplicationSettings.setNumber('mapZoom', camera.zoom());
-        ApplicationSettings.setNumber('mapBearing', camera.rotation());
-        ApplicationSettings.setString('mapFocusPos', JSON.stringify(fromPosition(camera.position())));
-    }, 500);
 
     let appUrlRegistered = false;
 
@@ -536,11 +513,7 @@
                 uninstallMacMouse = installMacMouse(mapViewInstance, onMapSecondaryClick, () => ($terrain3dActive ? $terrainTouchMode : 'classic'));
             }
 
-            const pos = JSON.parse(ApplicationSettings.getString('mapFocusPos', '{"lat":45.2012,"lon":5.7222}')) as MapPos;
-            const zoom = ApplicationSettings.getNumber('mapZoom', 10);
-            const bearing = ApplicationSettings.getNumber('mapBearing', 0);
-            // ONE move: position, zoom and rotation set separately animate against each other
-            massifMap.camera().moveTo(pos, { zoom, rotation: bearing });
+            const { pos, zoom, bearing } = mapCamera.restoreCamera();
             DEV_LOG && console.log('onMainMapReady', JSON.stringify(pos), zoom, bearing, layerStack.layers.length, theme);
             // re-add what modules registered before the map existed, and after an activity re-create
             layerStack.layers.forEach((added) => {
@@ -609,7 +582,7 @@
             if (!mapMoved) {
                 unFocusSearch();
             }
-            endPendingFit();
+            mapCamera.endPendingFit();
             mapContext.runOnModules('onMapInteraction', {
                 data: {
                     panAction: e.panAction,
@@ -624,7 +597,7 @@
         massifMap.onStable((e) => {
             if (mapMoved) {
                 mapMoved = false;
-                saveSettings();
+                mapCamera.saveCameraState();
             }
             mapContext.runOnModules('onMapStable', { data: { reason: e.reason as MapMoveReason } });
         });
@@ -733,7 +706,7 @@
             if ($peakFinderActive) {
                 return;
             }
-            endPendingFit();
+            mapCamera.endPendingFit();
             if (isFeatureInteresting && setSelected && $itemLock && $selectedItem) {
                 return;
             }
@@ -936,74 +909,6 @@
         mapResultQuery = query;
     }
 
-    interface ZoomToItemOptions {
-        item: IItem;
-        zoom?: number;
-        minZoom?: number;
-        duration?;
-        forceZoomOut?: boolean;
-        followInsets?: boolean;
-    }
-    // the sheet and panel resting states are decided a few frames after the fit: refit until they settle
-    const FOLLOW_INSETS_WINDOW = 800;
-    /** dp. A fit keeps this far from the free area's edges: the start and end flags of a route stay in view */
-    const FIT_PADDING = 40;
-    let pendingFit: ZoomToItemOptions = null;
-    let pendingFitTimer;
-    function endPendingFit() {
-        clearTimeout(pendingFitTimer);
-        pendingFit = null;
-    }
-    export function zoomToItem(options: ZoomToItemOptions) {
-        const { duration = 200, followInsets = false, forceZoomOut = false, item, minZoom, zoom } = options;
-        endPendingFit();
-        if (followInsets) {
-            pendingFit = options;
-            pendingFitTimer = setTimeout(endPendingFit, FOLLOW_INSETS_WINDOW);
-        }
-        const viewPort = getMapViewPort();
-        // DEV_LOG && console.log('zoomToItem', viewPort, item.properties?.zoomBounds, item.properties?.extent, !!item.route);
-        const padding = Utils.layout.toDevicePixels(FIT_PADDING);
-        const screen = {
-            min: { x: viewPort.left + padding, y: viewPort.top + padding },
-            max: { x: viewPort.left + viewPort.width - padding, y: viewPort.top + viewPort.height - padding }
-        };
-        const camera = massifMap.camera();
-        if (item.properties?.zoomBounds) {
-            const zoomLevel = getBoundsZoomLevel(item.properties.zoomBounds, {
-                width: Screen.mainScreen.widthDIPs,
-                height: Screen.mainScreen.widthDIPs
-            });
-            if (forceZoomOut || camera.zoom() < zoomLevel) {
-                camera.fitBounds(toBounds(item.properties.zoomBounds), { screen, resetRotation: true, duration });
-            }
-        } else if (item.properties?.extent) {
-            let extent: [number, number, number, number] = item.properties.extent as [number, number, number, number];
-            if (typeof extent === 'string') {
-                if (extent[0] !== '[') {
-                    extent = `[${extent as string}]` as any;
-                }
-                extent = JSON.parse(extent as any);
-            }
-            camera.fitBounds(
-                [
-                    [extent[0], extent[1]],
-                    [extent[2], extent[3]]
-                ],
-                { screen, integerZoom: true, resetRotation: true, duration: 200 }
-            );
-        } else if (item.route) {
-            const bounds = geometryBounds(item.geometry);
-            if (bounds) {
-                camera.fitBounds(toBounds(bounds), { screen, integerZoom: true, resetRotation: true, duration: 200 });
-            }
-        } else if (item.geometry.type === 'Point') {
-            // one move rather than a zoom animation racing a position animation
-            const target = item.geometry.coordinates as [number, number];
-            camera.moveTo(target, { zoom: zoom ?? (minZoom ? Math.max(minZoom, camera.zoom()) : undefined), duration });
-        }
-        // DEV_LOG && console.log('zoomToItem done ');
-    }
     export function unselectItem(updateBottomSheet = true, forceUnlock = false) {
         // DEV_LOG && console.log('unselectItem', updateBottomSheet, !!$selectedItem, new Error().stack);
 
@@ -1131,9 +1036,7 @@
         clearTimeout(focusInsetsTimer);
         focusInsetsTimer = setTimeout(() => {
             applyFocusOffset();
-            if (pendingFit) {
-                zoomToItem(pendingFit);
-            }
+            mapCamera.refitPending();
         }, 0);
     });
     onDestroy(() => {
