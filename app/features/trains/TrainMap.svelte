@@ -24,7 +24,10 @@
 
     const TILE_CACHE = 16 * 1024 * 1024;
     const FIT_MARGIN = 28;
-    const PATH_LAYER = 1;
+    // the layers of the source, in the order they are created. A path is of the style's `directions` layer, as a journey on the main map: its width follows the zoom
+    const STOPS_LAYER = 1;
+    const PATH_LAYER = 2;
+    const PATH_ID = 20260103;
     const DIMMED_ALPHA = 0.35;
     const MARKER_SIZE = 26;
     const RING_SIZE = 36;
@@ -50,7 +53,7 @@
             const path = (coordinates: number[][], routeColor: string): GeoJSON.Feature => ({
                 type: 'Feature',
                 geometry: { type: 'LineString', coordinates },
-                properties: { route_id: leg.id, route_color: routeColor, color: routeColor }
+                properties: { id: PATH_ID, class: 'transit', style: { color: routeColor } }
             });
             const cut = train?.legId === leg.id ? splitPathAt(leg.coordinates, train) : null;
             return [
@@ -68,7 +71,9 @@
         if (!source) {
             return;
         }
-        source.setGeoJSON(PATH_LAYER, { type: 'FeatureCollection', features: features() });
+        const drawn = features();
+        source.setGeoJSON(STOPS_LAYER, { type: 'FeatureCollection', features: drawn.filter((feature) => feature.geometry.type === 'Point') });
+        source.setGeoJSON(PATH_LAYER, { type: 'FeatureCollection', features: drawn.filter((feature) => feature.geometry.type === 'LineString') });
         // the style draws the stop with this id white and bigger
         mapContext.innerDecoder.call('setStyleParameters', { selected_id_str: boardingStopId ?? '' });
         const first = legs.map((leg) => leg.id).join('|');
@@ -129,6 +134,7 @@
             });
             source = massifMap.source('source.train', { type: 'geojson', simplifyTolerance: 2, minZoom: 0, maxZoom: 24 });
             source.createLayer('routes');
+            source.createLayer('directions');
             const layer = massifMap.addLayer('layer.train', {
                 type: 'vector',
                 source: source.id,
