@@ -10,6 +10,8 @@ export default defineConfig({
             { find: /^~\/(utils\/ui|utils\/utils)$/, replacement: fromRoot('./app/$1/index.common.ts') },
             { find: /^@akylas\/nativescript-app-utils$/, replacement: fromRoot('./node_modules/@akylas/nativescript-app-utils/index.ios.js') },
             { find: /^@nativescript-community\/css-theme$/, replacement: fromRoot('./node_modules/@nativescript-community/css-theme/index.js') },
+            // platform-split module with no `.ts`: tests mock it, the alias only lets the import resolve
+            { find: '~/utils/cameraFov', replacement: fromRoot('./app/utils/cameraFov.android.ts') },
             { find: '~', replacement: fromRoot('./app') },
             { find: '@shared', replacement: fromRoot('./tools/app') },
             { find: 'kiss-orm', replacement: fromRoot('./node_modules/@akylas/kiss-orm') }
