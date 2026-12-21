@@ -36,6 +36,7 @@ import {
 import { watchingLocation } from '~/stores/mapStore';
 import { SPEED_WINDOW, ScreenRefresher } from '~/services/navigation/ScreenRefresher';
 import { autoRerouteSkipReason } from '~/services/navigation/autoReroute';
+import { backgroundUpdateInterval, navigationWatchOptions } from '~/services/navigation/gpsRate';
 import { ZoomController } from '~/services/navigation/ZoomController';
 import { computeDistanceBetween } from '~/utils/geo';
 import {
@@ -59,16 +60,6 @@ export const NavigationOffRouteEvent = 'navigationOffRoute';
 /** a detour or a whole new route was applied, `data.auto` telling whether the user asked for it */
 export const NavigationReroutedEvent = 'navigationRerouted';
 
-/** ms: gps rate while navigation is auto-paused, just enough to notice we started moving again */
-const PAUSED_UPDATE_INTERVAL = 10000;
-/** ms: nothing reads the speed of a pause the user asked for, so the dot only has to stay roughly live */
-const MANUAL_PAUSED_UPDATE_INTERVAL = 60000;
-/** seconds to the next maneuver past which the background gps rate can be slowed down */
-const FAR_FROM_MANEUVER_TIME = 60;
-/** how much the background rate is slowed down out there */
-const FAR_FROM_MANEUVER_INTERVAL_FACTOR = 4;
-/** ms: however far the next maneuver is, the map still has to be roughly current */
-const MAX_BACKGROUND_UPDATE_INTERVAL = 20000;
 /** meters from the end at which we consider the route done */
 const ARRIVAL_DISTANCE = 30;
 
@@ -376,32 +367,22 @@ export class NavigationService extends Observable {
         if (!navigating) {
             return {};
         }
-        const updateDistance = get(navigationGpsUpdateDistance);
-        if (this.state === NavigationState.PAUSED) {
-            // an automatic pause has to notice movement to undo itself; a pause the user asked for is
-            // undone by the user, so nothing there reads the speed at all
-            return { minimumUpdateTime: this.autoPaused ? PAUSED_UPDATE_INTERVAL : MANUAL_PAUSED_UPDATE_INTERVAL, updateDistance };
-        } else if (this.appInBackground) {
-            return { minimumUpdateTime: this.backgroundUpdateInterval(), updateDistance };
-        } else {
-            // in foreground only the distance filter applies, the rate stays the user's own setting
-            return updateDistance > 0 ? { updateDistance } : null;
-        }
+        return navigationWatchOptions({
+            paused: this.state === NavigationState.PAUSED,
+            autoPaused: this.autoPaused,
+            appInBackground: this.appInBackground,
+            updateDistance: get(navigationGpsUpdateDistance),
+            backgroundInterval: () => this.backgroundUpdateInterval()
+        });
     }
 
-    // slowed down when far (in time) from the next maneuver, back to the user's rate well before it
     private backgroundUpdateInterval() {
-        const interval = get(navigationBackgroundUpdateInterval);
-        const progress = get(navigationProgress);
-        if (!interval || !progress || progress.stale || !(progress.distanceToNextInstruction > 0)) {
-            return interval;
-        }
-        const timeToManeuver = progress.distanceToNextInstruction / Math.max(this.medianSpeed(), 1);
-        if (timeToManeuver <= FAR_FROM_MANEUVER_TIME || progress.distanceToNextInstruction <= get(navigationManeuverWakeDistance)) {
-            return interval;
-        }
-        // never faster than what the user asked for: the cap is there to slow us down, not to speed us up
-        return Math.max(interval, Math.min(interval * FAR_FROM_MANEUVER_INTERVAL_FACTOR, MAX_BACKGROUND_UPDATE_INTERVAL));
+        return backgroundUpdateInterval({
+            interval: get(navigationBackgroundUpdateInterval),
+            progress: get(navigationProgress),
+            speed: this.medianSpeed(),
+            wakeDistance: get(navigationManeuverWakeDistance)
+        });
     }
 
     // only on a change: restarting the watch every fix costs more than the fixes it saves
