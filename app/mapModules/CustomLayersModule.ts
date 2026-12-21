@@ -1,4 +1,4 @@
-import type { MassifLayer, MassifMap, MassifObject, MassifSource, SpecArg } from '@nativescript-community/ui-massifmaps/api';
+import type { MassifLayer, MassifMap, MassifSource } from '@nativescript-community/ui-massifmaps/api';
 import { showBottomSheet } from '@nativescript-community/ui-bottomsheet/svelte';
 import { alert, confirm, login, prompt } from '@nativescript-community/ui-dialogs';
 import { Application, ApplicationSettings, profile } from '@nativescript/core';
@@ -17,6 +17,7 @@ import { peakFinderSource, terrainMaxZoom } from '~/stores/terrainStore';
 import { showError } from '@shared/utils/showError';
 import { getDataFolder, getDefaultMBTilesDir } from '~/utils/utils';
 import { HILLSHADE_OPTIONS, SLOPE_COLORS, SLOPE_STEPS } from '~/mapModules/customLayers/hillshade';
+import { LOCAL_MAP_NAME, LOCAL_TERRAIN_NAME, LocalDataLoader, localInventory } from '~/mapModules/customLayers/localDataLoader';
 import { type DownloadableSource, SourceDownloader } from '~/mapModules/customLayers/sourceDownloader';
 import { CONTOUR_SLOT, TerrainSlots } from '~/mapModules/customLayers/terrainSlots';
 import { type LayerOption, writeLayerOption } from '~/mapModules/customLayers/layerOptions';
@@ -31,21 +32,6 @@ import { Label } from '@nativescript-community/ui-label';
 import { colors } from '~/variables';
 import { SilentError } from '@akylas/nativescript-app-utils/error';
 import { CLog } from '@nativescript-community/sentry';
-import { debounce } from '@nativescript/core/utils';
-import {
-    type LocalArchive,
-    type LocalInventory,
-    type SourceInput,
-    archiveSpec,
-    archivesWithRole,
-    enabledLocalData,
-    fallbackChain,
-    mergedSpec,
-    orderedSpec,
-    vectorArchives,
-    vectorChain
-} from '~/mapModules/localData/archives';
-import { disabledLocalData, localMapOnlineFallback, localTerrainOnlineFallback, scanLocalData } from '~/mapModules/localData/scan';
 const mapContext = getMapContext();
 
 export { SLOPE_COLORS, SLOPE_STEPS };
@@ -70,17 +56,9 @@ export const panoramaImagery = writable<SourceItem>(null);
 // flips asynchronously while mbtiles are scanned: UI must react to the store, not read a snapshot
 export const mapCapabilities = writable({ hasLocalData: false, hasTerrain: false, hasRoute: false });
 
-/** What the last scan of the data folder found, enabled or not; null before one ran. */
-export const localInventory = writable<LocalInventory>(null);
-
 export const LOCAL_DATA_SUPPORTED = !__DISABLE_OFFLINE__ && (!__ANDROID__ || !PLAY_STORE_BUILD || SDK_VERSION < 11);
 
-// item names double as the settings key prefix (`Local_opacity`), so they stay as they were
-export const LOCAL_MAP_NAME = 'Local';
-export const LOCAL_TERRAIN_NAME = 'Hillshade';
-
-// the style fades the bathymap's `global_landcover` out over z8-9 (`lowzoom_landcover`), tile zoom 8 here
-const BATHYMAP_LAST_ZOOM = 8;
+export { LOCAL_MAP_NAME, LOCAL_TERRAIN_NAME, localInventory };
 
 export interface SourceItem {
     downloading?: boolean;
@@ -157,8 +135,8 @@ export default class CustomLayersModule extends MapModule {
         }
     }
     // the style draws the bathymap's landcover only where the app merges the archive in
-    private hasBathymap = false;
-    private applyLowzoomLandcover() {
+    hasBathymap = false;
+    applyLowzoomLandcover() {
         this.terrain.setStyleParameters({ lowzoom_landcover: this.hasBathymap ? '1' : '0' });
     }
     /** The sheet persists the value first: the woven layer's options are read back from the settings. */
@@ -477,7 +455,7 @@ export default class CustomLayersModule extends MapModule {
                         if (folderPath && Folder.exists(folderPath)) {
                             await this.loadLocalData(folderPath);
                         }
-                        this.watchLocalDataSettings();
+                        this.local.watchLocalDataSettings();
                         if (this.customSources.length === 0) {
                             const showFirstPresentation = ApplicationSettings.getBoolean('showFirstPresentation', true);
                             if (showFirstPresentation) {
@@ -669,197 +647,10 @@ export default class CustomLayersModule extends MapModule {
     set hasRoute(value: boolean) {
         mapCapabilities.update((capabilities) => ({ ...capabilities, hasRoute: value }));
     }
-    /** The SDK objects the current local load built, released once the next one replaced them. */
-    private localObjects: MassifObject[] = [];
-    private localGeneration = 0;
-    private localFolder: string;
-    // one load at a time: a toggle while one builds would interleave their items
-    private localLoad = Promise.resolve();
-    private localDataUnsubscribers: (() => void)[] = [];
-
+    private local = new LocalDataLoader(this);
     /** Rescans the folder and rebuilds the Local map and terrain items in place. */
-    loadLocalData(folder = this.localFolder) {
-        this.localLoad = this.localLoad.then(() => this.buildLocalData(folder)).catch(showError);
-        return this.localLoad;
-    }
-
-    private watchLocalDataSettings() {
-        const reload = debounce(() => this.loadLocalData(), 300);
-        let ready = false;
-        this.localDataUnsubscribers = [localMapOnlineFallback, localTerrainOnlineFallback, disabledLocalData].map((store) => store.subscribe(() => ready && reload()));
-        ready = true;
-    }
-
-    private async buildLocalData(folder: string) {
-        if (!folder) {
-            return;
-        }
-        this.localFolder = folder;
-        const inventory = scanLocalData(folder);
-        localInventory.set(inventory);
-        const enabled = enabledLocalData(inventory, get(disabledLocalData));
-        const previousObjects = this.localObjects;
-        this.localObjects = [];
-        this.localGeneration++;
-        const local = await this.buildLocalMapItem(enabled);
-        const terrainItem = await this.buildLocalTerrainItem(enabled);
-        const replacedLayers = [this.setLocalItem(LOCAL_MAP_NAME, local?.item), this.setLocalItem(LOCAL_TERRAIN_NAME, terrainItem)];
-
-        const archives = [...enabled.regions.flatMap((region) => region.archives), ...enabled.world];
-        this.hasLocalData = !!local;
-        this.hasBathymap = !!local && archivesWithRole(enabled.world, 'bathymap').length > 0;
-        this.applyLowzoomLandcover();
-        this.hasRoute = archives.some((archive) => archive.role === 'routes');
-        packageService.setLocalVectorData(local?.layer, archivesWithRole(archives, 'map'));
-        // before the replaced layers go: it moves the terrain slots off them
-        this.updateTerrain();
-        replacedLayers.forEach((layer) => layer?.destroy());
-        previousObjects.forEach((object) => object.destroy());
-    }
-
-    /** Swaps a Local item in place, keeping its rank. Returns the layer it took off, for the caller to release. */
-    private setLocalItem(name: string, item: SourceItem | null) {
-        const index = this.customSources.findIndex((source) => source.local && source.name === name);
-        const previous = index === -1 ? null : this.customSources.getItem(index);
-        // by stack membership: the woven DEM's `layer` is the composite's child, never in the stack
-        const previousLayer = previous ? (previous.terrainLayer ?? previous.layer) : null;
-        const stacked = !!previousLayer && mapContext.getLayerIndex(previousLayer) !== -1;
-        if (item && !item.terrain && stacked) {
-            mapContext.replaceLayer(previousLayer, item.layer);
-        } else {
-            if (stacked) {
-                mapContext.removeLayer(previousLayer);
-            }
-            if (item && !item.terrain) {
-                mapContext.addLayer(item.layer, 'map');
-            }
-        }
-        // the list's splice handler would move the layer into the custom layers' range
-        const listening = this.listenForSourceChanges;
-        this.listenForSourceChanges = false;
-        if (item && previous) {
-            this.customSources.setItem(index, item);
-        } else if (item) {
-            this.customSources.push(item);
-        } else if (previous) {
-            this.customSources.splice(index, 1);
-        }
-        this.listenForSourceChanges = listening;
-        return previousLayer;
-    }
-
-    /** `multi` picks the archive per tile from each one's tile mask; a lone region needs none. */
-    private localMulti(name: string, sources: SourceInput[]) {
-        if (sources.length <= 1) {
-            return sources[0];
-        }
-        const prefix = `source.local.${this.localGeneration}.${name}`;
-        const multi = mapContext.getMap().source(`${prefix}.multi`, { type: 'multi' });
-        this.localObjects.push(multi);
-        sources.forEach((source, index) => multi.call('add', this.localSourceHandle(`${prefix}.${index}`, source), ''));
-        return multi.handle;
-    }
-
-    private localSourceHandle(id: string, input: SourceInput) {
-        if (typeof input === 'number') {
-            return input;
-        }
-        const source = mapContext.getMap().source(id, input);
-        this.localObjects.push(source);
-        return source.handle;
-    }
-
-    private localBathymap(archives: LocalArchive[]) {
-        const handles = archives.map((archive, index) => {
-            const source = mapContext.getMap().source(`source.local.${this.localGeneration}.bathymap.${index}`, archiveSpec(archive));
-            this.localObjects.push(source);
-            // merged over whichever source answers: past this it would replace their parent tiles
-            source.set('maxOverzoomLevel', Math.max(0, BATHYMAP_LAST_ZOOM - source.get('maxZoom')));
-            return source.handle;
-        });
-        return mergedSpec(handles);
-    }
-
-    /** Its own cache file: the same provider added as a layer already has one under its id. */
-    private async onlineFallback(providerId: string) {
-        await this.getSourcesLibrary();
-        const provider = this.baseProviders[providerId] ?? this.overlayProviders[providerId];
-        const data = provider && (await this.createDataSource(`${providerId}_local_fallback`, provider));
-        return data ? { provider, sourceSpec: data.sourceSpec } : null;
-    }
-
-    private async buildLocalMapItem({ regions, world }: LocalInventory) {
-        const regionSources = regions.map((region) => mergedSpec(vectorArchives(region.archives).map(archiveSpec))).filter(Boolean);
-        const worldSource = mergedSpec(vectorArchives(world).map(archiveSpec));
-        const bathymap = this.localBathymap(archivesWithRole(world, 'bathymap'));
-        if (!regionSources.length && !worldSource && !bathymap) {
-            return null;
-        }
-        const online = get(localMapOnlineFallback) ? await this.onlineFallback('openfreemap') : null;
-        const opacity = ApplicationSettings.getNumber(`${LOCAL_MAP_NAME}_opacity`, 1);
-        // composite so the DEM can be woven into the style's layer order rather than stacked
-        const spec: SpecArg<'layer', 'composite-vector'> = {
-            type: 'composite-vector',
-            source: vectorChain({ regions: this.localMulti('map', regionSources), online: online?.sourceSpec, world: worldSource, bathymap }),
-            style: mapContext.mapDecoder.id,
-            layerBlendingSpeed: isEInk ? 0 : 3,
-            labelBlendingSpeed: isEInk ? 0 : 3,
-            labelRenderOrder: 1, // VECTOR_TILE_RENDER_ORDER_LAST
-            opacity,
-            preloading: get(preloading),
-            clickRadius: layerProps['clickRadius'],
-            tileCacheCapacity: (__CATALYST__ ? 256 : 30) * 1024 * 1024,
-            clickHandlerLayerFilter: clickFilterFor(get(clickHandlerLayerFilter)),
-            tileSubstitutionPolicy: 'TILE_SUBSTITUTION_POLICY_VISIBLE',
-            visible: opacity !== 0
-        };
-        const layer = mapContext.getMap().buildLayer(`layer.local.${this.localGeneration}`, spec);
-        layer.onFeatureClick((e) => {
-            e.consumed = mapContext.vectorTileClicked(mapContext.featureClickData(e));
-        });
-        const item: SourceItem = {
-            layer,
-            spec,
-            name: LOCAL_MAP_NAME,
-            opacity,
-            options: {
-                zoomLevelBias: {
-                    min: 0,
-                    max: 5,
-                    step: 0.05,
-                    default: 0
-                }
-            },
-            legend: 'https://www.openstreetmap.org/key.html',
-            local: true,
-            provider: { name: LOCAL_MAP_NAME, attribution: online && getProviderAttribution(online.provider) }
-        };
-        return { item, layer };
-    }
-
-    private async buildLocalTerrainItem({ regions, world }: LocalInventory): Promise<SourceItem> {
-        const regionSources = regions.flatMap((region) => archivesWithRole(region.archives, 'terrain').map(archiveSpec));
-        const worldSource = orderedSpec(archivesWithRole(world, 'terrain').map(archiveSpec));
-        if (!regionSources.length && !worldSource) {
-            return null;
-        }
-        const online = get(localTerrainOnlineFallback) ? await this.onlineFallback('mapterhorn') : null;
-        const chain = fallbackChain({ regions: this.localMulti('terrain', regionSources), online: online?.sourceSpec, world: worldSource });
-        // the offline tiles carry no encoding of their own and would borrow the online source's terrarium, which flattens
-        // their mapbox relief; an archive declaring its own encoding still wins
-        const source = online && typeof chain === 'object' ? { ...chain, metaData: { dem_encoding: 'mapbox' } } : chain;
-        // no addLayer: updateTerrain stacks it or weaves it into `#hillshade`
-        const layer = this.createHillshadeLayer(`layer.hillshade.local.${this.localGeneration}`, LOCAL_TERRAIN_NAME, source);
-        return {
-            name: LOCAL_TERRAIN_NAME,
-            opacity: ApplicationSettings.getNumber(`${LOCAL_TERRAIN_NAME}_opacity`, 1),
-            layer,
-            terrainLayer: layer,
-            options: HILLSHADE_OPTIONS,
-            local: true,
-            terrain: true,
-            provider: { name: LOCAL_TERRAIN_NAME, attribution: online && getProviderAttribution(online.provider) }
-        };
+    loadLocalData(folder?: string) {
+        return this.local.loadLocalData(folder);
     }
 
     private downloader = new SourceDownloader(this);
@@ -1012,8 +803,7 @@ export default class CustomLayersModule extends MapModule {
 
     onMapDestroyed() {
         super.onMapDestroyed();
-        this.localDataUnsubscribers.forEach((unsubscribe) => unsubscribe());
-        this.localDataUnsubscribers = [];
+        this.local.release();
         this.imageryUnsubscriber?.();
         this.imageryUnsubscriber = null;
         this.terrainPaintUnsubscriber?.();
@@ -1022,7 +812,6 @@ export default class CustomLayersModule extends MapModule {
         this.imagery = null;
         hybridImagery.set(null);
         panoramaImagery.set(null);
-        this.localObjects = [];
         this.customSources.splice(0, this.customSources.length);
     }
 
