@@ -90,8 +90,11 @@ describe('buildFollowedCards', () => {
         expect(card).toMatchObject({ phase: 'changeMissed', status: 'veryLate', to: 'Bourgoin' });
     });
 
-    it('skips a trip nothing was fetched for yet', () => {
-        expect(buildFollowedCards([trip], {}, NOW)).toEqual([]);
+    it('draws a trip nothing was fetched for yet from its schedule', () => {
+        const [card] = buildFollowedCards([trip], {}, NOW);
+        expect(card).toMatchObject({ id: 'a+b', phase: 'waiting', status: 'ok', timeMillis: at(10), delayMinutes: 0, fetchedAtMillis: 0 });
+        expect(card.track).toBeUndefined();
+        expect(card.change).toMatchObject({ station: 'Bourgoin', minutes: 11, state: 'ok' });
     });
 
     it('draws an arrival with its arrive track', () => {

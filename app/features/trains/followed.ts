@@ -7,6 +7,7 @@ import {
     type TrainFollow,
     type TrainFollowStatus,
     type TrainModel,
+    buildScheduleModel,
     statusOf
 } from '~/features/trains/trainFollow';
 
@@ -190,7 +191,8 @@ const isArrivalModel = (model: TrainModel | undefined): model is ArrivalModel =>
 export function buildFollowedCards(follows: TrainFollow[], models: Record<string, TrainModel>, now: number): FollowedCard[] {
     return follows.flatMap((follow) => {
         const model = models[follow.id];
-        const card = follow.kind === 'itinerary' ? itineraryCard(follow, isItineraryModel(model) ? model : undefined, now) : arrivalCard(follow, isArrivalModel(model) ? model : undefined, now);
+        // a trip not fetched yet is drawn from its schedule: the sheet can open while the first fetch still runs
+        const card = follow.kind === 'itinerary' ? itineraryCard(follow, isItineraryModel(model) ? model : buildScheduleModel(follow, now), now) : arrivalCard(follow, isArrivalModel(model) ? model : undefined, now);
         return card ? [card] : [];
     });
 }

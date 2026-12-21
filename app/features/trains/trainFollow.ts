@@ -337,6 +337,11 @@ export function buildItineraryModel(follow: ItineraryFollow, resolved: (Resolved
     };
 }
 
+/** what a trip is before anything was fetched, or when nothing could be: its schedule, with `fetchedAtMillis` 0 so that the next refresh fetches */
+export function buildScheduleModel(follow: ItineraryFollow, now: number): ItineraryModel {
+    return { ...buildItineraryModel(follow, [], now), fetchedAtMillis: 0 };
+}
+
 // a long train ride can change a connection: look at least this often once on board
 const ON_BOARD_INTERVAL = 10 * MINUTE;
 

@@ -17,6 +17,7 @@ import {
     buildItineraryFollow,
     buildItineraryModel,
     buildLostModel,
+    buildScheduleModel,
     expiresAtOf,
     findLegStops,
     findStop,
@@ -172,7 +173,7 @@ class TrainFollowService {
                     DEV_LOG && console.error('TrainFollowService.fetchModel', follow.id, error);
                     if (follow.kind === 'itinerary' && !model) {
                         // the widget draws the trip from its schedule until a fetch works
-                        model = { ...buildItineraryModel(follow, [], now), fetchedAtMillis: 0 };
+                        model = buildScheduleModel(follow, now);
                         store().saveModel(nativeContext, follow.id, JSON.stringify(model));
                     }
                 }
