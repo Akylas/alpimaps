@@ -10,6 +10,7 @@
     import { get } from 'svelte/store';
     import { isEInk } from '~/helpers/theme';
     import { cloneLayerSpec, getMapContext } from '~/mapModules/MapModule';
+    import { uniqueMapId } from '~/mapModules/mapIds';
     import { getUserBitmapUrl } from '~/mapModules/UserLocationModule';
     import type { IItem } from '~/models/Item';
     import { clearSection, focusKeyOf, routeFocus } from '~/routeFeatures/lens/routeFocusStore';
@@ -27,6 +28,7 @@
 
     $: ({ colorOnSurface, colorPrimary } = $colors);
 
+    const heroId = uniqueMapId('routeHero');
     const mapContext = getMapContext();
     let massifMap: MassifMap;
     let source: MassifSource<'massif::GeoJSONVectorTileDataSource'>;
@@ -36,7 +38,7 @@
     const owned: MassifObject[] = [];
 
     function onMapReady(event) {
-        massifMap = api.attach(event.object, { id: 'map.routeHero' });
+        massifMap = api.attach(event.object, { id: `map.${heroId}` });
         mapContext.setMapDefaultOptions(massifMap);
         try {
             let layers = mapContext.getLayers('map');
@@ -47,18 +49,18 @@
             layers.forEach((added, index) => {
                 const spec = cloneLayerSpec(added.layer, owned);
                 if (spec?.type === 'composite-vector') {
-                    mapContext.mapModule('customLayers')?.attachTerrain(massifMap.addLayer(`layer.routeHero.base${index}`, { ...spec, tileCacheCapacity: HERO_TILE_CACHE }));
+                    mapContext.mapModule('customLayers')?.attachTerrain(massifMap.addLayer(`layer.${heroId}.base${index}`, { ...spec, tileCacheCapacity: HERO_TILE_CACHE }));
                 } else if (spec?.type === 'vector') {
-                    massifMap.addLayer(`layer.routeHero.base${index}`, { ...spec, tileCacheCapacity: HERO_TILE_CACHE });
+                    massifMap.addLayer(`layer.${heroId}.base${index}`, { ...spec, tileCacheCapacity: HERO_TILE_CACHE });
                 } else if (spec) {
-                    massifMap.addLayer(`layer.routeHero.base${index}`, spec);
+                    massifMap.addLayer(`layer.${heroId}.base${index}`, spec);
                 }
             });
-            source = massifMap.source('source.routeHero', { type: 'geojson', lineMetrics: true, simplifyTolerance: 2, minZoom: 0, maxZoom: 24 });
+            source = massifMap.source(`source.${heroId}`, { type: 'geojson', lineMetrics: true, simplifyTolerance: 2, minZoom: 0, maxZoom: 24 });
             source.createLayer('items');
             source.createLayer('poi');
             createCursor();
-            massifMap.addLayer('layer.routeHero', {
+            massifMap.addLayer(`layer.${heroId}`, {
                 type: 'vector',
                 source: source.id,
                 style: mapContext.innerDecoder.id,
@@ -100,16 +102,16 @@
     // the main map's selection dot, hidden until a point is picked. A point, not the main map's marker: a billboard
     // draws over every layer, a point in its layer's place, here under the route
     function createCursor() {
-        const markerSource = massifMap.source('source.routeHero.cursor', { type: 'local', projection: { type: 'EPSG:4326' } });
+        const markerSource = massifMap.source(`source.${heroId}.cursor`, { type: 'local', projection: { type: 'EPSG:4326' } });
         const color = new Color(isEInk ? colorOnSurface : colorPrimary).setAlpha(isEInk ? 255 : 178).hex;
-        cursorMarker = massifMap.object('element', 'element.routeHero.cursor', {
+        cursorMarker = massifMap.object('element', `element.${heroId}.cursor`, {
             type: 'point',
             position: toPosition({ lat: 0, lon: 0 }),
             visible: false,
             style: { type: 'point', size: 20, clickSize: 0, bitmap: { type: 'url', url: getUserBitmapUrl('dot', color, color) } }
         });
         markerSource.call('add', cursorMarker.handle);
-        massifMap.addLayer('layer.routeHero.cursor', { type: 'elements', source: markerSource.id });
+        massifMap.addLayer(`layer.${heroId}.cursor`, { type: 'elements', source: markerSource.id });
     }
     function drawCursor(index: number | undefined) {
         const position = index !== undefined ? routeCoordinates(item.geometry)[index] : undefined;

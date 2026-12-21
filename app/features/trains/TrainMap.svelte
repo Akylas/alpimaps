@@ -9,6 +9,7 @@
     import { splitPathAt } from '~/features/trains/livePosition';
     import type { MapLeg } from '~/features/trains/trainStops';
     import { cloneLayerSpec, getMapContext } from '~/mapModules/MapModule';
+    import { uniqueMapId } from '~/mapModules/mapIds';
     import { getUserBitmapUrl } from '~/mapModules/UserLocationModule';
     import { type MapPos, geoJSONBounds, toPosition } from '~/utils/geo';
     import { colors } from '~/variables';
@@ -22,6 +23,7 @@
     export let selectedStop: MapPos | null = null;
     export let onStopTap: (stopId: string) => void = null;
 
+    const trainId = uniqueMapId('train');
     const TILE_CACHE = 16 * 1024 * 1024;
     const FIT_MARGIN = 28;
     // the layers of the source, in the order they are created. A path is of the style's `directions` layer, as a journey on the main map: its width follows the zoom
@@ -114,7 +116,7 @@
     }
 
     function onMapReady(event) {
-        massifMap = api.attach(event.object, { id: 'map.train' });
+        massifMap = api.attach(event.object, { id: `map.${trainId}` });
         mapContext.setMapDefaultOptions(massifMap);
         massifMap.set('focusPointOffset', [0, 0]);
         try {
@@ -125,17 +127,17 @@
             layers.forEach((added, index) => {
                 const spec = cloneLayerSpec(added.layer, owned);
                 if (spec?.type === 'composite-vector') {
-                    mapContext.mapModule('customLayers')?.attachTerrain(massifMap.addLayer(`layer.train.base${index}`, { ...spec, tileCacheCapacity: TILE_CACHE }));
+                    mapContext.mapModule('customLayers')?.attachTerrain(massifMap.addLayer(`layer.${trainId}.base${index}`, { ...spec, tileCacheCapacity: TILE_CACHE }));
                 } else if (spec?.type === 'vector') {
-                    massifMap.addLayer(`layer.train.base${index}`, { ...spec, tileCacheCapacity: TILE_CACHE });
+                    massifMap.addLayer(`layer.${trainId}.base${index}`, { ...spec, tileCacheCapacity: TILE_CACHE });
                 } else if (spec) {
-                    massifMap.addLayer(`layer.train.base${index}`, spec);
+                    massifMap.addLayer(`layer.${trainId}.base${index}`, spec);
                 }
             });
-            source = massifMap.source('source.train', { type: 'geojson', simplifyTolerance: 2, minZoom: 0, maxZoom: 24 });
+            source = massifMap.source(`source.${trainId}`, { type: 'geojson', simplifyTolerance: 2, minZoom: 0, maxZoom: 24 });
             source.createLayer('routes');
             source.createLayer('directions');
-            const layer = massifMap.addLayer('layer.train', {
+            const layer = massifMap.addLayer(`layer.${trainId}`, {
                 type: 'vector',
                 source: source.id,
                 style: mapContext.innerDecoder.id,
@@ -150,8 +152,8 @@
                     onStopTap(featureData.stopId);
                 }
             });
-            ringMarker = createMarker('train.ring', 'ring', colorPrimary, 'rgba(0,0,0,0)', RING_SIZE);
-            trainMarker = createMarker('train.marker', 'dot', colorPrimary, '#ffffff', MARKER_SIZE);
+            ringMarker = createMarker(`${trainId}.ring`, 'ring', colorPrimary, 'rgba(0,0,0,0)', RING_SIZE);
+            trainMarker = createMarker(`${trainId}.marker`, 'dot', colorPrimary, '#ffffff', MARKER_SIZE);
             place(trainMarker, train);
             place(ringMarker, selectedStop);
             draw();

@@ -7,16 +7,18 @@
     import { showError } from '@shared/utils/showError';
     import { onDestroy } from 'svelte';
     import { cloneLayerSpec, getMapContext } from '~/mapModules/MapModule';
+    import { uniqueMapId } from '~/mapModules/mapIds';
     import type { IItem } from '~/models/Item';
     import { toBounds } from '~/utils/geo';
 
     export let item: IItem;
     /** what the form changed: it is drawn over the item's properties */
     export let changes: Record<string, unknown> = {};
-    /** the name of its registry entries: two item maps can live at once (the page and its form) */
+    /** the name of its registry entries, made unique per instance: item maps can live at once (the page and its form) */
     export let id: string;
     export let zoom = 14;
 
+    const mapId = uniqueMapId(id);
     const TILE_CACHE = 16 * 1024 * 1024;
     const FIT_MARGIN = 20;
     const mapContext = getMapContext();
@@ -39,7 +41,7 @@
     }
 
     function onMapReady(event) {
-        massifMap = api.attach(event.object, { id: `map.${id}` });
+        massifMap = api.attach(event.object, { id: `map.${mapId}` });
         mapContext.setMapDefaultOptions(massifMap);
         // the main map's focus insets are not this map's: it looks at its own centre
         massifMap.set('focusPointOffset', [0, 0]);
@@ -51,16 +53,16 @@
             layers.forEach((added, index) => {
                 const spec = cloneLayerSpec(added.layer, owned);
                 if (spec?.type === 'composite-vector') {
-                    mapContext.mapModule('customLayers')?.attachTerrain(massifMap.addLayer(`layer.${id}.base${index}`, { ...spec, tileCacheCapacity: TILE_CACHE }));
+                    mapContext.mapModule('customLayers')?.attachTerrain(massifMap.addLayer(`layer.${mapId}.base${index}`, { ...spec, tileCacheCapacity: TILE_CACHE }));
                 } else if (spec?.type === 'vector') {
-                    massifMap.addLayer(`layer.${id}.base${index}`, { ...spec, tileCacheCapacity: TILE_CACHE });
+                    massifMap.addLayer(`layer.${mapId}.base${index}`, { ...spec, tileCacheCapacity: TILE_CACHE });
                 } else if (spec) {
-                    massifMap.addLayer(`layer.${id}.base${index}`, spec);
+                    massifMap.addLayer(`layer.${mapId}.base${index}`, spec);
                 }
             });
-            source = massifMap.source(`source.${id}`, { type: 'geojson', simplifyTolerance: 2, minZoom: 0, maxZoom: 24 });
+            source = massifMap.source(`source.${mapId}`, { type: 'geojson', simplifyTolerance: 2, minZoom: 0, maxZoom: 24 });
             source.createLayer('items');
-            massifMap.addLayer(`layer.${id}`, {
+            massifMap.addLayer(`layer.${mapId}`, {
                 type: 'vector',
                 source: source.id,
                 style: mapContext.innerDecoder.id,
