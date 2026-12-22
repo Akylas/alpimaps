@@ -14,7 +14,7 @@ def top_bar(t):
     p=t['plat']; bh=44 if p=='ios' else 48
     if p=='and': sb=iconbtn(t,'magnifyingglass','tonal',bh,isz=24)
     else: sb=iconbtn(t,'magnifyingglass','glass',bh,isz=22)
-    return A(8,TOP,sb)+A(390-8-bh,TOP,iconbtn(t,'dotsthreevertical','glass',bh,isz=22))
+    return A(8,TOP,sb)+A(390-8-bh,TOP,iconbtn(t,'dotsthreevertical','glass' if p!='and' else 'mapround',bh,isz=22))
 def left_y(t): return TOP+(44 if t['plat']=='ios' else 48)+10
 def vbar_c(t,icons):
     p=t['plat']
