@@ -4,9 +4,10 @@ vi.hoisted(() => {
     vi.stubGlobal('__APP_ID__', 'test');
     vi.stubGlobal('__APP_VERSION__', '0');
 });
-vi.mock('@nativescript/core', () => ({ knownFolders: {}, path: {} }));
+vi.mock('@nativescript/core', () => ({ knownFolders: { temp: () => ({ path: '/temp' }) }, path: { join: (...parts: string[]) => parts.join('/') } }));
 vi.mock('~/utils/massif', () => ({ massifIcon: () => '', massifIconFontFamily: '' }));
-vi.mock('~/services/NetworkService', () => ({ maxAgeMonth: 0, networkService: {} }));
+const request = vi.hoisted(() => vi.fn());
+vi.mock('~/services/NetworkService', () => ({ maxAgeMonth: 0, networkService: { request, getCacheControl: () => 'max-age=1' } }));
 vi.mock('~/features/trains/SncfRealtimeService', () => ({ addSncfRealtime: (stopTimes) => Promise.resolve(stopTimes) }));
 
 import { type TransitousStop, type TransitousStopTime, transitousService } from '~/features/trains/TransitousService';
@@ -46,5 +47,15 @@ describe('getStationTimes', () => {
     it('keeps two trains with the same number at other times', async () => {
         vi.spyOn(transitousService, 'getStopTimes').mockImplementation(async () => [stopTime('a', '17540', 0), stopTime('b', '17540', 120)]);
         expect(await transitousService.getStationTimes([STOPS[0]])).toHaveLength(2);
+    });
+});
+
+describe('getRouteShapes', () => {
+    it('asks for a file, not a JSON answer: iOS parses a JSON request into an object it cannot save', async () => {
+        request.mockResolvedValue('/temp/lines.json');
+        await transitousService.getRouteShapes({ min: { lat: 1, lon: 2 }, max: { lat: 3, lon: 4 } });
+        const [params] = request.mock.calls[0];
+        expect(params.toFile).toMatch(/^\/temp\/transit_lines_/);
+        expect(params.headers['Content-Type']).toBe('application/octet-stream');
     });
 });
