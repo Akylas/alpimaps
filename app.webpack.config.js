@@ -7,6 +7,7 @@ const nsWebpack = require('@akylas/nativescript-webpack');
 const CopyPlugin = require('copy-webpack-plugin');
 const { patchEinkColor } = require('./scripts/massif-eink-color.mjs');
 const { patchAppLayers } = require('./scripts/massif-app-layers.mjs');
+const { patchAppRoutes } = require('./scripts/massif-app-routes.mjs');
 const ForkTsCheckerWebpackPlugin = require('fork-ts-checker-webpack-plugin');
 const { sentryWebpackPlugin } = require('@sentry/webpack-plugin');
 const TerserPlugin = require('terser-webpack-plugin');
@@ -791,12 +792,12 @@ module.exports = (env, params = {}) => {
             // its fonts too: the map draws with the app's MassifIcons (APP_FONTS in MapModule.ts)
             globOptions: { ...globOptions, ignore: [...globOptions.ignore, '**/osm*', '**/custom*', '**/fonts/**', '**/iconfont/**', '**/style.mss', '**/project.json'] }
         });
-        // its style.mss patched for eink_color, as the `buildstyle` copy is (scripts/massif-eink-color.mjs)
+        // its style.mss patched for eink_color and without its two route rules, as the `buildstyle` copy is (scripts/massif-eink-color.mjs, massif-app-routes.mjs)
         copyPatterns.push({
             context: join(projectRoot, 'node_modules/@massif-maps/styles/cartocss-iconfont'),
             from: 'style.mss',
             to: 'assets/styles/massif',
-            transform: { transformer: (buffer) => Buffer.from(patchEinkColor(buffer.toString())) }
+            transform: { transformer: (buffer) => Buffer.from(patchAppRoutes(patchEinkColor(buffer.toString()))) }
         });
         // its project.json with the app's attachments placed in the draw order, as the `buildstyle` copy is (scripts/massif-app-layers.mjs)
         copyPatterns.push({
