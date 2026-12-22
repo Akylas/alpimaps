@@ -10,7 +10,6 @@ export const ITEM_ACTION_ORDER: Record<string, number> = {
     save: 10,
     navigate: 20,
     directions: 30,
-    directions_from: 40,
     instructions: 50,
     profile: 60,
     stats: 70,
@@ -28,6 +27,12 @@ export const ITEM_ACTION_ORDER: Record<string, number> = {
 const UNKNOWN_ORDER = 500;
 // above any index of the leading ids, below nothing: the table's order comes after them
 const TABLE_OFFSET = 1000;
+
+/** The group of the menu list an action sits in: the route (below 100), to learn and see (below 200), the rest. */
+export function itemActionGroup(action: { id: string; order?: number }): number {
+    const order = ITEM_ACTION_ORDER[action.id] ?? action.order ?? UNKNOWN_ORDER;
+    return order < 100 ? 0 : order < 200 ? 1 : 2;
+}
 
 export function sortItemActions<T extends { id: string; order?: number }>(actions: T[], first: string[]): T[] {
     function rank(action: T) {

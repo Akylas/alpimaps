@@ -419,3 +419,8 @@ export function latLngToTileXY(lat, lng, zoom, tileSize = 256) {
 export function getLongitudeTimeZoneOffset(lng: number) {
     return -Math.ceil((lng / 7.5 - 1) / 2);
 }
+
+/** `45.9237° N, 6.8694° E`: the way a position is read and copied. */
+export function formatCoordinates({ lat, lon }: MapPos) {
+    return `${Math.abs(lat).toFixed(4)}° ${lat < 0 ? 'S' : 'N'}, ${Math.abs(lon).toFixed(4)}° ${lon < 0 ? 'W' : 'E'}`;
+}

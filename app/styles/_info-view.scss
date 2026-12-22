@@ -1,0 +1,145 @@
+// v8 info-view: styles of the item sheet only (shared controls stay in _controls.scss).
+// A selected place or route: title block, stat tiles, actions, then the cards, all plain on one docked sheet
+//   .ns-ios      the sheet is the system glass on iOS 26+, the page colour under it elsewhere
+//   .ns-android  tonal sheet, tonal tiles and buttons
+//   .ns-eink     white, outlined, no alpha
+
+// ---------------------------------------------------------------- the sheet
+
+// iOS 26: the system draws the material, the surface paints nothing
+.ui-sheet.info-sheet.glass {
+    background-color: transparent;
+}
+
+// the strip under the sheet's steps, over the home indicator: the same surface as the sheet, without its corners
+.ui-sheet.info-sheet-footer {
+    border-top-left-radius: 0;
+    border-top-right-radius: 0;
+    border-width: 0;
+}
+
+// ---------------------------------------------------------------- title block
+
+// 22 under the top edge puts the title under the grabber (8 + 4), the sides are the sheet's 16
+.info-header {
+    padding: 22 16 0 16;
+}
+
+.info-title {
+    font-size: 21;
+    font-weight: 600;
+    color: var(--colorOnSurface);
+
+    .ns-eink & {
+        font-weight: bold;
+    }
+}
+
+.info-subline {
+    margin-top: 2;
+}
+
+.info-subicon {
+    margin-right: 6;
+    font-size: 15;
+    color: var(--colorOnSurfaceVariant);
+    vertical-alignment: middle;
+
+    .ns-eink & {
+        color: black;
+    }
+}
+
+// the waymark of a route, drawn in its own colours
+.info-symbol {
+    margin-right: 7;
+    vertical-alignment: middle;
+}
+
+.info-subtitle {
+    font-size: 13;
+    color: var(--colorOnSurfaceVariant);
+    vertical-alignment: middle;
+
+    .ns-eink & {
+        color: black;
+    }
+}
+
+.info-option {
+    margin-left: 4;
+    font-size: 15;
+    vertical-alignment: middle;
+}
+
+// ---------------------------------------------------------------- stat tiles
+
+// a route's totals: a step off the sheet (iOS the system fill, Android container high), outlined on e-ink
+.info-tile {
+    height: 44;
+    margin: 0 4;
+    padding: 0 6;
+    border-radius: 12;
+    background-color: var(--colorFill);
+
+    .ns-android & {
+        background-color: var(--colorSurfaceContainerHigh);
+    }
+
+    .ns-eink & {
+        background-color: white;
+        border-width: 1;
+        border-color: black;
+        border-radius: 10;
+    }
+
+    // the departure went by: a red outline, black and thicker on e-ink
+    &.alert {
+        border-width: 1.5;
+        border-color: var(--colorError);
+    }
+
+    .ns-eink &.alert {
+        border-width: 2.5;
+        border-color: black;
+    }
+}
+
+// ---------------------------------------------------------------- actions
+
+// the row under the title block: the main action filled, one tonal, then round icon buttons
+.info-actions {
+    padding: 0 16;
+}
+
+// the row is as high as its buttons: top is the middle, and a glass button measured high for a moment does not slide up
+.info-action-label {
+    margin-right: 8;
+    vertical-alignment: top;
+}
+
+// a round action: a bare icon on every item, outlined on e-ink
+.ui-iconbtn.info-action {
+    margin-right: 4;
+    vertical-alignment: top;
+    background-color: transparent;
+
+    .ns-android & {
+        width: 48;
+    }
+
+    .ns-eink & {
+        background-color: white;
+        border-width: 1.5;
+        border-color: black;
+        border-radius: 10;
+    }
+}
+
+// ---------------------------------------------------------------- cards
+
+// a card of the sheet (profile, stats): no card of its own, the content sits on the sheet
+.info-card {
+    background-color: transparent;
+    border-width: 0;
+}
