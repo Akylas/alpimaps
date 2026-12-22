@@ -6,6 +6,7 @@ import { Application, ApplicationSettings, Color, profile } from '@nativescript/
 import { ChangeType, ChangedData, ObservableArray } from '@nativescript/core/data/observable-array';
 import { File, Folder, path } from '@nativescript/core/file-system';
 import { get, writable } from 'svelte/store';
+import { type SourceChoice, categorySubtitle } from '~/components/layers/addLayer';
 import type { Provider } from '~/data/tilesources';
 import { l, lc } from '~/helpers/locale';
 import { isEInk } from '~/helpers/theme';
@@ -1673,49 +1674,59 @@ export default class CustomLayersModule extends MapModule {
         this.imagery = null;
     }
 
+    /** The source the imagery uses now: the hybrid map's, or the peak finder's own. */
+    currentImagerySource(panorama: boolean) {
+        return panorama ? get(peakFinderSource) : ApplicationSettings.getString(IMAGERY_SOURCE_KEY, DEFAULT_IMAGERY_SOURCE);
+    }
+
     /** Any raster base map can be the imagery, the default first. */
-    async pickImagerySource() {
-        const current = ApplicationSettings.getString(IMAGERY_SOURCE_KEY, DEFAULT_IMAGERY_SOURCE);
-        const provider = await this.chooseImagery(current);
-        if (provider && provider.id !== current) {
+    async getImagerySources(current: string): Promise<SourceChoice[]> {
+        await this.getSourcesLibrary();
+        const ids = Object.keys(this.baseProviders)
+            .filter((id) => id !== DEFAULT_IMAGERY_SOURCE && !this.baseProviders[id].hillshade && !isVectorUrl(this.baseProviders[id].url))
+            .sort();
+        return [DEFAULT_IMAGERY_SOURCE, ...ids].map((id) => {
+            const provider = this.baseProviders[id];
+            const data = this.getTestImageAndHeaders(provider);
+            const subtitle = [id === DEFAULT_IMAGERY_SOURCE && lc('default_source'), id === current && lc('in_use')].filter(Boolean).join(' · ');
+            return { id, title: id, subtitle, image: data?.url, imageHeaders: data?.headers, current: id === current, provider };
+        });
+    }
+
+    /** The hybrid map's imagery takes the provider, or the peak finder's own. */
+    async setImagerySource(provider: Provider, panorama: boolean) {
+        if (provider.id === this.currentImagerySource(panorama)) {
+            return;
+        }
+        if (panorama) {
+            peakFinderSource.set(provider.id);
+        } else {
             await this.showImagery(get(massifVariant) === 'hybrid', provider.id);
         }
     }
 
     /** The peak finder's own choice, kept apart from the hybrid map's. */
     async pickPanoramaSource() {
-        const current = get(peakFinderSource);
-        const provider = await this.chooseImagery(current, lc('peak_finder_source'));
-        if (provider && provider.id !== current) {
-            peakFinderSource.set(provider.id);
-        }
-    }
-
-    private async chooseImagery(current: string, title = lc('hybrid_imagery')): Promise<Provider> {
-        await this.getSourcesLibrary();
+        const current = this.currentImagerySource(true);
         const OptionSelect = (await import('~/components/common/OptionSelect.svelte')).default;
-        const ids = Object.keys(this.baseProviders)
-            .filter((id) => id !== DEFAULT_IMAGERY_SOURCE && !this.baseProviders[id].hillshade && !isVectorUrl(this.baseProviders[id].url))
-            .sort();
+        const choices = await this.getImagerySources(current);
         const results = await showBottomSheet({
             parent: null,
             view: OptionSelect,
             skipCollapsedState: true,
             props: {
                 height: 460,
-                title,
+                title: lc('peak_finder_source'),
                 titleIcon: 'mdi-satellite-variant',
                 showFilter: true,
                 rowHeight: 64,
-                options: [DEFAULT_IMAGERY_SOURCE, ...ids].map((id) => {
-                    const provider = this.baseProviders[id];
-                    const data = this.getTestImageAndHeaders(provider);
-                    const subtitle = [id === DEFAULT_IMAGERY_SOURCE && lc('default_source'), id === current && lc('in_use')].filter(Boolean).join(' · ');
-                    return { type: 'image', title: id, subtitle, data: provider, image: data?.url, imageHeaders: data?.headers };
-                })
+                options: choices.map((choice) => ({ type: 'image', title: choice.title, subtitle: choice.subtitle, data: choice.provider, image: choice.image, imageHeaders: choice.imageHeaders }))
             }
         });
-        return (Array.isArray(results) ? results[0] : results)?.data;
+        const provider = (Array.isArray(results) ? results[0] : results)?.data;
+        if (provider) {
+            await this.setImagerySource(provider, true);
+        }
     }
 
     onMapDestroyed() {
@@ -1734,47 +1745,33 @@ export default class CustomLayersModule extends MapModule {
         this.customSources.splice(0, this.customSources.length);
     }
 
-    async addSource() {
+    /** What the Add a layer page lists: every base map, the ones already in the stack marked. */
+    async getAddableSources(): Promise<SourceChoice[]> {
         await this.getSourcesLibrary();
-        const OptionSelect = (await import('~/components/common/OptionSelect.svelte')).default;
-        const results = await showBottomSheet({
-            parent: null,
-            view: OptionSelect,
-            skipCollapsedState: true,
-            props: {
-                height: 460,
-                title: lc('pick_source'),
-                titleIcon: 'mdi-layers-plus',
-                showFilter: true,
-                rowHeight: 64,
-                options: Object.keys(this.baseProviders)
-                    .sort()
-                    .map((s) => {
-                        const p = this.baseProviders[s];
-                        const data = this.getTestImageAndHeaders(p);
-                        return { type: 'image', title: s, isPick: false, data: this.baseProviders[s], image: data?.url, imageHeaders: data?.headers };
-                    })
-            }
-        });
-        const result = Array.isArray(results) ? results[0] : results;
-        if (result) {
-            const provider = result.data as Provider;
-            const name = provider.id || result.name;
+        const added = new Set(this.savedProviderIds());
+        return Object.keys(this.baseProviders)
+            .sort()
+            .map((id) => {
+                const provider = this.baseProviders[id];
+                const data = this.getTestImageAndHeaders(provider);
+                return { id, title: id, subtitle: categorySubtitle(provider.category), image: data?.url, imageHeaders: data?.headers, added: added.has(provider.id || id), provider };
+            });
+    }
 
-            const savedSources: (string | Provider)[] = JSON.parse(ApplicationSettings.getString('added_providers', '[]'));
-            const layerIndex = savedSources.findIndex((s) => (typeof s === 'string' ? s : s?.id) === name);
-            if (layerIndex !== -1) {
-                throw new SilentError({ message: lc('data_source_already_added', name), showAsSnack: true });
-            }
-            // if (result.isPick) {
-            //     provider.name = File.fromPath(provider.url).name;
-            //     provider.id = provider.url;
-            //     provider.type = 'orux';
-            // }
-            const data = await this.createDataSourceAndMapLayer(provider.id || result.name, provider);
-            if (data) {
-                this.addDataSource(data);
-            }
+    private savedProviderIds() {
+        const savedSources: (string | Provider)[] = JSON.parse(ApplicationSettings.getString('added_providers', '[]'));
+        return savedSources.map((source) => (typeof source === 'string' ? source : source?.id));
+    }
+
+    /** Puts a source on top of the stack as a layer of its own. */
+    async addSourceFromProvider(provider: Provider) {
+        const name = provider.id;
+        if (this.savedProviderIds().includes(name)) {
+            throw new SilentError({ message: lc('data_source_already_added', name), showAsSnack: true });
+        }
+        const data = await this.createDataSourceAndMapLayer(name, provider);
+        if (data) {
+            this.addDataSource(data);
         }
     }
 
