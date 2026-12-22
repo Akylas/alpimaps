@@ -1,9 +1,10 @@
 <script lang="ts">
-    // the sky toggle as a reusable pill: outlined, tinted when selected, filled for a view's one main action.
-    // A layout rather than an mdbutton: inside the item sheet, the sheet's pan gesture swallows a native
-    // button's touches, taps and long presses alike
-    import { isEInk } from '~/helpers/theme';
-    import { colors, fonts } from '~/variables';
+    // the sky toggle as a pill: outlined, tonal when selected, filled for a view's one main action. The button of the
+    // design: kept for its callers, who pick `primary`, `selected` and `danger` rather than a kind
+    import { createEventDispatcher } from '@shared/utils/svelte/ui';
+    import Button from '~/components/ui/Button.svelte';
+    import { fonts } from '~/variables';
+    import type { ButtonKind } from '~/components/ui/classes';
 
     export let icon: string = null;
     export let iconFontFamily: string = null;
@@ -14,21 +15,21 @@
     /** Overrides the content colour, eg a setting's strength. */
     export let color: string = null;
 
-    let { colorError, colorOnPrimary, colorOnSurface, colorPrimary } = $colors;
-    $: ({ colorError, colorOnPrimary, colorOnSurface, colorPrimary } = $colors);
+    let kind: ButtonKind;
+    // the callers listen with `on:tap`: a native event cannot be forwarded with a bare `on:tap`, the dispatcher can
+    const dispatch = createEventDispatcher();
 
-    $: clazz = 'chip' + (primary ? ' primary' : selected ? ' selected' : '') + (danger ? ' danger' : '');
-    $: contentColor = color || (primary || (selected && isEInk) ? (isEInk ? 'white' : colorOnPrimary) : danger ? colorError : selected ? colorPrimary : colorOnSurface);
+    $: kind = primary ? 'filled' : danger ? 'danger' : selected ? 'tonal' : 'outline';
 </script>
 
-<gridlayout class={clazz} horizontalAlignment="left" rippleColor={primary ? colorOnPrimary : colorPrimary} {...$$restProps} on:tap on:longPress>
-    <!-- the labels fill the pill and center their text: a label sized to its content can be laid out before the pill has its height and stay off-center -->
-    <stacklayout horizontalAlignment="center" orientation="horizontal">
-        {#if icon}
-            <label color={contentColor} fontFamily={iconFontFamily || $fonts.mdi} fontSize={18} text={icon} verticalTextAlignment="middle" />
-        {/if}
-        {#if label}
-            <label color={contentColor} fontSize={14} fontWeight={primary || selected ? 'bold' : 'normal'} maxLines={1} paddingLeft={icon ? 6 : 0} text={label} verticalTextAlignment="middle" />
-        {/if}
-    </stacklayout>
-</gridlayout>
+<Button
+    check={true}
+    {color}
+    {icon}
+    iconFontFamily={iconFontFamily ?? $fonts.mdi}
+    {kind}
+    {label}
+    {selected}
+    {...$$restProps}
+    onLongPress={(event) => dispatch('longPress', event)}
+    onTap={(event) => dispatch('tap', event)} />

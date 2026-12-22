@@ -1,7 +1,6 @@
 <script lang="ts">
     // a soft rounded row of the options sheet, as the layers sheet draws its items: a leading icon, the content in
     // the default slot, an info glyph that opens `description` under the row, and a `trailing` slot for the control
-    import { isEInk } from '~/helpers/theme';
     import { colors, fonts } from '~/variables';
 
     export let icon: string = null;
@@ -9,23 +8,11 @@
     export let expanded = false;
     export let onInfo: () => void = null;
 
-    let { colorOnSurface, colorOnSurfaceVariant, colorPrimary, colorSurfaceContainer } = $colors;
-    $: ({ colorOnSurface, colorOnSurfaceVariant, colorPrimary, colorSurfaceContainer } = $colors);
+    let { colorOnSurfaceVariant } = $colors;
+    $: ({ colorOnSurfaceVariant } = $colors);
 </script>
 
-<gridlayout
-    backgroundColor={colorSurfaceContainer}
-    borderColor={isEInk ? colorOnSurface : null}
-    borderRadius={12}
-    borderWidth={isEInk ? 1 : 0}
-    columns="auto,*,auto,auto"
-    margin="3 12"
-    padding="8 14"
-    rippleColor={colorPrimary}
-    rows="auto,auto"
-    {...$$restProps}
-    on:tap
-    on:longPress>
+<gridlayout class="ui-cardrow" columns="auto,*,auto,auto" rows="auto,auto" {...$$restProps} on:tap on:longPress>
     <!-- always there, empty without an icon: a row in a list template must keep its structure from one item to the next -->
     <label class="listIcon" text={icon ?? ''} visibility={icon ? 'visible' : 'collapse'} />
     <slot />
