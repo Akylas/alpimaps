@@ -1,7 +1,8 @@
 <script lang="ts">
-    // An icon button: 44 on the map, 40 in a bar, 32 compact. `floating` puts it on its own surface, as the map
-    // buttons are: on iOS 26+ a system glass button (it reacts to touch as the system's do), elsewhere a label on
-    // a `Surface`. The icon is the text, in the icon font.
+    // An icon button: 44 on the map, 40 in a bar, 32 compact. On iOS 26+ a floating one is a system glass button (it reacts to touch as the
+    // system's do); on Android the Material `mdbutton` (ripple) with its fill, insets and minimum size undone, so `.ui-iconbtn` draws it;
+    // elsewhere a label. `floating` puts it on its own `Surface` (not on iOS 26). The icon is the text, in the icon font.
+    // Android needs gesturehandler with the fix of nativescript-community/gesturehandler#26 (a button that scrolls its own text lost its tap).
     import { isGlass } from '~/helpers/theme';
     import { fonts } from '~/variables';
     import Surface from './Surface.svelte';
@@ -44,16 +45,43 @@
         on:longPress={(event) => onLongPress?.(event)} />
 {:else if floating}
     <Surface class={className} horizontalAlignment="center" kind="floating" shape="round" verticalAlignment="middle" {...$$restProps}>
-        <label
-            class={buttonClass}
-            fontFamily={iconFontFamily ?? $fonts.ph}
-            isUserInteractionEnabled={!disabled}
-            rotate={rotation}
-            text={icon}
-            {...colorProps}
-            on:tap={(event) => onTap?.(event)}
-            on:longPress={(event) => onLongPress?.(event)} />
+        {#if __ANDROID__}
+            <mdbutton
+                class={buttonClass}
+                fontFamily={iconFontFamily ?? $fonts.ph}
+                isUserInteractionEnabled={!disabled}
+                padding={0}
+                rotate={rotation}
+                text={icon}
+                variant="text"
+                {...colorProps}
+                on:tap={(event) => onTap?.(event)}
+                on:longPress={(event) => onLongPress?.(event)} />
+        {:else}
+            <label
+                class={buttonClass}
+                fontFamily={iconFontFamily ?? $fonts.ph}
+                isUserInteractionEnabled={!disabled}
+                rotate={rotation}
+                text={icon}
+                {...colorProps}
+                on:tap={(event) => onTap?.(event)}
+                on:longPress={(event) => onLongPress?.(event)} />
+        {/if}
     </Surface>
+{:else if __ANDROID__}
+    <mdbutton
+        class={classes(buttonClass, className)}
+        fontFamily={iconFontFamily ?? $fonts.ph}
+        isUserInteractionEnabled={!disabled}
+        padding={0}
+        rotate={rotation}
+        text={icon}
+        variant="text"
+        {...colorProps}
+        {...$$restProps}
+        on:tap={(event) => onTap?.(event)}
+        on:longPress={(event) => onLongPress?.(event)} />
 {:else}
     <label
         class={classes(buttonClass, className)}
