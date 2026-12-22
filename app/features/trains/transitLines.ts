@@ -325,9 +325,9 @@ registerMapFeature({
             text: 'mdi-train-bus',
             tooltip: lc('lines'),
             isSelected: $showingTransitLines,
-            onTap: async (event) => {
+            onTap: async (_event, _button, anchor) => {
                 try {
-                    await (await import('~/features/trains/openTransitLinesMenu')).showTransitLinesPopover(event.object);
+                    await (await import('~/features/trains/openTransitLinesMenu')).showTransitLinesPopover(anchor);
                 } catch (error) {
                     showError(error);
                 }
