@@ -5,6 +5,7 @@
     import PageStack from '~/components/ui/PageStack.svelte';
     import type { PageSpec } from '~/components/ui/pageSlide';
     import SettingsSheet from '~/components/ui/SettingsSheet.svelte';
+    import FollowedTrains from '~/features/trains/FollowedTrains.svelte';
     import LineDetails from '~/features/trains/LineDetails.svelte';
     import LineTimesheet from '~/features/trains/LineTimesheet.svelte';
     import RailStationBottomSheet from '~/features/trains/RailStationBottomSheet.svelte';
@@ -17,7 +18,7 @@
     let pages: PageStack;
 
     function isTransitPage(page: PageSpec): page is TransitPage {
-        return page.id === 'stop' || page.id === 'station' || page.id === 'line' || page.id === 'timetable';
+        return page.id === 'stop' || page.id === 'station' || page.id === 'line' || page.id === 'timetable' || page.id === 'followed';
     }
 
     const releaseRoom = reserveTransitSheetRoom();
@@ -33,9 +34,11 @@
             {#if page.id === 'stop'}
                 <StopLinesBottomSheet name={page.name} onBack={back} onPush={push} position={page.position} />
             {:else if page.id === 'station'}
-                <RailStationBottomSheet arrivals={page.arrivals} name={page.name} onBack={back} position={page.position} />
+                <RailStationBottomSheet arrivals={page.arrivals} name={page.name} onBack={back} onPush={push} position={page.position} />
             {:else if page.id === 'line'}
                 <LineDetails directionIndex={page.directionIndex} line={page.line} onBack={back} onPush={push} position={page.position} />
+            {:else if page.id === 'followed'}
+                <FollowedTrains onBack={back} />
             {:else if page.id === 'timetable'}
                 <LineTimesheet directionIndex={page.directionIndex} line={page.line} onBack={back} onPush={push} position={page.position} stopId={page.stopId} stopName={page.stopName} />
             {/if}

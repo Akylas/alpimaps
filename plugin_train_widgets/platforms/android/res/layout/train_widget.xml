@@ -30,7 +30,7 @@
             android:layout_marginStart="8dp"
             android:layout_weight="1"
             android:maxLines="1"
-            android:text="@string/tf_widget_label"
+            android:text="@string/tf_following"
             android:textColor="@color/tf_text"
             android:textSize="13sp"
             android:textStyle="bold" />

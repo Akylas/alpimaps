@@ -279,3 +279,256 @@
         color: black;
     }
 }
+
+// ---- followed trains: the track tile, the change card, a card of the list
+
+// the track is the biggest thing of a followed train: a tile with the word over the value. A track not announced is a dashed tile with a dash
+.followed-tile {
+    border-radius: 14;
+    background-color: var(--colorPrimaryContainer);
+
+    &.dashed {
+        border-width: 1.5;
+        border-color: var(--colorOutline);
+        background-color: transparent;
+    }
+
+    // the track that changed: filled, the old one struck through beside it
+    &.filled {
+        background-color: var(--colorPrimary);
+    }
+
+    &.dim {
+        opacity: 0.5;
+    }
+
+    .ns-eink & {
+        border-width: 2;
+        border-color: black;
+        border-radius: 8;
+        background-color: white;
+
+        &.filled {
+            background-color: black;
+        }
+    }
+}
+
+.followed-tile-caption {
+    padding-top: 8;
+    font-size: 11;
+    font-weight: 600;
+    letter-spacing: 0.04;
+    text-align: center;
+    color: var(--colorOnPrimaryContainer);
+
+    .dashed > &,
+    .dim > & {
+        color: var(--colorOnSurfaceVariant);
+    }
+
+    .filled > & {
+        color: var(--colorOnPrimary);
+    }
+
+    .ns-eink & {
+        color: black;
+    }
+
+    .ns-eink .filled > & {
+        color: white;
+    }
+}
+
+.followed-tile-value {
+    font-weight: bold;
+    text-align: center;
+    vertical-align: middle;
+    color: var(--colorOnPrimaryContainer);
+
+    .dashed > &,
+    .dim > & {
+        color: var(--colorOnSurfaceVariant);
+    }
+
+    .filled > & {
+        color: var(--colorOnPrimary);
+    }
+
+    .ns-eink & {
+        color: black;
+    }
+
+    .ns-eink .filled > & {
+        color: white;
+    }
+}
+
+.followed-tile-was {
+    font-size: 12;
+    text-decoration: line-through;
+    color: var(--colorOnPrimary);
+
+    .ns-eink & {
+        color: white;
+    }
+}
+
+// a card of the list, and the change card inside it or on its own
+.followed-card {
+    margin: 0 16 12 16;
+    padding: 14;
+    border-radius: 20;
+    background-color: var(--colorSurfaceContainerHigh);
+
+    .ns-eink & {
+        border-width: 2;
+        border-color: black;
+        background-color: white;
+    }
+}
+
+.followed-change {
+    padding: 12;
+    border-radius: 16;
+    background-color: var(--colorSurfaceContainerHighest);
+
+    &.risk {
+        background-color: var(--colorTertiaryContainer);
+    }
+
+    &.missed,
+    &.cancelled {
+        background-color: var(--colorErrorContainer);
+    }
+
+    .ns-eink & {
+        border-width: 1.5;
+        border-color: black;
+        background-color: white;
+    }
+}
+
+.followed-title {
+    font-size: 18;
+    font-weight: 600;
+    color: var(--colorOnSurface);
+
+    .ns-eink & {
+        color: black;
+        font-weight: bold;
+    }
+}
+
+.followed-big {
+    font-size: 40;
+    font-weight: bold;
+    color: var(--colorOnSurface);
+
+    .ns-eink & {
+        color: black;
+    }
+}
+
+.followed-status {
+    padding: 3 10;
+    border-radius: 12;
+    font-size: 13;
+    font-weight: 600;
+    color: var(--colorOnPrimaryContainer);
+    background-color: var(--colorPrimaryContainer);
+
+    &.late,
+    &.risk {
+        color: var(--colorTertiary);
+        background-color: var(--colorTertiaryContainer);
+    }
+
+    &.veryLate,
+    &.cancelled,
+    &.missed {
+        color: var(--colorError);
+        background-color: var(--colorErrorContainer);
+    }
+
+    .ns-eink & {
+        border-width: 1.5;
+        border-color: black;
+        color: black;
+        background-color: white;
+    }
+}
+
+.followed-bar {
+    height: 6;
+    border-radius: 3;
+    background-color: var(--colorOutlineVariant);
+
+    .ns-eink & {
+        background-color: white;
+        border-width: 1.5;
+        border-color: black;
+    }
+}
+
+.followed-bar-done {
+    height: 6;
+    border-radius: 3;
+    background-color: var(--colorPrimary);
+
+    .ns-eink & {
+        background-color: black;
+    }
+}
+
+.followed-row {
+    margin: 4 16 8 16;
+    padding: 10 14;
+    border-radius: 16;
+    background-color: var(--colorPrimaryContainer);
+
+    .ns-eink & {
+        border-width: 1.5;
+        border-color: black;
+        background-color: white;
+    }
+}
+
+.followed-row-title {
+    font-size: 15;
+    font-weight: 600;
+    color: var(--colorOnPrimaryContainer);
+
+    .ns-eink & {
+        color: black;
+    }
+}
+
+.followed-row-sub {
+    font-size: 12;
+    color: var(--colorOnPrimaryContainer);
+
+    .ns-eink & {
+        color: black;
+    }
+}
+
+// ---- the stops of a train on its page: the rows are those of the line page (`.transit-stop-*`), the line and the dot are drawn by the row
+
+.train-stop {
+    min-height: 48;
+
+    &.selected {
+        background-color: var(--colorPrimaryContainer);
+
+        .ns-eink & {
+            border-width: 1.5;
+            border-color: black;
+            background-color: white;
+        }
+    }
+}
+
+.train-here {
+    min-height: 36;
+}

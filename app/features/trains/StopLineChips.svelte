@@ -14,6 +14,7 @@
     export let position: MapPos;
 
     const MAX_CHIPS = 6;
+    const CHIP_HEIGHT = 18;
 
     let { colorOnSurfaceVariant } = $colors;
     $: ({ colorOnSurfaceVariant } = $colors);
@@ -50,9 +51,10 @@
     $: load(stopId, excludedId);
 </script>
 
-<stacklayout bind:this={view} orientation="horizontal" visibility={lines.length ? 'visible' : 'collapse'}>
+<!-- iOS: a list cell keeps the size it had before the chips came, so the room of a row of chips is kept from the start -->
+<stacklayout bind:this={view} minHeight={__IOS__ ? CHIP_HEIGHT : 0} orientation="horizontal" visibility={lines.length || __IOS__ ? 'visible' : 'collapse'}>
     {#each lines.filter((line) => line.shortName || line.longName).slice(0, MAX_CHIPS) as line (line.id)}
-        <LineChip name={line.shortName || line.longName} color={line.color} fontSize={11} height={18} marginRight={4} textColor={line.textColor} />
+        <LineChip name={line.shortName || line.longName} color={line.color} fontSize={11} height={CHIP_HEIGHT} marginRight={4} textColor={line.textColor} />
     {/each}
     <label color={colorOnSurfaceVariant} fontSize={12} text={`+${lines.length - MAX_CHIPS}`} verticalAlignment="middle" visibility={lines.length > MAX_CHIPS ? 'visible' : 'collapse'} />
 </stacklayout>

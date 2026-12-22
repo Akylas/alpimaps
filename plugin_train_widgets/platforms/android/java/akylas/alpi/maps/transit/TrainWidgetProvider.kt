@@ -5,7 +5,6 @@ import android.appwidget.AppWidgetManager
 import android.appwidget.AppWidgetProvider
 import android.content.ComponentName
 import android.content.Context
-import android.content.Intent
 import android.text.format.DateFormat
 import android.view.View
 import android.widget.RemoteViews
@@ -30,11 +29,6 @@ class TrainWidgetProvider : AppWidgetProvider() {
             }
         }
 
-        private fun openAppIntent(context: Context): PendingIntent {
-            val intent = context.packageManager.getLaunchIntentForPackage(context.packageName)
-            return PendingIntent.getActivity(context, 0, intent, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
-        }
-
         private fun buildViews(context: Context): RemoteViews {
             val now = System.currentTimeMillis()
             val rows = TrainFollowStore.readRows(context).filter { now < it.expiresAtMillis }
@@ -56,20 +50,22 @@ class TrainWidgetProvider : AppWidgetProvider() {
             val palette = Palette(context)
             val timeFormat = DateFormat.getTimeFormat(context)
             val lastFetch = rows.maxOf { it.fetchedAtMillis }
-            views.setTextViewText(R.id.tf_updated, if (lastFetch > 0) timeFormat.format(Date(lastFetch)) else "")
+            val count = context.getString(R.string.tf_following_count, rows.size, TrainFollowStore.MAX_FOLLOWS, if (lastFetch > 0) timeFormat.format(Date(lastFetch)) else "")
+            views.setTextViewText(R.id.tf_updated, if (lastFetch > 0) count else count.removeSuffix(" · "))
+            // the header opens the Following list
+            views.setOnClickPendingIntent(R.id.tf_header, openAppIntent(context))
             views.setOnClickPendingIntent(R.id.tf_refresh, TrainFollowScheduler.pendingIntent(context, TrainFollowScheduler.ACTION_REFRESH))
             views.removeAllViews(R.id.tf_list)
-            val openApp = openAppIntent(context)
-            rows.forEach { row -> views.addView(R.id.tf_list, buildRow(context, row, now, palette, timeFormat, openApp)) }
+            rows.forEach { row -> views.addView(R.id.tf_list, buildRow(context, row, now, palette, timeFormat)) }
             return views
         }
 
-        private fun buildRow(context: Context, row: TrainRow, now: Long, palette: Palette, timeFormat: java.text.DateFormat, openApp: PendingIntent): RemoteViews {
+        private fun buildRow(context: Context, row: TrainRow, now: Long, palette: Palette, timeFormat: java.text.DateFormat): RemoteViews {
             val views = RemoteViews(context.packageName, R.layout.train_widget_row)
+            val openTrain = openAppIntent(context, row.id)
             bindTrainRow(context, views, row, now, palette, timeFormat)
-            bindTrainChange(views, row, palette, openApp)
-            views.setOnClickPendingIntent(R.id.tf_row, openApp)
-            views.setOnClickPendingIntent(R.id.tf_remove, TrainFollowActionReceiver.removeIntent(context, row.id))
+            bindTrainChange(context, views, row, palette, openTrain, timeFormat)
+            views.setOnClickPendingIntent(R.id.tf_row, openTrain)
             return views
         }
     }

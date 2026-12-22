@@ -5,16 +5,24 @@ import android.text.format.DateFormat
 import java.util.Date
 import org.json.JSONObject
 
-/** The line under a followed trip: the next train, and whether its change still holds. */
+/** The change after a train of a followed trip: where to get off, where to get on, and the time between. */
 internal data class TrainChange(
-    val label: String,
+    val station: String,
+    val arriveMillis: Long,
+    val arriveTrack: String?,
+    val leaveMillis: Long,
+    val leaveTrack: String?,
+    val leaveTrackWas: String?,
     val trainName: String,
     val trainNumber: String?,
     val trainColor: Int?,
     val trainTextColor: Int?,
-    val text: String,
-    /** ok, late (at risk) or veryLate (missed): the same colors as a row */
+    val minutes: Int,
+    val scheduledMinutes: Int,
+    /** ok, late (at risk), veryLate (missed or cancelled): the same colors as a row */
     val status: String,
+    val cancelled: Boolean,
+    val hint: String,
     val showReplan: Boolean
 )
 
@@ -57,26 +65,42 @@ internal fun itineraryRow(context: Context, follow: JSONObject, model: JSONObjec
     var change: TrainChange? = null
     if (shown + 1 < count) {
         val next = legsFollow.getJSONObject(shown + 1)
-        val nextDeparture = legsModel.getJSONObject(shown + 1).getLong("departureMillis")
+        val nextModel = legsModel.getJSONObject(shown + 1)
+        val nextDeparture = nextModel.getLong("departureMillis")
         val connection = connections?.optJSONObject(shown)
         val minutes = connection?.optInt("minutes", 60) ?: 60
         val scheduledMinutes = connection?.optInt("scheduledMinutes", minutes) ?: minutes
-        val at = timeFormat.format(Date(nextDeparture))
-        val (label, text, status) = when {
-            legsModel.getJSONObject(shown + 1).optBoolean("cancelled", false) -> Triple(context.getString(R.string.tf_change_next), context.getString(R.string.tf_cancelled), "veryLate")
-            minutes <= 0 -> Triple(context.getString(R.string.tf_change_missed), context.getString(R.string.tf_left_at, at), "veryLate")
-            minutes < minOf(scheduledMinutes, RISKY_BELOW) -> Triple(context.getString(R.string.tf_change_risk), context.getString(R.string.tf_connect_risk, at, minutes, scheduledMinutes), "late")
-            else -> Triple(context.getString(R.string.tf_change_next), context.getString(R.string.tf_connect, at, minutes), "ok")
+        val arriveTrack = legModel.optString("arrivalTrack").ifEmpty { null }
+        val leaveTrack = nextModel.optString("track").ifEmpty { null }
+        val leaveTrackWas = nextModel.optString("trackWas").ifEmpty { null }
+        val nextName = listOfNotNull(next.optString("trainName"), next.optString("trainNumber").ifEmpty { null }).joinToString(" ")
+        val cancelledNext = nextModel.optBoolean("cancelled", false)
+        val arrivalDelay = ((arrival - legModel.getLong("scheduledArrivalMillis")) / MINUTE).toInt()
+        val (status, hint) = when {
+            cancelledNext -> "veryLate" to context.getString(R.string.tf_hint_cancelled, nextName)
+            minutes <= 0 -> "veryLate" to context.getString(R.string.tf_hint_missed, nextName, timeFormat.format(Date(nextDeparture)))
+            minutes < minOf(scheduledMinutes, RISKY_BELOW) -> "late" to context.getString(R.string.tf_hint_risk, arrivalDelay)
+            leaveTrackWas != null && leaveTrack != null -> "ok" to context.getString(R.string.tf_hint_track_changed, leaveTrackWas, leaveTrack)
+            arriveTrack != null && leaveTrack != null -> "ok" to context.getString(R.string.tf_hint_platform, arriveTrack, leaveTrack)
+            else -> "ok" to context.getString(R.string.tf_hint_unknown)
         }
         changeStatus = status
         change = TrainChange(
-            label = label,
+            station = legFollow.optString("to"),
+            arriveMillis = arrival,
+            arriveTrack = arriveTrack,
+            leaveMillis = nextDeparture,
+            leaveTrack = leaveTrack,
+            leaveTrackWas = leaveTrackWas,
             trainName = next.optString("trainName"),
             trainNumber = next.optString("trainNumber").ifEmpty { null },
             trainColor = TrainFollowStore.parseColor(next.optString("trainColor")),
             trainTextColor = TrainFollowStore.parseColor(next.optString("trainTextColor")),
-            text = text,
+            minutes = minutes,
+            scheduledMinutes = scheduledMinutes,
             status = status,
+            cancelled = cancelledNext,
+            hint = hint,
             showReplan = status == "veryLate"
         )
     }
@@ -88,19 +112,20 @@ internal fun itineraryRow(context: Context, follow: JSONObject, model: JSONObjec
         else -> delayStatus
     }
 
-    val track = legModel.optString("track").ifEmpty { null }
+    val arrivedLast = shown == count - 1 && now >= arrival && !missedBefore
+    // on board, the track that matters is where we get off
+    val track = (if (waiting) legModel.optString("track") else legModel.optString("arrivalTrack")).ifEmpty { null }
     val heading = when {
-        missedBefore -> context.getString(R.string.tf_change_missed_title)
+        missedBefore -> context.getString(R.string.tf_title_change_missed, legFollow.optString("to"))
         waiting -> title
-        // the stop of this train is where the change is, unless it is the last one
-        shown + 1 < count -> context.getString(R.string.tf_change_at, legFollow.optString("to"))
-        else -> context.getString(R.string.tf_on_board, legFollow.optString("to"))
+        arrivedLast -> context.getString(R.string.tf_title_arrived, legFollow.optString("to"))
+        else -> context.getString(R.string.tf_on_board_arrive, legFollow.optString("to"))
     }
-    // waiting: the time left is a chronometer's, which keeps counting while nothing redraws the row
-    val subtitle = if (waiting) {
-        listOfNotNull(context.getString(R.string.tf_leaves_countdown), track?.let { context.getString(R.string.tf_track, it).replace("%", "%%") }).joinToString(" · ")
+    val detail = if (waiting) {
+        val next = listOfNotNull(legFollow.optString("trainName"), legFollow.optString("trainNumber").ifEmpty { null }).joinToString(" ")
+        context.getString(R.string.tf_detail_leaves, next, timeFormat.format(Date(departure)))
     } else {
-        title
+        null
     }
     return TrainRow(
         id = follow.getString("id"),
@@ -111,6 +136,7 @@ internal fun itineraryRow(context: Context, follow: JSONObject, model: JSONObjec
         stopName = heading,
         origin = null,
         track = track,
+        trackIsArrival = !waiting,
         timeMillis = time,
         scheduledMillis = scheduled,
         departureMillis = if (waiting) 0L else departure,
@@ -119,10 +145,10 @@ internal fun itineraryRow(context: Context, follow: JSONObject, model: JSONObjec
         fetchedAtMillis = model.optLong("fetchedAtMillis", 0L),
         expiresAtMillis = model.optLong("expiresAtMillis", arrival + 60 * MINUTE),
         isItinerary = true,
-        subtitleText = subtitle,
         legFrom = legFollow.optString("from").ifEmpty { null },
         legTo = legFollow.optString("to").ifEmpty { null },
         change = change,
-        countdownMillis = if (waiting) departure else 0L
+        countdownMillis = time,
+        detailText = detail
     )
 }

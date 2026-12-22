@@ -17,6 +17,7 @@ import {
     buildItineraryFollow,
     buildItineraryModel,
     buildLostModel,
+    buildScheduleModel,
     expiresAtOf,
     findLegStops,
     findStop,
@@ -42,6 +43,8 @@ function context() {
 class TrainFollowService {
     /** for the bells of the boards and of the itineraries */
     readonly followedIds = writable<string[]>([]);
+    /** what the Following view draws: the follows and the last model of each */
+    readonly followed = writable<{ follows: TrainFollow[]; models: Record<string, TrainModel> }>({ follows: [], models: {} });
     private refreshing: Promise<void>;
 
     constructor() {
@@ -59,7 +62,9 @@ class TrainFollowService {
     }
 
     private syncFollowedIds() {
-        this.followedIds.set(this.follows().map((follow) => follow.id));
+        const follows = this.follows();
+        this.followedIds.set(follows.map((follow) => follow.id));
+        this.followed.set({ follows, models: this.models() });
     }
 
     followArrival(stopTime: TransitousStopTime, stopName: string) {
@@ -131,7 +136,7 @@ class TrainFollowService {
         return { departure: departure?.place, arrival: arrival?.place, cancelled: stops.cancelled || departure?.cancelled || arrival?.cancelled };
     }
 
-    private async fetchItineraryModel(follow: ItineraryFollow, now: number) {
+    private async fetchItineraryModel(follow: ItineraryFollow, now: number, previous?: ItineraryModel) {
         const trips = await Promise.allSettled(follow.legs.map((leg) => transitousService.getTrip(leg.tripId)));
         const failed = trips.find((trip) => trip.status === 'rejected');
         // one train unreadable: the others still say something. Nothing readable: try again later
@@ -139,7 +144,7 @@ class TrainFollowService {
             throw failed.reason;
         }
         const resolved = await Promise.all(trips.map((trip, index) => (trip.status === 'fulfilled' && trip.value ? this.resolveLeg(trip.value, follow.legs[index]) : undefined)));
-        return buildItineraryModel(follow, resolved, now);
+        return buildItineraryModel(follow, resolved, now, previous);
     }
 
     private async doRefreshAll(force: boolean) {
@@ -161,14 +166,14 @@ class TrainFollowService {
             }
             if (shouldFetch(model?.fetchedAtMillis, now, force)) {
                 try {
-                    model = follow.kind === 'itinerary' ? await this.fetchItineraryModel(follow, now) : await this.fetchArrivalModel(follow, now);
+                    model = follow.kind === 'itinerary' ? await this.fetchItineraryModel(follow, now, model && 'legs' in model ? model : undefined) : await this.fetchArrivalModel(follow, now);
                     store().saveModel(nativeContext, follow.id, JSON.stringify(model));
                 } catch (error) {
                     failed = true;
                     DEV_LOG && console.error('TrainFollowService.fetchModel', follow.id, error);
                     if (follow.kind === 'itinerary' && !model) {
                         // the widget draws the trip from its schedule until a fetch works
-                        model = { ...buildItineraryModel(follow, [], now), fetchedAtMillis: 0 };
+                        model = buildScheduleModel(follow, now);
                         store().saveModel(nativeContext, follow.id, JSON.stringify(model));
                     }
                 }

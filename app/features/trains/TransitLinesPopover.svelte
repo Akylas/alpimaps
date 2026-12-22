@@ -3,6 +3,9 @@
     import PanelPopover from '~/components/common/PanelPopover.svelte';
     import Button from '~/components/ui/Button.svelte';
     import QuickToggles from '~/components/ui/QuickToggles.svelte';
+    import FollowingRow from '~/features/trains/FollowingRow.svelte';
+    import { showTransitSheet } from '~/features/trains/showTransitSheet';
+    import { getMapContext } from '~/mapModules/MapModule';
     import { hideTransitLines, setTransitModeShown, showTransitLines, shownTransitModes, showingTransitLines } from '~/features/trains/transitLines';
     import type { TransitMode } from '~/features/trains/transitLinesData';
     import { lc } from '~/helpers/locale';
@@ -30,6 +33,7 @@
 
 <PanelPopover columns="auto">
     <stacklayout padding="12" width="292">
+        <FollowingRow margin="0 0 8 0" onTap={() => onAction(() => showTransitSheet({ id: 'followed' }, getMapContext().getMainPage()))} />
         <gridlayout columns={$showingTransitLines ? '*,auto' : '*'}>
             <Button horizontalAlignment="stretch" icon="ph-magnifying-glass" label={lc('transit_lines_here')} onTap={() => onAction(showTransitLines)} />
             {#if $showingTransitLines}

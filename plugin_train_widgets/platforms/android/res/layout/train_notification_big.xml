@@ -4,7 +4,7 @@
     android:layout_height="wrap_content"
     android:orientation="vertical">
 
-    <include layout="@layout/train_notification" />
+    <include layout="@layout/train_row_body" />
 
     <include layout="@layout/train_change" />
 

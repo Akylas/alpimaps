@@ -28,6 +28,8 @@ vi.mock('@akylas/nativescript-app-utils/worker/BaseWorkerHandler', async () => {
     };
 });
 vi.mock('@shared/utils/showError', () => ({ showError: vi.fn() }));
+// the count of the transit button: the follow service reaches the native plugin
+vi.mock('~/features/trains/TrainFollowService', () => ({ trainFollowService: { followedIds: { subscribe: () => () => undefined } } }));
 vi.mock('@shared/utils/svelte/ui', () => ({ navigate: vi.fn() }));
 const getRouteShapes = vi.fn();
 vi.mock('~/features/trains/TransitousService', () => ({ transitousService: { getRouteShapes: (...args) => getRouteShapes(...args) } }));

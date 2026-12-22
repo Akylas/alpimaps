@@ -40,22 +40,19 @@ internal object TrainNotifier {
         val timeFormat = DateFormat.getTimeFormat(context)
         val palette = Palette(context)
         val (textColor, _) = row.statusColors(now)
-        val label = listOfNotNull(row.trainName, row.trainNumber).joinToString(" ")
         val summary = listOf(
             if (row.isCancelled()) null else timeFormat.format(Date(row.timeMillis)),
             row.statusLabel(context, now),
             row.track?.let { context.getString(R.string.tf_track, it) }
         ).filterNotNull().joinToString(" · ")
+        val title = row.notificationTitle(context, now, timeFormat)
 
         val collapsed = RemoteViews(context.packageName, R.layout.train_notification)
-        bindTrainRow(context, collapsed, row, now, palette, timeFormat)
-        // the collapsed height is short: the delay chip says it already
-        collapsed.setViewVisibility(R.id.tf_scheduled, View.GONE)
+        bindCollapsedRow(context, collapsed, row, now, palette, timeFormat)
         val expanded = RemoteViews(context.packageName, R.layout.train_notification_big)
         bindTrainRow(context, expanded, row, now, palette, timeFormat)
-        val openApp = context.packageManager.getLaunchIntentForPackage(context.packageName)
-        val openAppIntent = PendingIntent.getActivity(context, 0, openApp, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
-        bindTrainChange(expanded, row, palette, openAppIntent)
+        val openTrain = openAppIntent(context, row.id)
+        bindTrainChange(context, expanded, row, palette, openTrain, timeFormat)
         val progress = row.progressPercent(now)
         if (progress == null) {
             expanded.setViewVisibility(R.id.tf_progress_block, View.GONE)
@@ -67,7 +64,7 @@ internal object TrainNotifier {
 
         val builder = builder(context)
             .setSmallIcon(R.drawable.tf_ic_train)
-            .setContentTitle(if (row.isItinerary) "$label · ${row.stopName}" else context.getString(R.string.tf_notification_title, label, row.stopName))
+            .setContentTitle(title)
             .setContentText(summary)
             .setColor(context.getColor(textColor))
             .setOngoing(true)
@@ -75,8 +72,8 @@ internal object TrainNotifier {
             .setShowWhen(false)
             .setCategory(Notification.CATEGORY_STATUS)
             .setVisibility(Notification.VISIBILITY_PUBLIC)
-            .setContentIntent(openAppIntent)
-            .addAction(action(context, R.drawable.tf_ic_refresh, R.string.tf_refresh, TrainFollowScheduler.pendingIntent(context, TrainFollowScheduler.ACTION_REFRESH)))
+            .setContentIntent(openTrain)
+            .addAction(action(context, R.drawable.tf_ic_open, R.string.tf_open, openTrain))
             .addAction(action(context, R.drawable.tf_ic_close, R.string.tf_remove, TrainFollowActionReceiver.removeIntent(context, row.id)))
         if (Build.VERSION.SDK_INT >= 24) {
             // the system keeps its header and actions around the colored row

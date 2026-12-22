@@ -220,7 +220,12 @@ export interface ItineraryLegModel {
     arrivalMillis: number;
     scheduledDepartureMillis: number;
     scheduledArrivalMillis: number;
+    /** where the train leaves from */
     track?: string;
+    /** where it gets in, for the change card */
+    arrivalTrack?: string;
+    /** the leaving track before it changed */
+    trackWas?: string;
     cancelled?: boolean;
 }
 
@@ -301,15 +306,20 @@ export interface ResolvedLeg {
 }
 
 /** `resolved`: one entry per train, `undefined` when its trip could not be read: the schedule stands in */
-export function buildItineraryModel(follow: ItineraryFollow, resolved: (ResolvedLeg | undefined)[], now: number): ItineraryModel {
+export function buildItineraryModel(follow: ItineraryFollow, resolved: (ResolvedLeg | undefined)[], now: number, previous?: ItineraryModel): ItineraryModel {
     const legs = follow.legs.map((leg, index): ItineraryLegModel => {
         const { arrival, cancelled, departure } = resolved[index] ?? {};
+        const track = departure?.track;
+        const before = previous?.legs[index];
+        const trackWas = departure?.scheduledTrack && departure.scheduledTrack !== track ? departure.scheduledTrack : before?.track && track && before.track !== track ? before.track : track && before?.track === track ? before.trackWas : undefined;
         return {
             departureMillis: Date.parse(departure?.departure ?? departure?.scheduledDeparture) || leg.scheduledDepartureMillis,
             arrivalMillis: Date.parse(arrival?.arrival ?? arrival?.scheduledArrival) || leg.scheduledArrivalMillis,
             scheduledDepartureMillis: leg.scheduledDepartureMillis,
             scheduledArrivalMillis: leg.scheduledArrivalMillis,
-            track: departure?.track,
+            track,
+            arrivalTrack: arrival?.track,
+            ...(trackWas ? { trackWas } : {}),
             ...(cancelled || departure?.cancelled || arrival?.cancelled ? { cancelled: true } : {})
         };
     });
@@ -325,6 +335,11 @@ export function buildItineraryModel(follow: ItineraryFollow, resolved: (Resolved
         fetchedAtMillis: now,
         expiresAtMillis: Math.max(last.arrivalMillis, last.scheduledArrivalMillis) + KEEP_AFTER_ARRIVAL
     };
+}
+
+/** what a trip is before anything was fetched, or when nothing could be: its schedule, with `fetchedAtMillis` 0 so that the next refresh fetches */
+export function buildScheduleModel(follow: ItineraryFollow, now: number): ItineraryModel {
+    return { ...buildItineraryModel(follow, [], now), fetchedAtMillis: 0 };
 }
 
 // a long train ride can change a connection: look at least this often once on board

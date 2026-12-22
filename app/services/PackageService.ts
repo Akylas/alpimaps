@@ -526,6 +526,8 @@ class PackageService extends Observable {
             spec.geometry = { type: 'geojson', geojson: { type: 'Point', coordinates: toPosition(options.position) } };
         } else if (options.geometry) {
             spec.geometry = { type: 'geojson', geojson: options.geometry };
+        }
+        if (spec.geometry) {
             // a request with a geometry and no projection is refused: ours is lon/lat
             spec.projection = 'EPSG:4326';
         }
