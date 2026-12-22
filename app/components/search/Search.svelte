@@ -1,208 +1,79 @@
 <script lang="ts">
-    import type { MassifLayer, MassifSource } from '@nativescript-community/ui-massifmaps/api';
+    // The full-screen search of the design (UX rule 6): the round search button of the map opens it. A header with the back button and the field,
+    // the filters, then the recent searches, the results or a word on why there are none. The main menu button sits beside the search button.
     import { HorizontalPosition, VerticalPosition } from '@nativescript-community/ui-popover';
-    import { Animation, ApplicationSettings, Color, GridLayout, ObservableArray, TextField } from '@nativescript/core';
+    import { showPopover } from '@nativescript-community/ui-popover/svelte';
+    import { ApplicationSettings, GridLayout, ObservableArray } from '@nativescript/core';
     import { showError } from '@shared/utils/showError';
     import type { Point } from 'geojson';
-    import { onDestroy, tick } from 'svelte';
+    import { tick } from 'svelte';
     import { NativeViewElementNode } from '@nativescript-community/svelte-native/dom';
     import { lc, slc } from '~/helpers/locale';
-    import { currentTheme, isEInk } from '~/helpers/theme';
     import { getMapContext } from '~/mapModules/MapModule';
-    import { type ItemMenuAction, getItemMenuActions } from '~/mapModules/itemActions';
-    import { geoJSONBounds } from '~/utils/geo';
+    import { type ItemMenuAction, getItemMenuPage } from '~/mapModules/itemActions';
     import type { IItem as Item } from '~/models/Item';
     import { packageService } from '~/services/PackageService';
     import { rememberSearchItem, searchHistory } from '~/stores/historyStore';
-    import { showActionsGrid, showPopoverMenu } from '~/utils/ui/index.common';
-    import { actionBarButtonHeight, colors, fontScaleMaxed, screenHeightDips, screenWidthDips } from '~/variables';
-    import IconButton from '~/components/common/IconButton.svelte';
+    import { showActionMenu } from '~/utils/ui/index.common';
+    import { fonts, windowInset } from '~/variables';
+    import Button from '~/components/ui/Button.svelte';
     import RoundButton from '~/components/ui/RoundButton.svelte';
+    import SearchField from '~/components/ui/SearchField.svelte';
     import SearchCollectionView from '~/components/search/SearchCollectionView.svelte';
-    import SearchHistoryList, { HISTORY_HEADER_HEIGHT, HISTORY_ROW_HEIGHT, NO_RESULT_HEIGHT } from '~/components/search/SearchHistoryList.svelte';
-    import Pill from '~/components/common/Pill.svelte';
-
-    let { colorHairline, colorOnSurface, colorOnSurfaceVariant, colorPanel } = $colors;
-    $: ({ colorHairline, colorOnSurface, colorOnSurfaceVariant, colorPanel } = $colors);
-    // see-through while idle so the map shows under it
-    $: colorSearchIdle = colorPanel ? new Color(colorPanel).setAlpha(150).hex : null;
-
-    const SEARCH_COLLECTIONVIEW_HEIGHT = 300;
-    let animating = false;
-    async function animateTargets(animations: any[]) {
-        animations = animations.filter((a) => !!a.target);
-        const shouldAnimate = true;
-        try {
-            if (shouldAnimate && animations[0].target.nativeView) {
-                animating = true;
-                await new Animation(animations).play();
-            } else {
-                animations.forEach((animation) => {
-                    const { target, ...props } = animation;
-                    target._batchUpdate(() => {
-                        Object.assign(target, props);
-                    });
-                });
-            }
-        } catch (error) {
-            console.error(error, error.stack);
-        } finally {
-            animating = false;
-        }
-    }
+    import SearchHistoryList from '~/components/search/SearchHistoryList.svelte';
+    import { MIN_QUERY_LENGTH, parseCoordinates, searchContent } from '~/components/search/searchContent';
 
     interface SearchItem extends Item {
         geometry: Point;
         distance: number;
     }
 
-    let gridLayout: NativeViewElementNode<GridLayout>;
-    let textField: NativeViewElementNode<TextField>;
-    let collectionViewHolder: NativeViewElementNode<GridLayout>;
+    let buttons: NativeViewElementNode<GridLayout>;
+    let searchField: SearchField;
+    let fieldText = '';
     let collectionView: SearchCollectionView;
-    // let _searchDataSource: LocalVectorDataSource<LatLonKeys>;
-    let _searchDataSource: MassifSource<'massif::GeoJSONVectorTileDataSource'>;
-    // let _searchLayer: ClusteredVectorLayer;
-    let _searchLayer: MassifLayer<'massif::VectorTileLayer'>;
     let searchAsTypeTimer;
     let loading = false;
     let searchAroundItem = false;
-    // let filteringOSMKey = false;
     export let dataItems: ObservableArray<SearchItem> = null;
     export let item: Item;
-    // let text: string = null;
     let currentSearchText: string = null;
     const mapContext = getMapContext();
 
+    /** the buttons at rest, which the item sheet fades with the other map buttons */
     export function getNativeView() {
-        return gridLayout && gridLayout.nativeView;
+        return buttons && buttons.nativeView;
     }
 
-    function getSearchDataSource() {
-        if (!_searchDataSource) {
-            _searchDataSource = mapContext.getMap().source('source.search', { type: 'geojson', simplifyTolerance: 2, minZoom: 0, maxZoom: 24 });
-            _searchDataSource.createLayer('search');
-        }
-        return _searchDataSource;
-    }
-    function getSearchLayer() {
-        if (!_searchLayer) {
-            _searchLayer = mapContext.getMap().buildLayer('layer.search', {
-                type: 'vector',
-                source: getSearchDataSource().id,
-                style: mapContext.innerDecoder.id,
-                labelBlendingSpeed: 0,
-                layerBlendingSpeed: 0,
-                labelRenderOrder: 'VECTOR_TILE_RENDER_ORDER_LAST',
-                clickRadius: ApplicationSettings.getNumber('route_click_radius', 16)
-            });
-            // _searchLayer = new ClusteredVectorLayer({
-            //     visibleZoomRange: [0, 24],
-            //     dataSource: getSearchDataSource(),
-            //     minimumClusterDistance: 30,
-            //     builder: new ClusterElementBuilder({
-            //         color: 'red',
-            //         // textColor: 'white',
-            //         // textSize: 15,
-            //         size: 20,
-            //         bbox: true,
-            //         shape: 'point'
-            //     })
-            // });
-            _searchLayer.onFeatureClick((e) => {
-                e.consumed = mapContext.vectorTileClicked(mapContext.featureClickData(e));
-            });
-            mapContext.addLayer(_searchLayer, 'search');
-        }
-        return _searchLayer;
-    }
-    function ensureSearchLayer() {
-        return getSearchLayer() !== null;
-    }
-
-    let searchResultsVisible = false;
-    let focused = false;
-    let searchResultsCount;
-    $: searchResultsVisible = focused && searchResultsCount > 0;
-    // the history takes the place of the results as long as there are none
-    $: historyItems = focused && !searchResultsCount ? $searchHistory : [];
-    $: showNoResult = focused && didSearch && !loading && !searchResultsCount && !!currentSearchText && currentSearchText.length > 2;
-    $: if (focused && $searchHistory.length > 0) {
+    let open = false;
+    // the body is built the first time the search opens
+    let loaded = false;
+    $: if (open) {
         loaded = true;
     }
-    $: dropdownHeight = searchResultsVisible
-        ? SEARCH_COLLECTIONVIEW_HEIGHT
-        : (showNoResult ? NO_RESULT_HEIGHT : 0) + (historyItems.length ? HISTORY_HEADER_HEIGHT + historyItems.length * HISTORY_ROW_HEIGHT : 0);
-    // kept while closing, so the content does not shrink under the animation
-    let dropdownContentHeight = SEARCH_COLLECTIONVIEW_HEIGHT;
-    $: if (dropdownHeight > 0) {
-        dropdownContentHeight = dropdownHeight;
-    }
-    // $: DEV_LOG && console.log('searchResultsVisible', searchResultsVisible, focused, searchResultsCount);
-    // $: {
-    //     if (nGridLayout) {
-    //         animateView(nGridLayout, { elevation: $currentTheme !== 'dark' && !isEInk && focused ? 10 : 0, borderRadius: searchResultsVisible ? 10 : 25 }, 100);
-    //     }
-    // }
-
-    $: {
-        const nCollectionView = collectionViewHolder?.nativeView;
-        const nGridLayout = gridLayout?.nativeView;
-        if (nCollectionView || nGridLayout) {
-            animateTargets([
-                { target: nCollectionView, height: dropdownHeight || (__ANDROID__ ? 0 : 0.01), duration: 100 },
-                { target: nGridLayout, elevation: $currentTheme !== 'dark' && !isEInk && focused ? 6 : 0, borderRadius: dropdownHeight ? 24 : 25, duration: 100 }
-            ]);
-            // animateView(nCollectionView, { height: searchResultsVisible ? SEARCH_COLLECTIONVIEW_HEIGHT : 0 }, 100);
-        }
-    }
-    function clearLayer() {
-        if (_searchDataSource) {
-            mapContext.unselectItem(); // TODO: only if selected one!
-            _searchDataSource.deleteLayer(1);
-            _searchDataSource.createLayer('search');
-            _searchDataSource = null;
-        }
-        if (_searchLayer) {
-            mapContext.removeLayer(_searchLayer, 'search');
-            // destroying the object drops its subscriptions with it
-            _searchLayer.destroy();
-            _searchLayer = null;
-        }
-    }
-    onDestroy(() => {
-        clearLayer();
-    });
+    let searchResultsCount = 0;
+    let didSearch = false;
+    $: content = searchContent({ query: currentSearchText ?? '', resultCount: searchResultsCount ?? 0, loading, didSearch, historyCount: $searchHistory.length });
 
     export function hasFocus() {
-        return focused;
+        return open;
     }
-    function onFocus(e) {
-        focused = true;
-        if (currentSearchText && searchResultsCount === 0) {
+
+    async function openSearch() {
+        open = true;
+        await tick();
+        searchField.focus();
+        if (currentSearchText?.length >= MIN_QUERY_LENGTH && !searchResultsCount) {
             instantSearch(currentSearchText);
         }
     }
-    function onBlur(e) {
-        focused = false;
-        if (!currentSearchText) {
-            expanded = false;
-        }
-    }
 
-    // at rest a search is two round buttons; the search button opens the field, which closes again when it is left empty
-    let expanded = false;
-    $: collapsed = !expanded && !focused && !currentSearchText;
-    async function openSearch() {
-        expanded = true;
+    export async function searchForQuery(query) {
+        open = true;
         await tick();
-        textField.nativeView.focus();
-    }
-
-    export function searchForQuery(query) {
         clearSearch();
         currentSearchText = query;
-        textField.nativeView.text = query;
+        fieldText = query;
         instantSearch(query);
     }
 
@@ -222,14 +93,13 @@
 
     function onTextChanged(text: string) {
         const query = text.toLowerCase();
-        // DEV_LOG && console.log('onTextChanged', text, currentSearchText);
         if (query !== currentSearchText) {
             if (query) {
                 if (searchAsTypeTimer) {
                     clearTimeout(searchAsTypeTimer);
                     searchAsTypeTimer = null;
                 }
-                if (query && query.length > 2) {
+                if (query.length >= MIN_QUERY_LENGTH) {
                     didSearch = false;
                     searchAsTypeTimer = setTimeout(() => {
                         searchAsTypeTimer = null;
@@ -240,49 +110,38 @@
                     setTimeout(() => {
                         clearSearch(false);
                     }, 0);
-
-                    if (query.length === 0 && currentSearchText && currentSearchText.length > 0) {
-                        unfocus();
-                    }
                 }
             }
             currentSearchText = query;
         }
     }
 
-    // $: onTextChanged(text);
-    $: if (needToShowOnResult && searchResultsCount > 0) {
-        needToShowOnResult = false;
-        textField.nativeView.requestFocus();
+    async function ensureLoaded() {
+        if (!loaded) {
+            loaded = true;
+            await tick();
+        }
     }
-    let needToShowOnResult = false;
-    let didSearch = false;
     async function instantSearch(_query) {
         try {
-            if (/\d+(\.\d+)?\s*,\s*\d+(\.\d+)?/.test(_query)) {
-                const latlong = _query.split(':')[1].split(',').map(parseFloat) as [number, number];
-                if (latlong[0] !== 0 || latlong[1] !== 0) {
-                    getMapContext().selectItem({
-                        item: {
-                            properties: {},
-                            geometry: {
-                                coordinates: latlong
-                            } as any
-                        },
-                        isFeatureInteresting: true
-                    });
-                }
+            const coordinates = parseCoordinates(_query);
+            if (coordinates) {
+                getMapContext().selectItem({
+                    item: {
+                        properties: {},
+                        geometry: {
+                            coordinates
+                        } as any
+                    },
+                    isFeatureInteresting: true
+                });
                 return;
             }
             loading = true;
-            if (!loaded) {
-                await loadView();
-            }
-            needToShowOnResult = true;
+            await ensureLoaded();
             await collectionView?.instantSearch(_query, undefined, searchAroundItem ? item : undefined);
             didSearch = true;
         } catch (err) {
-            needToShowOnResult = false;
             showError(err);
         } finally {
             loading = false;
@@ -300,21 +159,19 @@
         }
         if (clearQuery) {
             currentSearchText = null;
-            textField.nativeView.text = '';
+            fieldText = '';
             showingOnMap = false;
         }
-        clearLayer();
         mapContext.showMapResultsPager(null);
     }
+    /** closes the search: the field keeps its text, its results stay for the next time */
     export function unfocus() {
         if (searchAsTypeTimer) {
             clearTimeout(searchAsTypeTimer);
             searchAsTypeTimer = null;
         }
-        // console.log('unfocus', animating);
-        if (!animating) {
-            textField.nativeView.clearFocus();
-        }
+        open = false;
+        searchField?.clearFocus();
     }
 
     function showMapMenu(event) {
@@ -326,22 +183,17 @@
     // the shared dispatcher hands the payload over as is, not as an event with a `detail`
     async function onItemMenu(payload, extraActions: ItemMenuAction[] = []) {
         const { event, item } = payload;
-        const actions = [...extraActions, ...getItemMenuActions(item)];
         try {
-            await showActionsGrid(actions, {
-                anchor: event.object,
-                vertPos: VerticalPosition.BELOW,
-                horizPos: HorizontalPosition.ALIGN_RIGHT,
-                onPick: (action) => {
-                    if (!extraActions.includes(action)) {
-                        rememberSearchItem(item);
-                    }
-                    if (action.leavesSearch) {
-                        unfocus();
-                    }
-                    action.run();
+            const action = await showActionMenu(getItemMenuPage(item, extraActions), { anchor: event.object, vertPos: VerticalPosition.BELOW, horizPos: HorizontalPosition.ALIGN_RIGHT });
+            if (action) {
+                if (!extraActions.some((extra) => extra.id === action.id)) {
+                    rememberSearchItem(item);
                 }
-            });
+                if (action.leavesSearch) {
+                    unfocus();
+                }
+                await action.run?.();
+            }
         } catch (error) {
             showError(error);
         }
@@ -354,18 +206,6 @@
     function onHistoryItemMenu(payload) {
         onItemMenu(payload, [{ id: 'remove_from_history', icon: 'mdi-history', name: lc('remove_from_history'), run: () => searchHistory.remove(payload.item) }]);
     }
-    function onItemTap(item /*: SearchItem*/) {
-        if (!searchResultsVisible || !item) {
-            return;
-        }
-        selectSearchItem(item);
-    }
-    // function toggleFilterOSMKey() {
-    // filteringOSMKey = !filteringOSMKey;
-    // if (showingOnMap) {
-    //     showResultsOnMap();
-    // }
-    // }
 
     $: if (showingOnMap && dataItems) {
         showResultsOnMap(dataItems, false);
@@ -373,7 +213,7 @@
     function toggleShowResultsOnMap() {
         if (showingOnMap) {
             showingOnMap = false;
-            getSearchLayer().visible(false);
+            mapContext.showMapResultsPager(null);
         } else {
             showResultsOnMap(dataItems);
         }
@@ -382,40 +222,12 @@
     function showResultsOnMap(items: ObservableArray<SearchItem>, shouldUnfocus = true) {
         try {
             if (!items || items.length === 0) {
-                _searchDataSource?.deleteLayer(1);
-                _searchDataSource?.createLayer('search');
                 mapContext.showMapResultsPager(null);
                 showingOnMap = false;
             } else {
-                getSearchLayer().visible(true);
                 showingOnMap = true;
-                // if (!_searchDataSource) {
-                const dataSource = getSearchDataSource();
-                const geojson = {
-                    type: 'FeatureCollection',
-                    features: items.map((s) => ({ type: 'Feature', ...s }))
-                };
-                // if (!searchStyle) {
-                //     searchStyle = new PointStyleBuilder({ color: 'red', size: 10 });
-                // }
-                // dataSource.clear();
-                dataSource.setGeoJSON(1, geojson);
-                // items.forEach((d) => {
-                //     dataSource.add(createSearchMarker(d));
-                // });
-                ensureSearchLayer();
-                const mapBounds = geoJSONBounds(geojson as unknown as GeoJSON.FeatureCollection);
-
-                const viewPort = mapContext.getMapViewPort();
-                const screen = {
-                    min: { x: viewPort.left, y: viewPort.top },
-                    max: { x: viewPort.left + viewPort.width, y: viewPort.top + viewPort.height - 200 }
-                };
-                mapContext.getMap().camera().fitBounds(mapBounds, { screen, duration: 100 });
-                // } else {
-                // getSearchLayer().visible = true;
-                // }
-                mapContext.showMapResultsPager(items['_array'].slice());
+                // the pager draws the pins and frames them
+                mapContext.showMapResultsPager(items['_array'].slice(), currentSearchText);
             }
             if (shouldUnfocus) {
                 unfocus();
@@ -425,179 +237,130 @@
         }
     }
 
-    let loaded = false;
-    const loadedListeners = [];
-    async function loadView() {
-        if (!loaded) {
-            await new Promise((resolve) => {
-                loadedListeners.push(resolve);
-                loaded = true;
-            });
-        }
-    }
-    $: {
-        if (collectionViewHolder) {
-            loadedListeners.forEach((l) => l());
-        }
-    }
-
+    // which places are searched: a switch changes the results, so the search runs again once the menu is closed
     async function showSearchOptions(event) {
         try {
-            const actions: any[] = []
-                .concat(
-                    !!packageService.localOSMOfflineGeocodingService
-                        ? [
-                              {
-                                  type: 'switch',
-                                  name: lc('search_using_geocoding'),
-                                  icon: 'mdi-database-search-outline',
-                                  value: ApplicationSettings.getBoolean('searchInGeocoding', true),
-                                  id: 'searchInGeocoding'
-                              }
-                          ]
-                        : []
-                )
-                .concat(
-                    !!packageService.localVectorTileLayer
-                        ? [
-                              {
-                                  type: 'switch',
-                                  name: lc('search_in_vectortiles'),
-                                  icon: 'mdi-map-search-outline',
-                                  value: ApplicationSettings.getBoolean('searchInTiles', true),
-                                  id: 'searchInTiles'
-                              }
-                          ]
-                        : []
-                )
-                .concat([
-                    {
-                        type: 'switch',
-                        name: lc('search_using_here'),
-                        icon: 'mdi-cloud-search-outline',
-                        value: ApplicationSettings.getBoolean('searchUsingHere', false),
-                        id: 'searchUsingHere'
-                    },
-                    {
-                        type: 'switch',
-                        name: lc('search_using_photon'),
-                        icon: 'mdi-web',
-                        value: ApplicationSettings.getBoolean('searchUsingPhoton', true),
-                        id: 'searchUsingPhoton'
-                    }
-                ]);
-            const result: any = await showPopoverMenu({
-                options: actions,
+            let changed = false;
+            const sources: { id: string; title: string; icon: string; value: boolean }[] = [];
+            const addSource = (id: string, title: string, icon: string, fallback: boolean) => sources.push({ id, title: lc(title), icon, value: ApplicationSettings.getBoolean(id, fallback) });
+            if (packageService.localOSMOfflineGeocodingService) {
+                addSource('searchInGeocoding', 'search_using_geocoding', 'ph-database', true);
+            }
+            if (packageService.localVectorTileLayer) {
+                addSource('searchInTiles', 'search_in_vectortiles', 'ph-map-trifold', true);
+            }
+            addSource('searchUsingHere', 'search_using_here', 'ph-cloud', false);
+            addSource('searchUsingPhoton', 'search_using_photon', 'ph-globe', true);
+            const SwitchMenu = (await import('~/components/ui/SwitchMenu.svelte')).default;
+            await showPopover({
+                view: SwitchMenu,
+                anchor: event.object,
                 vertPos: VerticalPosition.BELOW,
                 horizPos: HorizontalPosition.ALIGN_LEFT,
-                anchor: event.object,
                 props: {
-                    width: Math.min(330, screenWidthDips * 0.9),
-                    autoSizeListItem: true,
-                    fontWeight: 'normal',
-                    maxHeight: screenHeightDips - 200,
-                    rowHeight: 84 * Math.sqrt($fontScaleMaxed), // just for measure
-                    onCheckBox(item, value) {
-                        ApplicationSettings.setBoolean(item.id, value);
+                    title: lc('search_sources'),
+                    icon: 'ph-sliders-horizontal',
+                    switches: sources,
+                    onToggle(id: string, value: boolean) {
+                        changed = true;
+                        ApplicationSettings.setBoolean(id, value);
                     }
                 }
             });
-            // if (result) {
-            //     switch (result.id) {
-            //         case 'delete':
-            //             break;
-            //     }
-            // }
+            if (changed) {
+                reloadSearch();
+            }
         } catch (error) {
             showError(error);
         }
     }
 </script>
 
+<!-- the full-screen search: a backdrop that reaches under the system bars, then the content inside them -->
+<gridlayout class="search-screen" ios:iosOverflowSafeArea={true} visibility={open && $$restProps.visibility !== 'collapse' ? 'visible' : 'collapse'} on:tap={() => {}} style="z-index:2000;" />
 <gridlayout
-    bind:this={gridLayout}
-    id="search"
-    {...$$restProps}
-    backgroundColor={focused ? colorPanel : isEInk ? 'transparent' : colorSearchIdle}
-    borderColor={isEInk ? '#00000066' : colorHairline}
-    borderWidth={isEInk && focused ? 0 : 1}
-    columns="auto,*,auto,auto,auto,auto"
-    elevation={$currentTheme !== 'dark' && !isEInk && focused ? 6 : 0}
-    rows="auto,auto"
-    visibility={collapsed ? 'collapse' : ($$restProps.visibility ?? 'visible')}
-    on:tap={() => {}}>
-    <IconButton gray={true} text="mdi-magnify" on:tap={showSearchOptions} />
-    <!-- <label class="icon-label" text="mdi-magnify" color={colorOnSurfaceVariant} /> -->
-    <textfield
-        bind:this={textField}
-        autocapitalizationType="none"
-        col={1}
-        color={colorOnSurface}
-        floating={false}
-        height={$actionBarButtonHeight}
-        hint={$slc('search')}
-        paddingLeft={0}
-        placeholder={$slc('search')}
-        returnKeyType="search"
-        variant="none"
-        verticalTextAlignment="center"
-        on:blur={onBlur}
-        on:returnPress={onReturnKey}
-        on:textChange={(e) => onTextChanged(e['value'])}
-        on:focus={onFocus} />
-    <activityindicator busy={true} col={2} height={20} visibility={loading ? 'visible' : 'hidden'} width={20} />
-    <IconButton col={2} gray={true} isVisible={currentSearchText && currentSearchText.length > 0 && !loading && didSearch} text="mdi-refresh" on:tap={reloadSearch} />
-    <IconButton col={3} isSelected={searchAroundItem} isVisible={focused && !!item} text="mdi-map-marker-path" on:tap={() => (searchAroundItem = !searchAroundItem)} />
-    <IconButton col={4} gray={true} isVisible={currentSearchText && currentSearchText.length > 0} text="mdi-close" on:tap={() => clearSearch()} />
-    <IconButton accessibilityValue="menuBtn" col={5} gray={true} onLongPress={showMapOptions} text="mdi-dots-vertical" on:tap={showMapMenu} />
+    class="search-content"
+    rows="auto,auto,*"
+    style="z-index:2001;"
+    visibility={open && $$restProps.visibility !== 'collapse' ? 'visible' : 'collapse'}
+    android:paddingBottom={Math.max($windowInset.bottom, $windowInset.keyboard)}
+    android:paddingLeft={$windowInset.left}
+    android:paddingRight={$windowInset.right}
+    android:paddingTop={$windowInset.top}
+>
+    <gridlayout columns="auto,*" padding="8 12 8 8">
+        <RoundButton icon="ph-arrow-left" size={__ANDROID__ ? 'large' : 'normal'} verticalAlignment="center" onTap={unfocus} />
+        <SearchField
+            bind:this={searchField}
+            bind:text={fieldText}
+            col={1}
+            floating
+            hint={$slc('search')}
+            {loading}
+            margin="0 0 0 4"
+            onChange={onTextChanged}
+            onReturn={onReturnKey}
+            verticalAlignment="center"
+        />
+    </gridlayout>
+
+    <!-- the filters: what the search looks around, and which places it asks -->
+    <stacklayout class="search-filters" orientation="horizontal" row={1}>
+        <Button
+            check={searchAroundItem}
+            icon="ph-map-pin"
+            kind={searchAroundItem ? 'tonal' : 'outline'}
+            label={lc('search_around_item')}
+            marginRight={8}
+            selected={searchAroundItem}
+            size="small"
+            visibility={item ? 'visible' : 'collapse'}
+            onTap={() => (searchAroundItem = !searchAroundItem)}
+        />
+        <Button icon="ph-sliders-horizontal" kind="outline" label={lc('search_sources')} size="small" onTap={showSearchOptions} />
+    </stacklayout>
+
     {#if loaded}
-        <absolutelayout bind:this={collectionViewHolder} id="searchCollectionViewHolder" clipToBounds={true} colSpan={7} height={0} isUserInteractionEnabled={dropdownHeight > 0} row={1}>
-            <gridlayout id="searchCollectionViewSubHolder" columns="auto,auto,*" height={dropdownContentHeight} rows="*,auto" width="100%">
-                <SearchCollectionView
-                    bind:this={collectionView}
-                    colSpan={3}
-                    isUserInteractionEnabled={searchResultsVisible}
-                    notifyNoResult={false}
-                    bind:searchResultsCount
-                    bind:dataItems
-                    on:tap={onItemTap}
-                    on:menu={onItemMenu} />
-                {#if historyItems.length > 0 || showNoResult}
-                    <SearchHistoryList
-                        colSpan={3}
-                        items={historyItems}
-                        noResult={showNoResult}
-                        verticalAlignment="top"
-                        on:clear={() => searchHistory.clear()}
-                        on:menu={onHistoryItemMenu}
-                        on:tap={selectSearchItem} />
-                {/if}
-                <!-- the result count, and showing them on the map as a pill -->
-                <gridlayout
-                    borderColor={colorHairline}
-                    borderTopWidth={1}
-                    colSpan={3}
-                    columns="*,auto"
-                    padding="2 8 2 16"
-                    row={1}
-                    visibility={searchResultsVisible ? 'visible' : 'collapse'}
-                    on:tap={() => {}}>
-                    <label color={colorOnSurfaceVariant} fontSize={12} text={lc('results_count', searchResultsCount)} verticalAlignment="middle" />
-                    <Pill
-                        col={1}
-                        icon="mdi-map-marker-multiple-outline"
-                        label={lc('show_on_map')}
-                        selected={showingOnMap}
-                        visibility={searchResultsVisible ? 'visible' : 'collapse'}
-                        on:tap={toggleShowResultsOnMap} />
-                </gridlayout>
-            </gridlayout>
-        </absolutelayout>
+        <gridlayout row={2} rows="auto,*">
+            <label class="ui-section-label" text={lc('results_count', searchResultsCount)} visibility={content === 'results' ? 'visible' : 'collapse'} />
+            <SearchCollectionView
+                bind:this={collectionView}
+                bind:searchResultsCount
+                bind:dataItems
+                carded={true}
+                notifyNoResult={false}
+                paddingBottom={80}
+                row={1}
+                visibility={content === 'results' ? 'visible' : 'collapse'}
+                on:tap={(event) => selectSearchItem(event)}
+                on:menu={onItemMenu}
+            />
+            <scrollview rowSpan={2} visibility={content === 'recent' ? 'visible' : 'collapse'}>
+                <SearchHistoryList items={$searchHistory} on:clear={() => searchHistory.clear()} on:menu={onHistoryItemMenu} on:tap={(event) => selectSearchItem(event)} />
+            </scrollview>
+            <stacklayout class="search-empty" rowSpan={2} visibility={content === 'hint' || content === 'noResult' ? 'visible' : 'collapse'}>
+                <label class="search-empty-icon" fontFamily={$fonts.ph} text={content === 'noResult' ? 'ph-map-pin-line' : 'ph-magnifying-glass'} />
+                <label class="search-empty-title" text={content === 'noResult' ? lc('no_result_found') : lc('search_hint_title')} />
+                <label class="search-empty-text" text={content === 'noResult' ? lc('search_no_result_desc') : lc('search_hint_desc')} />
+            </stacklayout>
+            <Button
+                horizontalAlignment="center"
+                icon="ph-map-trifold"
+                kind={showingOnMap ? 'tonal' : 'filled'}
+                label={lc('show_on_map')}
+                margin="0 0 16 0"
+                rowSpan={2}
+                selected={showingOnMap}
+                verticalAlignment="bottom"
+                visibility={content === 'results' ? 'visible' : 'collapse'}
+                onTap={toggleShowResultsOnMap}
+            />
+        </gridlayout>
     {/if}
 </gridlayout>
 
 <!-- at rest: the search and the main menu, two round buttons with nothing between them (the map stays touchable there) -->
-<gridlayout {...$$restProps} columns="auto,*,auto" isPassThroughParentEnabled={true} visibility={collapsed && $$restProps.visibility !== 'collapse' ? 'visible' : 'collapse'}>
+<gridlayout bind:this={buttons} {...$$restProps} columns="auto,*,auto" isPassThroughParentEnabled={true} visibility={open ? 'collapse' : ($$restProps.visibility ?? 'visible')}>
     <RoundButton floating={true} icon="ph-magnifying-glass" onTap={openSearch} size={__ANDROID__ ? 'large' : 'normal'} />
     <RoundButton col={2} floating={true} icon="ph-dots-three-vertical" onLongPress={showMapOptions} onTap={showMapMenu} size={__ANDROID__ ? 'large' : 'normal'} />
 </gridlayout>

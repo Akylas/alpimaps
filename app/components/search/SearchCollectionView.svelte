@@ -27,6 +27,7 @@
     import { arraySortOn } from '~/utils/utils';
     import { colors } from '~/variables';
     import SearchRow from '~/components/search/SearchRow.svelte';
+    import { rowPosition } from '~/components/ui/classes';
     import { HereFeature, PhotonFeature } from './Features';
 
     $: ({ colorOnSurface } = $colors);
@@ -41,6 +42,8 @@
     /** the kinds of result come first (see searchRank), each kind by distance */
     export let rankMode: SearchRankMode = 'poi';
     export let showItemMenu = true;
+    /** the rows draw the card of the list, on the page */
+    export let carded = false;
     /** the owner shows the empty state itself */
     export let notifyNoResult = true;
     const mapContext = getMapContext();
@@ -339,6 +342,8 @@
             throw err;
         } finally {
             loading = false;
+            // the results came in one by one: each row now knows its place in the card
+            refreshCollectionView();
         }
     }
     export function clearSearch(clearQuery = true) {
@@ -358,8 +363,15 @@
     onThemeChanged(refreshCollectionView);
 </script>
 
-<collectionview bind:this={collectionView} items={dataItems} rowHeight={60} {...$$restProps}>
-    <Template let:item>
-        <SearchRow actionIcon={showItemMenu ? 'mdi-dots-vertical' : null} {item} on:tap={() => dispatch('tap', item)} on:action={(payload) => dispatch('menu', payload)} />
+<collectionview bind:this={collectionView} items={dataItems} {...$$restProps}>
+    <Template let:index let:item>
+        <SearchRow
+            actionIcon={showItemMenu ? 'ph-dots-three-vertical' : null}
+            {carded}
+            {item}
+            position={rowPosition(index, dataItems.length)}
+            onAction={(payload) => dispatch('menu', payload)}
+            onTap={() => dispatch('tap', item)}
+        />
     </Template>
 </collectionview>
