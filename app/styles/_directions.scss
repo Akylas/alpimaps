@@ -1,0 +1,81 @@
+// v8 route planning (components/directions/DirectionsPanel.svelte). The panel is a docked `ui-sheet top`, the buttons and chips are
+// the shared ones: only what is its own lives here
+
+// over the map and its widgets. In the css, not an inline `style`: a Surface that is updated applies its props again, and applying a
+// `style` re-evaluates the css variables of everything under it (the whole panel blinked on each slider tick)
+.ui-sheet.dir-panel {
+    z-index: 1000;
+}
+
+// iOS 26: the system draws the material, the surface paints nothing
+.ui-sheet.dir-panel.glass {
+    background-color: transparent;
+}
+
+// e-ink draws the back button as the other buttons of the panel: outlined
+.dir-back {
+    .ns-eink & {
+        border-width: 1.5;
+        border-color: black;
+    }
+}
+
+// a point of the route: a pill on the sheet, with the grip of its drag, its name, show on map and delete
+.dir-point {
+    margin: 4 0;
+    border-radius: 22;
+    background-color: var(--colorFill);
+
+    .ns-android & {
+        background-color: var(--colorSurfaceContainerHigh);
+    }
+
+    .ns-eink & {
+        background-color: white;
+        border-width: 1.5;
+        border-color: black;
+        border-radius: 14;
+    }
+}
+
+// where the other end is not chosen yet: the pill asks for it
+.dir-point.empty {
+    background-color: transparent;
+    border-width: 1;
+    border-color: var(--colorOutlineVariant);
+
+    .ns-android & {
+        background-color: transparent;
+        border-width: 1;
+        border-color: var(--colorOutline);
+    }
+
+    .ns-eink & {
+        border-width: 1.5;
+        border-color: black;
+    }
+}
+
+.dir-point-grip {
+    width: 28;
+    margin-left: 6;
+    font-size: 18;
+    text-align: center;
+    vertical-text-alignment: center;
+    color: var(--colorOutline);
+
+    .ns-eink & {
+        color: black;
+    }
+}
+
+.dir-point-title {
+    padding: 0 4;
+    vertical-text-alignment: center;
+    color: var(--colorOnSurface);
+
+    .ns-eink & {
+        color: black;
+        font-weight: bold;
+    }
+}

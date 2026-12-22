@@ -4,6 +4,7 @@
 @import './styles/main-menu';
 @import './styles/info-view';
 @import './styles/search';
+@import './styles/directions';
 @import './styles/results';
 @import './styles/action-menu';
 @import './styles/layers';
@@ -110,19 +111,6 @@ textview[variant=outline] {
     placeholder-color: var(--colorOutline);
     floating-color: var(--colorOutline);
     floating-inactive-color: var(--colorOutline);
-}
-
-.directionsPanel {
-    background-color: var(--colorBackground);
-    border-bottom-width: 1;
-    border-bottom-color: var(--colorHairline);
-    border-bottom-left-radius: 24;
-    border-bottom-right-radius: 24;
-
-    .ns-eink & {
-        background-color: white;
-        border-bottom-color: black;
-    }
 }
 
 checkbox {
