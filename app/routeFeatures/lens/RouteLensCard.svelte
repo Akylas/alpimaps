@@ -15,12 +15,25 @@
     import { clearCursor, clearFocus, clearSection, focusKeyOf, focusSection, routeFocus, setCursor } from '~/routeFeatures/lens/routeFocusStore';
     import { focusLensSection, routeLensStore, selectLens } from '~/routeFeatures/lens/routeLensStore';
     import { isLensFeature, paddedRange, routeCoordinates, sectionAt, stepSection, tappedVertex } from '~/routeFeatures/lens/sections';
-    import { type LensId, type LensProfile, type LensSection, type ProfileBracket, type ProfileMark, liveRouteFeatures, resolveLens, routeAttention, routeFeatureChanges, routeFeatures, routeLenses } from '~/routeFeatures/registry';
+    import {
+        type LensId,
+        type LensProfile,
+        type LensSection,
+        type ProfileBracket,
+        type ProfileMark,
+        liveRouteFeatures,
+        resolveLens,
+        routeAttention,
+        routeFeatureChanges,
+        routeFeatures,
+        routeLenses
+    } from '~/routeFeatures/registry';
     import { packageService } from '~/services/PackageService';
     import { clockAtDistance } from '~/utils/routeAnalysis/timeline';
     import { computeRouteProgress, isLocationOnRoute, isNavigableRoute } from '~/utils/navigation';
     import { showAscents, showGradeColors } from '~/stores/mapStore';
-    import { showPopoverMenu, showSettings } from '~/utils/ui';
+    import { showActionMenu, showSettings } from '~/utils/ui';
+    import type { MenuAction } from '~/components/ui/menuLayout';
     import { showError } from '@shared/utils/showError';
 
     export let item: Item;
@@ -50,13 +63,15 @@
     $: active = resolveLens($routeLensStore, lenses);
     $: activeLens = lenses.find((lens) => lens.id === active);
     $: entries = lenses.map((lens) => ({ id: lens.id, icon: lens.icon, label: lens.label(), chip: lens.chip({ item }) }));
-    $: headline = activeLens?.headline({ item });
+    $: headline = activeLens?.headline?.({ item });
     $: openSection = moreFor ? moreFor(active) : activeLens?.openSection?.({ item });
     // the same arrays for the lens' whole stay, so the chart is not rebuilt for nothing
     const NO_BRACKETS: ProfileBracket[] = [];
     const NO_SECTIONS: LensSection[] = [];
     const NO_PROFILE: LensProfile = {};
     $: ({ brackets = NO_BRACKETS, fill = null, legend, fade = false, overlay = null, gradeLegend = false } = activeLens?.profile?.({ item }) ?? NO_PROFILE);
+    // the steepest grade of the route, said at the end of the grade legend
+    $: maxGrade = (item?.profile?.data ?? []).reduce((steepest, point) => Math.max(steepest, point.g ?? 0), 0);
     // the clock time of each distance of the axis, when the route has a time
     $: clock = $routeFeatureChanges >= 0 && item ? clockAtDistance(item) : null;
     $: clockAt = clock && ((meters: number) => formatTime(clock.at(meters), 'LT', clock.offset));
@@ -151,25 +166,19 @@
         try {
             const feature = $routeFeatures.find((candidate) => candidate.lenses?.some((lens) => lens.id === id));
             const lens = lenses.find((candidate) => candidate.id === id);
-            const options = [
-                ...(feature?.settings ? [{ id: 'settings', name: lc('settings'), icon: 'mdi-tune' }] : []),
-                ...(lens?.refresh ? [{ id: 'refresh', name: lc('refresh'), icon: 'mdi-refresh' }] : [])
+            const actions: MenuAction[] = [
+                ...(feature?.settings ? [{ id: 'settings', name: lc('settings'), icon: 'ph-sliders-horizontal' }] : []),
+                ...(lens?.refresh ? [{ id: 'refresh', name: lc('refresh'), icon: 'ph-arrows-clockwise' }] : [])
             ];
-            if (!options.length) {
+            if (!actions.length) {
                 return;
             }
-            await showPopoverMenu({
-                options,
-                anchor,
-                props: { autoSizeListItem: true },
-                onClose: (option) => {
-                    if (option?.id === 'settings') {
-                        showSettings({ title: feature.setting?.title() ?? lc('settings'), id: `settings[route_feature:${feature.id}]`, subSettingsOptions: `route_feature:${feature.id}` });
-                    } else if (option?.id === 'refresh') {
-                        lens.refresh({ item });
-                    }
-                }
-            });
+            const action = await showActionMenu({ title: lens.label(), icon: lens.icon, actions }, { anchor });
+            if (action?.id === 'settings') {
+                showSettings({ title: feature.setting?.title() ?? lc('settings'), id: `settings[route_feature:${feature.id}]`, subSettingsOptions: `route_feature:${feature.id}` });
+            } else if (action?.id === 'refresh') {
+                lens.refresh({ item });
+            }
         } catch (error) {
             showError(error);
         }
@@ -180,18 +189,21 @@
     }
 </script>
 
-<!-- the legend row is always there: a lens without one must not give the chart its room -->
-<gridlayout rows="44,40,*,26" {...$$restProps}>
+<!-- the legend row is always there: a lens without one must not give the chart its room. The insight row is there for a headline or a focused section -->
+<gridlayout rows={`44,${headline || focused ? 40 : 0},*,26`} {...$$restProps}>
     <LensBar {entries} selected={active} on:menu={onLensMenu} on:select={onSelect} />
-    <LensInsight
-        focus={focused && { text: focused.title }}
-        {headline}
-        more={!!openSection}
-        row={1}
-        on:clearFocus={clearSection}
-        on:more={() => openSection?.()}
-        on:next={() => focusOn(stepSection(sections, focused, 1))}
-        on:previous={() => focusOn(stepSection(sections, focused, -1))} />
+    {#if headline || focused}
+        <LensInsight
+            focus={focused && { text: focused.title }}
+            {headline}
+            more={!!openSection}
+            row={1}
+            on:clearFocus={clearSection}
+            on:more={() => openSection?.()}
+            on:next={() => focusOn(stepSection(sections, focused, 1))}
+            on:previous={() => focusOn(stepSection(sections, focused, -1))}
+        />
+    {/if}
     <ElevationChart
         bind:this={chart}
         {besideMap}
@@ -211,10 +223,11 @@
         showProfileGrades={$showGradeColors}
         on:cursor={onCursor}
         on:mark={onMark}
-        on:highlight={onChartHighlight} />
+        on:highlight={onChartHighlight}
+    />
     {#if legend?.length}
         <ProfileLegend entries={legend} row={3} />
     {:else if $showGradeColors && gradeLegend}
-        <GradeLegend row={3} verticalAlignment="center" />
+        <GradeLegend {maxGrade} row={3} verticalAlignment="center" />
     {/if}
 </gridlayout>
