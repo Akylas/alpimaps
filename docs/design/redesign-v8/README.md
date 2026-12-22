@@ -12,7 +12,17 @@ app code has not been changed.** Nothing here is wired to the build.
 | [`tokens.json`](tokens.json) | The colour, radius and font tokens per platform and mode, as the mockups use them. |
 | [`UX-RULES.md`](UX-RULES.md) | 19 interaction and layout rules the screens follow. |
 | [`gestures-tutorial.md`](gestures-tutorial.md) | The gestures overlay that replaces the tutorial, and every gesture per screen from the current registry. |
-| [`reference-source/`](reference-source) | The mockup generator's `tok.py` and `ds.py`. HTML/CSS in Python, **not app code**. Use only to read exact values. |
+| [`reference-source/`](reference-source) | The mockup generator: `tok.py`, `ds.py`, `screens12.py` (map controls), `screens13.py` (main menu). HTML/CSS in Python, **not app code**. Use only to read exact values. |
+
+## Start here (agent implementing a screen)
+
+1. Find the screen in [`SCREENS.md`](SCREENS.md): it names the image and the likely files in `app/`.
+2. Open the image in [`screens/`](screens) (iOS light/dark, Android light/dark, E-ink side by side). Compare it with the running screen.
+3. Read the spec that covers it: [`MAP-AND-NAVIGATION.md`](MAP-AND-NAVIGATION.md) for the map, its buttons, the main menu and navigation; [`COMPONENTS.md`](COMPONENTS.md) for a control; [`UX-RULES.md`](UX-RULES.md) for layout rules; [`tokens.json`](tokens.json) for colours; [`gestures-tutorial.md`](gestures-tutorial.md) when a gesture changes (the registry and the `gesture_<id>_*` strings in `en.json` + `fr.json` move with it).
+4. The images are the target look, **the app code is the truth for behaviour**: the design changes how things look and where they sit, not what they do. Where they disagree on a feature, keep the code's behaviour and say so.
+5. Restyle the shared building blocks first (list in `SCREENS.md`), then screens. The generator in `reference-source/` is HTML/CSS: read it for exact numbers, never copy it.
+
+The design boards also exist online as an artifact, which agents cannot open: this folder is the copy to work from. If this folder and the artifact ever disagree, ask the user.
 
 ## The direction in one paragraph
 
@@ -40,10 +50,11 @@ E-ink is unchanged from the current app: black/white, outlined, no alpha, no mot
   Apple's guidance is to tint only primary actions. *Applied in this version, waiting for the user's OK.*
 - **The gestures tutorial is dropped.** One mechanism replaces it: *Main menu → Gestures on this screen*
   (badges on the real controls). See `gestures-tutorial.md`.
-- **Search is a button, not a field.** Round search button top left, main menu `⋯` top right, nothing between them (search opens full screen anyway).
+- **Search is a button, not a field.** Round search button top left, main menu `⋮` top right, nothing between them (search opens full screen anyway).
 - **No looping animation** anywhere on the map (battery). The watching pulse plays three times at the start and stops.
 - **Map buttons stay on route/place sheets**: top bar and tools bar stay, list/layers/locate ride just above the sheet and only fade out when the sheet is dragged high enough to cover them.
 - **Navigation keeps the map's tools bar** (left, under the banner) next to its own rail (right).
+- **Main menu** (`⋮`, top right): quick switches, tools tiles, one short list, Settings and Gestures. See `MAP-AND-NAVIGATION.md` and `screens/main-menu.jpg`.
 - **Route page** is the full page: lens control on the profile, the departure ("When") widget with its states,
   one card per feature. Images `rp`, `rpo`, `rpl`, `rpp`.
 - Apply to **today's layout and features**; the design invents no new features, except the ones marked

@@ -33,7 +33,7 @@ Per the repo's working agreement: adding or changing a non-obvious interaction u
 | --- | --- | --- | --- |
 | `map_options` | longPress | Toggles and their settings | In the layers and map options sheets, long-press slopes, contours or routes for their settings. In map options, long-press a switch to reset it to the style default. |
 | `reorder` | drag | Reorder layers | In the layers list, long-press a layer then drag it to change its order. |
-| `layer_options` | longPress | Show, hide or remove a layer | In the layers list, tap a layer's settings button for its options; long-press it to hide or show the layer, download an area, clear its cache or remove it. |
+| `layer_options` | longPress | Show, hide or remove a layer | In the layers list, tap a layer for its settings; long-press it to hide or show the layer, download an area, clear its cache or remove it. |
 | `layer_swipe` | swipe | Remove a layer | In the layers list, swipe a layer you added sideways to reveal its remove button. |
 
 ### Selected place (`place`)
@@ -76,6 +76,13 @@ Per the repo's working agreement: adding or changing a non-obvious interaction u
 | `panel_handle` | swipe | Shrink the panel | Once a route is computed, swipe the handle up or tap it to give the map the room; swipe down to bring the panel back. |
 | `route_drag` | drag | Drag the route | Once the route is computed, press and hold a point of the line until it dims, then drag to add a waypoint where you drop it. Long routes show straight lines and compute on release. Moving right away pans the map. |
 | `waypoint` | longPress | Add a waypoint | While planning a route, long-press the map to add a waypoint. |
+
+### Journeys (`journeys`)
+
+| Gesture | Kind | Title | Text |
+| --- | --- | --- | --- |
+| `journey_now` | longPress | Leave now | In the journeys, tap the time chip to pick another time. Long-press it to go back to now. |
+| `journey_menu` | longPress | Actions of a journey | Tap a journey to read it leg by leg. Long-press it to open it, see it on the map, get tickets or follow its trains. (Was the three-dot button of the row.) |
 
 ### Navigation (`navigation`)
 
