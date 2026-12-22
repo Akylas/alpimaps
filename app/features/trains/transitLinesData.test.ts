@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
 import type { TransitousRouteShapes } from '~/features/trains/transitLinesData';
-import { featuresOfModes, transitLineFeatures } from '~/features/trains/transitLinesData';
+import { dedupeFeatures, featuresOfModes, transitLineFeatures } from '~/features/trains/transitLinesData';
 
 // the test's own encoder: a path of [lat, lon] points as the 6 digits polyline Transitous answers
 function encode(points: [number, number][]) {
@@ -262,5 +262,37 @@ describe('featuresOfModes', () => {
         expect(namesOf(['subway', 'rail'])).toEqual(['4', 'A', 'F1']);
         expect(namesOf(['tram'])).toEqual(['F1', 'T3']);
         expect(namesOf([])).toEqual(['F1']);
+    });
+});
+
+describe('dedupeFeatures', () => {
+    const west = { min: { lat: 48, lon: 2 }, max: { lat: 49, lon: 2.335 } };
+    const east = { min: { lat: 48, lon: 2.335 }, max: { lat: 49, lon: 3 } };
+
+    it('keeps a line that crosses two cells once: both cells draw it', () => {
+        const answer = answerOf([metro([AB]), { mode: 'TRAM', name: 'T3', pieces: [BC] }]);
+        const both = [...transitLineFeatures(answer, 'west', west), ...transitLineFeatures(answer, 'east', east)];
+        // AB is in both cells, BC only in the east one
+        expect(both).toHaveLength(3);
+        expect(
+            dedupeFeatures(both)
+                .map((feature) => feature.properties.route_short_name)
+                .sort()
+        ).toEqual(['4', 'T3']);
+    });
+
+    it('keeps the first of them, and the order of the others', () => {
+        const answer = answerOf([metro([AB])]);
+        const both = [...transitLineFeatures(answer, 'west', west), ...transitLineFeatures(answer, 'east', east)];
+        expect(dedupeFeatures(both)[0].id).toMatch(/^west\|/);
+    });
+
+    it('keeps the lines of the same name that go elsewhere, and the same path of another line', () => {
+        const features = [
+            ...transitLineFeatures(answerOf([metro([AB])]), 'cell', PARIS),
+            ...transitLineFeatures(answerOf([metro([BC])]), 'cell', PARIS),
+            ...transitLineFeatures(answerOf([{ mode: 'TRAM', name: '4', color: 'a0006e', pieces: [AB] }]), 'cell', PARIS)
+        ];
+        expect(dedupeFeatures(features)).toHaveLength(3);
     });
 });

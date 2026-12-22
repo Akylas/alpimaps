@@ -5,8 +5,7 @@ import { decompress } from '~/utils/polyline';
 const COORDINATE_ROUNDING = 1e5;
 export const DEFAULT_COLOR = '#6b7280';
 
-// the trains are on the map already, and the style does not draw type 2
-// the regional trains with a name (RER, S-Bahn): GTFS says 2 for a train, which the style does not draw, so they have a type of their own
+// the trains are on the map already, and the style does not draw GTFS type 2: the regional trains with a name (RER, S-Bahn) have a type of their own
 export const ROUTE_TYPES: Record<string, number> = { TRAM: 0, SUBWAY: 1, BUS: 3, FERRY: 4, REGIONAL_RAIL: 100, SUBURBAN: 100 };
 
 export type TransitMode = 'tram' | 'bus' | 'subway' | 'rail';
@@ -208,4 +207,19 @@ export function transitLineFeatures(answer: TransitousRouteShapes, areaKey: stri
             .flatMap((path) => splitAtGaps(path, MAX_STEP_METERS[properties.route_type]))
             .map((coordinates, index): Feature<LineString> => ({ type: 'Feature', id: `${id}|${index}`, geometry: { type: 'LineString', coordinates }, properties }))
     );
+}
+
+/** A line that crosses two cells is in the answer of both: the same path of the same line is kept once, the first one. */
+export function dedupeFeatures<T extends Feature<LineString>>(features: T[]) {
+    const seen = new Set<string>();
+    return features.filter((feature) => {
+        const { coordinates } = feature.geometry;
+        const last = coordinates[coordinates.length - 1];
+        const key = `${feature.properties.route_id}|${coordinates.length}|${coordinates[0]}|${last}`;
+        if (seen.has(key)) {
+            return false;
+        }
+        seen.add(key);
+        return true;
+    });
 }

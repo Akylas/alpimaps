@@ -1,21 +1,20 @@
 import { knownFolders, path } from '@nativescript/core';
+import { NoNetworkError, TimeoutError } from '@akylas/nativescript-app-utils/error';
 import type { MapPos } from '~/utils/geo';
 import { massifIcon, massifIconFontFamily } from '~/utils/massif';
-import { maxAgeMonth, networkService } from '~/services/NetworkService';
+import { type HttpRequestOptions, networkService } from '~/services/NetworkService';
+import { getNetworkCacheMaxAge } from '~/services/networkCache';
 import { addSncfRealtime } from '~/features/trains/SncfRealtimeService';
 
 const STATION_RADIUS_DEGREES = 0.003;
 
-// How long a response is served from the disk cache, in seconds. The stops and the names do not move, the times do:
-// a minute is short enough for a board and spares the service when sheets and pages are opened one after the other
-const CACHE_STOPS = maxAgeMonth;
+// How long a response is served from the disk cache, in seconds. The stops, the lines of a stop and the paths of the
+// lines of an area do not move: they last for the "network cache" setting (`getNetworkCacheMaxAge()`).
+// The times do: a minute is short enough for a board and spares the service when sheets and pages are opened one after the other
 const CACHE_GEOCODE = 24 * 60 * 60;
 const CACHE_TRIP = 60;
 const CACHE_PLAN = 60;
 const CACHE_TIMES = 30;
-// the lines of a stop, and the paths of the lines of an area, change with a new timetable, a few times a year: the
-// server sets no cache time, this is ours
-const CACHE_ROUTES = 180 * 24 * 60 * 60;
 // a timetable asked for a given time does not change while it is read
 const CACHE_TIMES_AT = 120;
 
@@ -194,7 +193,7 @@ class TransitousService {
     private get<T>(
         path: string,
         queryParams: Record<string, string | number | boolean>,
-        { fresh = false, maxAge = 0, text = false, toFile }: { fresh?: boolean; maxAge?: number; text?: boolean; toFile?: string } = {}
+        { cachePolicy, fresh = false, maxAge = 0, text = false, toFile }: { cachePolicy?: HttpRequestOptions['cachePolicy']; fresh?: boolean; maxAge?: number; text?: boolean; toFile?: string } = {}
     ) {
         return networkService.request<T>({
             url: `${TRANSITOUS_URL}/${path}`,
@@ -202,12 +201,14 @@ class TransitousService {
             // `text`: the answer is left as it came, for a worker to read: it can be megabytes
             ...(text || toFile ? { toJSON: false } : {}),
             toFile,
+            cachePolicy: cachePolicy ?? (fresh ? 'ignoreCache' : undefined),
+            // the server sets no cache time: the plugin replaces its cache headers with this one
+            forceCacheMaxAge: maxAge || undefined,
             queryParams,
             headers: {
                 ...HEADERS,
                 // iOS picks the JSON parser from the request's content type, and then has no raw data left to save or hand over
-                ...(text || toFile ? { 'Content-Type': 'application/octet-stream' } : {}),
-                ...(maxAge ? { 'Cache-Control': networkService.getCacheControl(maxAge, 0, fresh) } : {})
+                ...(text || toFile ? { 'Content-Type': 'application/octet-stream' } : {})
             }
         });
     }
@@ -222,7 +223,7 @@ class TransitousService {
                 grouped: false,
                 ...(modes ? { modes: modes.join(',') } : {})
             },
-            { maxAge: CACHE_STOPS }
+            { maxAge: getNetworkCacheMaxAge() }
         );
         const squaredDistance = (stop: TransitousPlace) => (stop.lat - position.lat) ** 2 + (stop.lon - position.lon) ** 2;
         return stops
@@ -280,22 +281,38 @@ class TransitousService {
      * path of which is returned, for a worker to read and delete.
      */
     async getRouteShapes({ max, min }: { max: MapPos; min: MapPos }) {
-        return this.get<string>(
-            'experimental/map/routes',
-            { zoom: ROUTE_SHAPES_ZOOM, min: formatPosition(min), max: formatPosition(max) },
-            { maxAge: CACHE_ROUTES, toFile: path.join(knownFolders.temp().path, `transit_lines_${Date.now()}_${++routeShapeFiles}.json`) }
-        );
+        const getFile = (cachePolicy?: HttpRequestOptions['cachePolicy']) =>
+            this.get<string>(
+                'experimental/map/routes',
+                { zoom: ROUTE_SHAPES_ZOOM, min: formatPosition(min), max: formatPosition(max) },
+                { cachePolicy, maxAge: getNetworkCacheMaxAge(), toFile: path.join(knownFolders.temp().path, `transit_lines_${Date.now()}_${++routeShapeFiles}.json`) }
+            );
+        // the disk cache holds what was asked while online, whatever its age: it is all there is without a network
+        if (networkService.forcedOffline) {
+            return getFile('offlineCache').catch(() => Promise.reject(new NoNetworkError({})));
+        }
+        // `connected` is the system's word and is wrong at times: the request tells
+        try {
+            return await getFile();
+        } catch (error) {
+            try {
+                return await getFile('offlineCache');
+            } catch {
+                // a native failure (-1) is the network gone on iOS, which the plugin does not tell from other failures
+                throw !networkService.connected || error instanceof TimeoutError || error.statusCode === -1 ? new NoNetworkError({}) : error;
+            }
+        }
     }
 
     /** every line serving a stop and the ones of the same name around it, running soon or not */
     async getRoutesOfStop(stopId: string) {
-        const { routes } = await this.get<{ routes: TransitousRoute[] }>('v6/stop', { stopId }, { maxAge: CACHE_ROUTES });
+        const { routes } = await this.get<{ routes: TransitousRoute[] }>('v6/stop', { stopId }, { maxAge: getNetworkCacheMaxAge() });
         return routes;
     }
 
     /** every line serving the stops around `position`, running soon or not */
     async getStopRoutes(position: MapPos, radius = 100) {
-        const { routes } = await this.get<{ routes: TransitousRoute[] }>('v6/stop', { center: formatPosition(position), radius }, { maxAge: CACHE_ROUTES });
+        const { routes } = await this.get<{ routes: TransitousRoute[] }>('v6/stop', { center: formatPosition(position), radius }, { maxAge: getNetworkCacheMaxAge() });
         return routes;
     }
     /** several stops of one station (SNCF and the regional operators) merged, next one first */
