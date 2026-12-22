@@ -1,9 +1,8 @@
 <script lang="ts">
     import { estimateMagneticField, startListeningForSensor, stopListeningForSensor } from '@nativescript-community/sensors';
-    import { Canvas, CanvasView, LayoutAlignment, Paint, StaticLayout } from '@nativescript-community/ui-canvas';
+    import { Canvas, CanvasView, Direction, LayoutAlignment, Op, Paint, Path, StaticLayout, Style } from '@nativescript-community/ui-canvas';
     import type { MapPos } from '~/utils/geo';
     import { Utils } from '@nativescript-community/ui-chart/utils/Utils';
-    import { SVG } from '@nativescript-community/ui-svg/canvas';
     import { executeOnMainThread } from '@nativescript/core/utils';
     import dayjs, { Dayjs } from 'dayjs';
     import { MoonPosition, Position, getMoonPosition, getPosition } from 'suncalc';
@@ -11,6 +10,7 @@
     import type { NativeViewElementNode } from '@nativescript-community/svelte-native/dom';
     import SmoothCompassBehavior, { wrap } from '~/components/compass/SmoothCompassBehavior';
     import { formatDistance } from '~/helpers/formatter';
+    import { currentRealTheme, isDarkTheme, isEInk } from '~/helpers/theme';
     import { getBearing, getDistanceSimple } from '~/helpers/geolib';
     import { lc } from '~/helpers/locale';
     import { formatter } from '~/mapModules/ItemFormatter';
@@ -18,12 +18,15 @@
     import { IItem as Item } from '~/models/Item';
     import { packageService } from '~/services/PackageService';
     import { TO_RAD } from '~/utils/geo';
-    import { colors, fonts } from '~/variables';
+    import { colors, windowInset, windowSize } from '~/variables';
     import CompassDialView from './CompassDialView.svelte';
-    import PanelHeader from '../common/PanelHeader.svelte';
-    import Pill from '../common/Pill.svelte';
+    import CalibrationHint from './CalibrationHint.svelte';
+    import Chip from '~/components/ui/Chip.svelte';
+    import SettingsSheet from '~/components/ui/SettingsSheet.svelte';
+    import { sheetListPadding } from '~/components/ui/metrics';
     import { showError } from '@shared/utils/showError';
-    $: ({ colorError, colorPrimary } = $colors);
+    $: ({ colorOnSurface, colorPrimary } = $colors);
+    $: dark = isDarkTheme($currentRealTheme);
 
     let currentHeading: number = 0;
     let lastHeadingTime: number = 0;
@@ -48,8 +51,13 @@
     async function startHeadingListener() {
         if (!listeningForHeading) {
             listeningForHeading = true;
-
-            return startListeningForSensor('heading', onSensor, 100, 0, { headingFilter: 0 });
+            try {
+                await startListeningForSensor('heading', onSensor, 100, 0, { headingFilter: 0 });
+            } catch (error) {
+                // no magnetometer (a simulator): the compass stays on its last heading instead of killing the app
+                listeningForHeading = false;
+                DEV_LOG && console.log('heading sensor unavailable', error);
+            }
         }
     }
     async function stopHeadingListener() {
@@ -136,33 +144,51 @@
         }
     });
     const paint = new Paint();
+    const moonShadow = new Path();
+    // the size of the sun and the moon, a fraction of the dial radius, and its floor
+    const BODY_UNIT = 0.17;
+    // how far from the centre they sit, a fraction of the dial radius: inside the ring of the N S E W letters (0.48 to 0.68)
+    const BODY_HORIZON = 0.3;
+    const BODY_ZENITH = 0.1;
+    const MIN_BODY_UNIT = 9;
+    const BELOW_HORIZON_ALPHA = 140;
+    const SUN_RAYS = 8;
+
+    /** The design's sun: an orange disc with eight rays, hollow with black rays on e-ink. */
+    function drawSun(canvas: Canvas, x: number, y: number, unit: number, belowHorizon: boolean) {
+        const alpha = belowHorizon ? BELOW_HORIZON_ALPHA : 255;
+        const color = isEInk ? '#000000' : dark ? '#FFB02E' : '#F9A825';
+        paint.setStyle(isEInk ? Style.STROKE : Style.FILL);
+        paint.setStrokeWidth(Math.max(1.5, unit * 0.12));
+        paint.setColor(color);
+        paint.setAlpha(alpha);
+        canvas.drawCircle(x, y, unit * 0.5, paint);
+        paint.setStyle(Style.STROKE);
+        for (let ray = 0; ray < SUN_RAYS; ray++) {
+            const angle = (ray * 2 * Math.PI) / SUN_RAYS;
+            canvas.drawLine(x + Math.cos(angle) * unit * 0.72, y + Math.sin(angle) * unit * 0.72, x + Math.cos(angle) * unit, y + Math.sin(angle) * unit, paint);
+        }
+    }
+
+    /** A crescent open to the right: the disc with a second one cut out of it. */
+    function drawMoon(canvas: Canvas, x: number, y: number, unit: number, belowHorizon: boolean) {
+        const radius = unit * 0.6;
+        moonShadow.reset();
+        moonShadow.addCircle(x + unit * 0.3, y - unit * 0.1, radius * 0.85, Direction.CW);
+        paint.setColor(isEInk ? '#000000' : dark ? '#C9CBD8' : '#A9ABB8');
+        paint.setAlpha(belowHorizon ? BELOW_HORIZON_ALPHA : 255);
+        canvas.save();
+        canvas.clipPath(moonShadow, Op.DIFFERENCE);
+        paint.setStyle(isEInk ? Style.STROKE : Style.FILL);
+        paint.setStrokeWidth(Math.max(1.5, unit * 0.12));
+        canvas.drawCircle(x, y, radius, paint);
+        canvas.restore();
+    }
     const textPaint = new Paint();
     textPaint.textSize = 12;
     textPaint.color = 'white';
 
-    const svg = new SVG();
-    svg.width = { unit: '%', value: 1 };
-    svg.height = { unit: '%', value: 1 };
-    svg.stretch = 'aspectFit';
-    svg.cache = true;
-    svg.src = '~/assets/svgs/needle.svg';
-
-    function onCanvasDrawBeforeText({ canvas, rotation }: { canvas: Canvas; object: CanvasView; delta: number; rotation: number }) {
-        const w = canvas.getWidth();
-        const h = canvas.getHeight();
-        const rx = w / 2;
-        const ry = h / 2;
-        if (updateWithSensor) {
-            canvas.save();
-            canvas.translate(rx, ry);
-            canvas.rotate(-rotation);
-            canvas.scale(0.9, 0.9);
-            canvas.translate(-rx, -ry);
-            svg.drawOnCanvas(canvas, null);
-            canvas.restore();
-        }
-    }
-    function onCanvasDraw({ canvas, delta, rotation }: { canvas: Canvas; object: CanvasView; delta: number; rotation: number }) {
+    function onCanvasDraw({ canvas, delta, radius: dialRadius, rotation }: { canvas: Canvas; object: CanvasView; delta: number; radius: number; rotation: number }) {
         const w = canvas.getWidth();
         const h = canvas.getHeight();
         const rx = w / 2;
@@ -175,25 +201,26 @@
             const result = [rx + Math.cos(rad) * ryd, ry + +Math.sin(rad) * ryd];
             return result;
         }
+        // the sun and the moon stay inside the letters' ring: the horizon on BODY_HORIZON, the zenith on BODY_ZENITH
+        function getBodyCenter(bearing: number, altitude: number) {
+            const rad = TO_RAD * ((bearing - 90) % 360);
+            const distance = dialRadius * (BODY_HORIZON - (BODY_HORIZON - BODY_ZENITH) * (Math.max(0, altitude) / 90));
+            return [rx + Math.cos(rad) * distance, ry + Math.sin(rad) * distance];
+        }
         if (moonBearing !== null) {
-            let center = getCenter(moonBearing.azimuth, moonBearing.altitude);
-            paint.setColor('gray');
-            if (moonBearing.altitude < 0) {
-                paint.setAlpha(200);
-            } else {
-                paint.setAlpha(255);
-            }
-            canvas.drawCircle(center[0], center[1], 10, paint);
-            paint.setColor('#ffdd55');
-            center = getCenter(sunBearing.azimuth, sunBearing.altitude);
-            if (sunBearing.altitude < 0) {
-                paint.setAlpha(200);
-            } else {
-                paint.setAlpha(255);
-            }
-            canvas.drawCircle(center[0], center[1], 10, paint);
+            // the sun over the moon, the dial's pivot between them
+            const unit = Math.max(MIN_BODY_UNIT, dialRadius * BODY_UNIT);
+            const moonCenter = getBodyCenter(moonBearing.azimuth, moonBearing.altitude);
+            drawMoon(canvas, moonCenter[0], moonCenter[1], unit, moonBearing.altitude < 0);
+            const sunCenter = getBodyCenter(sunBearing.azimuth, sunBearing.altitude);
+            drawSun(canvas, sunCenter[0], sunCenter[1], unit, sunBearing.altitude < 0);
+            paint.setStyle(Style.FILL);
+            paint.setAlpha(255);
+            paint.setColor(isEInk ? '#000000' : colorOnSurface);
+            canvas.drawCircle(rx, ry, Math.max(2, radius * 0.035), paint);
         }
         if (location && aimingItems?.length) {
+            paint.setStyle(Style.FILL);
             paint.setAlpha(255);
             aimingItems.forEach((item) => {
                 canvas.save();
@@ -224,49 +251,33 @@
                 }
                 canvas.rotate(-rotation);
                 canvas.translate(textX - textW / 2, textY);
-                paint.setColor('#444444aa');
+                paint.setColor('#000000');
                 canvas.drawRoundRect(-2, -1, textW + 4, textH + 2, 2, 2, paint);
                 staticLayout.draw(canvas);
                 canvas.restore();
             });
         }
     }
-    const CARDINALS = ['N', 'NE', 'E', 'SE', 'S', 'SW', 'W', 'NW'];
+    const CARDINALS = ['N', 'NNE', 'NE', 'ENE', 'E', 'ESE', 'SE', 'SSE', 'S', 'SSW', 'SW', 'WSW', 'W', 'WNW', 'NW', 'NNW'];
     function cardinal(heading: number) {
-        return CARDINALS[Math.round(heading / 45) % 8];
+        return CARDINALS[Math.round(heading / 22.5) % 16];
     }
 </script>
 
-<gesturerootview class={standalone ? 'bottomsheet' : null} height={height + (standalone ? 64 : 0)} rows={standalone ? 'auto,*,auto' : '*,auto'} {...$$restProps}>
-    {#if standalone}
-        <PanelHeader icon="mdi-compass-outline" subtitle={updateWithSensor ? `${Math.round(currentHeading)}° ${cardinal(currentHeading)}` : null} title={lc('compass')}>
-            <Pill icon="mdi-rotate-orbit" label={lc('sensor')} selected={updateWithSensor} on:tap={() => (updateWithSensor = !updateWithSensor)} />
-        </PanelHeader>
-    {/if}
-    <CompassDialView
-        drawInsideGrid={!!moonBearing}
-        onDraw={onCanvasDraw}
-        onDrawBeforeText={onCanvasDrawBeforeText}
-        rotation={updateWithSensor ? -currentHeading : 0}
-        row={standalone ? 1 : 0}
-        bind:canvas />
-    {#if !standalone}
-        <Pill horizontalAlignment="left" icon="mdi-rotate-orbit" selected={updateWithSensor} verticalAlignment="bottom" on:tap={() => (updateWithSensor = !updateWithSensor)} />
-    {/if}
-    <!-- a calibration hint in the design's danger outline -->
-    <label
-        borderColor={colorError}
-        borderRadius={14}
-        borderWidth={1}
-        color={colorError}
-        fontSize={12}
-        horizontalAlignment="center"
-        margin="0 16 8 16"
-        padding="6 12"
-        row={standalone ? 2 : 1}
-        textWrap={true}
-        visibility={updateWithSensor && headingAccuracy >= 2 ? 'visible' : 'collapse'}>
-        <cspan fontFamily={$fonts.mdi} fontSize={14} text="mdi-rotate-3d-variant " />
-        <cspan text={lc('calibration_needed')} />
-    </label>
-</gesturerootview>
+{#if standalone}
+    <!-- the sheet of the design: the compass and its heading, the sensor chip, the dial, the calibration hint -->
+    <SettingsSheet heightRatio={0.64} icon="ph-compass" subtitle={updateWithSensor ? `${Math.round(currentHeading)}° ${cardinal(currentHeading)}` : null} title={lc('compass')} {...$$restProps}>
+        <Chip icon="ph-compass" label={lc('sensor')} onTap={() => (updateWithSensor = !updateWithSensor)} selected={updateWithSensor} slot="headerEnd" />
+        <stacklayout paddingBottom={sheetListPadding($windowInset.bottom)}>
+            <CompassDialView height={Math.min($windowSize.width - 32, 340)} margin="4 16 8 16" onDraw={onCanvasDraw} rotation={updateWithSensor ? -currentHeading : 0} bind:canvas />
+            <CalibrationHint visibility={updateWithSensor && headingAccuracy >= 2 ? 'visible' : 'collapse'} />
+        </stacklayout>
+    </SettingsSheet>
+{:else}
+    <!-- the dial of another view (the astronomy sheet), its sensor chip under it -->
+    <gesturerootview {height} rows="*,auto,auto" {...$$restProps}>
+        <CompassDialView onDraw={onCanvasDraw} rotation={updateWithSensor ? -currentHeading : 0} bind:canvas />
+        <Chip horizontalAlignment="center" icon="ph-compass" label={lc('sensor')} margin="4 0 8 0" onTap={() => (updateWithSensor = !updateWithSensor)} row={1} selected={updateWithSensor} />
+        <CalibrationHint row={2} visibility={updateWithSensor && headingAccuracy >= 2 ? 'visible' : 'collapse'} />
+    </gesturerootview>
+{/if}
