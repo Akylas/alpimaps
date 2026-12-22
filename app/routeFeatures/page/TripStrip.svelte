@@ -13,6 +13,8 @@
     import { colors, fonts } from '~/variables';
 
     export let item: IItem;
+    /** the When panel is under the strip: the caret says it */
+    export let open = false;
 
     const greys = lensInGreys();
 
@@ -39,15 +41,15 @@
 </script>
 
 {#if times}
-    <gridlayout columns="auto,auto,auto,*" padding="8 14" rippleColor={colorPrimary} rows="auto,auto" on:tap={() => dispatch('when')} {...$$restProps}>
+    <gridlayout class="route-trip" columns="auto,auto,auto,*,auto" rippleColor={colorPrimary} rows="auto,auto" on:tap={() => dispatch('when')} {...$$restProps}>
         <!-- the start of a snapshot that has aged is in the colour of the banner that offers to move it -->
         <label verticalAlignment="middle">
-            <cspan color={times.outdated ? colorError : colorOnSurface} fontSize={16} fontWeight="bold" text={leave} />
+            <cspan color={times.outdated ? colorError : colorOnSurface} fontSize={18} fontWeight="bold" text={leave} />
             <cspan color={colorOnSurfaceVariant} fontSize={11} text={'\n' + lc('trip_leave')} />
         </label>
-        <label col={1} color={colorOnSurfaceVariant} fontFamily={$fonts.mdi} fontSize={16} margin="0 8" text="mdi-arrow-right" verticalAlignment="middle" />
+        <label class="route-trip-arrow" col={1} fontFamily={$fonts.ph} text="ph-arrow-right" />
         <label col={2} verticalAlignment="middle">
-            <cspan color={colorOnSurface} fontSize={16} fontWeight="bold" text={arrive} />
+            <cspan color={colorOnSurface} fontSize={18} fontWeight="bold" text={arrive} />
             <cspan color={colorOnSurfaceVariant} fontSize={11} text={'\n' + lc('trip_arrive')} />
         </label>
         <!-- right of the times, one over the other: a week day or a date does not squeeze them. A tap says what a chip is -->
@@ -55,12 +57,13 @@
             {#each figures.chips.slice(0, MAX_CHIPS) as chip (chip.key)}
                 <stacklayout horizontalAlignment="right" marginLeft={10} orientation="horizontal" on:tap={() => chip.help && showSnack({ message: chip.help })}>
                     <label color={greys ? colorOnSurface : (chip.color ?? colorOnSurfaceVariant)} fontFamily={$fonts.mdi} fontSize={16} text={chip.icon} verticalAlignment="middle" />
-                    <label color={colorOnSurface} fontSize={13} marginLeft={3} text={chip.text} verticalAlignment="middle" />
+                    <label class="route-trip-chip-text" text={chip.text} />
                 </stacklayout>
             {/each}
         </stacklayout>
+        <label class="route-caret" col={4} fontFamily={$fonts.ph} text={open ? 'ph-caret-up' : 'ph-caret-down'} />
         {#if figures.note}
-            <label color={colorOnSurfaceVariant} colSpan={4} fontSize={11} marginTop={4} row={1} text={figures.note} textWrap={true} />
+            <label class="route-trip-note" colSpan={5} row={1} text={figures.note} textWrap={true} />
         {/if}
     </gridlayout>
 {/if}

@@ -1,18 +1,20 @@
 <script lang="ts">
     // when the ride leaves and how: the activity, the departure, picked or from a strip of the departures around it scored
     // for the ride, the pace and the stops. Every change goes up as the route's new analysis
-    import { Template } from '@nativescript-community/svelte-native/components';
     import { NativeViewElementNode } from '@nativescript-community/svelte-native/dom';
-    import { type CollectionView, SnapPosition } from '@nativescript-community/ui-collectionview';
     import { pickDateTime } from '@nativescript-community/ui-datetimepicker';
-    import { Color, ObservableArray } from '@nativescript/core';
+    import type { ScrollView } from '@nativescript/core';
     import { showError } from '@shared/utils/showError';
     import { createEventDispatcher } from '@shared/utils/svelte/ui';
     import { getTimes } from 'suncalc';
     import { nightMoon } from '~/utils/astronomy/moon';
     import { onDestroy, tick } from 'svelte';
     import Chip from '~/components/common/Chip.svelte';
-    import Pill from '~/components/common/Pill.svelte';
+    import Button from '~/components/ui/Button.svelte';
+    import RoundButton from '~/components/ui/RoundButton.svelte';
+    import UiChip from '~/components/ui/Chip.svelte';
+    import SettingRow from '~/components/ui/SettingRow.svelte';
+    import { classes } from '~/components/ui/classes';
     import { formatTime, lc } from '~/helpers/locale';
     import { isEInk } from '~/helpers/theme';
     import { lensInGreys } from '~/stores/mapStore';
@@ -23,17 +25,14 @@
     import { routeFeatures, tellDeparture } from '~/routeFeatures/registry';
     import { activityOf } from '~/utils/routeAnalysis/activity';
     import { fixedStart, isSnapshot, resolveStart, routeTimeZone, stampNow } from '~/utils/routeAnalysis/departure';
-    import { createAnalysis, withActivity, withDeparture, withPace, withRidden, withoutRecording } from '~/utils/routeAnalysis/storage';
+    import { DEFAULT_PACE, createAnalysis, withActivity, withDeparture, withPace, withRidden, withoutRecording } from '~/utils/routeAnalysis/storage';
     import { timelineSource } from '~/utils/routeAnalysis/timeline';
     import type { Activity, RouteAnalysis } from '~/utils/routeAnalysis/types';
-    import { syncList } from '~/utils/syncList';
     import { colors, fonts } from '~/variables';
 
     export let item: IItem;
 
     const greys = lensInGreys();
-    /** changes each time the panel is opened: the list keeps the panel's view when it is closed, so it is not made again */
-    export let opened = 0;
 
     interface $$Events {
         /** `full`: what the whole page reads changed (the activity sets the climbs' preset), not only the times */
@@ -43,8 +42,8 @@
     }
     const dispatch = createEventDispatcher<$$Events>();
 
-    let { colorOnSurface, colorOnSurfaceVariant, colorOutlineVariant, colorPrimary, colorSurfaceFill } = $colors;
-    $: ({ colorOnSurface, colorOnSurfaceVariant, colorOutlineVariant, colorPrimary, colorSurfaceFill } = $colors);
+    let { colorOnSurface, colorOnSurfaceVariant, colorOutlineVariant, colorPrimaryContainer, colorPrimary, colorSurfaceFill } = $colors;
+    $: ({ colorOnSurface, colorOnSurfaceVariant, colorOutlineVariant, colorPrimaryContainer, colorPrimary, colorSurfaceFill } = $colors);
 
     const ACTIVITIES: { id: string; icon: string; label: string; activity: Omit<Activity, 'origin'> }[] = [
         { id: 'hike', icon: 'mdi-hiking', label: lc('climbs_preset_hiking'), activity: { kind: 'hike', subtype: 'walk' } },
@@ -142,7 +141,6 @@
     }
     $: selectedAt = previewAt ?? chosenAt;
     $: selected = cells.find((cell) => cell.at === selectedAt) ?? chosen;
-    // what a cell shows is in the list's items: the template does not follow the panel's own variables
     $: listCells = cells.map((cell) => ({ ...cell, selected: cell.at === selectedAt, marks: cell.indicators.flatMap((id) => (marks[id] ? [marks[id]] : [])) }));
     // tapping a departure shows the page as it would be: everything read for it, kept only by `leaveAt`
     function look(cell: StripCell) {
@@ -185,13 +183,9 @@
         return today >= at ? today : getTimes(new Date(at + 24 * 3600 * 1000), lat, lon).sunset.getTime();
     }
 
-    // the strip's items are changed in place: a new array resets the list's scroll to its start
-    const stripItems = new ObservableArray<(typeof listCells)[number]>([]);
-    $: syncList(stripItems, 0, stripItems.length, listCells);
-
-    // where the strip is looked at from: asked for when the panel opens and when the departure is not the strip's own doing (picked in
-    // the dialog, `now`). Not as the clock goes, nor as a departure is looked at in the strip: it is in view already
-    let strip: NativeViewElementNode<CollectionView>;
+    // where the strip is looked at from: asked for when the panel opens (the first run of `departureKey` below) and when the departure is not
+    // the strip's own doing (picked in the dialog, `now`). Not as the clock goes, nor as a departure is looked at in the strip: it is in view already
+    let strip: NativeViewElementNode<ScrollView>;
     $: departureKey = String(fixedStart(inputs.departure) ?? 'now');
     let showPending = false;
     let takenHere = false;
@@ -200,9 +194,8 @@
         showPending = true;
         tick().then(showChosen);
     }
-    // these run when their value changes only, and at start
-    $: opened, requestShow();
-    $: departureKey, onDepartureChange();
+    // runs when its value changes only, and at start
+    $: (departureKey, onDepartureChange());
     function onDepartureChange() {
         if (takenHere) {
             takenHere = false;
@@ -213,12 +206,16 @@
     // also asked by the strip, which is not always there yet when the departure is: once it is loaded and laid out
     function showChosen() {
         const view = strip?.nativeView;
-        if (!showPending || !view?.isLoaded || !view.getMeasuredWidth()) {
+        const width = view?.getActualSize().width;
+        // not before its cells are laid out
+        if (!showPending || !view?.isLoaded || !width || !view.scrollableWidth) {
             return;
         }
         showPending = false;
         const { center, index } = stripScroll(cells, isSnapshot(inputs.departure) ? 'planned' : inputs.departure.mode);
-        view.scrollToIndex(index, false, center ? SnapPosition.CENTER : SnapPosition.START);
+        // the middle of the strip does not go past either end by itself
+        const start = index * STRIP_CELL - (center ? (width - STRIP_CELL) / 2 : 0);
+        view.scrollToHorizontalOffset(Math.max(0, Math.min(start, cells.length * STRIP_CELL - width)), false);
     }
     $: zone = routeTimeZone(inputs.departure);
 
@@ -294,164 +291,154 @@
 
     // the best departure is told by its star and a faint wash of the accent: the colours are the ride's, not the choice's
     function fillOf(cell: StripCell & { selected: boolean }) {
-        return cell.selected ? colorSurfaceFill : cell.best && !isEInk ? new Color(colorPrimary).setAlpha(28).hex : null;
+        return cell.selected ? colorSurfaceFill : cell.best && !isEInk ? colorPrimaryContainer : null;
     }
     const levelPercent = (level: StripCell['level']) => Math.round(LEVEL_SHARE[level] * 100);
     const multiplierText = (value: number) => '×' + value.toFixed(2);
 </script>
 
-<stacklayout padding="8 12 12 12" {...$$restProps}>
+<stacklayout class="route-when" {...$$restProps}>
     {#if imported}
-        <wraplayout>
+        <wraplayout class="route-when-chips">
             {#each ACTIVITIES as entry}
-                <Pill height={32} icon={entry.icon} label={entry.label} margin="0 6 6 0" selected={isSelected(entry, activity)} on:tap={() => setActivity(entry)} />
+                <UiChip icon={entry.icon} label={entry.label} selected={isSelected(entry, activity)} onTap={() => setActivity(entry)} />
             {/each}
         </wraplayout>
     {/if}
     {#if done}
-        <stacklayout marginTop={4} orientation="horizontal">
-            <Pill
-                height={32}
-                icon="mdi-history"
+        <wraplayout class="route-when-chips">
+            <UiChip
+                icon="ph-clock-counter-clockwise"
                 label={recording ? lc('when_recorded') : `${lc('when_ridden')} · ${formatTime(chosenAt, 'ddd D MMM', zone.offset)} ${clock(chosenAt)}`}
-                marginRight={6}
                 selected={true}
-                on:tap={() => !recording && pickRidden()} />
-            <Pill height={32} label={lc('when_plan_route')} on:tap={planRoute} />
-        </stacklayout>
+                onTap={() => !recording && pickRidden()}
+            />
+            <UiChip label={lc('when_plan_route')} onTap={planRoute} />
+        </wraplayout>
     {:else}
-    <gridlayout columns="auto,auto,*,auto" marginTop={4}>
-        <Pill
-            height={32}
-            icon="mdi-calendar-clock"
-            label={inputs.departure.mode === 'planned' ? `${formatTime(chosenAt, 'ddd D MMM', zone.offset)} ${clock(chosenAt)}` : isSnapshot(inputs.departure) ? lc('when_now_at', clock(chosenAt)) : lc('now')}
-            marginRight={6}
-            selected={inputs.departure.mode === 'planned'}
-            on:tap={pickDeparture} />
-        {#if inputs.departure.mode === 'planned' || isSnapshot(inputs.departure)}
-            <Pill col={1} height={32} label={lc('now')} on:tap={() => setDeparture(null)} />
-        {/if}
-        <!-- what a feature asks to be done: fetch its data again... -->
-        {#if action}
-            <Pill col={3} height={32} icon={action.icon} on:tap={() => runAction(action.run)} />
-        {/if}
-    </gridlayout>
-    <Pill height={32} icon="mdi-history" label={lc('when_ridden_pick')} marginTop={6} on:tap={pickRidden} />
-    <collectionview
-        bind:this={strip}
-        colWidth={STRIP_CELL}
-        height={88}
-        items={stripItems}
-        marginTop={10}
-        orientation="horizontal"
-        on:dataPopulated={showChosen}
-        on:layoutChanged={showChosen}
-        on:loaded={showChosen}>
-        <!-- no condition block in a cell: the views are reused from one cell to the next, what a cell does not show is collapsed -->
-        <Template let:item={cell}>
-            <gridlayout
-                backgroundColor={fillOf(cell)}
-                borderColor={cell.selected ? colorOnSurface : cell.chosen ? colorOnSurfaceVariant : 'transparent'}
-                borderRadius={12}
-                borderWidth={cell.selected ? 1.5 : 1}
-                margin="0 2"
-                opacity={cell.past ? 0.35 : cell.uncovered ? 0.7 : 1}
-                padding="6 0 7 0"
-                rippleColor={colorPrimary}
-                rows="auto,auto,*,3"
-                on:tap={() => look(cell)}>
-                <label color={colorOnSurface} fontSize={11.5} fontWeight={cell.selected || cell.chosen ? 'bold' : 'normal'} text={clock(cell.at)} textAlignment="center" />
-                <!-- what the ride is worth a mark for: the best one's star, then the features' marks, the dark, a feature knowing nothing of it -->
-                <!-- always the same three spans: a label's children that come and go break the recycled cell -->
-                <label fontSize={15} horizontalAlignment="center" marginTop={4} row={1} visibility={cell.best || cell.marks.length ? 'visible' : 'collapse'}>
-                    <span color={colorPrimary} fontFamily={$fonts.mdi} fontSize={15} text={cell.best ? 'mdi-star' : ''} />
-                    <span color={greys ? colorOnSurface : (cell.marks[0]?.color ?? colorOnSurfaceVariant)} fontFamily={$fonts.mdi} fontSize={15} text={cell.marks[0]?.icon ?? ''} />
-                    <span color={greys ? colorOnSurface : (cell.marks[1]?.color ?? colorOnSurfaceVariant)} fontFamily={$fonts.mdi} fontSize={15} text={cell.marks[1]?.icon ?? ''} />
-                </label>
-                <!-- what a feature says of the ride in a figure, as a chip with its bar when it has a share: as oss-weather shows the rain of an hour -->
-                <Chip
-                    bar={cell.figure?.share > 0 ? cell.figure.share : null}
-                    color={cell.figure?.color}
-                    height={22}
-                    horizontalAlignment="center"
-                    marginRight={0}
-                    marginTop={0}
-                    padding="0 8"
-                    row={2}
-                    value={cell.figure?.text}
-                    verticalAlignment="middle"
-                    visibility={cell.figure?.share > 0 ? 'visible' : 'collapse'} />
-                <label
-                    color={colorOnSurfaceVariant}
-                    fontSize={12}
-                    row={2}
-                    text={cell.figure?.text ?? ''}
-                    textAlignment="center"
-                    verticalAlignment="middle"
-                    visibility={cell.figure && !(cell.figure.share > 0) ? 'visible' : 'collapse'} />
-                <!-- the score, longer the better: the star says which is best, the colours stay the weather's -->
-                <gridlayout
-                    backgroundColor={colorOutlineVariant}
-                    backgroundImage={`linear-gradient(to right, ${colorOnSurfaceVariant} ${levelPercent(cell.level)}%, transparent ${levelPercent(cell.level)}%)`}
-                    borderRadius={1.5}
-                    margin="0 12"
-                    row={3} />
-            </gridlayout>
-        </Template>
-    </collectionview>
-    <label color={colorOnSurfaceVariant} fontSize={11} marginTop={4} text={noteText} />
-    <!-- the pace and the stops, folded: what they are is on the header -->
-    <gridlayout columns="*,auto" marginTop={2} rippleColor={colorPrimary} on:tap={() => (paceOpen = !paceOpen)}>
-        <label color={colorOnSurface} fontSize={12} text={`${lc('when_pace_stops')} · ${multiplierText(multiplier)} · ${lc('when_stops_value', stops)}`} verticalAlignment="middle" />
-        <label col={1} color={colorOnSurfaceVariant} fontFamily={$fonts.mdi} fontSize={20} text={paceOpen ? 'mdi-chevron-up' : 'mdi-chevron-down'} verticalAlignment="middle" />
-    </gridlayout>
-    {#if paceOpen}
-        <gridlayout columns="auto,*,auto" rows="auto,auto">
-            <label color={colorOnSurface} fontSize={13} text={lc('when_pace')} verticalAlignment="middle" />
-            <slider
-                col={1}
-                maxValue={PACE_MAX * 100}
-                minValue={PACE_MIN * 100}
-                stepSize={5}
-                value={inputs.pace.multiplier * 100}
-                on:valueChange={(event) => setPace({ multiplier: Math.round(event.value) / 100 })} />
-            <label col={2} color={colorOnSurfaceVariant} fontSize={13} text={multiplierText(multiplier)} verticalAlignment="middle" />
-            <label color={colorOnSurface} fontSize={13} row={1} text={lc('when_stops')} verticalAlignment="middle" />
-            <slider col={1} maxValue={STOPS_MAX} minValue={0} row={1} stepSize={1} value={inputs.pace.stopsMinPerHour} on:valueChange={(event) => setPace({ stopsMinPerHour: Math.round(event.value) })} />
-            <label col={2} color={colorOnSurfaceVariant} fontSize={13} row={1} text={lc('when_stops_value', stops)} verticalAlignment="middle" />
-        </gridlayout>
-    {/if}
-    {#if selected}
-        <!-- the ride of the departure looked at, as oss-weather tops its page: the figure, then what goes with it -->
-        <gridlayout borderTopColor={colorOutlineVariant} borderTopWidth={0.5} columns="*,auto" marginTop={8} paddingTop={8} rows="auto,auto">
-            <label color={colorOnSurface} fontSize={20} fontWeight="bold" text={`${clock(selected.at)} → ${clock(selected.arrival)}`} verticalAlignment="bottom" />
-            {#if updatedAt}
-                <label col={1} color={colorOnSurfaceVariant} fontSize={11.5} text={lc('when_updated', clock(updatedAt))} verticalAlignment="bottom" />
+        <gridlayout columns="auto,auto,*,auto">
+            <UiChip
+                icon="ph-calendar-dots"
+                label={inputs.departure.mode === 'planned'
+                    ? `${formatTime(chosenAt, 'ddd D MMM', zone.offset)} ${clock(chosenAt)}`
+                    : isSnapshot(inputs.departure)
+                      ? lc('when_now_at', clock(chosenAt))
+                      : lc('now')}
+                selected={inputs.departure.mode === 'planned' || isSnapshot(inputs.departure)}
+                onTap={pickDeparture}
+            />
+            {#if inputs.departure.mode === 'planned' || isSnapshot(inputs.departure)}
+                <UiChip col={1} icon="ph-clock" label={lc('now')} onTap={() => setDeparture(null)} />
             {/if}
-            <!-- always the same spans, empty when there is nothing to say: the gaps are spaces -->
-            <label
-                color={colorOnSurface}
-                colSpan={2}
-                fontSize={13}
-                marginTop={4}
-                row={1}
-                verticalAlignment="middle"
-                visibility={!isNaN(sunset) || selected.darkMinutes > 0 || moon ? 'visible' : 'collapse'}>
-                <span color={greys ? colorOnSurface : SUNSET_COLOR} fontFamily={$fonts.mdi} fontSize={17} text={isNaN(sunset) ? '' : 'mdi-weather-sunset-down'} />
-                <span text={isNaN(sunset) ? '' : ' ' + clock(sunset) + '    '} />
-                <span color={greys ? colorOnSurface : DARK_COLOR} fontFamily={$fonts.mdi} fontSize={17} text={selected.darkMinutes > 0 ? 'mdi-weather-night' : ''} />
-                <span text={selected.darkMinutes > 0 ? ' ' + lc('when_dark', Math.round(selected.darkMinutes)) : ''} />
-                <span text={moon ? '    ' : ''} />
-                <span color={greys ? colorOnSurface : MOON_COLOR} fontFamily={$fonts.mdi} fontSize={17} text={moon ? moon.glyph : ''} />
-                <span text={moon ? ' ' + moon.illumination + ' %' + (moon.moonlitMinutes > 0 ? ' · ' + lc('when_moon_up', moon.moonlitMinutes) : '') : ''} />
-            </label>
+            <!-- what a feature asks to be done: fetch its data again... -->
+            {#if action}
+                <RoundButton col={3} icon={action.icon} iconFontFamily={$fonts.mdi} size="compact" tonal onTap={() => runAction(action.run)} />
+            {/if}
         </gridlayout>
-    {/if}
-    {#if previewAt !== null}
-        <stacklayout marginTop={4} orientation="horizontal">
-            <Pill height={32} icon="mdi-check" label={lc('when_leave_at', clock(previewAt))} marginRight={6} primary={true} on:tap={() => leaveAt(previewAt)} />
-            <Pill height={32} label={lc('cancel')} on:tap={cancelLook} />
-        </stacklayout>
-    {/if}
+        <UiChip horizontalAlignment="left" icon="ph-clock-counter-clockwise" label={lc('when_ridden_pick')} onTap={pickRidden} />
+        <!-- a few dozen cells at most: a scroll view, not a list nested in the page's list, whose native cells the page's list gives up with its own rows -->
+        <scrollview bind:this={strip} height={88} marginTop={6} orientation="horizontal" on:layoutChanged={showChosen} on:loaded={showChosen}>
+            <stacklayout orientation="horizontal" on:layoutChanged={showChosen}>
+                {#each listCells as cell (cell.at)}
+                    <gridlayout
+                        class="route-when-cell"
+                        width={STRIP_CELL - 4}
+                        backgroundColor={fillOf(cell)}
+                        borderColor={cell.selected ? colorOnSurface : cell.chosen ? colorOnSurfaceVariant : 'transparent'}
+                        borderWidth={cell.selected ? 1.5 : 1}
+                        opacity={cell.past ? 0.35 : cell.uncovered ? 0.7 : 1}
+                        rows="auto,auto,*,3"
+                        on:tap={() => look(cell)}
+                    >
+                        <label class={classes('route-when-cell-time', (cell.selected || cell.chosen) && 'strong')} text={clock(cell.at)} />
+                        <!-- what the ride is worth a mark for: the best one's star, then the features' marks, the dark, a feature knowing nothing of it -->
+                        <!-- always the same three spans: a label's children that come and go break the recycled cell -->
+                        <label fontSize={15} horizontalAlignment="center" marginTop={4} row={1} visibility={cell.best || cell.marks.length ? 'visible' : 'collapse'}>
+                            <span color={colorPrimary} fontFamily={$fonts.mdi} fontSize={15} text={cell.best ? 'mdi-star' : ''} />
+                            <span color={greys ? colorOnSurface : (cell.marks[0]?.color ?? colorOnSurfaceVariant)} fontFamily={$fonts.mdi} fontSize={15} text={cell.marks[0]?.icon ?? ''} />
+                            <span color={greys ? colorOnSurface : (cell.marks[1]?.color ?? colorOnSurfaceVariant)} fontFamily={$fonts.mdi} fontSize={15} text={cell.marks[1]?.icon ?? ''} />
+                        </label>
+                        <!-- what a feature says of the ride in a figure, as a chip with its bar when it has a share: as oss-weather shows the rain of an hour -->
+                        <Chip
+                            bar={cell.figure?.share > 0 ? cell.figure.share : null}
+                            color={cell.figure?.color}
+                            height={22}
+                            horizontalAlignment="center"
+                            marginRight={0}
+                            marginTop={0}
+                            padding="0 8"
+                            row={2}
+                            value={cell.figure?.text}
+                            verticalAlignment="middle"
+                            visibility={cell.figure?.share > 0 ? 'visible' : 'collapse'}
+                        />
+                        <label class="route-when-cell-figure" row={2} text={cell.figure?.text ?? ''} visibility={cell.figure && !(cell.figure.share > 0) ? 'visible' : 'collapse'} />
+                        <!-- the score, longer the better: the star says which is best, the colours stay the weather's -->
+                        <gridlayout
+                            backgroundColor={colorOutlineVariant}
+                            backgroundImage={`linear-gradient(to right, ${colorOnSurfaceVariant} ${levelPercent(cell.level)}%, transparent ${levelPercent(cell.level)}%)`}
+                            borderRadius={1.5}
+                            margin="0 12"
+                            row={3}
+                        />
+                    </gridlayout>
+                {/each}
+            </stacklayout>
+        </scrollview>
+        <label class="route-when-note" text={noteText} textWrap={true} />
+        <!-- the pace and the stops, folded: what they are is on the header -->
+        <gridlayout class="route-when-fold" columns="*,auto" on:tap={() => (paceOpen = !paceOpen)}>
+            <label class="route-when-fold-text" text={`${lc('when_pace_stops')} · ${multiplierText(multiplier)} · ${lc('when_stops_value', stops)}`} />
+            <label class="route-caret" col={1} fontFamily={$fonts.ph} text={paceOpen ? 'ph-caret-up' : 'ph-caret-down'} />
+        </gridlayout>
+        {#if paceOpen}
+            <SettingRow
+                compact
+                class="route-when-slider"
+                captionLeft={multiplierText(PACE_MIN)}
+                captionRight={multiplierText(PACE_MAX)}
+                defaultPosition={(DEFAULT_PACE.multiplier - PACE_MIN) / (PACE_MAX - PACE_MIN)}
+                slider={{ min: PACE_MIN * 100, max: PACE_MAX * 100, step: 5, value: Math.round(inputs.pace.multiplier * 100) }}
+                title={lc('when_pace')}
+                valueText={multiplierText(multiplier)}
+                onSlide={(value) => setPace({ multiplier: Math.round(value) / 100 })}
+            />
+            <SettingRow
+                compact
+                class="route-when-slider"
+                captionLeft="0"
+                captionRight={lc('when_stops_value', STOPS_MAX)}
+                defaultPosition={DEFAULT_PACE.stopsMinPerHour / STOPS_MAX}
+                slider={{ min: 0, max: STOPS_MAX, step: 1, value: inputs.pace.stopsMinPerHour }}
+                title={lc('when_stops')}
+                valueText={lc('when_stops_value', stops)}
+                onSlide={(value) => setPace({ stopsMinPerHour: Math.round(value) })}
+            />
+        {/if}
+        {#if selected}
+            <!-- the ride of the departure looked at, as oss-weather tops its page: the figure, then what goes with it -->
+            <gridlayout class="route-when-ride" columns="*,auto" rows="auto,auto">
+                <label class="route-when-ride-times" text={`${clock(selected.at)} → ${clock(selected.arrival)}`} />
+                {#if updatedAt}
+                    <label class="route-when-ride-updated" col={1} text={lc('when_updated', clock(updatedAt))} />
+                {/if}
+                <!-- always the same spans, empty when there is nothing to say: the gaps are spaces -->
+                <label class="route-when-ride-facts" colSpan={2} row={1} visibility={!isNaN(sunset) || selected.darkMinutes > 0 || moon ? 'visible' : 'collapse'}>
+                    <span color={greys ? colorOnSurface : SUNSET_COLOR} fontFamily={$fonts.mdi} fontSize={17} text={isNaN(sunset) ? '' : 'mdi-weather-sunset-down'} />
+                    <span text={isNaN(sunset) ? '' : ' ' + clock(sunset) + '    '} />
+                    <span color={greys ? colorOnSurface : DARK_COLOR} fontFamily={$fonts.mdi} fontSize={17} text={selected.darkMinutes > 0 ? 'mdi-weather-night' : ''} />
+                    <span text={selected.darkMinutes > 0 ? ' ' + lc('when_dark', Math.round(selected.darkMinutes)) : ''} />
+                    <span text={moon ? '    ' : ''} />
+                    <span color={greys ? colorOnSurface : MOON_COLOR} fontFamily={$fonts.mdi} fontSize={17} text={moon ? moon.glyph : ''} />
+                    <span text={moon ? ' ' + moon.illumination + ' %' + (moon.moonlitMinutes > 0 ? ' · ' + lc('when_moon_up', moon.moonlitMinutes) : '') : ''} />
+                </label>
+            </gridlayout>
+        {/if}
+        {#if previewAt !== null}
+            <stacklayout class="route-when-actions" orientation="horizontal">
+                <Button icon="ph-check-square" kind="filled" label={lc('when_leave_at', clock(previewAt))} marginRight={8} onTap={() => leaveAt(previewAt)} />
+                <Button kind="tonal" label={lc('cancel')} onTap={cancelLook} />
+            </stacklayout>
+        {/if}
     {/if}
 </stacklayout>
