@@ -6,6 +6,7 @@
     import type { MassifMap as MassifMapView } from '@nativescript-community/ui-massifmaps/ui';
     import { openFilePicker } from '@nativescript-community/ui-document-picker';
     import { isBottomSheetOpened, showBottomSheet } from '@nativescript-community/ui-bottomsheet/svelte';
+    import { showSettingsSheet } from '~/components/ui/sheetOptions';
     import { prompt } from '@nativescript-community/ui-dialogs';
     import { HorizontalPosition, VerticalPosition } from '@nativescript-community/ui-popover';
     import { closePopover } from '@nativescript-community/ui-popover/svelte';
@@ -24,6 +25,9 @@
     import { NativeViewElementNode } from '@nativescript-community/svelte-native/dom';
     import BottomSheetInner from '~/components/bottomsheet/BottomSheetInner.svelte';
     import ButtonBar from '~/components/common/ButtonBar.svelte';
+    import RoundButton from '~/components/ui/RoundButton.svelte';
+    import { MAP_BAR_WIDTH, MAP_BUTTON, MAP_GAP, MAP_TOP_ROW } from '~/components/ui/metrics';
+    import Surface from '~/components/ui/Surface.svelte';
     import DirectionsPanel from '~/components/directions/DirectionsPanel.svelte';
     import RouteDragOverlay from '~/components/directions/RouteDragOverlay.svelte';
     import LocationInfoPanel from '~/components/map/LocationInfoPanel.svelte';
@@ -31,7 +35,7 @@
     import Search from '~/components/search/Search.svelte';
     import { GeoHandler } from '~/handlers/GeoHandler';
     import { l, lc, onLanguageChanged, onMapLanguageChanged } from '~/helpers/locale';
-    import { currentRealTheme, forceDarkMode, isDarkTheme, isEInk, theme, toggleForceDarkMode } from '~/helpers/theme';
+    import { currentRealTheme, forceDarkMode, isDarkTheme, isEInk, isGlass, theme, toggleForceDarkMode } from '~/helpers/theme';
     import watcher from '~/helpers/watcher';
     import CustomLayersModule, { mapCapabilities } from '~/mapModules/CustomLayersModule';
     import ItemsModule from '~/mapModules/ItemsModule';
@@ -110,7 +114,7 @@
     import { parseUrlQueryParameters } from '~/utils/http';
     import { hideLoading, onBackButton, showLoading, showPopoverMenu, showSnack } from '~/utils/ui';
     import { clearTimeout, getDataFolder, getSavedMBTilesDir, setTimeout } from '~/utils/utils';
-    import { colors, windowInset, windowSize } from '../../variables';
+    import { colors, fonts, windowInset, windowSize } from '../../variables';
     import { focusOffsetOf, getFocusInsets, onFocusInsetsChanged, setFocusInset, viewportOf } from '~/mapModules/focusInsets';
     import MapResultPager from '../search/MapResultPager.svelte';
     import type { StyleFamily, StyleVariant } from './StylePicker.svelte';
@@ -124,7 +128,7 @@
 </script>
 
 <script lang="ts">
-    $: ({ colorBackground, colorError, colorOnSurfaceVariant, colorOutlineSoft, colorPrimary } = $colors);
+    $: ({ colorBackground, colorError, colorOnSurface, colorPrimary } = $colors);
     $: ({ bottom: windowInsetBottom, left: windowInsetLeft, right: windowInsetRight, top: windowInsetTop } = $windowInset);
 
     let defaultLiveSync = global.__onLiveSync;
@@ -2114,13 +2118,13 @@
     const showMapOptions = tryCatchFunction(async () => {
         const MapOptions = (await import('~/components/map/MapOptions.svelte')).default;
         // one detent, the height of the view: no peek to drag open before the list scrolls. iOS: the sheet goes under the home indicator
-        return showBottomSheet({
+        return showSettingsSheet({
             view: MapOptions,
             detents: ['content'],
+            skipCollapsedState: undefined,
             // no dim: the map stays readable while an option changes it, a tap on it closes the sheet
             disableDimBackground: true,
             dismissOnBackgroundTap: true,
-            ignoreBottomSafeArea: true,
             trackingScrollView: 'collectionView'
         });
     });
@@ -2159,7 +2163,8 @@
 
     // outside the reactive statement below, or the linter flags a possible loop
     const overflowButton = {
-        text: 'mdi-dots-vertical',
+        text: 'ph-dots-three-vertical',
+        fontFamily: $fonts.ph,
         order: 90,
         onTap: tryCatchFunction(
             async (event) => {
@@ -2328,30 +2333,29 @@
             <!-- the map overlays live outside both sheets: neither owns them, so either sheet can come and
              go with the mode without taking the widgets down with it -->
             <gridlayout bind:this={widgetsHolder} height="100%" isPassThroughParentEnabled={true} width="100%">
-                <ButtonBar
-                    class="panel mapControl"
-                    borderRadius={20}
-                    buttonSize={40}
-                    buttons={sideButtons}
-                    color={isEInk ? '#aaa' : colorOnSurfaceVariant}
-                    gray={true}
+                <!-- the surface is a layer behind the canvas: glass on the canvas view itself would cover the icons it draws -->
+                <Surface
                     horizontalAlignment="left"
                     isUserInteractionEnabled={!$isNavigating || scrollingWidgetsOpacity > 0.3}
-                    marginLeft={landscapeNavigation ? windowInsetLeft + 5 : 5}
+                    kind="floating"
+                    marginLeft={landscapeNavigation ? windowInsetLeft + MAP_GAP : MAP_GAP}
                     opacity={$isNavigating ? scrollingWidgetsOpacity : 1}
-                    separatorColor={colorOutlineSoft}
+                    padding="0 4"
+                    shape="capsule"
                     verticalAlignment="top"
                     visibility={$peakFinderActive ? 'collapse' : 'visible'}
-                    android:marginTop={($isNavigating ? navigationRailTop : 66 + Math.max(topTranslationY - 90, 0)) + windowInsetTop}
-                    ios:marginTop={$isNavigating ? navigationRailTop : 66 + windowInsetTop + Math.max(topTranslationY - 90, 0)} />
+                    android:marginTop={($isNavigating ? navigationRailTop : MAP_TOP_ROW + Math.max(topTranslationY - 90, 0)) + windowInsetTop}
+                    ios:marginTop={$isNavigating ? navigationRailTop : MAP_TOP_ROW + windowInsetTop + Math.max(topTranslationY - 90, 0)}>
+                    <ButtonBar buttonSize={40} buttons={sideButtons} color={isEInk ? '#aaa' : colorOnSurface} gray={true} />
+                </Surface>
 
                 <LocationInfoPanel
                     bind:this={locationInfoPanel}
                     hidden={$isNavigating || $peakFinderActive}
                     horizontalAlignment="left"
                     isUserInteractionEnabled={scrollingWidgetsOpacity > 0.3}
-                    marginLeft={53}
-                    marginTop={66 + windowInsetTop + Math.max(topTranslationY - 90, 0)}
+                    marginLeft={MAP_GAP * 2 + MAP_BAR_WIDTH}
+                    marginTop={MAP_TOP_ROW + windowInsetTop + Math.max(topTranslationY - 90, 0)}
                     verticalAlignment="top" />
                 <Search
                     bind:this={searchView}
@@ -2359,10 +2363,10 @@
                     defaultElevation={0}
                     isUserInteractionEnabled={scrollingWidgetsOpacity > 0.3}
                     item={$selectedItem}
-                    margin={10}
+                    margin={MAP_GAP}
                     verticalAlignment="top"
                     visibility={hideChromeForNavigation || hideChromeForPeakFinder || directionsPanelVisible ? 'collapse' : 'visible'}
-                    android:marginTop={windowInsetTop + 10} />
+                    android:marginTop={windowInsetTop + MAP_GAP} />
                 {#if maneuverViewComponent}
                     <!-- in landscape the expanded sheet runs up into it, so it fades with the sheet like the map buttons -->
                     <svelte:component
@@ -2401,10 +2405,10 @@
                     opacity={landscapeNavigation && $isNavigating ? scrollingWidgetsOpacity : 1}
                     verticalAlignment="top"
                     width={landscapeNavigation && $isNavigating ? navigationColumnWidth - 20 : 'auto'}
-                    android:marginLeft={$isNavigating ? (landscapeNavigation ? navigationColumnLeft : windowInsetLeft) + 10 : windowInsetLeft + 60}
-                    ios:marginLeft={$isNavigating ? (landscapeNavigation ? navigationColumnLeft - windowInsetLeft : 0) + 10 : 60}
-                    android:marginTop={windowInsetTop + ($isNavigating ? 10 + Math.round((MANEUVER_VIEW_HEIGHT + 66) * $navigationScale) + 8 : 60)}
-                    ios:marginTop={$isNavigating ? 10 + Math.round((MANEUVER_VIEW_HEIGHT + 66) * $navigationScale) + 8 : 60} />
+                    android:marginLeft={$isNavigating ? (landscapeNavigation ? navigationColumnLeft : windowInsetLeft) + 10 : windowInsetLeft + MAP_GAP * 2 + MAP_BAR_WIDTH}
+                    ios:marginLeft={$isNavigating ? (landscapeNavigation ? navigationColumnLeft - windowInsetLeft : 0) + 10 : MAP_GAP * 2 + MAP_BAR_WIDTH}
+                    android:marginTop={windowInsetTop + ($isNavigating ? 10 + Math.round((MANEUVER_VIEW_HEIGHT + 66) * $navigationScale) + 8 : MAP_TOP_ROW)}
+                    ios:marginTop={$isNavigating ? 10 + Math.round((MANEUVER_VIEW_HEIGHT + 66) * $navigationScale) + 8 : MAP_TOP_ROW} />
                 {#if navigationRailComponent}
                     <svelte:component
                         this={navigationRailComponent}
@@ -2439,18 +2443,20 @@
                     width={20}>
                     <cspan text="mdi-access-point-network-off" textAlignment="left" verticalTextAlignment="top" visibility={networkConnected ? 'collapse' : 'visible'} />
                 </canvaslabel>
-                <mdcardview
+                <RoundButton
                     id="orientation"
-                    class="small-floating-btn"
+                    floating={true}
                     horizontalAlignment="right"
-                    android:marginTop={66 + windowInsetTop + Math.max(topTranslationY - 90, 0)}
-                    ios:marginTop={66 + Math.max(topTranslationY - 90, 0)}
-                    shape="round"
+                    icon="phf-navigation-arrow"
+                    iconFontFamily={$fonts.phf}
+                    marginRight={MAP_GAP}
+                    onTap={resetBearing}
+                    rotation={currentMapRotation}
+                    selected={true}
                     verticalAlignment="top"
                     visibility={currentMapRotation !== 0 && !$peakFinderActive && !$isNavigating ? 'visible' : 'collapse'}
-                    on:tap={resetBearing}>
-                    <label class="mdi" color={colorPrimary} rotate={currentMapRotation} text="mdi-navigation" textAlignment="center" verticalAlignment="middle" />
-                </mdcardview>
+                    android:marginTop={MAP_TOP_ROW + windowInsetTop + Math.max(topTranslationY - 90, 0)}
+                    ios:marginTop={MAP_TOP_ROW + Math.max(topTranslationY - 90, 0)} />
                 <!-- <mdbutton
 
 
@@ -2466,8 +2472,8 @@
                     <!-- below the compass, under half the screen: the map stays there to compare -->
                     <MapLegend
                         horizontalAlignment="right"
-                        marginRight={5}
-                        marginTop={116 + windowInsetTop + Math.max(topTranslationY - 90, 0)}
+                        marginRight={MAP_GAP}
+                        marginTop={MAP_TOP_ROW + MAP_BUTTON + MAP_GAP + windowInsetTop + Math.max(topTranslationY - 90, 0)}
                         maxHeight={$windowSize.height * 0.45}
                         verticalAlignment="top" />
                 {/if}
