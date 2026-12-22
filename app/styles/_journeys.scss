@@ -1,0 +1,304 @@
+// v8 journeys sheet (features/trains): the results, one bar per journey, and one journey in detail. The header, chips and buttons are shared (_controls.scss)
+
+// e-ink draws the buttons of the header outlined, as the board does
+.ns-eink .journey-sheet .ui-iconbtn {
+    border-width: 1.5;
+    border-color: black;
+}
+
+// Now / Leave at, under the title
+.journey-options {
+    padding: 0 16 4 16;
+}
+
+// ---- results
+
+.journey-slot {
+    padding: 0 16;
+}
+
+.journey-row {
+    padding: 12 0;
+    border-bottom-width: 1;
+    border-bottom-color: var(--colorHairline);
+    ripple-color: var(--colorPrimary);
+
+    .ns-eink & {
+        border-bottom-color: black;
+    }
+}
+
+.journey-time-big {
+    font-size: 19;
+    font-weight: 700;
+    vertical-alignment: middle;
+    color: var(--colorOnSurface);
+
+    .ns-eink & {
+        color: black;
+    }
+}
+
+.journey-arrow {
+    margin: 0 8;
+    font-size: 16;
+    vertical-alignment: middle;
+    color: var(--colorOnSurfaceVariant);
+
+    .ns-eink & {
+        color: black;
+    }
+}
+
+.journey-duration {
+    font-size: 17;
+    font-weight: 700;
+    vertical-alignment: middle;
+    color: var(--colorOnSurface);
+
+    .ns-eink & {
+        color: black;
+    }
+}
+
+.journey-bar {
+    margin: 9 0 8 0;
+}
+
+// a block of the bar: 26 high, as long as its leg lasts. A line without a colour of its own takes the tint
+.journey-block.line {
+    border-radius: 13;
+    background-color: var(--colorAccentContainer);
+
+    .ns-android & {
+        background-color: var(--colorPrimaryContainer);
+    }
+
+    .ns-eink & {
+        border-width: 1.5;
+        border-color: black;
+        border-radius: 8;
+        background-color: white;
+    }
+}
+
+.journey-block-glyph {
+    font-size: 14;
+    color: var(--colorOnSurface);
+
+    .ns-eink & {
+        color: black;
+    }
+}
+
+.journey-block.walk .journey-block-glyph {
+    font-size: 16;
+    color: var(--colorOnSurfaceVariant);
+
+    .ns-eink & {
+        color: black;
+    }
+}
+
+.journey-block-name {
+    margin-left: 3;
+    font-size: 12;
+    font-weight: 700;
+    color: var(--colorOnSurface);
+
+    .ns-eink & {
+        color: black;
+    }
+}
+
+// what matters about the journey, in words under its bar
+.journey-facts label {
+    font-size: 12;
+    color: var(--colorOnSurfaceVariant);
+
+    .ns-eink & {
+        color: black;
+    }
+}
+
+// not colour only: the triangle and the words say it, bold on e-ink
+.journey-facts .journey-tight {
+    margin-left: 8;
+    font-weight: 600;
+    color: var(--colorTertiary);
+
+    .ns-eink & {
+        font-weight: bold;
+        color: black;
+    }
+}
+
+.journey-empty {
+    font-size: 16;
+    color: var(--colorOnSurfaceVariant);
+
+    .ns-eink & {
+        color: black;
+    }
+}
+
+// ---- one journey
+
+.journey-timeline {
+    padding-bottom: 8;
+}
+
+.journey-time {
+    font-size: 15;
+    font-weight: 700;
+    color: var(--colorOnSurface);
+
+    .ns-eink & {
+        color: black;
+    }
+}
+
+// the time the next transport leaves, under the arrival
+.journey-time-leave {
+    font-size: 13;
+    color: var(--colorOnSurfaceVariant);
+
+    .ns-eink & {
+        color: black;
+    }
+}
+
+.journey-place-name {
+    font-size: 16;
+    font-weight: 700;
+    color: var(--colorOnSurface);
+
+    .ns-eink & {
+        color: black;
+    }
+}
+
+// the time to change under a station: a clock, or a warning and the word "tight" when it is short
+.journey-pill {
+    height: 24;
+    padding: 0 9;
+    border-radius: 12;
+    font-size: 12;
+    font-weight: 600;
+    text-align: center;
+    vertical-text-alignment: center;
+    color: var(--colorOnSurface);
+    background-color: var(--colorFill);
+
+    &.tight {
+        color: var(--colorTertiary);
+        background-color: var(--colorTertiaryContainer);
+    }
+
+    .ns-eink & {
+        border-width: 1.5;
+        border-color: black;
+        color: black;
+        background-color: white;
+
+        &.tight {
+            font-weight: bold;
+            color: black;
+            background-color: white;
+        }
+    }
+}
+
+.journey-walk-glyph {
+    margin-right: 8;
+    font-size: 18;
+    color: var(--colorOnSurfaceVariant);
+
+    .ns-eink & {
+        color: black;
+    }
+}
+
+.journey-walk-text {
+    font-size: 14;
+    color: var(--colorOnSurfaceVariant);
+
+    .ns-eink & {
+        color: black;
+    }
+}
+
+// a leg: 16 from the right edge, 8 above and 10 under
+.journey-leg {
+    padding: 8 16 10 0;
+}
+
+.journey-leg-title {
+    margin-left: 8;
+    font-size: 15;
+    font-weight: 600;
+    color: var(--colorOnSurface);
+
+    .ns-eink & {
+        color: black;
+        font-weight: bold;
+    }
+}
+
+.journey-leg-facts {
+    margin-top: 5;
+    font-size: 12;
+    color: var(--colorOnSurfaceVariant);
+
+    .ns-eink & {
+        color: black;
+    }
+}
+
+// "n stops" and "Show on map": a glyph and a word, a 32 high target
+.journey-link {
+    padding: 8 0 2 0;
+}
+
+.journey-link-glyph {
+    margin-right: 4;
+    font-size: 16;
+    color: var(--colorPrimary);
+
+    .ns-eink & {
+        color: black;
+    }
+}
+
+.journey-link-text {
+    font-size: 13;
+    font-weight: 500;
+    color: var(--colorPrimary);
+
+    .ns-eink & {
+        font-weight: bold;
+        color: black;
+    }
+}
+
+.journey-stop {
+    padding: 5 0 0 0;
+}
+
+.journey-stop-time {
+    font-size: 13;
+    color: var(--colorOnSurfaceVariant);
+
+    .ns-eink & {
+        color: black;
+    }
+}
+
+.journey-stop-name {
+    font-size: 13;
+    color: var(--colorOnSurface);
+
+    .ns-eink & {
+        color: black;
+    }
+}
