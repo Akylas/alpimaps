@@ -1,7 +1,7 @@
 <script context="module" lang="ts">
-    import type { CollectionView } from '@nativescript-community/ui-collectionview';
     import { Template } from '@nativescript-community/svelte-native/components';
     import type { NativeViewElementNode } from '@nativescript-community/svelte-native/dom';
+    import type { CollectionView } from '@nativescript-community/ui-collectionview';
     import { ObservableArray } from '@nativescript/core';
     import { tick } from 'svelte';
     import { type Readable, type Writable, derived, get } from 'svelte/store';
@@ -277,8 +277,12 @@
         }
     }
 
+    // a template has one root: a bar of icons (travel mode) and a titled row are two templates
     function itemTemplateSelector(item: MapOptionItem<Option>) {
-        return item.type === 'row' ? item.option.kind : item.type;
+        if (item.type !== 'row') {
+            return item.type;
+        }
+        return item.option.kind === 'segment' && item.option.options[0]?.icon ? 'iconsegment' : item.option.kind;
     }
 </script>
 
@@ -324,21 +328,20 @@
                 title={item.option.title}
             />
         </Template>
+        <Template key="iconsegment" let:item>
+            <!-- a choice of icons (travel mode): the bar in a card of its own, under its section label -->
+            <SegmentBar options={item.option.options} store={item.option.store} />
+        </Template>
         <Template key="segment" let:item>
-            {#if item.option.options[0]?.icon}
-                <!-- a choice of icons (travel mode): the bar in a card of its own, under its section label -->
-                <SegmentBar options={item.option.options} store={item.option.store} />
-            {:else}
-                <StoreSegment
-                    class={sheetRowClass(item.position)}
-                    description={item.expanded ? item.option.description : null}
-                    icon={item.icon}
-                    onInfo={item.option.description ? () => toggleInfo(item.option.key) : null}
-                    options={item.option.options}
-                    store={item.option.store}
-                    title={item.option.title}
-                />
-            {/if}
+            <StoreSegment
+                class={sheetRowClass(item.position)}
+                description={item.expanded ? item.option.description : null}
+                icon={item.icon}
+                onInfo={item.option.description ? () => toggleInfo(item.option.key) : null}
+                options={item.option.options}
+                store={item.option.store}
+                title={item.option.title}
+            />
         </Template>
         <Template key="zoom" let:item>
             <gridlayout class={classes('ui-srow', sheetRowClass(item.position))} columns="auto,*,auto" rows="auto,auto">

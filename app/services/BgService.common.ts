@@ -8,7 +8,7 @@ export const BgServiceLoadedEvent = 'BgServiceLoadedEvent';
 let mSharedInstance: BgServiceCommon;
 let onServiceLoadedListeners = [];
 export function onServiceLoaded(callback: (geoHandler: GeoHandler) => void) {
-    if (mSharedInstance) {
+    if (mSharedInstance?.geoHandler) {
         callback(mSharedInstance.geoHandler);
     } else {
         onServiceLoadedListeners.push(callback);

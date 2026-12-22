@@ -1,6 +1,7 @@
 import { Utils } from '@nativescript/core';
 import { BgService as AndroidBgService } from '~/services/android/BgService';
 import { BgServiceBinder, IBgServiceBinder } from '~/services/android/BgServiceBinder';
+import { GeoHandler } from '~/handlers/GeoHandler';
 import { BgServiceCommon, BgServiceLoadedEvent } from '~/services/BgService.common';
 
 export { BgServiceLoadedEvent };
@@ -11,6 +12,8 @@ export class BgService extends BgServiceCommon {
     private serviceConnection: android.content.ServiceConnection;
     declare bgService: WeakRef<AndroidBgService>;
     context: android.content.Context;
+    // held here: the service is only reachable through a weak reference, which can be collected while the service lives
+    private handler: GeoHandler = null;
     constructor() {
         super();
         this.serviceConnection = new android.content.ServiceConnection({
@@ -34,6 +37,7 @@ export class BgService extends BgServiceCommon {
     }
     unbindService() {
         this.bgService = null;
+        this.handler = null;
         this._loaded = false;
     }
 
@@ -49,6 +53,7 @@ export class BgService extends BgServiceCommon {
             const intent = new Intent(this.context, java.lang.Class.forName(__APP_ID__ + '.BgService'));
             this.context.stopService(intent);
             this.context.unbindService(this.serviceConnection);
+            this.handler = null;
             this._loaded = false;
         }
     }
@@ -58,15 +63,13 @@ export class BgService extends BgServiceCommon {
         bgBinder.setService(null);
         this.bgService = new WeakRef(localservice);
         localservice.onBounded(this);
+        this.handler = localservice.geoHandler;
         this._handlerLoaded();
         super.start();
     }
 
     get geoHandler() {
-        const bgService = this.bgService && (this.bgService as any).get();
-        if (bgService) {
-            return bgService.geoHandler;
-        }
+        return this.handler;
     }
 }
 

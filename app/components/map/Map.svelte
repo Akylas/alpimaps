@@ -11,7 +11,7 @@
     import { HorizontalPosition, VerticalPosition } from '@nativescript-community/ui-popover';
     import { closePopover, showPopover } from '@nativescript-community/ui-popover/svelte';
     import { getUniversalLink, registerUniversalLinkCallback } from '@nativescript-community/universal-links';
-    import { Application, ApplicationSettings, Color, File, GridLayout, Page, Utils, View } from '@nativescript/core';
+    import { Application, ApplicationSettings, Color, File, GridLayout, Page, Utils } from '@nativescript/core';
     import type { AndroidActivityBackPressedEventData, OrientationChangedEventData } from '@nativescript/core/application/application-interfaces';
     import { Folder, knownFolders, path } from '@nativescript/core/file-system';
     import { Screen } from '@nativescript/core/platform';
@@ -142,7 +142,6 @@
     // terrain shader params and post-process effects are object-API only, hence the view itself
     let mapViewInstance: MassifMapView;
     let uninstallMacMouse: () => void;
-    let macMenuAnchor: NativeViewElementNode<View>;
     const LARGE_SCREEN_MIN_WIDTH = 600;
     // the item sheet is full width at the smallest large window, then takes this share of each extra dip
     const LARGE_SHEET_GROWTH = 0.6;
@@ -577,6 +576,7 @@
     function onNavigatingFrom() {
         inFront = false;
     }
+    const EXTERNAL_ACTIONS = ['android.intent.action.SEND', 'android.intent.action.SEND_MULTIPLE', 'android.intent.action.PROCESS_TEXT', 'android.intent.action.VIEW'];
     const onAndroidBackButton = (data: AndroidActivityBackPressedEventData) =>
         onBackButton(page?.nativeView, () => {
             if (__ANDROID__) {
@@ -594,7 +594,13 @@
                 } else if (bottomSheetStepIndex !== 0) {
                     bottomSheetStepIndex = 0;
                 } else {
-                    Application.android.foregroundActivity.moveTaskToBack(true);
+                    const activity = Application.android.foregroundActivity;
+                    // opened from another app (a share, a link), or inside its task: back returns there, moving the task to the back would go home
+                    if (activity.isTaskRoot() && !EXTERNAL_ACTIONS.includes(activity.getIntent()?.getAction())) {
+                        activity.moveTaskToBack(true);
+                    } else {
+                        activity.finish();
+                    }
                 }
             }
         });
@@ -812,17 +818,14 @@
     // a long press: a pin where it is, and what can be done there. While a route is edited the directions panel takes it as a waypoint instead
     async function showLongPressMenu(position: MapPos) {
         try {
-            const anchor = macMenuAnchor.nativeView;
-            const point = massifMap.camera().mapToScreen(toPosition(position));
-            anchor.translateX = Utils.layout.toDeviceIndependentPixels(point.x);
-            anchor.translateY = Utils.layout.toDeviceIndependentPixels(point.y);
+            const screenPoint = massifMap.camera().mapToScreen(toPosition(position));
             if (!selectedPosMarker) {
                 getOrCreateLocalVectorLayer(position);
             } else {
                 selectedPosMarker.set('geometry', { type: 'point', pos: toPosition(position) });
                 selectedPosMarker.set('visible', true);
             }
-            await showMapPointMenu(position, anchor);
+            await showMapPointMenu(position, mapViewInstance, { x: Utils.layout.toDeviceIndependentPixels(screenPoint.x), y: Utils.layout.toDeviceIndependentPixels(screenPoint.y) });
         } catch (error) {
             showError(error);
         } finally {
@@ -840,10 +843,7 @@
         try {
             unFocusSearch();
             await selectItem({ item: { geometry: { type: 'Point', coordinates: [position.lon, position.lat] }, properties: {} }, isFeatureInteresting: true });
-            const anchor = macMenuAnchor.nativeView;
-            anchor.translateX = point.x;
-            anchor.translateY = point.y;
-            await bottomSheetInner?.showActionsMenu(anchor);
+            await bottomSheetInner?.showActionsMenu(mapViewInstance, point);
         } catch (error) {
             showError(error);
         }
@@ -2323,8 +2323,6 @@
         {/if}
         <!-- collapsed during AR: three GL surfaces (preview, live map, panorama) have no defined order -->
         <massifmap accessibilityLabel="massifMap" visibility={$peakFinderArActive ? 'collapse' : 'visible'} zoom={16} on:mapReady={onMainMapReady} on:layoutChanged={reportFullyDrawn} />
-        <!-- the right-click and long press menus point at it: an iOS popover only anchors to a view -->
-        <gridlayout bind:this={macMenuAnchor} height={1} horizontalAlignment="left" isUserInteractionEnabled={false} verticalAlignment="top" width={1} />
 
 
         <RouteDragOverlay />

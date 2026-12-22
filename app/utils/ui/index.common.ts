@@ -225,7 +225,7 @@ export async function showPopoverMenu<T = any>({
  */
 export async function showActionMenu<T extends MenuAction>(
     page: MenuPage<T>,
-    { anchor, horizPos, onShown, vertPos }: { anchor: View; onShown?: (update: (patch: Partial<MenuPage<T>>) => void) => void } & Pick<Partial<PopoverOptions>, 'horizPos' | 'vertPos'>
+    { anchor, horizPos, onShown, point, vertPos }: { anchor: View; onShown?: (update: (patch: Partial<MenuPage<T>>) => void) => void } & Pick<Partial<PopoverOptions>, 'horizPos' | 'point' | 'vertPos'>
 ): Promise<T | undefined> {
     const ActionMenu = (await import('~/components/ui/ActionMenu.svelte')).default;
     const trail: MenuPage<T>[] = [];
@@ -237,6 +237,7 @@ export async function showActionMenu<T extends MenuAction>(
             {
                 view: ActionMenu,
                 anchor,
+                point,
                 horizPos: horizPos ?? HorizontalPosition.ALIGN_RIGHT,
                 vertPos: vertPos ?? VerticalPosition.BELOW,
                 props: { page: shown, width: menuWidth(page), back: trail.length > 0, onPick: (action) => closePopover(action), maxHeight: screenHeightDips * 0.7 },

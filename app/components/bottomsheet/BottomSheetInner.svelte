@@ -409,7 +409,7 @@
         const handler = action['onLongPress'] ?? actionHandlers[action.id]?.long;
         return handler ? handler(event) : showToolTip(action.tooltip);
     }
-    async function showActionsPopover(actions: typeof itemActions, event, bigActions: number, position?: { vertPos: VerticalPosition; horizPos: HorizontalPosition }) {
+    async function showActionsPopover(actions: typeof itemActions, event, bigActions: number, position?: { vertPos?: VerticalPosition; horizPos?: HorizontalPosition; point?: { x: number; y: number } }) {
         try {
             // the share action opens its own formats in place, which run themselves
             const picked = await showActionMenu(
@@ -436,10 +436,10 @@
         return showActionsPopover(overflowActions, event, 0, { vertPos: VerticalPosition.ABOVE, horizPos: HorizontalPosition.ALIGN_RIGHT });
     }
     // the Mac right-click menu on the map: every action of the item it just selected
-    export async function showActionsMenu(anchor: View) {
+    export async function showActionsMenu(anchor: View, point: { x: number; y: number }) {
         await tick();
         if (itemActions.length) {
-            return showActionsPopover(itemActions, { object: anchor }, 3);
+            return showActionsPopover(itemActions, { object: anchor }, 3, { point });
         }
     }
     // while navigating the elevation chart follows the service instead of walking the polyline a second time per fix

@@ -358,6 +358,8 @@ export interface TripChip {
     key: string;
     /** an icon name, or a glyph of the icon font */
     icon: string;
+    /** the icon is a glyph of the data icon font (Material Design Icons), not of the app's own */
+    glyph?: boolean;
     text: string;
     color?: string;
     /** what the chip says in words, for the one who taps it */

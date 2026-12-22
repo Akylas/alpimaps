@@ -3,12 +3,9 @@
     // changed in the form shows at once. It frames a route, or a place at `zoom`.
     import * as api from '@nativescript-community/ui-massifmaps/api';
     import type { MassifMap, MassifObject, MassifSource } from '@nativescript-community/ui-massifmaps/api';
-    import type { MassifMap as MassifMapView } from '@nativescript-community/ui-massifmaps/ui';
-    import { NativeViewElementNode } from '@nativescript-community/svelte-native/dom';
-    import { ApplicationSettings, type TouchGestureEventData, Utils } from '@nativescript/core';
+    import { ApplicationSettings, Utils } from '@nativescript/core';
     import { showError } from '@shared/utils/showError';
     import { onDestroy } from 'svelte';
-    import { refitOnceDrawn } from '~/components/ui/mapRefit';
     import { cloneLayerSpec, getMapContext } from '~/mapModules/MapModule';
     import type { IItem } from '~/models/Item';
     import { toBounds } from '~/utils/geo';
@@ -25,8 +22,6 @@
     const mapContext = getMapContext();
     let massifMap: MassifMap;
     let source: MassifSource<'massif::GeoJSONVectorTileDataSource'>;
-    let mapView: NativeViewElementNode<MassifMapView>;
-    const refit = refitOnceDrawn(() => frame());
     // what the map made out of the main map's layers, released with it
     const owned: MassifObject[] = [];
 
@@ -74,9 +69,6 @@
                 labelRenderOrder: 'VECTOR_TILE_RENDER_ORDER_LAST',
                 clickRadius: ApplicationSettings.getNumber('route_click_radius', 16)
             });
-            if (massifMap.size().width) {
-                refit.onLayout();
-            }
         } catch (error) {
             showError(error);
         }
@@ -119,21 +111,6 @@
         }
     }
 
-    // the map sits in a page that scrolls: a drag that starts on it moves the map, not the page
-    function claimTouch(args: TouchGestureEventData) {
-        if (__ANDROID__ && args.action === 'down') {
-            const view: android.view.View = args.view?.nativeViewProtected;
-            view?.getParent()?.requestDisallowInterceptTouchEvent(true);
-        }
-    }
-
-    function release(what: string, run: () => void) {
-        try {
-            run();
-        } catch (error) {
-            console.error('ItemMap release', what, error);
-        }
-    }
     // the layers first, while the view is there: they share the main map's sources, which would keep them once the view is gone
     function dispose() {
         if (!massifMap) {
@@ -142,16 +119,14 @@
         const map = massifMap;
         massifMap = null;
         source = null;
-        if (mapView?.nativeView?.nativeViewProtected) {
-            release('layers', () => map.layers().clear());
-        }
-        owned.forEach((object) => release('source', () => object.destroy()));
+        map.layers().clear();
+        owned.forEach((object) => object.destroy());
         owned.length = 0;
-        release('map', () => map.destroy());
+        map.destroy();
     }
     onDestroy(dispose);
 </script>
 
 <gridlayout {...$$restProps}>
-    <massifmap bind:this={mapView} useTextureView={true} {zoom} on:mapReady={onMapReady} on:touch={claimTouch} on:layoutChanged={refit.onLayout} on:mapIdle={refit.onIdle} />
+    <massifmap useTextureView={true} {zoom} on:mapReady={onMapReady} claimTouches={true} on:mapResized={frame} />
 </gridlayout>

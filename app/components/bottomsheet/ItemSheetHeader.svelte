@@ -4,17 +4,16 @@
     // state close the line. The rows of a list keep drawing their own text, see BottomSheetInfoView.
     import type { NativeViewElementNode } from '@nativescript-community/svelte-native/dom';
     import type { Label, View } from '@nativescript/core';
-    import { type Canvas, type CanvasView, Paint } from '@nativescript-community/ui-canvas';
+    import type { Canvas, CanvasView } from '@nativescript-community/ui-canvas';
     import { convertElevation } from '~/helpers/formatter';
     import { onMapLanguageChanged } from '~/helpers/locale';
     import { formatter } from '~/mapModules/ItemFormatter';
     import type { IItem as Item } from '~/models/Item';
     import { valhallaSettingColor, valhallaSettingIcon } from '~/utils/routing';
-    import { colors, fontScaleMaxed, fonts, screenWidthDips } from '~/variables';
+    import { colors, fontScaleMaxed, fonts } from '~/variables';
     import SymbolShape from '../common/SymbolShape';
     import { activityIcon } from '../items/itemsListRows';
     import OpenStateChip from '../items/OpenStateChip.svelte';
-    import { fitTitle } from './itemSheetTitle';
 
     export let item: Item;
     /** the open state at the end of the line, for a place */
@@ -26,17 +25,10 @@
     const SYMBOL_HEIGHT = 16;
     const TITLE_MAX_SIZE = 21;
     const TITLE_MIN_SIZE = 15;
-    // the paddings of `.info-header` and the margin of `.info-subline`
-    const HEADER_SIDES = 32;
+    const TITLE_MAX_LINES = 2;
+    // the padding of `.info-header` and the margin of `.info-subline`
     const HEADER_TOP = 22;
     const SUBLINE_MARGIN = 2;
-    // the title as the label draws it (semibold), measured: the words are not as wide as a letter count says
-    const titlePaint = new Paint();
-    titlePaint.setFontWeight('600');
-    function measureTitle(text: string, fontSize: number) {
-        titlePaint.setTextSize(fontSize);
-        return titlePaint.measureText(text) * $fontScaleMaxed;
-    }
 
     $: ({ colorOnSurface, colorOnSurfaceVariant } = $colors);
 
@@ -95,13 +87,10 @@
     }
     $: options = routeOptions(item, colorOnSurfaceVariant);
 
-    // the label's width once laid out, the screen's until then
-    let titleWidth = screenWidthDips - HEADER_SIDES;
     let titleLabel: NativeViewElementNode<Label>;
     let sublineView: NativeViewElementNode<View>;
     let titleHeight = 0;
     let sublineHeight = 0;
-    $: titleFit = fitTitle(title ?? '', titleWidth, measureTitle, { maxSize: TITLE_MAX_SIZE, minSize: TITLE_MIN_SIZE });
     function reportHeight() {
         const height = Math.ceil(HEADER_TOP + titleHeight + (sublineHeight > 0 ? SUBLINE_MARGIN + sublineHeight : 0));
         if (titleHeight > 0) {
@@ -110,7 +99,7 @@
         }
     }
     function onTitleLayout() {
-        ({ width: titleWidth, height: titleHeight } = titleLabel.nativeView.getActualSize());
+        titleHeight = titleLabel.nativeView.getActualSize().height;
         reportHeight();
     }
     function onSublineLayout() {
@@ -133,7 +122,19 @@
 </script>
 
 <gridlayout class="info-header" columns="*,auto" rows="auto,auto" {...$$restProps} on:tap on:longPress>
-    <label bind:this={titleLabel} class="info-title" colSpan={2} fontSize={titleFit.fontSize} lineBreak="end" maxLines={titleFit.lines} text={title} on:layoutChanged={onTitleLayout} />
+    <label
+        bind:this={titleLabel}
+        class="info-title"
+        autoFontSize={true}
+        autoFontSizeStep={1}
+        colSpan={2}
+        lineBreak="end"
+        maxFontSize={TITLE_MAX_SIZE * $fontScaleMaxed}
+        maxLines={TITLE_MAX_LINES}
+        minFontSize={TITLE_MIN_SIZE * $fontScaleMaxed}
+        text={title}
+        on:layoutChanged={onTitleLayout}
+    />
     <gridlayout bind:this={sublineView} class="info-subline" columns="auto,*" row={1} visibility={subtitle || itemIcon ? 'visible' : 'collapse'} on:layoutChanged={onSublineLayout}>
         {#if hasSymbol}
             <canvasview bind:this={symbolCanvas} class="info-symbol" height={SYMBOL_HEIGHT} width={SYMBOL_WIDTH} on:draw={onSymbolDraw} />

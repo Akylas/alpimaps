@@ -29,9 +29,9 @@
             if (!item) {
                 return;
             }
-            closeBottomSheet();
             // the peak finder's own sheet is the one being closed: iOS presents one sheet at a time
-            setTimeout(() => showLayersSheet(item), __IOS__ ? 500 : 0);
+            await closeBottomSheet();
+            await showLayersSheet(item);
         } catch (error) {
             showError(error);
         }

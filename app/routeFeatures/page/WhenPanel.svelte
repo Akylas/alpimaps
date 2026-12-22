@@ -429,7 +429,7 @@
                     <span color={greys ? colorOnSurface : DARK_COLOR} fontFamily={$fonts.mdi} fontSize={17} text={selected.darkMinutes > 0 ? 'mdi-weather-night' : ''} />
                     <span text={selected.darkMinutes > 0 ? ' ' + lc('when_dark', Math.round(selected.darkMinutes)) : ''} />
                     <span text={moon ? '    ' : ''} />
-                    <span color={greys ? colorOnSurface : MOON_COLOR} fontFamily={$fonts.mdi} fontSize={17} text={moon ? moon.glyph : ''} />
+                    <span color={greys ? colorOnSurface : MOON_COLOR} fontFamily={$fonts.mdiData} fontSize={17} text={moon ? moon.glyph : ''} />
                     <span text={moon ? ' ' + moon.illumination + ' %' + (moon.moonlitMinutes > 0 ? ' · ' + lc('when_moon_up', moon.moonlitMinutes) : '') : ''} />
                 </label>
             </gridlayout>

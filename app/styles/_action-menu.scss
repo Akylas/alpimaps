@@ -113,6 +113,15 @@
             background-color: var(--colorSurfaceContainerHigh);
         }
 
+        // the one action to learn first: filled with the primary colour
+        &.prominent {
+            background-color: var(--colorPrimary);
+
+            .ns-eink & {
+                background-color: black;
+            }
+        }
+
         .ns-eink & {
             border-radius: 14;
         }
@@ -121,6 +130,14 @@
     .ui-qtile-icon {
         margin-top: 13;
         color: var(--colorPrimary);
+
+        &.on {
+            color: var(--colorOnPrimary);
+
+            .ns-eink & {
+                color: white;
+            }
+        }
 
         .ns-eink & {
             color: black;
@@ -131,6 +148,14 @@
         margin-bottom: 11;
         font-size: 12;
         font-weight: 600;
+
+        &.on {
+            color: var(--colorOnPrimary);
+
+            .ns-eink & {
+                color: white;
+            }
+        }
     }
 }
 

@@ -76,7 +76,9 @@
     $: shown = value;
 
     // the bar takes its items as a property: its children are added one at a time, which its item list does not support
-    $: items = options.map((option) => createItem(option, titleOnSelected && option.value === shown, $colors.colorOnSurface, $colors.colorPrimary, stacked));
+    // the items follow the chosen one only when it changes what they show: Android buttons made again on each tap showed the wrong container color
+    $: titledValue = titleOnSelected ? shown : undefined;
+    $: items = options.map((option) => createItem(option, titleOnSelected && option.value === titledValue, $colors.colorOnSurface, $colors.colorPrimary, stacked));
     $: selectedIndex = Math.max(
         0,
         options.findIndex((option) => option.value === shown)

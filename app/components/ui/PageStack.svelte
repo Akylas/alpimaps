@@ -1,19 +1,21 @@
 <script lang="ts">
     // Pages that slide inside one sheet (COMPONENTS.md, "Sheet with pages"): the root page, and the ones pushed on it. A page that opens
     // comes in from the right while the one below leaves to the left and fades; closing slides it back. Every page is as big as the
-    // stack, so the sheet keeps one height. `back` (Android: the system back) pops the top page, and on iOS a swipe from the left edge
+    // stack, so the sheet keeps one height. `back` (Android: the system back) pops the top page, and a swipe from the left edge
     // does, the page following the finger. The page content is the default slot, told which page it is and how to push and go back.
     import type { NativeViewElementNode } from '@nativescript-community/svelte-native/dom';
-    import { CoreTypes, type GridLayout } from '@nativescript/core';
+    import { PanEdge } from '@nativescript-community/gesturehandler';
+    import { CoreTypes, GestureStateTypes, type GridLayout, type PanGestureEventData } from '@nativescript/core';
     import { tick } from 'svelte';
     import { screenWidthDips } from '~/variables';
-    import { attachEdgeSwipe } from './edgeSwipe';
     import { reducedMotion } from './motion';
     import { type PageSlide, type PageSpec, incomingSlide, outgoingSlide, shouldGoBack, slideProgress } from './pageSlide';
 
     export let root: PageSpec;
 
     const SLIDE_DURATION = 260;
+    // a swipe back starts within 44 of the left of the stack (the iOS 26 sheet floats off the screen edge, so the system's edge swipe never sees it), and goes right
+    const EDGE_SWIPE = { startEdges: PanEdge.LEFT, startEdgeWidth: 44, activeOffsetXEnd: 20, failOffsetYStart: -30, failOffsetYEnd: 30 };
     interface Entry {
         key: number;
         page: PageSpec;
@@ -24,8 +26,9 @@
     let nextKey = 1;
     let busy = false;
     const views = new Map<number, GridLayout>();
+    const mountWaiters = new Map<number, (view: GridLayout) => void>();
+    const MOUNT_TIMEOUT = 1000;
     let holder: NativeViewElementNode<GridLayout>;
-    let removeEdgeSwipe: () => void = null;
 
     function pageWidth() {
         return holder?.nativeView.getActualSize().width || screenWidthDips;
@@ -45,6 +48,7 @@
     // a page that comes in starts off screen: set before it is first drawn
     function register(node: NativeViewElementNode<GridLayout>, key: number) {
         views.set(key, node.nativeView);
+        mountWaiters.get(key)?.(node.nativeView);
         if (key !== 0) {
             apply(node.nativeView, incomingSlide(0, pageWidth()));
         }
@@ -53,6 +57,25 @@
                 views.delete(key);
             }
         };
+    }
+
+    // a heavy page can mount a moment after the update that adds it
+    function mounted(key: number) {
+        const view = views.get(key);
+        if (view) {
+            return view;
+        }
+        return new Promise<GridLayout>((resolve) => {
+            const timer = setTimeout(() => {
+                mountWaiters.delete(key);
+                resolve(null);
+            }, MOUNT_TIMEOUT);
+            mountWaiters.set(key, (found) => {
+                clearTimeout(timer);
+                mountWaiters.delete(key);
+                resolve(found);
+            });
+        });
     }
 
     export function canGoBack() {
@@ -70,7 +93,7 @@
             entries = [...entries, { key, page }];
             open = [...open, key];
             await tick();
-            const entering = views.get(key);
+            const entering = await mounted(key);
             if (!entering) {
                 // the page did not mount: leave the stack as it was
                 closeTop();
@@ -118,7 +141,7 @@
         }
     }
 
-    // the swipe from the left edge (iOS): the pages follow the finger, then settle where it let go
+    // the swipe from the left edge: the pages follow the finger, then settle where it let go
     let swiping: { top: GridLayout; below: GridLayout } = null;
     function beginSwipe() {
         if (busy || open.length < 2) {
@@ -152,16 +175,38 @@
         }
     }
 
-    function handleLoaded() {
-        removeEdgeSwipe = attachEdgeSwipe(holder.nativeView, { onBegin: beginSwipe, onMove: moveSwipe, onEnd: endSwipe });
+    // null until the swipe has begun: whether it is followed is decided once
+    let tracking: boolean = null;
+    function hasVelocity(event: PanGestureEventData): event is PanGestureEventData & { extraData: { velocityX: number } } {
+        return 'extraData' in event;
     }
-    function handleUnloaded() {
-        removeEdgeSwipe?.();
-        removeEdgeSwipe = null;
+    function onPan(event: PanGestureEventData) {
+        switch (event.state) {
+            case GestureStateTypes.changed:
+                if (tracking === null) {
+                    tracking = beginSwipe();
+                }
+                if (tracking) {
+                    moveSwipe(event.deltaX);
+                }
+                break;
+            case GestureStateTypes.ended:
+                if (tracking) {
+                    endSwipe(event.deltaX, hasVelocity(event) ? event.extraData.velocityX : 0);
+                }
+                tracking = null;
+                break;
+            case GestureStateTypes.cancelled:
+                if (tracking) {
+                    endSwipe(0, 0);
+                }
+                tracking = null;
+                break;
+        }
     }
 </script>
 
-<gridlayout bind:this={holder} {...$$restProps} on:loaded={handleLoaded} on:unloaded={handleUnloaded}>
+<gridlayout bind:this={holder} {...$$restProps} panGestureOptions={EDGE_SWIPE} on:pan={onPan}>
     {#each entries as entry, index (entry.key)}
         <gridlayout use:register={entry.key}>
             <slot back={index > 0 ? back : null} page={entry.page} {push} />

@@ -146,28 +146,43 @@
 
     // the departure: the button says it, the panel under the tiles sets it
     let whenOpen = openWhen;
-    // the panel is under the strip, which comes to the top of the page. The map steps aside as the panel opens: the scrollview is laid out
-    // again, and only then is a scroll kept
-    let showStripWhenLaidOut = false;
-    function onScrollViewLaidOut() {
-        if (showStripWhenLaidOut) {
-            showStripWhenLaidOut = false;
-            scrollTo(tripCard);
-        }
-    }
     // the button opens the panel and brings it into view; with the panel in view already it closes it
     function onWhenTap() {
         if (whenOpen && isInView(whenCard)) {
-            whenOpen = false;
-        } else if (whenOpen) {
-            scrollTo(tripCard);
-        } else {
-            toggleWhen();
+            return toggleWhen();
         }
+        if (whenOpen) {
+            scrollTo(tripCard);
+            return;
+        }
+        return toggleWhen();
     }
-    function toggleWhen() {
-        whenOpen = !whenOpen;
-        showStripWhenLaidOut = whenOpen;
+    // the panel is under the strip: it grows from nothing and comes to the top of the page (the map stays pinned over it), and shrinks to nothing before it goes
+    let whenMoving = false;
+    async function toggleWhen() {
+        if (whenMoving) {
+            return;
+        }
+        whenMoving = true;
+        try {
+            if (whenOpen) {
+                const view = whenCard?.nativeView;
+                if (view) {
+                    await animateHeight(view, { height: view.getActualSize().height, opening: false });
+                }
+                whenOpen = false;
+                return;
+            }
+            whenOpen = true;
+            await tick();
+            const view = whenCard?.nativeView;
+            if (view) {
+                await animateHeight(view, { height: naturalHeight(view), opening: true });
+            }
+            scrollTo(tripCard);
+        } finally {
+            whenMoving = false;
+        }
     }
     let now = Date.now();
     const clockTimer = setInterval(() => (now = Date.now()), 60000);
@@ -328,14 +343,13 @@
         </stacklayout>
         <appBarItem android.position="actionBar" icon={mdiIcon('mdi-dots-vertical')} ios.position="right" {menu} text={lc('more')} />
     </appBar>
-    <!-- with the When panel open the map steps aside, as drawn: the ride and its panel come first -->
-    <PinnedMap bind:expanded={mapExpanded} height={MAP_HEIGHT} hidden={whenOpen} onMainMap={showOnMap}>
+    <PinnedMap bind:expanded={mapExpanded} height={MAP_HEIGHT} onMainMap={showOnMap}>
         <RouteHeroMap slot="map" bind:this={heroMap} {item} />
         <!-- the whole route again, after a section or a point was looked at -->
         <svelte:fragment slot="buttons">
             <RoundButton class="ui-pinned-button" floating icon="ph-frame-corners" size="bar" onTap={() => heroMap?.showWholeRoute()} />
         </svelte:fragment>
-        <scrollview bind:this={scrollView} on:layoutChanged={onScrollViewLaidOut} on:scroll={onScroll}>
+        <scrollview bind:this={scrollView} on:scroll={onScroll}>
             <stacklayout bind:this={content} paddingBottom={16 + FAB_ROOM + (__ANDROID__ ? $windowInset.bottom : 0)}>
                 {#if departureGone}
                     <gridlayout class="route-row">
