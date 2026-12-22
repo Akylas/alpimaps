@@ -9,7 +9,7 @@
     import { showSettingsSheet } from '~/components/ui/sheetOptions';
     import { prompt } from '@nativescript-community/ui-dialogs';
     import { HorizontalPosition, VerticalPosition } from '@nativescript-community/ui-popover';
-    import { closePopover } from '@nativescript-community/ui-popover/svelte';
+    import { closePopover, showPopover } from '@nativescript-community/ui-popover/svelte';
     import { getUniversalLink, registerUniversalLinkCallback } from '@nativescript-community/universal-links';
     import { Application, ApplicationSettings, Color, File, GridLayout, Page, Utils, View } from '@nativescript/core';
     import type { AndroidActivityBackPressedEventData, OrientationChangedEventData } from '@nativescript/core/application/application-interfaces';
@@ -26,18 +26,19 @@
     import BottomSheetInner from '~/components/bottomsheet/BottomSheetInner.svelte';
     import ButtonBar from '~/components/common/ButtonBar.svelte';
     import RoundButton from '~/components/ui/RoundButton.svelte';
-    import { MAP_BAR_WIDTH, MAP_BUTTON, MAP_GAP, MAP_TOP_ROW } from '~/components/ui/metrics';
+    import { MAP_BAR_WIDTH, MAP_BUTTON, MAP_GAP, MAP_TOP_ROW, bottomInset, resultPagerRise } from '~/components/ui/metrics';
     import Surface from '~/components/ui/Surface.svelte';
     import DirectionsPanel from '~/components/directions/DirectionsPanel.svelte';
     import RouteDragOverlay from '~/components/directions/RouteDragOverlay.svelte';
     import LocationInfoPanel from '~/components/map/LocationInfoPanel.svelte';
     import MapScrollingWidgets from '~/components/map/MapScrollingWidgets.svelte';
+    import { featureRows } from '~/components/map/mainMenuState';
     import Search from '~/components/search/Search.svelte';
     import { GeoHandler } from '~/handlers/GeoHandler';
     import { l, lc, onLanguageChanged, onMapLanguageChanged } from '~/helpers/locale';
-    import { currentRealTheme, forceDarkMode, isDarkTheme, isEInk, isGlass, theme, toggleForceDarkMode } from '~/helpers/theme';
+    import { currentRealTheme, forceDarkMode, isDarkTheme, isEInk, theme, toggleForceDarkMode } from '~/helpers/theme';
     import watcher from '~/helpers/watcher';
-    import CustomLayersModule, { mapCapabilities } from '~/mapModules/CustomLayersModule';
+    import CustomLayersModule from '~/mapModules/CustomLayersModule';
     import ItemsModule from '~/mapModules/ItemsModule';
     import JunctionChips from '~/components/navigation/JunctionChips.svelte';
     import { registerJunctionOptionsModule } from '~/mapModules/JunctionOptionsModule';
@@ -85,7 +86,7 @@
     import { isNavigating, navigationDockPages, navigationScale } from '~/stores/navigationStore';
     import { recordingState } from '~/handlers/GeoHandler';
     import { lazyComponents, routeFeatures, routeNavBanners } from '~/routeFeatures/registry';
-    import { MANEUVER_VIEW_HEIGHT, NAVRAIL_BUTTON_SIZE, navigationSheetSteps, recordingBarHeight } from '~/utils/navigation';
+    import { MANEUVER_VIEW_HEIGHT, navigationSheetSteps, recordingBarHeight } from '~/utils/navigation';
     import type { NetworkConnectionStateEventData } from '~/services/NetworkService';
     import { NetworkConnectionStateEvent, networkService } from '~/services/NetworkService';
     import { packageService } from '~/services/PackageService';
@@ -112,6 +113,7 @@
     import { mapTiltRange, peakFinderActive, peakFinderArActive, terrain3dActive, terrainTouchMode } from '~/stores/terrainStore';
     import { type MapBounds, type MapPos, fromPosition, geometryBounds, getBoundsZoomLevel, toBounds, toPosition } from '~/utils/geo';
     import { parseUrlQueryParameters } from '~/utils/http';
+    import { showMapPointMenu } from '~/mapModules/mapPointMenu';
     import { hideLoading, onBackButton, showLoading, showPopoverMenu, showSnack } from '~/utils/ui';
     import { clearTimeout, getDataFolder, getSavedMBTilesDir, setTimeout } from '~/utils/utils';
     import { colors, fonts, windowInset, windowSize } from '../../variables';
@@ -128,9 +130,10 @@
 </script>
 
 <script lang="ts">
-    $: ({ colorBackground, colorError, colorOnSurface, colorPrimary } = $colors);
+    $: ({ colorBackground, colorError, colorOnSurface, colorPrimary, colorSurfaceContainerLow } = $colors);
     $: ({ bottom: windowInsetBottom, left: windowInsetLeft, right: windowInsetRight, top: windowInsetTop } = $windowInset);
-
+    // the buttons that sit under the top row ride under the directions panel instead (its bottom is `topTranslationY` less 10 of room): this much lower than at rest
+    $: panelPush = topTranslationY > 0 ? Math.max(topTranslationY - 10 + MAP_GAP - MAP_TOP_ROW - windowInsetTop, 0) : 0;
     let defaultLiveSync = global.__onLiveSync;
 
     let page: NativeViewElementNode<Page>;
@@ -140,7 +143,6 @@
     let mapViewInstance: MassifMapView;
     let uninstallMacMouse: () => void;
     let macMenuAnchor: NativeViewElementNode<View>;
-    const isCatalyst = __CATALYST__;
     const LARGE_SCREEN_MIN_WIDTH = 600;
     // the item sheet is full width at the smallest large window, then takes this share of each extra dip
     const LARGE_SHEET_GROWTH = 0.6;
@@ -184,7 +186,10 @@
     let routeSimulatorPanelComponent = null;
     let navigationStepIndex = 0;
     // no 0 step: the dock is the only way out of navigation, so it can never be dismissed
-    $: navigationSteps = navigationSheetSteps($navigationScale, $navigationDockPages.length > 0);
+    // the dock is docked: its step reaches under the home indicator. iOS keeps that inset out of windowInsetBottom (a trick) and
+    // stops the sheet's frame at the safe area: the sheet takes the inset back with a negative margin
+    $: navigationDockInset = bottomInset(windowInsetBottom);
+    $: navigationSteps = navigationSheetSteps($navigationScale, $navigationDockPages.length > 0, navigationDockInset);
 
     // cards a feature floats under the maneuver card, loaded once navigation starts
     const navBannerComponents = lazyComponents();
@@ -604,16 +609,18 @@
             const localVectorDataSource = massifMap.source('source.selection', { type: 'local', projection: { type: 'EPSG:4326' } });
 
             // a marker, not a point: drawn without depth, it sits on the terrain instead of above its drape lift
-            const selectionColor = new Color(colorPrimary).setAlpha(178).hex;
+            // a light ring wider than a POI icon, so a selected POI shows through; plain black on e-ink
+            const selectionColor = isEInk ? '#000000' : new Color(colorPrimary).setAlpha(153).hex;
+            const selectionFill = isEInk ? '#00000000' : new Color(colorPrimary).setAlpha(36).hex;
             selectedPosMarker = massifMap.object('element', 'element.selection', {
                 type: 'marker',
                 position: toPosition(position),
                 style: {
                     type: 'marker',
-                    size: 20,
+                    size: 34,
                     clickSize: 0,
-                    bitmap: { type: 'url', url: getUserBitmapUrl('dot', selectionColor, selectionColor) },
-                    // this dot *is* the place, so centred like the user marker
+                    bitmap: { type: 'url', url: getUserBitmapUrl('ring', selectionColor, selectionFill) },
+                    // this ring *is* the place, so centred like the user marker
                     anchorPointX: 0,
                     anchorPointY: 0,
                     causesOverlap: false,
@@ -798,6 +805,34 @@
         // console.log('mapTile', latLngToTileXY(position.lat, position.lon, massifMap.zoom), clickType === ClickType.SINGLE, handledByModules, !!selectedItem);
         if (!handledByModules && clickType === ClickType.SINGLE) {
             selectItem({ item: { geometry: { type: 'Point', coordinates: [position.lon, position.lat] }, properties: {} }, isFeatureInteresting: !$selectedItem });
+        } else if (!handledByModules && clickType === ClickType.LONG) {
+            showLongPressMenu(position);
+        }
+    }
+    // a long press: a pin where it is, and what can be done there. While a route is edited the directions panel takes it as a waypoint instead
+    async function showLongPressMenu(position: MapPos) {
+        try {
+            const anchor = macMenuAnchor.nativeView;
+            const point = massifMap.camera().mapToScreen(toPosition(position));
+            anchor.translateX = Utils.layout.toDeviceIndependentPixels(point.x);
+            anchor.translateY = Utils.layout.toDeviceIndependentPixels(point.y);
+            if (!selectedPosMarker) {
+                getOrCreateLocalVectorLayer(position);
+            } else {
+                selectedPosMarker.set('geometry', { type: 'point', pos: toPosition(position) });
+                selectedPosMarker.set('visible', true);
+            }
+            await showMapPointMenu(position, anchor);
+        } catch (error) {
+            showError(error);
+        } finally {
+            // the pin stays only on the place that got selected
+            const current = $selectedItem;
+            if (current?.geometry?.type === 'Point' && !current.route) {
+                selectedPosMarker?.set('geometry', { type: 'point', pos: current.geometry.coordinates as [number, number] });
+            } else {
+                selectedPosMarker?.set('visible', false);
+            }
         }
     }
     // right-click selects the place under the cursor and lists what the sheet can do with it, there
@@ -837,11 +872,13 @@
         setSelected = true,
         showButtons = false,
         showCard,
+        showMarker = true,
         zoom,
         zoomDuration
     }: {
         item: IItem;
         showButtons?: boolean;
+        showMarker?: boolean;
         showCard?: string;
         isFeatureInteresting?: boolean;
         peek?: boolean;
@@ -950,6 +987,9 @@
                             selectedPosMarker.set('geometry', { type: 'point', pos: toPosition(position) });
                             selectedPosMarker.set('visible', true);
                         }
+                        if (!showMarker) {
+                            selectedPosMarker.set('visible', false);
+                        }
                         if (setMapSelected) {
                             // TODO: not enabled for now as really slow
                             DEV_LOG && console.log('mapDecoder selected_id', props.name + props.class);
@@ -1051,10 +1091,12 @@
         }
     }
     let mapResultItems: IItem<GeoJSONPoint>[] = [];
+    let mapResultQuery = '';
     let mapResultPagerLoaded = false;
-    export function showMapResultsPager(items: IItem<GeoJSONPoint>[]) {
+    export function showMapResultsPager(items: IItem<GeoJSONPoint>[], query = '') {
         mapResultPagerLoaded = true;
         mapResultItems = items || [];
+        mapResultQuery = query;
     }
 
     interface ZoomToItemOptions {
@@ -1261,10 +1303,10 @@
     // what covers the map, as resting values: fits and the focus point both read the free area they leave
     $: setFocusInset('safeArea', { top: windowInsetTop, bottom: windowInsetBottom, left: windowInsetLeft, right: windowInsetRight });
     $: setFocusInset('recordingBar', recordingReserve ? { bottom: windowInsetBottom + recordingReserve } : null);
-    $: setFocusInset('itemSheet', !$isNavigating && steps?.[bottomSheetStepIndex] >= 0 ? { bottom: windowInsetBottom + recordingReserve + steps[bottomSheetStepIndex] } : null);
+    $: setFocusInset('itemSheet', !$isNavigating && steps?.[bottomSheetStepIndex] >= 0 ? { bottom: windowInsetBottom + recordingReserve - sheetBottomInset + steps[bottomSheetStepIndex] } : null);
     $: setFocusInset(
         'navigationSheet',
-        !$isNavigating ? null : landscapeNavigation ? { left: navigationColumnLeft + navigationColumnWidth } : { bottom: windowInsetBottom + recordingReserve + navigationSteps[navigationStepIndex] }
+        !$isNavigating ? null : landscapeNavigation ? { left: navigationColumnLeft + navigationColumnWidth } : { bottom: recordingReserve + navigationSteps[navigationStepIndex] }
     );
     function applyFocusOffset() {
         const offset = focusOffsetOf(getFocusInsets());
@@ -1713,7 +1755,7 @@
         const stylePath = path.join(knownFolders.currentApp().path, 'assets', 'styles');
         const entities = (
             await Promise.all(
-                [stylePath, path.join(getDataFolder(), 'styles'), path.join(getSavedMBTilesDir(), 'styles'), '/storage/emulated/0/Documents/dev/alpimaps/dev_assets/styles'].map(getFolderEntities)
+                [stylePath, path.join(getDataFolder(), 'styles'), path.join(getSavedMBTilesDir(), 'styles'), ...(PRODUCTION ? [] : ['/storage/emulated/0/Documents/dev/alpimaps/dev_assets/styles'])].map(getFolderEntities)
             )
         ).flat();
         const families: StyleFamily[] = [];
@@ -1789,9 +1831,11 @@
         try {
             const families = await listStyleFamilies();
             const StylePicker = (await import('./StylePicker.svelte')).default;
-            await showBottomSheet({
+            await showSettingsSheet({
                 view: StylePicker,
-                peekHeight: 280,
+                // opens at the chips and a family or two, drags up to the whole list
+                detents: [280, 'content'],
+                skipCollapsedState: undefined,
                 trackingScrollView: 'collectionView',
                 disableDimBackground: true,
                 dismissOnBackgroundTap: true,
@@ -1829,7 +1873,7 @@
     $: navigationColumnLeft = landscapeNavigation ? windowInsetLeft + 50 : 0;
     // the banner is reserved in every navigation state, so what sits under it never moves; in
     // landscape nothing does, the banner has the column to itself
-    $: navigationRailTop = landscapeNavigation ? 10 : Math.round(MANEUVER_VIEW_HEIGHT * $navigationScale) + 20;
+    $: navigationRailTop = landscapeNavigation ? MAP_GAP : Math.round(MANEUVER_VIEW_HEIGHT * $navigationScale) + MAP_GAP * 2;
     // the banner takes the search bar's place for the whole navigation, paused included
     $: hideChromeForNavigation = $isNavigating;
     $: hideChromeForPeakFinder = $peakFinderActive;
@@ -1849,6 +1893,13 @@
         }
     }
 
+    // the item sheet reaches the screen edge (its steps include the inset); over the recording bar it stops above it
+    $: sheetBottomInset = recordingReserve ? 0 : windowInsetBottom;
+    $: sheetFooterShown = sheetBottomInset > 0 && !$isNavigating && !!$selectedItem && steps?.[bottomSheetStepIndex] > 0;
+    // the widgets ride above the sheet: the inset is theirs already (they keep a margin), so the sheet's share is taken back
+    function widgetsTranslation(translation: number) {
+        return translation + Math.min(sheetBottomInset, -translation);
+    }
     $: scrollingWidgetsOpacity = windowInsetBottom > 200 ? 0 : getWidgetsOpacity(mapTranslation);
 
     // the translation function only runs while the sheet moves: a resize must apply the new rule itself
@@ -1865,7 +1916,7 @@
         if (!$isNavigating) {
             scrollingWidgetsOpacity = getWidgetsOpacity(translation);
             // mapTranslation = translation - (__IOS__ && translation !== 0 ? $navigationBarHeight : 0);
-            mapTranslation = translation;
+            mapTranslation = widgetsTranslation(translation);
         }
         const result = {
             bottomSheet: {
@@ -1884,7 +1935,7 @@
                 ? {
                       mapScrollingWidgets: {
                           target: mapScrollingWidgets.getNativeView(),
-                          translateY: widgetsClearOfSheet ? 0 : translation,
+                          translateY: widgetsClearOfSheet ? 0 : widgetsTranslation(translation),
                           opacity: widgetsClearOfSheet ? 1 : scrollingWidgetsOpacity
                       }
                   }
@@ -1893,7 +1944,7 @@
         if (mapResultsPager) {
             result.mapResultsPager = {
                 target: mapResultsPager.getNativeView(),
-                translateY: translation,
+                translateY: widgetsTranslation(translation),
                 opacity: scrollingWidgetsOpacity
             };
         }
@@ -1917,7 +1968,7 @@
                       mapScrollingWidgets: {
                           target: mapScrollingWidgets.getNativeView(),
                           // beside the landscape column, not above it: nothing to make room for
-                          translateY: landscapeNavigation ? 0 : translation,
+                          translateY: landscapeNavigation ? 0 : widgetsTranslation(translation),
                           opacity: scrollingWidgetsOpacity
                       }
                   }
@@ -1954,63 +2005,43 @@
     onDestroy(stopWebServer);
     const showMapMenu = tryCatchFunction(
         async (event) => {
-            // the legend is a toggle, the tile server and the gestures are not rows: see the pills and the footer
-            const notRows = new Set(['legend', 'web_server', 'gestures']);
-            const featureOptions = (section: string) =>
-                $mainMenuItemsStore.filter((item) => (item.section ?? 'app') === section && !notRows.has(item.id)).map(({ color, icon, id, title }) => ({ color, icon, id, title }));
             // whatever the registered features contribute lands in its section — see ~/mapModules/features/
-            const groups: any[][] = [
-                [
-                    {
-                        type: 'tiles',
-                        id: 'tools',
-                        columns: 3,
-                        tiles: [
-                            { title: lc('compass'), id: 'compass', icon: 'mdi-compass' },
-                            ...(isSensorAvailable('barometer') ? [{ title: lc('altimeter'), id: 'altimeter', icon: 'mdi-altimeter' }] : []),
-                            ...(__ANDROID__ ? [{ title: lc('satellites_view'), id: 'gps_status', icon: 'mdi-satellite-variant' }] : []),
-                            { title: lc('astronomy'), id: 'astronomy', icon: 'mdi-weather-night' },
-                            { title: lc('share_screenshot'), id: 'share_screenshot', icon: 'mdi-cellphone-screenshot' },
-                            ...featureOptions('tools')
-                        ]
-                    }
-                ],
-                [
-                    ...(customLayersModule.hasLocalData ? [{ title: lc('select_style'), id: 'select_style', icon: 'mdi-layers' }] : []),
-                    ...featureOptions('map'),
-                    { title: lc('import_data'), id: 'import', icon: 'mdi-import' },
-                    ...featureOptions('data'),
-                    ...featureOptions('app')
-                ],
-                [
-                    {
-                        type: 'footer',
-                        id: 'footer',
-                        tiles: [
-                            { accessibilityValue: 'settingsBtn', title: lc('settings'), id: 'settings', icon: 'mdi-cogs' },
-                            { title: lc('gestures_tips'), id: 'gestures', icon: 'mdi-gesture-tap-hold' }
-                        ]
-                    }
-                ]
-            ];
-            // the footer's own top line is the only divider: the pills' line above and nothing between the rows
-            const options = groups.flat();
+            const items = $mainMenuItemsStore;
+            const MainMenu = (await import('~/components/map/MainMenu.svelte')).default;
+            // on iOS we need to wait or if onClose shows an alert dialog it wont work
+            const closeAndRun = async (result) => {
+                await closePopover();
+                return onClose(result);
+            };
 
-            await showPopoverMenu({
-                options,
+            await showPopover({
+                view: MainMenu,
+                anchor: event.object,
                 vertPos: VerticalPosition.BELOW,
                 horizPos: HorizontalPosition.ALIGN_RIGHT,
-                anchor: event.object,
                 props: {
-                    // autoSizeListItem: true,
-                    maxHeight: Screen.mainScreen.heightDIPs - 100,
-                    width: Math.min(280, Screen.mainScreen.widthDIPs * 0.8),
-                    // the toggles lead as pills; a tap applies it and closes the menu
+                    // a switch closes the menu, then applies
                     toggles: [
-                        { id: 'dark_mode', icon: 'mdi-theme-light-dark', label: lc('dark'), selected: $forceDarkMode },
-                        { id: 'offline_mode', icon: 'mdi-wifi-strength-off-outline', label: lc('offline'), selected: networkService.forcedOffline },
-                        { id: 'legend', icon: 'mdi-map-legend', label: lc('legend'), selected: $showLegend },
-                        { id: 'location_info', icon: 'mdi-speedometer', label: lc('menu_location'), selected: locationInfoPanel.isLocationInfoShown() }
+                        { id: 'dark_mode', icon: 'ph-circle-half', title: lc('dark'), selected: $forceDarkMode },
+                        { id: 'offline_mode', icon: 'ph-wifi-slash', title: lc('menu_tile_offline'), selected: networkService.forcedOffline },
+                        { id: 'legend', icon: 'ph-list-bullets', title: lc('menu_tile_legend'), selected: $showLegend },
+                        { id: 'location_info', icon: 'ph-speedometer', title: lc('menu_tile_speed'), selected: locationInfoPanel.isLocationInfoShown() }
+                    ],
+                    tools: [
+                        { title: lc('compass'), id: 'compass', icon: 'ph-compass' },
+                        ...(isSensorAvailable('barometer') ? [{ title: lc('altimeter'), id: 'altimeter', icon: 'ph-mountains' }] : []),
+                        { title: lc('astronomy'), id: 'astronomy', icon: 'ph-moon-stars' },
+                        { title: lc('menu_tile_screenshot'), id: 'share_screenshot', icon: 'ph-camera' },
+                        ...(__ANDROID__ ? [{ title: lc('menu_tile_satellites'), id: 'gps_status', icon: 'ph-broadcast' }] : []),
+                        ...featureRows(items, 'tools')
+                    ],
+                    rows: [
+                        { title: lc('menu_map_options'), id: 'map_options', icon: 'ph-sliders-horizontal' },
+                        ...(customLayersModule.hasLocalData ? [{ title: lc('menu_map_style'), id: 'select_style', icon: 'ph-stack' }] : []),
+                        ...featureRows(items, 'map'),
+                        { title: lc('menu_import_data'), id: 'import', icon: 'ph-download-simple' },
+                        ...featureRows(items, 'data'),
+                        ...featureRows(items, 'app')
                     ],
                     onToggle: (toggle) => {
                         switch (toggle.id) {
@@ -2026,19 +2057,27 @@
                             default:
                                 networkService.forcedOffline = toggle.selected;
                         }
-                        closePopover();
-                    }
-                },
-                onLongPress: tryCatchFunction(async (result) => {
-                    if (result) {
-                        await $mainMenuItemsStore.find((item) => item.id === result.id)?.onLongPress?.();
-                    }
-                }),
-                onClose: async (result) => {
+                    },
+                    onSelect: tryCatchFunction(closeAndRun, undefined, hideLoading),
+                    onLongPress: tryCatchFunction(async (result) => {
+                        if (result) {
+                            await $mainMenuItemsStore.find((item) => item.id === result.id)?.onLongPress?.();
+                        }
+                    })
+                }
+            });
+        },
+        undefined,
+        hideLoading
+    );
+    const onClose = async (result) => {
                     if (result) {
                         switch (result.id) {
                             case 'select_style':
                                 await selectStyle();
+                                break;
+                            case 'map_options':
+                                await showMapOptions();
                                 break;
                             case 'location_info':
                                 switchLocationInfo();
@@ -2109,12 +2148,7 @@
                             }
                         }
                     }
-                }
-            });
-        },
-        undefined,
-        hideLoading
-    );
+    };
     const showMapOptions = tryCatchFunction(async () => {
         const MapOptions = (await import('~/components/map/MapOptions.svelte')).default;
         // one detent, the height of the view: no peek to drag open before the list scrolls. iOS: the sheet goes under the home indicator
@@ -2195,7 +2229,7 @@
             hideLoading
         )
     };
-    $: hasOverflowMenu = $featureMenuItemsStore.length > 0 || $mapCapabilities.hasLocalData;
+    $: hasOverflowMenu = $featureMenuItemsStore.length > 0;
     // features slot themselves in by order rather than the bar knowing where each one belongs
     $: sideButtons = [...$featureSideButtonsStore, ...(hasOverflowMenu ? [overflowButton] : [])].sort((first, second) => (first.order ?? 0) - (second.order ?? 0));
 
@@ -2275,9 +2309,10 @@
     screenBrightness={$keepScreenAwake && $keepScreenAwakeFullBrightness ? 1 : -1}
     statusBarStyle={directionsPanelVisible && isDarkTheme($currentRealTheme) ? 'dark' : 'light'}
     ios:statusBarColor="transparent"
-    android:statusBarColor={directionsPanelVisible ? colorBackground : 'transparent'}
+    android:statusBarColor={directionsPanelVisible ? (isEInk ? colorBackground : colorSurfaceContainerLow) : 'transparent'}
     on:navigatingTo={onNavigatingTo}
-    on:navigatingFrom={onNavigatingFrom}>
+    on:navigatingFrom={onNavigatingFrom}
+>
     <gridlayout>
         <!-- AR preview UNDER the map: a translucent GL surface only reveals surfaces below it.
              `{#if}` so no camera is held open outside the mode. -->
@@ -2288,10 +2323,9 @@
         {/if}
         <!-- collapsed during AR: three GL surfaces (preview, live map, panorama) have no defined order -->
         <massifmap accessibilityLabel="massifMap" visibility={$peakFinderArActive ? 'collapse' : 'visible'} zoom={16} on:mapReady={onMainMapReady} on:layoutChanged={reportFullyDrawn} />
-        {#if isCatalyst}
-            <!-- the right-click menu points at it: an iOS popover only anchors to a view -->
-            <gridlayout bind:this={macMenuAnchor} height={1} horizontalAlignment="left" isUserInteractionEnabled={false} verticalAlignment="top" width={1} />
-        {/if}
+        <!-- the right-click and long press menus point at it: an iOS popover only anchors to a view -->
+        <gridlayout bind:this={macMenuAnchor} height={1} horizontalAlignment="left" isUserInteractionEnabled={false} verticalAlignment="top" width={1} />
+
 
         <RouteDragOverlay />
 
@@ -2300,39 +2334,42 @@
         <bottomsheet
             backgroundColor="transparent"
             canAnimateToStep={navigationBottomSheetcanAnimateToStep}
-            marginBottom={windowInsetBottom}
+            marginBottom={__IOS__ ? -navigationDockInset : 0}
             marginLeft={windowInsetLeft}
             marginRight={windowInsetRight}
             panGestureOptions={{ failOffsetXEnd: 20, failOffsetXStart: -20, minDist: 40 }}
             stepIndex={navigationStepIndex}
             steps={navigationSteps}
             translationFunction={navigationBottomSheetTranslationFunction}
-            on:stepIndexChange={onNavigationStepIndexChanged}>
+            on:stepIndexChange={onNavigationStepIndexChanged}
+        >
             <gridlayout height="100%" isPassThroughParentEnabled={true} width="100%" />
             <gridlayout
                 prop:bottomSheet
                 height={navigationSteps[navigationSteps.length - 1]}
                 horizontalAlignment={landscapeNavigation ? 'left' : 'stretch'}
                 marginLeft={landscapeNavigation ? navigationColumnLeft - windowInsetLeft : 0}
-                width={landscapeNavigation ? navigationColumnWidth : '100%'}>
+                width={landscapeNavigation ? navigationColumnWidth : '100%'}
+            >
                 {#if navigationViewComponent}
                     <!-- tall enough for every step, the sheet decides how much of it shows -->
-                    <svelte:component this={navigationViewComponent} />
+                    <svelte:component this={navigationViewComponent} height={navigationSteps[navigationSteps.length - 1]} verticalAlignment="top" />
                 {/if}
             </gridlayout>
         </bottomsheet>
         <bottomsheet
-            marginBottom={windowInsetBottom + recordingReserve}
+            marginBottom={windowInsetBottom + recordingReserve - sheetBottomInset}
             marginLeft={windowInsetLeft}
             marginRight={windowInsetRight}
             panGestureOptions={{ failOffsetXEnd: 20, minDist: 40 }}
             stepIndex={$isNavigating ? 0 : bottomSheetStepIndex}
             {steps}
             translationFunction={bottomSheetTranslationFunction}
-            on:stepIndexChange={onStepIndexChanged}>
+            on:stepIndexChange={onStepIndexChanged}
+        >
             <!-- the map overlays live outside both sheets: neither owns them, so either sheet can come and
              go with the mode without taking the widgets down with it -->
-            <gridlayout bind:this={widgetsHolder} height="100%" isPassThroughParentEnabled={true} width="100%">
+            <gridlayout bind:this={widgetsHolder} height="100%" isPassThroughParentEnabled={true} paddingBottom={sheetBottomInset} width="100%">
                 <!-- the surface is a layer behind the canvas: glass on the canvas view itself would cover the icons it draws -->
                 <Surface
                     horizontalAlignment="left"
@@ -2344,42 +2381,36 @@
                     shape="capsule"
                     verticalAlignment="top"
                     visibility={$peakFinderActive ? 'collapse' : 'visible'}
-                    android:marginTop={($isNavigating ? navigationRailTop : MAP_TOP_ROW + Math.max(topTranslationY - 90, 0)) + windowInsetTop}
-                    ios:marginTop={$isNavigating ? navigationRailTop : MAP_TOP_ROW + windowInsetTop + Math.max(topTranslationY - 90, 0)}>
+                    android:marginTop={($isNavigating ? navigationRailTop : MAP_TOP_ROW + panelPush) + windowInsetTop}
+                    ios:marginTop={$isNavigating ? navigationRailTop : MAP_TOP_ROW + windowInsetTop + panelPush}
+                >
                     <ButtonBar buttonSize={40} buttons={sideButtons} color={isEInk ? '#aaa' : colorOnSurface} gray={true} />
                 </Surface>
 
                 <LocationInfoPanel
                     bind:this={locationInfoPanel}
-                    hidden={$isNavigating || $peakFinderActive}
-                    horizontalAlignment="left"
+                    hidden={$isNavigating || $peakFinderActive || directionsPanelVisible}
+                    horizontalAlignment="center"
                     isUserInteractionEnabled={scrollingWidgetsOpacity > 0.3}
-                    marginLeft={MAP_GAP * 2 + MAP_BAR_WIDTH}
-                    marginTop={MAP_TOP_ROW + windowInsetTop + Math.max(topTranslationY - 90, 0)}
-                    verticalAlignment="top" />
-                <Search
-                    bind:this={searchView}
-                    style="z-index:1000;"
-                    defaultElevation={0}
-                    isUserInteractionEnabled={scrollingWidgetsOpacity > 0.3}
-                    item={$selectedItem}
-                    margin={MAP_GAP}
+                    marginLeft={MAP_GAP * 2 + MAP_BUTTON}
+                    marginRight={MAP_GAP * 2 + MAP_BUTTON}
+                    marginTop={windowInsetTop + MAP_GAP + (MAP_BUTTON - 44) / 2}
                     verticalAlignment="top"
-                    visibility={hideChromeForNavigation || hideChromeForPeakFinder || directionsPanelVisible ? 'collapse' : 'visible'}
-                    android:marginTop={windowInsetTop + MAP_GAP} />
+                />
                 {#if maneuverViewComponent}
                     <!-- in landscape the expanded sheet runs up into it, so it fades with the sheet like the map buttons -->
                     <svelte:component
                         this={maneuverViewComponent}
                         style="z-index:1001;"
                         horizontalAlignment={landscapeNavigation ? 'left' : 'stretch'}
-                        margin={10}
+                        margin={MAP_GAP}
                         opacity={landscapeNavigation ? scrollingWidgetsOpacity : 1}
                         verticalAlignment="top"
-                        width={landscapeNavigation ? navigationColumnWidth - 20 : 'auto'}
-                        android:marginLeft={(landscapeNavigation ? navigationColumnLeft : windowInsetLeft) + 10}
-                        ios:marginLeft={(landscapeNavigation ? navigationColumnLeft - windowInsetLeft : 0) + 10}
-                        android:marginTop={windowInsetTop + 10} />
+                        width={landscapeNavigation ? navigationColumnWidth - MAP_GAP * 2 : 'auto'}
+                        android:marginLeft={(landscapeNavigation ? navigationColumnLeft : windowInsetLeft) + MAP_GAP}
+                        ios:marginLeft={(landscapeNavigation ? navigationColumnLeft - windowInsetLeft : 0) + MAP_GAP}
+                        android:marginTop={windowInsetTop + MAP_GAP}
+                    />
                 {/if}
                 {#each navBanners as banner (banner.id)}
                     {#if $navBannerComponents[banner.id] && $isNavigating}
@@ -2388,40 +2419,43 @@
                             this={$navBannerComponents[banner.id]}
                             style="z-index:1001;"
                             horizontalAlignment={landscapeNavigation ? 'left' : 'stretch'}
-                            marginRight={landscapeNavigation ? 10 : 10 + Math.round(NAVRAIL_BUTTON_SIZE * $navigationScale) + 8}
+                            marginRight={landscapeNavigation ? MAP_GAP : MAP_GAP * 2 + Math.round(MAP_BUTTON * $navigationScale)}
                             opacity={landscapeNavigation ? scrollingWidgetsOpacity : 1}
                             verticalAlignment="top"
-                            width={landscapeNavigation ? navigationColumnWidth - 20 : 'auto'}
-                            android:marginLeft={(landscapeNavigation ? navigationColumnLeft : windowInsetLeft) + 10}
-                            ios:marginLeft={(landscapeNavigation ? navigationColumnLeft - windowInsetLeft : 0) + 10}
-                            android:marginTop={windowInsetTop + 10 + Math.round(MANEUVER_VIEW_HEIGHT * $navigationScale) + 8}
-                            ios:marginTop={10 + Math.round(MANEUVER_VIEW_HEIGHT * $navigationScale) + 8} />
+                            width={landscapeNavigation ? navigationColumnWidth - MAP_GAP * 2 : 'auto'}
+                            android:marginLeft={(landscapeNavigation ? navigationColumnLeft : windowInsetLeft) + MAP_GAP}
+                            ios:marginLeft={(landscapeNavigation ? navigationColumnLeft - windowInsetLeft : 0) + MAP_GAP}
+                            android:marginTop={windowInsetTop + MAP_GAP * 2 + Math.round(MANEUVER_VIEW_HEIGHT * $navigationScale)}
+                            ios:marginTop={MAP_GAP * 2 + Math.round(MANEUVER_VIEW_HEIGHT * $navigationScale)}
+                        />
                     {/if}
                 {/each}
                 <!-- navigating: under the banner slot (a banner is 58 tall); free ride: beside the map buttons, under the search bar -->
                 <JunctionChips
                     horizontalAlignment={landscapeNavigation && $isNavigating ? 'left' : 'stretch'}
-                    marginRight={$isNavigating ? (landscapeNavigation ? 10 : 10 + Math.round(NAVRAIL_BUTTON_SIZE * $navigationScale) + 8) : 76}
+                    marginRight={$isNavigating ? (landscapeNavigation ? MAP_GAP : MAP_GAP * 2 + Math.round(MAP_BUTTON * $navigationScale)) : 76}
                     opacity={landscapeNavigation && $isNavigating ? scrollingWidgetsOpacity : 1}
                     verticalAlignment="top"
-                    width={landscapeNavigation && $isNavigating ? navigationColumnWidth - 20 : 'auto'}
-                    android:marginLeft={$isNavigating ? (landscapeNavigation ? navigationColumnLeft : windowInsetLeft) + 10 : windowInsetLeft + MAP_GAP * 2 + MAP_BAR_WIDTH}
-                    ios:marginLeft={$isNavigating ? (landscapeNavigation ? navigationColumnLeft - windowInsetLeft : 0) + 10 : MAP_GAP * 2 + MAP_BAR_WIDTH}
-                    android:marginTop={windowInsetTop + ($isNavigating ? 10 + Math.round((MANEUVER_VIEW_HEIGHT + 66) * $navigationScale) + 8 : MAP_TOP_ROW)}
-                    ios:marginTop={$isNavigating ? 10 + Math.round((MANEUVER_VIEW_HEIGHT + 66) * $navigationScale) + 8 : MAP_TOP_ROW} />
+                    width={landscapeNavigation && $isNavigating ? navigationColumnWidth - MAP_GAP * 2 : 'auto'}
+                    android:marginLeft={$isNavigating ? (landscapeNavigation ? navigationColumnLeft : windowInsetLeft) + MAP_GAP : windowInsetLeft + MAP_GAP * 2 + MAP_BAR_WIDTH}
+                    ios:marginLeft={$isNavigating ? (landscapeNavigation ? navigationColumnLeft - windowInsetLeft : 0) + MAP_GAP : MAP_GAP * 2 + MAP_BAR_WIDTH}
+                    android:marginTop={windowInsetTop + ($isNavigating ? MAP_GAP * 2 + Math.round((MANEUVER_VIEW_HEIGHT + 66) * $navigationScale) : MAP_TOP_ROW)}
+                    ios:marginTop={$isNavigating ? MAP_GAP * 2 + Math.round((MANEUVER_VIEW_HEIGHT + 66) * $navigationScale) : MAP_TOP_ROW}
+                />
                 {#if navigationRailComponent}
                     <svelte:component
                         this={navigationRailComponent}
                         horizontalAlignment="right"
                         isUserInteractionEnabled={scrollingWidgetsOpacity > 0.3}
-                        marginRight={10}
+                        marginRight={MAP_GAP}
                         onCompass={resetBearing}
                         opacity={scrollingWidgetsOpacity}
                         rotation={currentMapRotation}
                         verticalAlignment="top"
                         visibility={$isNavigating ? 'visible' : 'collapse'}
                         android:marginTop={windowInsetTop + navigationRailTop}
-                        ios:marginTop={navigationRailTop} />
+                        ios:marginTop={navigationRailTop}
+                    />
                 {/if}
                 {#if routeSimulatorPanelComponent}
                     <svelte:component
@@ -2429,7 +2463,8 @@
                         horizontalAlignment="center"
                         verticalAlignment="top"
                         android:marginTop={windowInsetTop + navigationRailTop}
-                        ios:marginTop={navigationRailTop} />
+                        ios:marginTop={navigationRailTop}
+                    />
                 {/if}
                 <canvaslabel
                     class="mdi"
@@ -2440,23 +2475,27 @@
                     isUserInteractionEnabled={false}
                     textAlignment="center"
                     verticalAlignment="middle"
-                    width={20}>
+                    width={20}
+                >
                     <cspan text="mdi-access-point-network-off" textAlignment="left" verticalTextAlignment="top" visibility={networkConnected ? 'collapse' : 'visible'} />
                 </canvaslabel>
+                <!-- the needle of the glyph points north-east at rest: -45 sets it to the map's north -->
                 <RoundButton
                     id="orientation"
+                    color={isEInk ? null : colorPrimary}
                     floating={true}
                     horizontalAlignment="right"
-                    icon="phf-navigation-arrow"
+                    icon="phf-compass"
                     iconFontFamily={$fonts.phf}
                     marginRight={MAP_GAP}
                     onTap={resetBearing}
-                    rotation={currentMapRotation}
-                    selected={true}
+                    rotation={currentMapRotation - 45}
+                    size="bar"
                     verticalAlignment="top"
                     visibility={currentMapRotation !== 0 && !$peakFinderActive && !$isNavigating ? 'visible' : 'collapse'}
-                    android:marginTop={MAP_TOP_ROW + windowInsetTop + Math.max(topTranslationY - 90, 0)}
-                    ios:marginTop={MAP_TOP_ROW + Math.max(topTranslationY - 90, 0)} />
+                    android:marginTop={MAP_TOP_ROW + windowInsetTop + panelPush}
+                    ios:marginTop={MAP_TOP_ROW + panelPush}
+                />
                 <!-- <mdbutton
 
 
@@ -2473,16 +2512,19 @@
                     <MapLegend
                         horizontalAlignment="right"
                         marginRight={MAP_GAP}
-                        marginTop={MAP_TOP_ROW + MAP_BUTTON + MAP_GAP + windowInsetTop + Math.max(topTranslationY - 90, 0)}
+                        marginTop={MAP_TOP_ROW + MAP_BUTTON + MAP_GAP + windowInsetTop + panelPush}
                         maxHeight={$windowSize.height * 0.45}
-                        verticalAlignment="top" />
+                        verticalAlignment="top"
+                    />
                 {/if}
                 <MapScrollingWidgets
                     bind:this={mapScrollingWidgets}
                     isUserInteractionEnabled={widgetsClearOfSheet || scrollingWidgetsOpacity > 0.3}
                     leftInset={landscapeNavigation ? navigationColumnLeft + navigationColumnWidth : 0}
+                    marginBottom={mapResultItems.length ? resultPagerRise() : 0}
                     opacity={widgetsClearOfSheet ? 1 : scrollingWidgetsOpacity}
-                    visibility={$peakFinderActive ? 'collapse' : 'visible'} />
+                    visibility={$peakFinderActive ? 'collapse' : 'visible'}
+                />
                 <DirectionsPanel
                     bind:this={directionsPanel}
                     {editingItem}
@@ -2491,9 +2533,10 @@
                     width="100%"
                     bind:visible={directionsPanelVisible}
                     bind:translationY={topTranslationY}
-                    on:cancel={onDirectionsCancel} />
+                    on:cancel={onDirectionsCancel}
+                />
                 {#if mapResultPagerLoaded}
-                    <MapResultPager bind:this={mapResultsPager} style="z-index:9000;" items={mapResultItems} translateY={mapTranslation} verticalAlignment="bottom" width="100%" />
+                    <MapResultPager bind:this={mapResultsPager} style="z-index:9000;" items={mapResultItems} query={mapResultQuery} translateY={mapTranslation} verticalAlignment="bottom" width="100%" />
                 {/if}
             </gridlayout>
 
@@ -2502,13 +2545,18 @@
                 bind:this={bottomSheetInner}
                 innerHorizontalAlignment={largeScreen ? 'center' : isLandscape ? 'left' : 'stretch'}
                 innerWidth={largeScreen || isLandscape ? itemSheetWidth : '100%'}
+                bottomInset={sheetBottomInset}
                 item={$selectedItem}
                 sheetWidth={itemSheetWidth}
                 stepIndex={bottomSheetStepIndex}
                 updating={itemLoading}
                 bind:navigationInstructions
-                bind:steps />
+                bind:steps
+            />
         </bottomsheet>
+
+        <!-- under the home indicator the item sheet's steps leave room for: what scrolls up from the next card is covered, by the sheet's own surface -->
+        <Surface class="info-sheet info-sheet-footer" height={sheetBottomInset} isUserInteractionEnabled={false} kind="sheet" verticalAlignment="bottom" visibility={sheetFooterShown ? 'visible' : 'collapse'} />
 
         <!-- the live map underneath is only covered: the SDK renders when dirty, so it costs nothing idle -->
         {#if $peakFinderActive && peakFinderMapComponent}
@@ -2522,8 +2570,24 @@
                 horizontalAlignment="stretch"
                 margin={`0 ${8 + windowInsetRight} ${8 + windowInsetBottom} ${8 + windowInsetLeft}`}
                 recording={true}
-                verticalAlignment="bottom" />
+                verticalAlignment="bottom"
+            />
         {/if}
+
+        <!-- the search buttons at rest, and the full-screen search they open: over both sheets -->
+        <Search
+            bind:this={searchView}
+            style="z-index:1000;"
+            defaultElevation={0}
+            isUserInteractionEnabled={scrollingWidgetsOpacity > 0.3}
+            item={$selectedItem}
+            margin={MAP_GAP}
+            verticalAlignment="top"
+            visibility={hideChromeForNavigation || hideChromeForPeakFinder || directionsPanelVisible ? 'collapse' : 'visible'}
+            android:marginLeft={windowInsetLeft + MAP_GAP}
+            android:marginRight={windowInsetRight + MAP_GAP}
+            android:marginTop={windowInsetTop + MAP_GAP}
+        />
 
         <!-- the peak finder's own chrome, over the map and above every other widget -->
         {#if peakFinderOverlayComponent}
