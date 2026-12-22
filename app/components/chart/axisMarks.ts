@@ -48,6 +48,22 @@ export function distanceInterval(totalDistance: number, labelCount: number): num
     return X_INTERVALS.filter((candidate) => candidate >= target).sort((first, second) => first - second)[0] * 1000;
 }
 
+/**
+ * Whether the label the axis adds at its end (a distance that is not a step of the interval) would touch the step before it.
+ * `pixelsPerMeter` is the plot's scale, `minGap` the pixels the two labels need between their centres.
+ */
+export function endLabelCrowded(value: number, interval: number, pixelsPerMeter: number, minGap: number): boolean {
+    if (!(pixelsPerMeter > 0) || !Number.isFinite(pixelsPerMeter) || !(interval > 0)) {
+        return false;
+    }
+    const past = value % interval;
+    // within half a meter of a step: a step of the interval, not the end label
+    if (past < 0.5 || interval - past < 0.5) {
+        return false;
+    }
+    return past * pixelsPerMeter < minGap;
+}
+
 /** Meters between the labels of the elevation axis, in 50 m steps when they are close, else in 100 m ones. */
 export function elevationInterval(delta: number, minRange: number, labelCount: number): number {
     const span = Math.max(minRange, delta) / labelCount;

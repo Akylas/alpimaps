@@ -1,7 +1,7 @@
 import { Align, Canvas, Paint } from '@nativescript-community/ui-canvas';
 import type { LineChart } from '@nativescript-community/ui-chart/charts';
 import { LimitLine } from '@nativescript-community/ui-chart/components/LimitLine';
-import { axisElevations } from '~/components/chart/axisMarks';
+import { axisElevations, endLabelCrowded } from '~/components/chart/axisMarks';
 import { isEInk } from '~/helpers/theme';
 import type { RouteProfile } from '~/models/Item';
 
@@ -75,6 +75,19 @@ export function drawAxisLimitLine(
         const metrics = axisLabelPaint.getFontMetrics();
         c.drawText(limitLine.elevationLabel, rect.left - AXIS_LABEL_GAP, y - (metrics.ascent + metrics.descent) / 2, axisLabelPaint);
     }
+}
+
+const distanceLabelPaint = new Paint();
+/** the pixels kept between two labels of the distance axis, besides their width */
+const DISTANCE_LABEL_GAP = 6;
+
+/** A label of the distance axis, none when it is the one the axis adds at its end and it would touch the step before it. */
+export function distanceAxisLabel(chart: LineChart, label: string, value: number, interval: number, textSize: number) {
+    const { contentLeft, contentRight } = chart.viewPortHandler;
+    const { max, min } = chart.xAxisRenderer.getCurrentMinMax();
+    distanceLabelPaint.textSize = textSize;
+    const width = Math.max(...label.split('\n').map((line) => distanceLabelPaint.measureText(line)));
+    return endLabelCrowded(value, interval, (contentRight - contentLeft) / (max - min), width + DISTANCE_LABEL_GAP) ? '' : label;
 }
 
 /** A label of the distance axis as it draws it: the distance, the clock time under it in a lighter ink. */

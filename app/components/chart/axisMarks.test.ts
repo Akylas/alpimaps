@@ -1,5 +1,24 @@
 import { describe, expect, it } from 'vitest';
-import { axisElevations, distanceInterval, elevationInterval, elevationSpace } from './axisMarks';
+import { axisElevations, distanceInterval, elevationInterval, elevationSpace, endLabelCrowded } from './axisMarks';
+
+describe('endLabelCrowded', () => {
+    // 3.4 km on 340 px: the end label is 40 px after the 3 km one, and "3.4 km" is wider than that
+    it('hides the end label that would touch the step before it', () => {
+        expect(endLabelCrowded(3400, 1000, 0.1, 46)).toBe(true);
+    });
+    it('keeps the end label that has room', () => {
+        expect(endLabelCrowded(3800, 1000, 0.1, 46)).toBe(false);
+    });
+    it('keeps the labels that are a step of the interval', () => {
+        expect(endLabelCrowded(3000, 1000, 0.1, 46)).toBe(false);
+        expect(endLabelCrowded(2999.8, 1000, 0.1, 46)).toBe(false);
+    });
+    it('keeps the label while the chart has no size to tell with', () => {
+        expect(endLabelCrowded(3400, 1000, 0, 46)).toBe(false);
+        expect(endLabelCrowded(3400, 1000, Infinity, 46)).toBe(false);
+        expect(endLabelCrowded(3400, 1000, NaN, 46)).toBe(false);
+    });
+});
 
 describe('axisElevations', () => {
     it('marks the extremes and a round elevation between them', () => {

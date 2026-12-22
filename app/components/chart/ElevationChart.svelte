@@ -29,7 +29,7 @@
     import { distanceInterval, elevationInterval, elevationSpace } from '~/components/chart/axisMarks';
     import { DEFAULT_FILL_ALPHA, bubbleLines, clampStretch, colouredFillAlpha, elevationExtent, fillColouring, highlightSpans, markIndexAt } from '~/components/chart/chartLogic';
     import { CursorPainter } from '~/components/chart/cursorPainter';
-    import { OverlayLimitLine, axisRoom, drawAxisLimitLine, drawDistanceLabel, setElevationLimitLines } from '~/components/chart/elevationAxis';
+    import { OverlayLimitLine, axisRoom, distanceAxisLabel, drawAxisLimitLine, drawDistanceLabel, setElevationLimitLines } from '~/components/chart/elevationAxis';
     import { OverlayPainter } from '~/components/chart/overlayPainter';
     let { colorBackground, colorOnSurface, colorOnSurfaceVariant, colorOnSurfaceVariant2, colorOutline, colorOutlineVariant, colorPrimary } = $colors;
     $: ({ colorBackground, colorOnSurface, colorOnSurfaceVariant, colorOnSurfaceVariant2, colorOutline, colorOutlineVariant, colorPrimary } = $colors);
@@ -619,7 +619,8 @@
                 xAxis.drawLabelsBehindData = true;
                 xAxis.valueFormatter = {
                     // the clock time of a distance is the second line of its label: the axis draws it, see `customRenderer`
-                    getAxisLabel: (value) => (clockAt ? `${formatDistance(value)}\n${clockAt(value)}` : formatDistance(value))
+                    getAxisLabel: (value) =>
+                        distanceAxisLabel(chart.nativeView, clockAt ? `${formatDistance(value)}\n${clockAt(value)}` : formatDistance(value), value, xAxis.forcedInterval, xAxis.textSize)
                 };
                 xAxis.customRenderer = {
                     // the first line as the axis draws it, the clock time under it in a lighter ink
