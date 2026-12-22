@@ -1,8 +1,9 @@
 import { Application } from '@nativescript/core';
-import { derived } from 'svelte/store';
+import { derived, get } from 'svelte/store';
 import { lc } from '~/helpers/locale';
 import { registerMapFeature } from '~/mapModules/mapFeatures';
 import { immersive } from '~/stores/mapStore';
+import { fonts } from '~/variables';
 
 function toggleSystemBars(show: boolean) {
     const activity = Application.android.startActivity;
@@ -38,7 +39,8 @@ registerMapFeature({
         {
             id: 'immersive',
             order: 10,
-            text: 'mdi-fullscreen',
+            text: 'ph-arrows-out-simple',
+            fontFamily: get(fonts).ph,
             tooltip: lc('immersive_mode'),
             isSelected: $immersive,
             onTap: () => immersive.set(!$immersive)

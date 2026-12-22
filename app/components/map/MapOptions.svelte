@@ -2,14 +2,14 @@
     import type { CollectionView } from '@nativescript-community/ui-collectionview';
     import { Template } from '@nativescript-community/svelte-native/components';
     import type { NativeViewElementNode } from '@nativescript-community/svelte-native/dom';
-    import { type GridLayout, ObservableArray } from '@nativescript/core';
+    import { ObservableArray } from '@nativescript/core';
     import { type Readable, type Writable, derived, get } from 'svelte/store';
     import CardRow from '~/components/common/CardRow.svelte';
     import StoreValue from '~/components/common/StoreValue.svelte';
     import SegmentBar from '~/components/common/SegmentBar.svelte';
-    import TabBar, { TAB_BAR_HEIGHT } from '~/components/common/TabBar.svelte';
-    import { quickReturn } from '~/components/common/quickReturn';
-    import TileToggle from '~/components/common/TileToggle.svelte';
+    import SettingsSheet from '~/components/ui/SettingsSheet.svelte';
+    import { sheetListPadding } from '~/components/ui/metrics';
+    import StoreToggles from '~/components/ui/StoreToggles.svelte';
     import ZoomStepper from '~/components/common/ZoomStepper.svelte';
     import { MAP_OPTION_PLACEMENT, type MapOptionBase, type MapOptionItem, type MapOptionTabId, ZOOM_GROUP, itemsChange, tabItems, visibleTabs } from '~/components/map/mapOptionRows';
     import StoreSlider from '~/components/settings/StoreSlider.svelte';
@@ -34,7 +34,7 @@
     import { showSnack } from '~/utils/ui';
     import { activeTravelProfile, travelMode, travelModeLocked } from '~/stores/travelModeStore';
     import { massifVariant } from '~/utils/massif';
-    import { colors, fonts, screenHeightDips, windowInset } from '~/variables';
+    import { colors, fonts, windowInset } from '~/variables';
 
     type OptionStore = Writable<any> & { overridden?: Readable<boolean>; reset?: () => void };
     interface Option extends MapOptionBase {
@@ -46,7 +46,7 @@
         max?: number;
         step?: number;
         format?: (value: number) => string;
-        options?: { value: string | number; title: string; icon?: string }[];
+        options?: { value: string | number; title: string; icon?: string; image?: string }[];
         onLongPress?: (event) => unknown;
     }
 
@@ -160,10 +160,10 @@
     }
 
     const travelModes: Option['options'] = [
-        { value: 'walk', title: lc('walk'), icon: 'mdi-walk' },
-        { value: 'bike', title: lc('bicycle'), icon: 'mdi-bike' },
-        { value: 'car', title: lc('car'), icon: 'mdi-car' },
-        { value: 'auto', title: lc('auto'), icon: 'mdi-routes' }
+        { value: 'walk', title: lc('walk'), icon: 'ph-person-simple-walk', image: 'res://ph_person_simple_walk' },
+        { value: 'bike', title: lc('bicycle'), icon: 'ph-bicycle', image: 'res://ph_bicycle' },
+        { value: 'car', title: lc('car'), icon: 'ph-car', image: 'res://ph_car' },
+        { value: 'auto', title: lc('auto'), icon: 'ph-path', image: 'res://ph_path' }
     ];
     // a route fixes the mode while navigating, as on the map's own button
     const travelStore: OptionStore = {
@@ -228,10 +228,8 @@
 <script lang="ts">
     import { tick } from 'svelte';
 
-    // the sheet goes under the home indicator: its view stops above it, so the list takes the inset back
-    const bottomInset = __IOS__ ? (UIApplication.sharedApplication.keyWindow?.safeAreaInsets.bottom ?? 0) : 0;
-    let { colorBackground, colorOnSurface, colorSurface } = $colors;
-    $: ({ colorBackground, colorOnSurface, colorSurface } = $colors);
+    let { colorOnSurface } = $colors;
+    $: ({ colorOnSurface } = $colors);
     let tabs = visibleTabs(resolveOption);
     let selectedTab: MapOptionTabId = tabs[0]?.id;
     let zoomOpen = false;
@@ -241,7 +239,6 @@
     let itemsTab: MapOptionTabId;
     let collectionView: NativeViewElementNode<CollectionView>;
 
-    let barHolder: NativeViewElementNode<GridLayout>;
 
     // the layout changes with the style, a parent option or the tab, not with a value: a slider drag leaves the list alone
     // eslint-disable-next-line no-unused-expressions
@@ -260,14 +257,8 @@
                 items.splice(start, deleteCount, ...insert);
             }
         } else {
-            const tabChanged = itemsTab !== undefined;
             itemsTab = selectedTab;
             items = new ObservableArray(newItems);
-            if (tabChanged) {
-                // the list keeps the scroll of the previous tab; iOS puts the first row at the top edge, under the room of the bar
-                const list = collectionView?.nativeView;
-                list?.once('dataPopulated', () => (__IOS__ ? list.nativeViewProtected.setContentOffsetAnimated({ x: 0, y: 0 }, false) : list.scrollToIndex(0, false)));
-            }
         }
     }
 
@@ -286,25 +277,25 @@
     }
 </script>
 
-<gesturerootview class="bottomsheet" height={Math.round(screenHeightDips * 0.4)}>
+<SettingsSheet
+    let:scrollBar
+    onSelect={(id) => (selectedTab = tabs.find((tab) => tab.id === id)?.id)}
+    selected={selectedTab}
+    tabs={tabs.length > 1 ? tabs.map((tab) => ({ ...tab, title: lc(tab.title) })) : null}>
+    <!-- each tab starts at the top of its list, under the bar -->
     <collectionview
         bind:this={collectionView}
         id="collectionView"
+        initialScrollIndex={0}
         {itemTemplateSelector}
         {items}
-        marginBottom={-bottomInset}
-        paddingBottom={10 + (__ANDROID__ ? $windowInset.bottom : 0)}
-        paddingTop={tabs.length > 1 ? TAB_BAR_HEIGHT : 0}
-        use:quickReturn={{ bar: () => barHolder?.nativeView, height: TAB_BAR_HEIGHT }}>
+        use:scrollBar
+        paddingBottom={sheetListPadding($windowInset.bottom)}>
         <Template key="sectionheader" let:item>
-            <label class="sectionHeader" text={lc(item.title).toLocaleUpperCase()} />
+            <label class="ui-sheet-label" text={lc(item.title)} />
         </Template>
         <Template key="tiles" let:item>
-            <gridlayout columns="*,*,*" padding="0 8">
-                <TileToggle col={0} option={item.options[0]} />
-                <TileToggle col={1} option={item.options[1]} />
-                <TileToggle col={2} option={item.options[2]} />
-            </gridlayout>
+            <StoreToggles compact options={item.options} />
         </Template>
         <Template key="switch" let:item>
             <SwitchRow
@@ -318,26 +309,31 @@
                 title={item.option.title} />
         </Template>
         <Template key="slider" let:item>
-            <CardRow description={item.option.description} expanded={item.expanded} icon={item.icon} onInfo={() => toggleInfo(item.option.key)}>
-                <StoreSlider
-                    col={1}
-                    format={item.option.format}
-                    max={item.option.max}
-                    min={item.option.min}
-                    overridden={item.option.store.overridden}
-                    padding="6 0 0 0"
-                    step={item.option.step}
-                    store={item.option.store}
-                    title={item.option.title} />
-            </CardRow>
+            <StoreSlider
+                class="ui-cardrow static"
+                description={item.expanded ? item.option.description : null}
+                format={item.option.format}
+                icon={item.icon}
+                max={item.option.max}
+                min={item.option.min}
+                onInfo={item.option.description ? () => toggleInfo(item.option.key) : null}
+                overridden={item.option.store.overridden}
+                step={item.option.step}
+                store={item.option.store}
+                title={item.option.title} />
         </Template>
         <Template key="segment" let:item>
-            <CardRow description={item.option.description} expanded={item.expanded} icon={item.icon} onInfo={() => toggleInfo(item.option.key)}>
-                <gridlayout col={1} padding="10 0" rows="auto,auto">
-                    <label color={colorOnSurface} fontSize={16} marginBottom={6} text={item.option.title} />
-                    <SegmentBar options={item.option.options} row={1} store={item.option.store} />
-                </gridlayout>
-            </CardRow>
+            {#if item.option.options[0]?.icon}
+                <!-- a choice of icons (travel mode): the bar in a card of its own, under its section label -->
+                <SegmentBar options={item.option.options} store={item.option.store} />
+            {:else}
+                <CardRow description={item.option.description} expanded={item.expanded} icon={item.icon} onInfo={() => toggleInfo(item.option.key)}>
+                    <gridlayout col={1} padding="10 0" rows="auto,auto">
+                        <label color={colorOnSurface} fontSize={16} marginBottom={6} text={item.option.title} />
+                        <SegmentBar options={item.option.options} row={1} store={item.option.store} />
+                    </gridlayout>
+                </CardRow>
+            {/if}
         </Template>
         <Template key="zoom" let:item>
             <CardRow description={item.option.description} expanded={item.expanded} icon={item.icon} onInfo={() => toggleInfo(item.option.key)}>
@@ -360,9 +356,4 @@
             </CardRow>
         </Template>
     </collectionview>
-    {#if tabs.length > 1}
-        <gridlayout bind:this={barHolder} backgroundColor={__IOS__ ? colorBackground : colorSurface} height={TAB_BAR_HEIGHT} verticalAlignment="top">
-            <TabBar onSelect={(id) => (selectedTab = tabs.find((tab) => tab.id === id)?.id)} selected={selectedTab} tabs={tabs.map((tab) => ({ ...tab, title: lc(tab.title) }))} />
-        </gridlayout>
-    {/if}
-</gesturerootview>
+</SettingsSheet>

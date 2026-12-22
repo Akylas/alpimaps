@@ -1,10 +1,17 @@
 <script lang="ts">
+    import RoundButton from '~/components/ui/RoundButton.svelte';
+    import Surface from '~/components/ui/Surface.svelte';
+    import { reducedMotion, setShown } from '~/components/ui/motion';
+    import LocationPill from './LocationPill.svelte';
+    import LocationPulse from './LocationPulse.svelte';
+    import LocationRing from './LocationRing.svelte';
+    import { MAP_CAPSULE_MODE_HEIGHT, MAP_CAPSULE_WIDTH, MAP_GAP, MAP_SHADOW } from '~/components/ui/metrics';
     import { lc } from '@nativescript-community/l';
     import { Label } from '@nativescript-community/ui-label';
     import { showBottomSheet } from '@nativescript-community/ui-bottomsheet/svelte';
     import { HorizontalPosition, VerticalPosition } from '@nativescript-community/ui-popover';
     import { alert } from '@nativescript-community/ui-dialogs';
-    import { ApplicationSettings, GridLayout, Utils, View } from '@nativescript/core';
+    import { ApplicationSettings, GridLayout, StackLayout, Utils, View } from '@nativescript/core';
     import { showError } from '@shared/utils/showError';
     import { navigate } from '@shared/utils/svelte/ui';
     import type { Point } from 'geojson';
@@ -46,7 +53,7 @@
     // let lastSuggestionKey: string;
     let gridLayout: NativeViewElementNode<GridLayout>;
 
-    let locationButtonLabelClass: string = '';
+    const locationButtonLabelClass: string = '';
     let selectedItemHasPosition = false;
 
     export function getNativeView() {
@@ -63,7 +70,6 @@
         // userLocationModule.on('location', onNewLocation);
     });
     $: watchingLocationActive = !$queryingLocation && $watchingLocation;
-    $: locationButtonLabelClass = $queryingLocation ? 'fade-blink' : '';
     $: selectedItemHasPosition = selectedItem && !selectedItem.route && selectedItem.geometry.type === 'Point';
     export function onSelectedItem(item: IItem, oldItem: IItem) {
         selectedItem = item;
@@ -97,30 +103,39 @@
     // while navigating, only needed to bring the camera back after a pan
     $: locationButtonVisible = !$isNavigating || !$userFollowStore;
 
-    // the mode half is small until watching starts, then grows and the location half fills with the accent
-    const COMPACT = { width: 54, height: 82, iconScale: 0.65 };
-    const FULL = { width: 54, height: 108, iconScale: 1 };
-    let capsule: NativeViewElementNode<View>;
+    // starting to watch fills the location half with the accent, pulses out of it and brings the buttons that
+    // only make sense while watching; stopping takes it all back
     let locationFill: NativeViewElementNode<GridLayout>;
-    let modeContent: NativeViewElementNode<GridLayout>;
-    let capsuleFull: boolean = null;
-    $: if (capsule && locationFill && modeContent) {
-        growCapsule(watchingLocationActive);
+    let watchingButtons: NativeViewElementNode<StackLayout>;
+    let pulse: LocationPulse;
+    let watchedBefore: boolean = null;
+    $: watchingButtonsShown = watchingLocationActive && !$isNavigating;
+    $: if (locationFill && watchingButtons) {
+        updateWatching(watchingLocationActive, watchingButtonsShown);
     }
-    function growCapsule(full: boolean) {
-        const size = full ? FULL : COMPACT;
-        const opacity = full ? 1 : 0;
-        const first = capsuleFull === null;
-        capsuleFull = full;
-        if (first || isEInk) {
-            capsule.nativeView.width = size.width;
-            capsule.nativeView.height = size.height;
-            locationFill.nativeView.opacity = opacity;
-            modeContent.nativeView.scaleX = modeContent.nativeView.scaleY = size.iconScale;
+    function updateWatching(active: boolean, buttonsShown: boolean) {
+        const animated = watchedBefore !== null && !isEInk;
+        const changed = watchedBefore !== active;
+        watchedBefore = active;
+        void setShown(watchingButtons.nativeView, buttonsShown, { animated });
+        if (changed) {
+            fillLocation(active, animated);
+            if (active && animated) {
+                void pulse?.play();
+            }
+        }
+    }
+    function fillLocation(shown: boolean, animated: boolean) {
+        const view = locationFill.nativeView;
+        if (!animated || reducedMotion()) {
+            view.opacity = shown ? 1 : 0;
+            view.scaleX = view.scaleY = 1;
+        } else if (shown) {
+            view.scaleX = view.scaleY = 0.5;
+            view.opacity = 0;
+            void view.animate({ opacity: 1, scale: { x: 1, y: 1 }, duration: 260, curve: 'easeOut' });
         } else {
-            void capsule.nativeView.animate({ width: size.width, height: size.height, duration: 200 });
-            void locationFill.nativeView.animate({ opacity, duration: 200 });
-            void modeContent.nativeView.animate({ scale: { x: size.iconScale, y: size.iconScale }, duration: 200 });
+            void view.animate({ opacity: 0, scale: { x: 0.5, y: 0.5 }, duration: 200, curve: 'easeIn' }).then(() => (view.scaleX = view.scaleY = 1));
         }
     }
 
@@ -282,88 +297,112 @@
 </script>
 
 <gridlayout bind:this={gridLayout} id="scrollingWidgets" {...$$restProps} columns="auto,*,auto" isPassThroughParentEnabled={true} {isUserInteractionEnabled} rows="auto,*,auto,auto">
-    <stacklayout id="stack1" col={2} padding={2} row={2} verticalAlignment="bottom">
-        <mdbutton
+    <stacklayout id="stack1" col={2} row={2} verticalAlignment="bottom">
+        <RoundButton
             id="directions"
-            class="small-floating-btn"
-            col={2}
-            color={colorPrimary}
+            floating={true}
             horizontalAlignment="center"
-            rowSpan={2}
-            text="mdi-directions"
-            visibility={!$isNavigating && selectedItemHasPosition ? 'visible' : 'hidden'}
-            on:tap={startDirections} />
+            icon="ph-arrow-bend-up-right"
+            margin={`0 ${MAP_GAP} ${MAP_GAP} ${MAP_GAP}`}
+            onTap={startDirections}
+            selected={true}
+            visibility={!$isNavigating && selectedItemHasPosition ? 'visible' : 'hidden'} />
+        <stacklayout bind:this={watchingButtons} visibility="collapse">
+            <RecordButtons />
+            <!-- the shape the position dot takes: the arrow of the heading-up map -->
+            <RoundButton
+                floating={true}
+                icon={$navigationModeStore ? 'phf-navigation-arrow' : 'ph-navigation-arrow'}
+                iconFontFamily={$navigationModeStore ? $fonts.phf : $fonts.ph}
+                margin={`0 ${MAP_GAP} ${MAP_GAP} ${MAP_GAP}`}
+                onTap={() => (userLocationModule.navigationMode = !$navigationModeStore)}
+                selected={$navigationModeStore} />
+        </stacklayout>
         <!-- one capsule: the mode half above the location half, which fills with the accent while watching -->
-        <!-- the iOS card ignores `shape: round` (16 dp corners by default): the capsule is as wide as a round button -->
-        <mdcardview bind:this={capsule} id="location" class="buttontext floating-btn" borderRadius={27} visibility={locationButtonVisible ? 'visible' : 'collapse'}>
-            <gridlayout rows="*,54">
-                <gridlayout id="travelMode" on:longPress={() => showSnack({ message: lc('travel_mode_desc'), maxLines: 5 })} on:tap={onTravelModeTap}>
-                    <gridlayout bind:this={modeContent}>
+        <!-- the padding is the room of the shadow, which is drawn outside the surface and clipped by what holds it -->
+        <gridlayout
+            id="location"
+            height={MAP_CAPSULE_WIDTH + MAP_CAPSULE_MODE_HEIGHT + MAP_SHADOW * 2}
+            margin={`0 ${MAP_GAP - MAP_SHADOW} ${MAP_GAP - MAP_SHADOW} ${MAP_GAP - MAP_SHADOW}`}
+            padding={MAP_SHADOW}
+            visibility={locationButtonVisible ? 'visible' : 'collapse'}
+            width={MAP_CAPSULE_WIDTH + MAP_SHADOW * 2}>
+            <Surface kind="floating" shape="capsule">
+                <gridlayout rows={`*,${MAP_CAPSULE_WIDTH}`}>
+                    <gridlayout id="travelMode" on:longPress={() => showSnack({ message: lc('travel_mode_desc'), maxLines: 5 })} on:tap={onTravelModeTap}>
+                        <gridlayout>
+                            <label
+                                color={colorOnSurface}
+                                fontFamily={Profiles[$activeTravelProfile].fontFamily ? $fonts[Profiles[$activeTravelProfile].fontFamily] : $fonts.mdi}
+                                fontSize={20 * $fontScaleMaxed}
+                                text={Profiles[$activeTravelProfile].icon}
+                                textAlignment="center"
+                                verticalAlignment="middle" />
+                            {#if $travelModeLocked}
+                                <label class="mdi" color={colorOnSurfaceVariant} fontSize={13} horizontalAlignment="right" margin="0 6 4 0" text="mdi-lock" verticalAlignment="bottom" />
+                            {:else if $travelMode === 'auto'}
+                                <label
+                                    backgroundColor={colorOnSurfaceVariant}
+                                    borderRadius={8}
+                                    color={colorSurface}
+                                    fontSize={10}
+                                    fontWeight="bold"
+                                    height={16}
+                                    horizontalAlignment="right"
+                                    margin="0 4 4 0"
+                                    text="A"
+                                    textAlignment="center"
+                                    verticalAlignment="bottom"
+                                    verticalTextAlignment="middle"
+                                    width={16} />
+                            {/if}
+                        </gridlayout>
+                    </gridlayout>
+                    <gridlayout row={1} on:tap={askUserLocation} on:longPress={onWatchLocation}>
+                        <gridlayout
+                            bind:this={locationFill}
+                            backgroundColor={colorPrimary}
+                            borderRadius={(MAP_CAPSULE_WIDTH - 8) / 2}
+                            height={MAP_CAPSULE_WIDTH - 8}
+                            horizontalAlignment="center"
+                            opacity={0}
+                            verticalAlignment="middle"
+                            width={MAP_CAPSULE_WIDTH - 8} />
                         <label
-                            color={colorOnSurface}
-                            fontFamily={Profiles[$activeTravelProfile].fontFamily ? $fonts[Profiles[$activeTravelProfile].fontFamily] : $fonts.mdi}
+                            ios:iosAccessibilityAdjustsFontSize={false}
+                            color={watchingLocationActive ? colorOnPrimary : colorPrimary}
+                            fontFamily={watchingLocationActive ? $fonts.phf : $fonts.ph}
                             fontSize={24 * $fontScaleMaxed}
-                            text={Profiles[$activeTravelProfile].icon}
+                            text={watchingLocationActive ? 'phf-gps-fix' : 'ph-crosshair-simple'}
                             textAlignment="center"
                             verticalAlignment="middle" />
-                        {#if $travelModeLocked}
-                            <label class="mdi" color={colorOnSurfaceVariant} fontSize={13} horizontalAlignment="right" margin="0 6 4 0" text="mdi-lock" verticalAlignment="bottom" />
-                        {:else if $travelMode === 'auto'}
-                            <label
-                                backgroundColor={colorOnSurfaceVariant}
-                                borderRadius={8}
-                                color={colorSurface}
-                                fontSize={10}
-                                fontWeight="bold"
-                                height={16}
-                                horizontalAlignment="right"
-                                margin="0 4 4 0"
-                                text="A"
-                                textAlignment="center"
-                                verticalAlignment="bottom"
-                                verticalTextAlignment="middle"
-                                width={16} />
-                        {/if}
                     </gridlayout>
+                    <absolutelayout class="ui-capsule-separator" row={1} />
                 </gridlayout>
-                <gridlayout row={1} on:tap={askUserLocation} on:longPress={onWatchLocation}>
-                    <gridlayout bind:this={locationFill} backgroundColor={colorPrimary} opacity={0} />
-                    <label
-                        ios:iosAccessibilityAdjustsFontSize={false}
-                        class={`mdi ${locationButtonLabelClass}`}
-                        color={watchingLocationActive ? colorOnPrimary : colorPrimary}
-                        fontSize={24 * $fontScaleMaxed}
-                        text="mdi-crosshairs-gps"
-                        textAlignment="center"
-                        verticalAlignment="middle" />
-                </gridlayout>
-            </gridlayout>
-        </mdcardview>
+            </Surface>
+        </gridlayout>
     </stacklayout>
-    <IconButton
-        col={1}
-        color={colorOnSurfaceVariant}
-        horizontalAlignment="right"
-        isSelected={$navigationModeStore}
-        isVisible={$watchingLocation && !$queryingLocation && !$isNavigating}
-        marginBottom={16}
-        row={2}
-        text={$navigationModeStore ? 'mdi-navigation' : 'mdi-navigation-outline'}
-        verticalAlignment="bottom"
-        on:tap={() => (userLocationModule.navigationMode = !$navigationModeStore)} />
-    <RecordButtons
-        col={1}
-        horizontalAlignment="right"
-        marginBottom={72}
-        row={2}
-        shown={$watchingLocation && !$queryingLocation && !$isNavigating}
-        verticalAlignment="bottom" />
     <stacklayout id="stack2" horizontalAlignment="left" marginTop={80} row={2} verticalAlignment="bottom" visibility={$isNavigating ? 'collapse' : 'visible'}>
         <!-- <mdbutton on:tap={open3DMap} class="small-floating-btn" color={colorPrimary} text="mdi-video-3d" /> -->
-        <mdbutton id="list" class="small-floating-btn" text="mdi-format-list-checkbox" on:tap={showItemsList} on:longPress={onListItemLongPress} />
-        <mdbutton id="layers" class="small-floating-btn" text="mdi-layers" on:tap={showMapRightMenu} on:longPress={() => mapContext.selectStyle()} />
+        <RoundButton id="list" floating={true} icon="ph-list-checks" margin={`0 ${MAP_GAP} ${MAP_GAP} ${MAP_GAP}`} onLongPress={onListItemLongPress} onTap={showItemsList} />
+        <RoundButton id="layers" floating={true} icon="ph-stack" margin={`0 ${MAP_GAP} ${MAP_GAP} ${MAP_GAP}`} onLongPress={() => mapContext.selectStyle()} onTap={showMapRightMenu} />
     </stacklayout>
 
+    <!-- centred on the locate half of the capsule: the spinner until the fix, the pulses when watching starts -->
+    <gridlayout colSpan={3} isUserInteractionEnabled={false} row={2}>
+        <gridlayout
+            height={MAP_CAPSULE_WIDTH + 24}
+            horizontalAlignment="right"
+            isUserInteractionEnabled={false}
+            margin={`0 ${MAP_GAP + MAP_CAPSULE_WIDTH / 2 - (MAP_CAPSULE_WIDTH + 24) / 2} ${MAP_GAP + MAP_CAPSULE_WIDTH / 2 - (MAP_CAPSULE_WIDTH + 24) / 2} 0`}
+            verticalAlignment="bottom"
+            width={MAP_CAPSULE_WIDTH + 24}>
+            <LocationRing color={colorPrimary} horizontalAlignment="center" size={MAP_CAPSULE_WIDTH - 8} spinning={$queryingLocation} verticalAlignment="middle" />
+            <LocationPulse bind:this={pulse} color={colorPrimary} size={MAP_CAPSULE_WIDTH - 8} />
+        </gridlayout>
+    </gridlayout>
+    <!-- grows to the left of the capsule, level with its location half: the button under the thumb never moves -->
+    <LocationPill col={1} horizontalAlignment="right" marginBottom={MAP_GAP + (MAP_CAPSULE_WIDTH - 32) / 2} row={2} verticalAlignment="bottom" />
     <ScaleView col={1} horizontalAlignment={$isNavigating ? 'left' : 'right'} marginBottom={8} marginLeft={8 + leftInset} row={2} verticalAlignment="bottom" />
     <IconButton
         col={1}

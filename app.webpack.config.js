@@ -482,6 +482,19 @@ module.exports = (env, params = {}) => {
     const mdiSymbols = symbolsParser.parseSymbols(readFileSync(resolve(projectRoot, 'node_modules/@mdi/font/scss/_variables.scss')).toString());
     const mdiIcons = JSON.parse(`{${mdiSymbols.variables[mdiSymbols.variables.length - 1].value.replace(/" (F|0)(.*?)([,\n]|$)/g, '": "$1$2"$3')}}`);
     const appSymbols = symbolsParser.parseSymbols(readFileSync(resolve(projectRoot, 'css/_alpimaps.scss')).toString());
+    // Phosphor: `ph-name` is the regular weight, `phf-name` the fill one; the css of the package names the glyphs
+    function phosphorIcons(style, selector) {
+        const icons = {};
+        const css = readFileSync(resolve(projectRoot, `node_modules/@phosphor-icons/web/src/${style}/style.css`)).toString();
+        for (const [, name, code] of css.matchAll(new RegExp(`${selector}\\.ph-([a-z0-9-]+):before\\s*\\{\\s*content:\\s*"\\\\([0-9a-f]+)"`, 'g'))) {
+            icons[name] = fixedFromCharCode(parseInt(code, 16));
+        }
+        return icons;
+    }
+    // the icons Phosphor has not got: scripts/icons-extra, `phx-name`
+    const phExtraIcons = JSON.parse(readFileSync(resolve(projectRoot, 'css/phosphor-extra.json')).toString());
+    const phIcons = phosphorIcons('regular', '\\.ph');
+    const phFillIcons = phosphorIcons('fill', '\\.ph-fill');
     const appIcons = {};
     appSymbols.variables
         .filter((v) => v.name.startsWith('$icon-'))
@@ -491,7 +504,11 @@ module.exports = (env, params = {}) => {
         });
 
     const scssPrepend = `$appFontFamily: alpimaps;
-    $mdiFontFamily: ${platform === 'android' ? 'materialdesignicons-webfont' : 'Material Design Icons'};
+    $mdiFontFamily: Phosphor;
+    $mdiDataFontFamily: ${platform === 'android' ? 'materialdesignicons-webfont' : 'Material Design Icons'};
+    $phFontFamily: Phosphor;
+    $phFillFontFamily: Phosphor-Fill;
+    $phxFontFamily: PhosphorExtra;
     `;
     const scssLoaderRuleIndex = config.module.rules.findIndex((r) => r.test && r.test.toString().indexOf('scss') !== -1);
     config.module.rules.splice(scssLoaderRuleIndex, 1, {
@@ -550,6 +567,22 @@ module.exports = (env, params = {}) => {
     });
 
     const usedMDIICons = [];
+    // `mdi-name` in the code is a UI icon: drawn as the Phosphor icon `scripts/icons/mdi-to-ph.json` says (the same name when
+    // Phosphor has it), so the legacy names keep working while the code moves to `ph-name`. `mdid-name` is real Material
+    // Design Icons data: the icons a user picks for an item are stored as MDI glyphs (font `fonts.mdiData`).
+    const mdiToPh = JSON.parse(readFileSync(resolve(projectRoot, 'scripts/icons/mdi-to-ph.json')).toString());
+    const unmappedMdi = new Set();
+    function mdiUiIcon(name) {
+        const phName = name in mdiToPh ? mdiToPh[name] : phIcons[name] ? name : phIcons[name.replace(/-outline$/, '')] ? name.replace(/-outline$/, '') : null;
+        if (!phName) {
+            if (mdiIcons[name] && !unmappedMdi.has(name)) {
+                unmappedMdi.add(name);
+                console.warn(`mdi-${name} has no Phosphor icon: add it to scripts/icons/mdi-to-ph.json`);
+            }
+            return null;
+        }
+        return phIcons[phName] || null;
+    }
     config.module.rules.push({
         // rules to replace mdi icons and not use nativescript-font-icon
         test: /\.(ts|js|scss|css|svelte)$/,
@@ -558,17 +591,40 @@ module.exports = (env, params = {}) => {
             {
                 loader: 'string-replace-loader',
                 options: {
-                    search: 'mdi-([a-z0-9-_]+)',
-                    replace: (match, p1, offset, str) => {
-                        if (mdiIcons[p1]) {
-                            const unicodeHex = mdiIcons[p1];
-                            const numericValue = parseInt(unicodeHex, 16);
-                            const character = fixedFromCharCode(numericValue);
+                    search: '(?<![A-Za-z0-9_-])mdid-([a-z0-9-_]+)',
+                    replace: (match, name) => {
+                        if (mdiIcons[name]) {
+                            const numericValue = parseInt(mdiIcons[name], 16);
                             usedMDIICons.push(numericValue);
-                            return character;
+                            return fixedFromCharCode(numericValue);
                         }
                         return match;
                     },
+                    flags: 'g'
+                }
+            },
+            {
+                loader: 'string-replace-loader',
+                options: {
+                    search: '(?<![A-Za-z0-9_-])mdi-([a-z0-9-_]+)',
+                    replace: (match, name) => mdiUiIcon(name) || match,
+                    flags: 'g'
+                }
+            },
+            {
+                loader: 'string-replace-loader',
+                options: {
+                    // not inside another word (`graph-x`, `ph-` of an id): only a name that is a glyph is replaced
+                    search: '(?<![A-Za-z0-9_-])ph(f?)-([a-z0-9-]+)',
+                    replace: (match, fill, name) => (fill ? phFillIcons : phIcons)[name] || match,
+                    flags: 'g'
+                }
+            },
+            {
+                loader: 'string-replace-loader',
+                options: {
+                    search: '(?<![A-Za-z0-9_-])phx-([a-z0-9-]+)',
+                    replace: (match, name) => phExtraIcons[name] || match,
                     flags: 'g'
                 }
             },
@@ -628,6 +684,8 @@ module.exports = (env, params = {}) => {
                   }
                 : undefined
         },
+        { from: 'node_modules/@phosphor-icons/web/src/regular/Phosphor.ttf', to: 'fonts', globOptions },
+        { from: 'node_modules/@phosphor-icons/web/src/fill/Phosphor-Fill.ttf', to: 'fonts', globOptions },
         {
             from: 'node_modules/@mdi/font/fonts/materialdesignicons-webfont.ttf',
             to: 'fonts',
@@ -815,13 +873,6 @@ module.exports = (env, params = {}) => {
                 })
             );
         }
-        config.plugins.push(
-            new webpack.NormalModuleReplacementPlugin(/action-bar$/, (resource) => {
-                if (resource.context.match(nativescriptReplace)) {
-                    resource.request = '@shared/shims/action-bar';
-                }
-            })
-        );
     }
     // save as long as we dont use calc in css
     config.plugins.push(new webpack.IgnorePlugin({ resourceRegExp: /reduce-css-calc$/ }));

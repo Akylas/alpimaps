@@ -53,6 +53,7 @@ export const colors = writable({
     colorSurfaceFill: '',
     colorCanvas: '',
     colorCard: '',
+    colorFill: '',
     colorHairline: '',
     colorOutlineSoft: '',
     colorAccentContainer: '',
@@ -62,8 +63,13 @@ export const colors = writable({
 });
 // the views built before the root view (iOS) can't read the css variables yet: same values as app.common.scss
 export const fonts = writable({
-    mdi: __ANDROID__ ? 'materialdesignicons-webfont' : 'Material Design Icons',
-    app: 'alpimaps'
+    // `mdi-name` icons of the UI are drawn with Phosphor (scripts/icons); `mdiData` is the real Material Design Icons font, for the icons users picked
+    mdi: 'Phosphor',
+    mdiData: __ANDROID__ ? 'materialdesignicons-webfont' : 'Material Design Icons',
+    app: 'alpimaps',
+    ph: 'Phosphor',
+    phf: 'Phosphor-Fill',
+    phx: 'PhosphorExtra'
 });
 export const windowInset = writable({ top: 0, left: 0, right: 0, bottom: 0, keyboard: 0 });
 export const actionBarButtonHeight = writable(__IOS__ ? 50 : 0);
@@ -196,7 +202,14 @@ export function onInitRootView(force = false) {
                 });
             });
         }
-        fonts.set({ mdi: rootViewStyle.getCssVariable('--mdiFontFamily'), app: rootViewStyle.getCssVariable('--appFontFamily') });
+        fonts.set({
+            mdi: rootViewStyle.getCssVariable('--mdiFontFamily'),
+            mdiData: rootViewStyle.getCssVariable('--mdiDataFontFamily'),
+            app: rootViewStyle.getCssVariable('--appFontFamily'),
+            ph: rootViewStyle.getCssVariable('--phFontFamily'),
+            phf: rootViewStyle.getCssVariable('--phFillFontFamily'),
+            phx: rootViewStyle.getCssVariable('--phxFontFamily')
+        });
         actionBarHeight.set(parseFloat(rootViewStyle.getCssVariable('--actionBarHeight')));
         actionBarButtonHeight.set(parseFloat(rootViewStyle.getCssVariable('--actionBarButtonHeight')));
         const context = Utils.android.getApplicationContext();
@@ -224,7 +237,14 @@ export function onInitRootView(force = false) {
         initRootViewCalled = !!rootView;
         const rootViewStyle = rootView?.style;
         DEV_LOG && console.log('initRootView', rootView);
-        fonts.set({ mdi: rootViewStyle.getCssVariable('--mdiFontFamily'), app: rootViewStyle.getCssVariable('--appFontFamily') });
+        fonts.set({
+            mdi: rootViewStyle.getCssVariable('--mdiFontFamily'),
+            mdiData: rootViewStyle.getCssVariable('--mdiDataFontFamily'),
+            app: rootViewStyle.getCssVariable('--appFontFamily'),
+            ph: rootViewStyle.getCssVariable('--phFontFamily'),
+            phf: rootViewStyle.getCssVariable('--phFillFontFamily'),
+            phx: rootViewStyle.getCssVariable('--phxFontFamily')
+        });
         const currentColors = get(colors);
         Object.keys(currentColors).forEach((c) => {
             currentColors[c] = rootViewStyle.getCssVariable('--' + c);
@@ -360,14 +380,12 @@ export function updateThemeColors(theme: Themes, colorTheme: ColorThemes = Appli
             if (theme === 'black') {
                 currentColors.colorBackground = '#000000';
             }
-            if (theme === 'dark') {
-                currentColors.colorSurfaceTint = new Color(currentColors.colorPrimary).lighten(10).hex;
-                currentColors.colorSurfaceContainerHigh = new Color(currentColors.colorSurfaceContainer).lighten(10).hex;
-                currentColors.colorSurfaceContainerHighest = new Color(currentColors.colorSurfaceContainer).lighten(20).hex;
-            } else {
-                currentColors.colorSurfaceTint = new Color(currentColors.colorPrimary).darken(10).hex;
-                currentColors.colorSurfaceContainerHigh = new Color(currentColors.colorSurfaceContainer).darken(10).hex;
-                currentColors.colorSurfaceContainerHighest = new Color(currentColors.colorSurfaceContainer).darken(20).hex;
+            const darkTheme = theme === 'dark';
+            currentColors.colorSurfaceTint = new Color(currentColors.colorPrimary)[darkTheme ? 'lighten' : 'darken'](10).hex;
+            // the default palettes define their own container steps: only the dynamic ones are derived
+            if (useDynamicColors) {
+                currentColors.colorSurfaceContainerHigh = new Color(currentColors.colorSurfaceContainer)[darkTheme ? 'lighten' : 'darken'](10).hex;
+                currentColors.colorSurfaceContainerHighest = new Color(currentColors.colorSurfaceContainer)[darkTheme ? 'lighten' : 'darken'](20).hex;
             }
         }
 
@@ -378,6 +396,7 @@ export function updateThemeColors(theme: Themes, colorTheme: ColorThemes = Appli
             currentColors.colorSurfaceFill = currentColors.colorSurface;
             currentColors.colorCanvas = currentColors.colorBackground;
             currentColors.colorCard = currentColors.colorBackground;
+            currentColors.colorFill = currentColors.colorBackground;
             currentColors.colorHairline = currentColors.colorOnSurface;
             currentColors.colorOutlineSoft = currentColors.colorOnSurface;
             currentColors.colorAccentContainer = currentColors.colorSurface;
@@ -385,7 +404,8 @@ export function updateThemeColors(theme: Themes, colorTheme: ColorThemes = Appli
         } else {
             const dark = theme === 'dark' || theme === 'black';
             currentColors.colorPanel = new Color(currentColors.colorSurface).setAlpha(247).hex;
-            currentColors.colorMapControl = new Color(currentColors.colorSurface).setAlpha(200).hex;
+            // M3 expressive: map buttons are opaque container_high; iOS keeps a see-through fill under the glass fallback
+            currentColors.colorMapControl = __ANDROID__ ? currentColors.colorSurfaceContainerHigh : new Color(currentColors.colorSurface).setAlpha(200).hex;
             // a tile a step off the sheet it sits on
             currentColors.colorSurfaceFill = new Color(currentColors.colorOnSurface).setAlpha(8).hex;
             currentColors.colorHairline = new Color(currentColors.colorOnSurface).setAlpha(31).hex;
@@ -399,9 +419,11 @@ export function updateThemeColors(theme: Themes, colorTheme: ColorThemes = Appli
                 return new Color(255, mix(from.r, to.r), mix(from.g, to.g), mix(from.b, to.b)).hex;
             };
             currentColors.colorAccentContainerSolid = blend(currentColors.colorSurface, currentColors.colorPrimary, (dark ? 41 : 31) / 255);
-            // grouped lists: cards lifted off a dimmer page, lighter than it in both themes
-            currentColors.colorCanvas = dark ? currentColors.colorBackground : blend(currentColors.colorBackground, currentColors.colorOnSurface, 0.06);
-            currentColors.colorCard = dark ? blend(currentColors.colorBackground, currentColors.colorOnSurface, 0.08) : '#ffffff';
+            // grouped lists: the flat page colour, cards a container step above it
+            currentColors.colorCanvas = currentColors.colorBackground;
+            // iOS system fill: a tile on glass, grey whatever is under it
+            currentColors.colorFill = new Color(255, 118, 118, 128).setAlpha(dark ? 77 : 31).hex;
+            currentColors.colorCard = __IOS__ ? currentColors.colorSurfaceContainer : currentColors.colorSurfaceContainerLow;
         }
         currentColors.colorOnSurfaceVariant2 = new Color(currentColors.colorOnSurfaceVariant).setAlpha(170).hex;
         currentColors.colorOnSurfaceDisabled = new Color(currentColors.colorOnSurface).setAlpha(50).hex;

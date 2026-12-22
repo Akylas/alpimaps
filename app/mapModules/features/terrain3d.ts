@@ -1,10 +1,11 @@
-import { showBottomSheet } from '@nativescript-community/ui-bottomsheet/svelte';
+import { showSettingsSheet } from '~/components/ui/sheetOptions';
 import { showError } from '@shared/utils/showError';
 import { tryCatchFunction } from '@shared/utils/ui';
 import { destroy as unregisterObject } from '@nativescript-community/ui-massifmaps/api';
 import type { FreeRoamMode, MassifObject, Position } from '@nativescript-community/ui-massifmaps/api';
 import { Color } from '@nativescript/core';
 import { derived, get } from 'svelte/store';
+import { fonts } from '~/variables';
 import { lc } from '~/helpers/locale';
 import { currentRealTheme, isEInk } from '~/helpers/theme';
 import { getMapContext } from '~/mapModules/MapModule';
@@ -395,7 +396,7 @@ function applyCelestialHillshade(sunAltitude: number | null) {
             }
             return;
         }
-        hillshadeColorsSaved ??= Object.fromEntries(Object.values(HILLSHADE_COLOR_PARAMETERS).map((key) => [key, decoder.call('getStyleParameter', key) as string]));
+        hillshadeColorsSaved ??= Object.fromEntries(Object.values(HILLSHADE_COLOR_PARAMETERS).map((key) => [key, decoder.call('getStyleParameter', key)]));
         const tint = hillshadeTint(sunAltitude);
         decoder.call('setStyleParameters', {
             [HILLSHADE_COLOR_PARAMETERS.highlight]: tint.highlight,
@@ -604,7 +605,7 @@ function onMapDestroyed() {
 
 const show3DSettings = tryCatchFunction(async () => {
     const component = (await import('~/components/map/Terrain3DSettings.svelte')).default;
-    await showBottomSheet({ view: component, skipCollapsedState: true });
+    await showSettingsSheet({ view: component });
 });
 
 /** Guarded on attachment: these subscriptions fire at import time, before there is a map. */
@@ -736,7 +737,8 @@ registerMapFeature({
         {
             id: 'terrain3d',
             order: 15,
-            text: 'mdi-video-3d',
+            text: 'ph-three-d',
+            fontFamily: get(fonts).ph,
             tooltip: lc('threed_map'),
             isSelected: $terrain3dActive,
             // No DEM, no mesh: the button would do nothing at all.

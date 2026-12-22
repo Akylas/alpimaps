@@ -45,8 +45,8 @@
     $: osmIcon = osmicon(formatter.geItemIcon(item));
     $: itemIconFontFamily = getStyleProperty(updatedProperties, 'fontFamily') || getStyleProperty(item.properties, 'fontFamily');
     $: itemIconSize = getStyleProperty(updatedProperties, 'iconSize') || getStyleProperty(item.properties, 'iconSize');
-    $: itemUsingMdi = itemIconFontFamily === $fonts.mdi;
-    $: itemUsingDefault = itemUsingMdi && itemIcon === 'mdi-map-marker';
+    $: itemUsingMdi = itemIconFontFamily === $fonts.mdiData;
+    $: itemUsingDefault = itemUsingMdi && itemIcon === 'mdid-map-marker';
     $: itemUsingOsm = itemIcon === osmIcon && itemIconFontFamily === 'osm';
     let updatedProperties = {};
     let canSave = false;
@@ -218,9 +218,9 @@
     function setDefaultIcon() {
         const style = getUpdateStyle();
         DEV_LOG && console.log('setDefaultIcon', updatedProperties);
-        style['fontFamily'] = $fonts.mdi;
+        style['fontFamily'] = $fonts.mdiData;
         style['mapFontFamily'] = MATERIAL_MAP_FONT_FAMILY;
-        style['icon'] = 'mdi-map-marker';
+        style['icon'] = 'mdid-map-marker';
         updatePreview();
     }
     async function setCustomIconSize(event) {
@@ -272,7 +272,7 @@
                 DEV_LOG && console.log('result', result, updatedProperties);
                 const style = getUpdateStyle();
                 style['fontFamily'] = result.fontFamily;
-                itemUsingMdi = result.fontFamily === $fonts.mdi;
+                itemUsingMdi = result.fontFamily === $fonts.mdiData;
                 style['mapFontFamily'] = itemUsingMdi ? MATERIAL_MAP_FONT_FAMILY : 'osm';
                 style['icon'] = result.icon;
                 updatePreview();
@@ -451,7 +451,7 @@
         {#if !itemIsRoute}
             <gridlayout columns="auto,auto,auto,auto" height={50} horizontalAlignment="left" margin={5} row={1} verticalAlignment="bottom">
                 <label class="itemEditButton" rippleColor={itemColor} visibility={itemUsingDefault ? 'collapse' : 'visible'} on:tap={setDefaultIcon}>
-                    <cspan color={itemColor} fontFamily={$fonts.mdi} fontSize={22} text="mdi-map-marker" />
+                    <cspan color={itemColor} fontFamily={$fonts.mdiData} fontSize={22} text="mdid-map-marker" />
                     <cspan fontSize={12} text={'\n' + lc('marker')} />
                 </label>
                 <label class="itemEditButton" col={1} visibility={itemUsingOsm ? 'collapse' : 'visible'} on:tap={setOSMIcon}>

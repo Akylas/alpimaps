@@ -23,6 +23,8 @@ import { MASSIF_CLICK_FILTER, massifVariant } from '~/utils/massif';
 
 export const watchingLocation = writable(false);
 export const queryingLocation = writable(false);
+/** horizontal accuracy of the last fix, in metres */
+export const userAccuracy = writable<number | null>(null);
 /** What the map is busy with in the background, shown at its bottom: `progress` is a percentage. */
 export const mapActivity = writable<{ text: string; progress: number } | null>(null);
 export const projectionModeSpherical = settingsStore('showGlobe', false);

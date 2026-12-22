@@ -203,7 +203,12 @@ class TransitousService {
             ...(text || toFile ? { toJSON: false } : {}),
             toFile,
             queryParams,
-            headers: maxAge ? { ...HEADERS, 'Cache-Control': networkService.getCacheControl(maxAge, 0, fresh) } : HEADERS
+            headers: {
+                ...HEADERS,
+                // iOS picks the JSON parser from the request's content type, and then has no raw data left to save or hand over
+                ...(text || toFile ? { 'Content-Type': 'application/octet-stream' } : {}),
+                ...(maxAge ? { 'Cache-Control': networkService.getCacheControl(maxAge, 0, fresh) } : {})
+            }
         });
     }
 

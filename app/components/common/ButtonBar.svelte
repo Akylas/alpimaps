@@ -2,11 +2,12 @@
     import { Align, Canvas, CanvasView, Paint, Style } from '@nativescript-community/ui-canvas';
     import { AbsoluteLayout } from '@nativescript/core';
     import { NativeViewElementNode } from '@nativescript-community/svelte-native/dom';
+    import { isEInk } from '~/helpers/theme';
     import { showToolTip } from '~/utils/ui';
     import { actionBarButtonHeight, colors, fonts } from '~/variables';
 
-    let { colorOnSurface, colorOnSurfaceVariant, colorPrimary } = $colors;
-    $: ({ colorOnSurface, colorOnSurfaceVariant, colorPrimary } = $colors);
+    let { colorAccentContainer, colorOnSurface, colorOnSurfaceVariant, colorPrimary } = $colors;
+    $: ({ colorAccentContainer, colorOnSurface, colorOnSurfaceVariant, colorPrimary } = $colors);
 
     export let orientation = 'vertical';
     export let buttons = [];
@@ -42,6 +43,7 @@
     $: rippleColor = color || gray ? colorOnSurfaceVariant : colorOnSurface;
 
     let iconPaint: Paint;
+    let activePaint: Paint;
     let separatorPaint: Paint;
 
     function visibleButtons(but = buttons) {
@@ -63,6 +65,11 @@
             const offsetX = orientation === 'vertical' ? 0 : buttonSize;
             const offsetY = orientation === 'vertical' ? buttonSize : 0;
 
+            if (!activePaint) {
+                activePaint = new Paint();
+                activePaint.setStyle(Style.FILL);
+            }
+            let position = 0;
             for (let index = 0; index < buttons.length; index++) {
                 const button = buttons[index];
                 if (button.visible === false) {
@@ -75,7 +82,12 @@
                 }
                 let btcolor;
                 if (button.isSelected) {
-                    btcolor = button.selectedColor || selectedColor || colorPrimary;
+                    // an active button sits on a tinted disc (black on e-ink)
+                    activePaint.color = isEInk ? 'black' : colorAccentContainer;
+                    const centerX = orientation === 'vertical' ? buttonSize / 2 : (position + 0.5) * buttonSize;
+                    const centerY = orientation === 'vertical' ? (position + 0.5) * buttonSize : buttonSize / 2;
+                    canvas.drawCircle(centerX, centerY, buttonSize / 2 - 3, activePaint);
+                    btcolor = isEInk ? 'white' : button.selectedColor || selectedColor || colorPrimary;
                 } else {
                     btcolor = button.color || color || (!button.isEnabled || button.gray || gray ? colorOnSurfaceVariant : colorOnSurface);
                 }
@@ -83,6 +95,7 @@
                 deltaX += offsetX;
                 deltaY += offsetY;
                 canvas.drawText(button.text, deltaX, deltaY, iconPaint);
+                position++;
             }
             if (separatorColor) {
                 if (!separatorPaint) {
@@ -117,7 +130,9 @@
         // Android may deliver one gesture twice (same coords a few ms apart).
         // DEV_LOG && console.log('ButtonBar tap', Date.now(), Math.round(event.getX()), Math.round(event.getY()));
         const button = buttonAt(event);
-        button?.onTap?.(event, button);
+        // the ripple view sits on the tapped button: a popover anchors on it, not on the whole bar
+        placeRipple(event);
+        button?.onTap?.(event, button, ripple.nativeView);
     }
     function onLongPress(event) {
         // DEV_LOG && console.log('ButtonBar longPress', Date.now(), Math.round(event.getX()), Math.round(event.getY()));
@@ -131,10 +146,13 @@
             showToolTip(button.tooltip);
         }
     }
+    function placeRipple(event) {
+        ripple.nativeView.marginLeft = Math.floor(event.getX() / buttonSize) * buttonSize;
+        ripple.nativeView.marginTop = Math.floor(event.getY() / buttonSize) * buttonSize;
+    }
     function onTouch(event) {
         if (event.action === 'down') {
-            ripple.nativeView.marginLeft = Math.floor(event.getX() / buttonSize) * buttonSize;
-            ripple.nativeView.marginTop = Math.floor(event.getY() / buttonSize) * buttonSize;
+            placeRipple(event);
             if (__ANDROID__) {
                 ripple.nativeView.nativeView.dispatchTouchEvent(event.android);
             } else if (__IOS__) {

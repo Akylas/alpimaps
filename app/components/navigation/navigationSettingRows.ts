@@ -7,14 +7,16 @@ export type NavigationSettingRow = Omit<SettingRow, 'type'> & { type: SettingRow
 export interface NavigationSettingsTab {
     id: NavigationSection;
     icon: string;
+    /** the filled glyph of the chosen tab */
+    activeIcon: string;
 }
 
 export const NAVIGATION_TABS: NavigationSettingsTab[] = [
-    { id: NavigationSection.Camera, icon: 'mdi-camera-control' },
-    { id: NavigationSection.Display, icon: 'mdi-monitor-dashboard' },
-    { id: NavigationSection.Gps, icon: 'mdi-crosshairs-gps' },
-    { id: NavigationSection.OffRoute, icon: 'mdi-call-split' },
-    { id: NavigationSection.Recording, icon: 'mdi-record-rec' }
+    { id: NavigationSection.Camera, icon: 'ph-video-camera', activeIcon: 'phf-video-camera' },
+    { id: NavigationSection.Display, icon: 'ph-device-mobile', activeIcon: 'phf-device-mobile' },
+    { id: NavigationSection.Gps, icon: 'ph-crosshair', activeIcon: 'phf-crosshair' },
+    { id: NavigationSection.OffRoute, icon: 'ph-arrows-split', activeIcon: 'phf-arrows-split' },
+    { id: NavigationSection.Recording, icon: 'ph-record', activeIcon: 'phf-record' }
 ];
 
 export function navigationTabTitle(section: NavigationSection) {

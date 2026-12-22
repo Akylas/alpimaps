@@ -10,7 +10,7 @@ import { get, writable } from 'svelte/store';
 import { GeoHandler, GeoLocation, UserLocationdEvent, UserLocationdEventData, recordingState } from '~/handlers/GeoHandler';
 import { getBGServiceInstance } from '~/services/BgService';
 import { packageService } from '~/services/PackageService';
-import { queryingLocation, watchingLocation } from '~/stores/mapStore';
+import { queryingLocation, userAccuracy, watchingLocation } from '~/stores/mapStore';
 import { EARTH_RADIUS, type MapPos, PI_X2, TO_DEG, TO_RAD, toPosition } from '~/utils/geo';
 import { isHibreakRefreshEnabled, requestScreenRefresh } from '~/utils/screen';
 import MapModule, { type MapInteraction, getMapContext } from './MapModule';
@@ -261,6 +261,7 @@ export default class UserLocationModule extends MapModule {
         // DEV_LOG && console.log('updateUserLocation', JSON.stringify(geoPos));
         this.updateMarkers(position);
         this.lastUserLocation = position;
+        userAccuracy.set(position.horizontalAccuracy || null);
         const inBackground = getBGServiceInstance().appInBackground;
         if (this.userFollow) {
             this.moveToUserLocation(inBackground ? 0 : undefined);
@@ -439,12 +440,6 @@ export default class UserLocationModule extends MapModule {
         await this.geoHandler.startWatch(opts);
         this.userFollow = true;
         watchingLocation.set(true);
-        if (!get(queryingLocation)) {
-            showSnack({
-                hideDelay: 1,
-                message: lc('watching_location')
-            });
-        }
     }
     /** Navigation drives the watch directly, so the stores must be resynced with the watch actually running. */
     syncWatchingState() {

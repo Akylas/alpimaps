@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { MAP_OPTION_PLACEMENT, type MapOptionBase, type MapOptionItem, TILES_PER_ROW, ZOOM_GROUP, isTile, itemsChange, tabItems, visibleTabs } from './mapOptionRows';
+import { MAP_OPTION_PLACEMENT, type MapOptionBase, type MapOptionItem, ZOOM_GROUP, isTile, itemsChange, tabItems, visibleTabs } from './mapOptionRows';
 
 type Option = MapOptionBase & { key: string };
 
@@ -59,16 +59,10 @@ describe('visibleTabs', () => {
 describe('tabItems', () => {
     const overlays = ['contours', 'slopes', 'show_routes', 'items', 'buildings'].map((key) => switchOption(key));
 
-    it('lays tiles out three to a row under their group header', () => {
+    it('puts all the tiles of a group in one item under its header: the quick switches lay them out', () => {
         const items = tabItems('layers', available(...overlays), nobodyOn, false);
-        expect(TILES_PER_ROW).toBe(3);
-        expect(items.map((item) => item.type)).toEqual(['sectionheader', 'tiles', 'tiles']);
-        expect(items[1]).toMatchObject({ options: [{ key: 'contours' }, { key: 'slopes' }, { key: 'show_routes' }] });
-        expect(items[2]).toMatchObject({ options: [{ key: 'items' }, { key: 'buildings' }] });
-    });
-    it('puts a last short row of tiles on its own', () => {
-        const items = tabItems('layers', available(...overlays.slice(0, 4)), nobodyOn, false);
-        expect(items[2]).toMatchObject({ type: 'tiles', options: [{ key: 'items' }] });
+        expect(items.map((item) => item.type)).toEqual(['sectionheader', 'tiles']);
+        expect(items[1]).toMatchObject({ options: [{ key: 'contours' }, { key: 'slopes' }, { key: 'show_routes' }, { key: 'items' }, { key: 'buildings' }] });
     });
     it('lists a described option as a row after the tiles', () => {
         const items = tabItems('3d', available(switchOption('lighting'), switchOption('models_3d', { description: 'trees' }), switchOption('building_ao')), nobodyOn, false);
