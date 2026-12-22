@@ -41,17 +41,17 @@ export function instructionsFromResult(raw: RawInstruction[], mapIndex?: (pointI
 }
 
 export const valhallaSettingIcon = {
-    driveway_factor: 'mdi-road',
-    use_roads: 'mdi-road',
-    use_hills: 'mdi-chart-areaspline',
-    use_highways: 'mdi-highway',
-    use_tolls: 'mdi-credit-card-marker-outline',
-    non_network_penalty: 'mdi-sign-direction',
-    weight: 'mdi-weight',
-    avoid_bad_surfaces: 'mdi-texture-box',
-    step_penalty: 'mdi-stairs',
-    use_tracks: 'mdi-shoe-print',
-    use_ferry: 'mdi-ferry'
+    driveway_factor: 'ph-road-horizon',
+    use_roads: 'ph-road-horizon',
+    use_hills: 'ph-mountains',
+    use_highways: 'ph-road-horizon',
+    use_tolls: 'ph-coins',
+    non_network_penalty: 'ph-signpost',
+    weight: 'ph-barbell',
+    avoid_bad_surfaces: 'ph-traffic-cone',
+    step_penalty: 'ph-stairs',
+    use_tracks: 'ph-footprints',
+    use_ferry: 'ph-sailboat'
 };
 
 export const Profiles: { [key in 'auto' | 'bicycle' | 'pedestrian' | 'motorcycle']: { icon: string; fontFamily?: string } } = {
@@ -102,6 +102,40 @@ export function valhallaSettingColor(key: string, profile: string, options: any,
     } catch (error) {
         console.error(key, error, error.stack);
     }
+}
+
+/** How far a setting is turned within its own range (`getValhallaSettings`), 0 to 1: the meter of its chip. A factor or a penalty is the other way round, the lower it is the more the route wants it. */
+export function valhallaSettingLevel(key: string, profile: string, options: any) {
+    const values = options[profile] ?? options;
+    const settings = getValhallaSettings(key, values[key]);
+    if (Array.isArray(settings)) {
+        return (Math.max(settings.indexOf(values[key]), 0) + 1) / settings.length;
+    }
+    if (settings.type === 'switch') {
+        return values[key] ? 1 : 0;
+    }
+    const reversed = key.endsWith('_factor') || key.endsWith('_penalty');
+    const { min, max } = settings;
+    const level = Math.min(Math.max(((values[key] ?? min) - min) / (max - min), 0), 1);
+    return reversed ? 1 - level : level;
+}
+
+/** A setting is on when it is turned up at all within its range: at its off value (the minimum, the maximum for a factor or a penalty) it is off. */
+export function valhallaSettingIsOn(key: string, profile: string, options: any) {
+    return valhallaSettingLevel(key, profile, options) > 0;
+}
+
+/** What a tap on the chip of a setting sets: the off value when it is on, the on value (the other end of its range) when it is off. */
+export function valhallaSettingToggled(key: string, profile: string, options: any) {
+    const values = options[profile] ?? options;
+    const settings = getValhallaSettings(key, values[key]);
+    if (settings.type === 'switch') {
+        return !values[key];
+    }
+    const reversed = key.endsWith('_factor') || key.endsWith('_penalty');
+    const on = valhallaSettingIsOn(key, profile, options);
+    // off goes to the off end: the maximum for a factor or a penalty, the minimum for the others
+    return on ? (reversed ? settings.max : settings.min) : reversed ? settings.min : settings.max;
 }
 
 export const valhallaSettings = {
