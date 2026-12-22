@@ -1591,6 +1591,15 @@ __metadata:
   languageName: node
   linkType: hard
 
+"@nativescript-community/ui-bottomnavigationbar@npm:1.9.0":
+  version: 1.9.0
+  resolution: "@nativescript-community/ui-bottomnavigationbar@npm:1.9.0"
+  dependencies:
+    "@nativescript-community/ui-core": "npm:^1.9.0"
+  checksum: 10/a4d5020dd389ae30f4c9c7a9fdfead148a6a554d17dfde03215c12c50f2dfb2d71a37f8d6543ccd474f3266499c15a8dc9a14bd076b3b308ed0821f1bc8a073b
+  languageName: node
+  linkType: hard
+
 "@nativescript-community/ui-bottomsheet@npm:1.8.0":
   version: 1.8.0
   resolution: "@nativescript-community/ui-bottomsheet@npm:1.8.0"
@@ -1708,6 +1717,20 @@ __metadata:
     "@nativescript-community/text":
       optional: true
   checksum: 10/e1f4f6a935b7502fcae5f84d4fb218306bd73b064d72553e116bb7e1a347c6e61864d0e2e33e50e3f84fef0cb4683e5fade1ed46d68a1496fd9df7632003d307
+  languageName: node
+  linkType: hard
+
+"@nativescript-community/ui-core@npm:^1.9.0":
+  version: 1.9.0
+  resolution: "@nativescript-community/ui-core@npm:1.9.0"
+  dependencies:
+    "@nativescript-community/text": "npm:^1.6.25"
+  peerDependencies:
+    "@nativescript-community/text": "*"
+  peerDependenciesMeta:
+    "@nativescript-community/text":
+      optional: true
+  checksum: 10/f5754ef1facd3e2d0967ac16e6bcdf99cbc34328e48226eb0afd7c8acfdd4889a8e1721737f9e0f105e30fad276e2ba2f55d98c1506e73dfc6294a45aed07137
   languageName: node
   linkType: hard
 
@@ -1836,6 +1859,15 @@ __metadata:
   dependencies:
     "@nativescript-community/ui-core": "npm:^1.8.0"
   checksum: 10/8ba4abd91eb5cdcdca858d8e2c2ae2f8928e862d63899a48ef85a13990a36041873465b71b7e5fa619a6e52ab234b2940a9afecd1367a541a35fd0f0afb65ee6
+  languageName: node
+  linkType: hard
+
+"@nativescript-community/ui-segmentedbar@npm:1.9.0":
+  version: 1.9.0
+  resolution: "@nativescript-community/ui-segmentedbar@npm:1.9.0"
+  dependencies:
+    "@nativescript-community/ui-core": "npm:^1.9.0"
+  checksum: 10/fa1c696d80205f0705a603c587280b367d815b46fa5d2f81ac49d04a95fb6284125936dc45b6b55910543a62a8d7fd3e3ff7832f251f9613c49055bf91907767
   languageName: node
   linkType: hard
 
@@ -2159,6 +2191,13 @@ __metadata:
     "@parcel/watcher-win32-x64":
       optional: true
   checksum: 10/0f5f8efcd963aa4c9a2edd8f542cb339075fc1d3dd5f09b1fbfdff82f2e0a6b7da29aa5e600710045eb8d9f0f92923e4ad1b1a38cbdcb455a3a40e5618cb11c3
+  languageName: node
+  linkType: hard
+
+"@phosphor-icons/web@npm:2.1.2":
+  version: 2.1.2
+  resolution: "@phosphor-icons/web@npm:2.1.2"
+  checksum: 10/53096cc53e55042c82b6c7a89d256e32a13a5f77cb068c360ad64b86030abad84a189acbf8a10f6163e208e38c3ae27e793fa28c8f2a77ba6d8c64fd71f35168
   languageName: node
   linkType: hard
 
@@ -10338,6 +10377,7 @@ __metadata:
     "@nativescript-community/text": "npm:1.6.25"
     "@nativescript-community/ui-activityindicator": "npm:1.8.0"
     "@nativescript-community/ui-appbar": "npm:1.8.0"
+    "@nativescript-community/ui-bottomnavigationbar": "npm:1.9.0"
     "@nativescript-community/ui-bottomsheet": "npm:1.8.0"
     "@nativescript-community/ui-button": "npm:1.8.0"
     "@nativescript-community/ui-cameraview": "npm:0.9.1"
@@ -10362,6 +10402,7 @@ __metadata:
     "@nativescript-community/ui-persistent-bottomsheet": "npm:0.2.0"
     "@nativescript-community/ui-popover": "npm:0.2.0"
     "@nativescript-community/ui-progress": "npm:1.8.0"
+    "@nativescript-community/ui-segmentedbar": "npm:1.9.0"
     "@nativescript-community/ui-share-file": "npm:1.3.3"
     "@nativescript-community/ui-slider": "npm:1.8.0"
     "@nativescript-community/ui-snackbar": "npm:1.8.0"
@@ -10377,6 +10418,7 @@ __metadata:
     "@nativescript/core": "npm:9.1.4"
     "@nativescript/email": "npm:^2.1.0"
     "@nativescript/ios": "npm:9.1.1"
+    "@phosphor-icons/web": "npm:2.1.2"
     "@sentry/cli": "npm:3.8.2"
     "@swc/core": "npm:1.16.1"
     "@tmcw/togeojson": "npm:7.1.4"
