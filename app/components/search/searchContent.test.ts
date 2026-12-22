@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { parseCoordinates, searchContent } from './searchContent';
+import { isSameResult, parseCoordinates, searchContent } from './searchContent';
 
 const idle = { query: '', resultCount: 0, loading: false, didSearch: false, historyCount: 0 };
 
@@ -41,5 +41,34 @@ describe('parseCoordinates', () => {
         expect(parseCoordinates('95, 6')).toBeNull();
         expect(parseCoordinates('45, 190')).toBeNull();
         expect(parseCoordinates('0, 0')).toBeNull();
+    });
+});
+
+describe('isSameResult', () => {
+    const stop = (title: string, lon: number, lat: number, properties: Record<string, any> = { osm_key: 'public_transport', osm_value: 'stop_position' }) => ({
+        title,
+        properties,
+        geometry: { type: 'Point' as const, coordinates: [lon, lat] }
+    });
+    it('is one stop found by two sources, a few metres apart', () => {
+        expect(isSameResult(stop('Hubert Dubedout', 5.7245, 45.1885), stop('Hubert Dubedout', 5.72455, 45.18852, { class: 'bus', subclass: 'tram_stop' }))).toBe(true);
+    });
+    it('is the two platforms of a stop across the street', () => {
+        // about 40 m
+        expect(isSameResult(stop('Hubert Dubedout', 5.7245, 45.1885), stop('Hubert Dubedout', 5.7245, 45.18886))).toBe(true);
+    });
+    it('is not two stops of the same name far apart', () => {
+        expect(isSameResult(stop('Gare', 5.7245, 45.1885), stop('Gare', 5.7345, 45.1885))).toBe(false);
+    });
+    it('ignores the case and the accents of the names', () => {
+        expect(isSameResult(stop('Hôtel de Ville', 5.7245, 45.1885), stop('hotel de ville', 5.7245, 45.18851))).toBe(true);
+    });
+    it('is not another place of another name', () => {
+        expect(isSameResult(stop('Hubert Dubedout', 5.7245, 45.1885), stop('Chavant', 5.7245, 45.1885))).toBe(false);
+    });
+    it('keeps two places that are not stops unless they are on the same spot', () => {
+        const bakery = { osm_key: 'shop', osm_value: 'bakery' };
+        expect(isSameResult(stop('Paul', 5.7245, 45.1885, bakery), stop('Paul', 5.7245, 45.18886, bakery))).toBe(false);
+        expect(isSameResult(stop('Paul', 5.7245, 45.1885, bakery), stop('Paul', 5.72451, 45.18851, bakery))).toBe(true);
     });
 });
