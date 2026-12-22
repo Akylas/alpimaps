@@ -2,6 +2,7 @@
     // A train, followed or not, or a followed journey, as a page of its own (v8, like the page of a place): a map window under the bar that
     // zooms and expands, then what to know: when it leaves or how late it is, the track, following it, its stops. No feed gives a position, so the
     // train on the map is where the times and the delays put it.
+    import { AccessibilityRole } from '@nativescript/core';
     import { showError } from '@shared/utils/showError';
     import { goBack } from '@shared/utils/svelte/ui';
     import dayjs from 'dayjs';
@@ -297,9 +298,9 @@
                 <label class="ui-bar-subtitle" lineBreak="end" maxLines={1} text={subtitle} visibility={subtitle ? 'visible' : 'collapse'} />
             </stacklayout>
         </stacklayout>
-        <AppBarItem icon="res://ph_arrows_clockwise" onTap={() => load(true)} />
+        <AppBarItem icon="res://ph_arrows_clockwise" label={lc('refresh')} onTap={() => load(true)} />
         {#if journey && isFollowed}
-            <AppBarItem icon="res://phf_bell_ringing" onTap={toggleFollow} />
+            <AppBarItem icon="res://phf_bell_ringing" label={lc('train_followed')} onTap={toggleFollow} />
         {/if}
     </AppBar>
     <PinnedMap bind:expanded height={MAP_HEIGHT}>
@@ -311,7 +312,7 @@
             {onStopTap}
             {selectedStop}
             train={mapTrain} />
-        <RoundButton slot="buttons" class="ui-pinned-button" floating icon="ph-crosshair" size="bar" onTap={centreOnTrain} />
+        <RoundButton slot="buttons" class="ui-pinned-button" accessibilityLabel={lc('train_recenter')} floating icon="ph-crosshair" size="bar" onTap={centreOnTrain} />
         <stacklayout slot="overlay" isPassThroughParentEnabled={true} padding="0 12 {12 + (__ANDROID__ ? $windowInset.bottom : 0)} 12" verticalAlignment="bottom" visibility={expanded && status ? 'visible' : 'collapse'}>
             <!-- rows="auto": a star row would fill the whole map, `FloatingCard`'s height being its caller's -->
             <Surface class="ui-floating-card" kind="floating" rows="auto" verticalAlignment="bottom">
@@ -423,7 +424,7 @@
                                     </stacklayout>
                                 </canvasview>
                                 {#if view.rows.movingAfter === row.index}
-                                    <canvasview class="train-here" on:tap={() => centreOnTrain()}>
+                                    <canvasview class="train-here" accessible={true} accessibilityLabel={lc('train_recenter')} accessibilityRole={AccessibilityRole.Button} on:tap={() => centreOnTrain()}>
                                         <line horizontalAlignment="left" startX={32} startY={0} stopX={32} stopY="100%" strokeColor={view.color} strokeWidth={4} />
                                         <circle antiAlias={true} fillColor={view.color} left={32} radius={9} strokeColor={view.color} strokeWidth={3} top="50%" />
                                         <label class="transit-stop-note" marginLeft={64} text={lc('train_here')} textWrap={true} verticalAlignment="middle" />

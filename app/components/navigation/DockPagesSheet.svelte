@@ -48,7 +48,7 @@
                 <label color={item.on ? colorOnSurface : colorOnSurfaceVariant} fontSize={16} text={item.label} verticalAlignment="center" />
                 <IconButton col={1} color={colorOnSurfaceVariant} opacity={item.on && rows[index - 1]?.on ? 1 : 0.3} text="mdi-arrow-up" tooltip={lc('move_up')} on:tap={() => move(index, -1)} />
                 <IconButton col={2} color={colorOnSurfaceVariant} opacity={item.on && rows[index + 1]?.on ? 1 : 0.3} text="mdi-arrow-down" tooltip={lc('move_down')} on:tap={() => move(index, 1)} />
-                <switch checked={item.on} col={3} marginLeft={8} verticalAlignment="center" on:checkedChange={(event) => toggle(index, event.value)} />
+                <switch accessibilityLabel={item.label} checked={item.on} col={3} marginLeft={8} verticalAlignment="center" on:checkedChange={(event) => toggle(index, event.value)} />
             </gridlayout>
         </Template>
     </collectionview>

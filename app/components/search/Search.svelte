@@ -289,7 +289,7 @@
     android:paddingTop={$windowInset.top}
 >
     <gridlayout columns="auto,*" padding="8 12 8 8">
-        <RoundButton icon="ph-arrow-left" size={__ANDROID__ ? 'large' : 'normal'} verticalAlignment="center" onTap={unfocus} />
+        <RoundButton accessibilityLabel={lc('back')} icon="ph-arrow-left" size={__ANDROID__ ? 'large' : 'normal'} verticalAlignment="center" onTap={unfocus} />
         <SearchField
             bind:this={searchField}
             bind:text={fieldText}
@@ -361,6 +361,6 @@
 
 <!-- at rest: the search and the main menu, two round buttons with nothing between them (the map stays touchable there) -->
 <gridlayout bind:this={buttons} {...$$restProps} columns="auto,*,auto" isPassThroughParentEnabled={true} visibility={open ? 'collapse' : ($$restProps.visibility ?? 'visible')}>
-    <RoundButton floating={true} icon="ph-magnifying-glass" onTap={openSearch} size={__ANDROID__ ? 'large' : 'normal'} />
-    <RoundButton col={2} floating={true} icon="ph-dots-three-vertical" onLongPress={showMapOptions} onTap={showMapMenu} size={__ANDROID__ ? 'large' : 'normal'} />
+    <RoundButton accessibilityLabel={lc('search')} floating={true} icon="ph-magnifying-glass" onTap={openSearch} size={__ANDROID__ ? 'large' : 'normal'} />
+    <RoundButton accessibilityLabel={lc('main_menu')} col={2} floating={true} icon="ph-dots-three-vertical" onLongPress={showMapOptions} onTap={showMapMenu} size={__ANDROID__ ? 'large' : 'normal'} />
 </gridlayout>

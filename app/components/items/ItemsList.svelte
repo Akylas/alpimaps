@@ -2,7 +2,7 @@
     import { confirm } from '@nativescript-community/ui-dialogs';
     import { CollectionView } from '@nativescript-community/ui-collectionview';
     import { VerticalPosition } from '@nativescript-community/ui-popover';
-    import { AndroidActivityBackPressedEventData, Application, NavigatedData, ObservableArray, Page } from '@nativescript/core';
+    import { AndroidActivityBackPressedEventData, Application, EventData, NavigatedData, ObservableArray, Page } from '@nativescript/core';
     import { showError } from '@shared/utils/showError';
     import { goBack, navigate } from '@shared/utils/svelte/ui';
     import SqlQuery from 'kiss-orm/dist/Queries/SqlQuery';
@@ -37,6 +37,9 @@
     type CollectionRow = CollectionItemOrGroup | CollectionTabs;
 
     const formats = { distance: formatDistance, duration: convertDurationSeconds, elevation: convertElevation };
+    // saving a marker used to store the text 'null' as its route: those rows are markers too
+    const isMarker = SqlQuery.createFromTemplateString`("route" IS NULL OR "route" = 'null')`;
+    const isRoute = SqlQuery.createFromTemplateString`("route" IS NOT NULL AND "route" != 'null')`;
 </script>
 
 <script lang="ts">
@@ -63,11 +66,16 @@
     async function refreshCounts() {
         const database = itemsModule.itemRepository.database;
         const [routes, markers] = await Promise.all([
-            database.query(SqlQuery.createFromTemplateString`SELECT COUNT(*) AS count FROM Items WHERE "route" IS NOT NULL`),
-            database.query(SqlQuery.createFromTemplateString`SELECT COUNT(*) AS count FROM Items WHERE "route" IS NULL`)
+            database.query(SqlQuery.createFromTemplateString`SELECT COUNT(*) AS count FROM Items WHERE ${isRoute}`),
+            database.query(SqlQuery.createFromTemplateString`SELECT COUNT(*) AS count FROM Items WHERE ${isMarker}`)
         ]);
         routesCount = routes[0]?.['count'] ?? 0;
         markersCount = markers[0]?.['count'] ?? 0;
+        // the tabs row is a template of the list: it shows the new counts once its row is set again
+        const tabsRow = items?.length ? items.getItem(0) : null;
+        if (tabsRow?.type === 'tabs') {
+            items.setItem(0, tabsRow);
+        }
     }
     let tabIndex = 0;
     let nbSelected = 0;
@@ -157,7 +165,7 @@
         itemsModule.onDbInit(async () => {
             try {
                 const searchArgs = {
-                    where: tabIndex === 1 ? SqlQuery.createFromTemplateString`"route" IS NULL` : SqlQuery.createFromTemplateString`"route" IS NOT NULL`,
+                    where: tabIndex === 1 ? isMarker : isRoute,
                     postfix: SqlQuery.createFromTemplateString`i
 LEFT JOIN  (
    SELECT it.item_id AS id,group_concat(t.name) AS groups
@@ -307,42 +315,53 @@ LEFT JOIN  (
                 //     items.splice(index + groupIndex + 1, 1);
                 // }
             } else {
-                const index = items.indexOf(item);
+                // the list follows in `onItemDeleted`
                 await itemsModule.deleteItem(item as CollectionItem);
-                if (index !== -1) {
-                    items.splice(index, 1);
-                }
-                // DEV_LOG && console.log('deleteItem', item.id, (item as CollectionItem).groups?.length);
-                const itemGroup = (item as CollectionItem).groups?.[0] || 'none';
-                const group = groups[itemGroup];
-                const groupedForItem = groupedItems[itemGroup];
-                if (group && groupedForItem) {
-                    const itemInGroupIndex = groupedForItem.findIndex((i) => i === item);
-                    // DEV_LOG && console.log('itemInGroupIndex', groupedForItem.length, item.id, groupedForItem);
-                    if (itemInGroupIndex >= 0) {
-                        groupedForItem.splice(itemInGroupIndex, 1);
-                    }
-                    const groupIndex = items.findIndex((i) => i.type === 'group' && i.id === group.id);
-                    // DEV_LOG && console.log('deleteItem group', group, groupIndex, groupedForItem.length);
-                    if (groupIndex >= 0) {
-                        const groupItem = items.getItem(groupIndex) as CollectionGroup;
-                        // DEV_LOG && console.log('groupedForItem', groupedForItem);
-                        groupItem.count = groupedForItem.length;
-                        updateGroupItemData(groupItem);
-                        // DEV_LOG && console.log('update group', groupItem);
-                        items.setItem(groupIndex, groupItem);
-                    }
-                    // the rows left close the card again
-                    setPositions(groupedForItem);
-                    groupedForItem.forEach((subItem) => {
-                        const subIndex = items.indexOf(subItem);
-                        if (subIndex !== -1) {
-                            items.setItem(subIndex, subItem);
-                        }
-                    });
-                }
-                itemsCount = items.length - 1;
             }
+        } catch (error) {
+            showError(error);
+        }
+    }
+
+    // an item is deleted from here or from its own page: the row, its group and the tab counts follow
+    async function onItemDeleted(event: EventData) {
+        try {
+            const deleted: unknown = 'item' in event ? event.item : null;
+            const item = deleted && typeof deleted === 'object' && 'id' in deleted ? loadedItems.find((row) => row.id === deleted.id) : undefined;
+            if (!item) {
+                return;
+            }
+            loadedItems = loadedItems.filter((row) => row !== item);
+            const index = items.indexOf(item);
+            if (index !== -1) {
+                items.splice(index, 1);
+            }
+            const itemGroup = item.groups?.[0] || 'none';
+            const group = groups[itemGroup];
+            const groupedForItem = groupedItems[itemGroup];
+            if (group && groupedForItem) {
+                const itemInGroupIndex = groupedForItem.findIndex((row) => row === item);
+                if (itemInGroupIndex >= 0) {
+                    groupedForItem.splice(itemInGroupIndex, 1);
+                }
+                const groupIndex = items.findIndex((row) => row.type === 'group' && row.id === group.id);
+                if (groupIndex >= 0) {
+                    const groupItem = items.getItem(groupIndex) as CollectionGroup;
+                    groupItem.count = groupedForItem.length;
+                    updateGroupItemData(groupItem);
+                    items.setItem(groupIndex, groupItem);
+                }
+                // the rows left close the card again
+                setPositions(groupedForItem);
+                groupedForItem.forEach((subItem) => {
+                    const subIndex = items.indexOf(subItem);
+                    if (subIndex !== -1) {
+                        items.setItem(subIndex, subItem);
+                    }
+                });
+            }
+            itemsCount = items.length - 1;
+            await refreshCounts();
         } catch (error) {
             showError(error);
         }
@@ -651,10 +670,12 @@ LEFT JOIN  (
         }
         DEV_LOG && console.log('onMount', !!getMapContext(), !!getMapContext().mapModules['items']);
         getMapContext().mapModules['items'].on('itemChanged', refresh);
+        getMapContext().mapModules['items'].on('itemDeleted', onItemDeleted);
         // TODO: listen for item change
     });
     onDestroy(() => {
         getMapContext().mapModules['items'].off('itemChanged', refresh);
+        getMapContext().mapModules['items'].off('itemDeleted', onItemDeleted);
         if (__ANDROID__) {
             Application.android.off(Application.android.activityBackPressedEvent, onAndroidBackButton);
         }
@@ -696,6 +717,7 @@ LEFT JOIN  (
         }
     }
     async function showItemMoreMenu(item: CollectionItem, event) {
+        ignoreRowTap();
         try {
             const actions: ItemMenuAction[] = [
                 ...(item.route ? [{ id: 'edit', icon: 'ph-pencil-simple', name: lc('edit'), group: 0 }] : []),
@@ -776,6 +798,7 @@ LEFT JOIN  (
                         <label class="items-group-summary" text={groupSummary(item)} visibility={groupSummary(item) ? 'visible' : 'collapse'} />
                     </stacklayout>
                     <RoundButton
+                        accessibilityLabel={item.onMap === 0 ? lc('show_on_map') : lc('hide')}
                         col={1}
                         icon={item.onMap === 0 ? 'ph-eye-slash' : 'ph-eye'}
                         plain={true}
@@ -786,6 +809,7 @@ LEFT JOIN  (
                             switchGroupOnMap(item);
                         }} />
                     <RoundButton
+                        accessibilityLabel={item.collapse ? lc('expand') : lc('fold')}
                         col={2}
                         icon={item.collapse ? 'ph-caret-down' : 'ph-caret-up'}
                         plain={true}
@@ -810,8 +834,15 @@ LEFT JOIN  (
                     on:tap={(event) => onItemTap(item, event)}
                     on:longPress={(event) => onItemLongPress(item, event)}>
                     <!-- a hidden item says so, and shows again in one tap -->
-                    <RoundButton icon="ph-eye-slash" plain={true} size="compact" visibility={item.onMap === 0 ? 'visible' : 'collapse'} onTap={() => showItemOnMapAfterTap(item)} />
-                    <RoundButton icon="ph-dots-three-vertical" plain={true} size="compact" onTap={(event) => showItemMoreMenu(item, event)} />
+                    <RoundButton
+                        accessibilityLabel={lc('show_on_map')}
+                        icon="ph-eye-slash"
+                        plain={true}
+                        size="compact"
+                        visibility={item.onMap === 0 ? 'visible' : 'collapse'}
+                        onTap={() => showItemOnMapAfterTap(item)}
+                    />
+                    <RoundButton accessibilityLabel={lc('more')} icon="ph-dots-three-vertical" plain={true} size="compact" onTap={(event) => showItemMoreMenu(item, event)} />
                 </Row>
             </Template>
         </collectionview>

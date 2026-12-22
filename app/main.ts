@@ -28,6 +28,7 @@ import { installSvelteFlushGuard } from '@shared/utils/svelteFlushGuard';
 import { NestedScrollView } from '@shared/components/NestedScrollView';
 import { SETTINGS_ENABLE_CRASH_REPORT } from '~/utils/constants';
 import { installBottomSheetMinHeight } from '~/utils/ui/bottomSheetSize';
+import { installTapThrottle } from '~/utils/ui/tapThrottle';
 
 // an error thrown by a Svelte update is reported, and the scheduler un-frozen: see the guard
 installSvelteFlushGuard((error) => {
@@ -44,6 +45,7 @@ try {
     installMixins();
     installBottomSheets();
     installBottomSheetMinHeight();
+    installTapThrottle();
     installUIMixins();
     overrideSpanAndFormattedString();
     initialize();

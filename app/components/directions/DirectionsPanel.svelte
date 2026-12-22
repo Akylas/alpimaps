@@ -1,13 +1,9 @@
 <script context="module" lang="ts">
     import { Template } from '@nativescript-community/svelte-native/components';
     import { NativeViewElementNode } from '@nativescript-community/svelte-native/dom';
-    import type { MassifLayer, MassifSource } from '@nativescript-community/ui-massifmaps/api';
     import { CollectionView } from '@nativescript-community/ui-collectionview';
-    import { HorizontalPosition, VerticalPosition } from '@nativescript-community/ui-popover';
-    import { showPopover } from '@nativescript-community/ui-popover/svelte';
     import { DismissReasons } from '@nativescript-community/ui-snackbar';
     import {
-        AccessibilityRole,
         Application,
         ApplicationSettings,
         Color,
@@ -24,7 +20,7 @@
     import { showBottomSheet } from '@nativescript-community/ui-bottomsheet/svelte';
     import { showError } from '@shared/utils/showError';
     import { createEventDispatcher } from '@shared/utils/svelte/ui';
-    import type { Feature, Point } from 'geojson';
+    import type { Feature } from 'geojson';
     import { type ComponentType, onDestroy } from 'svelte';
     import type { Readable } from 'svelte/store';
     import Button from '~/components/ui/Button.svelte';
@@ -33,8 +29,6 @@
     import RoundButton from '~/components/ui/RoundButton.svelte';
     import Surface from '~/components/ui/Surface.svelte';
     import { GeoLocation } from '~/handlers/GeoHandler';
-    import { formatDistance } from '~/helpers/formatter';
-    import { getDistance } from '~/helpers/geolib';
     import { lc } from '~/helpers/locale';
     import { Themes, isEInk, onThemeChanged } from '~/helpers/theme';
     import { type DirectionsMode, type DirectionsPlace, featureDirectionsModes } from '~/mapModules/mapFeatures';
@@ -49,86 +43,32 @@
         defaultProfileCostingOptions,
         getSavedProfile,
         getValhallaSettings,
-        instructionsFromResult,
         removeSavedProfile,
         savedProfile,
-        valhallaSettingIcon,
-        valhallaSettingIsOn,
-        valhallaSettingLevel,
         valhallaSettingToggled
     } from '~/utils/routing';
-    import { activityFromRoute } from '~/utils/routeAnalysis/activity';
-    import { flatSpeedKmh } from '~/utils/routeAnalysis/speeds';
     import type { ValhallaProfile } from '~/utils/routing';
-    import { formatSettingValue, settingCaptions, settingScale } from './profileSettings';
-    import { type MapPos, boundsOfPositions, computeDistanceBetween, fromPosition, isLocationOnPath, toPosition } from '~/utils/geo';
+    import DirectionsSearchRow from './DirectionsSearchRow.svelte';
+    import DirectionsStrip from './DirectionsStrip.svelte';
+    import DirectionsWayPointRow from './DirectionsWayPointRow.svelte';
+    import { appendHistory, copyWayPoints, createWayPoint, wayPointLines, wayPointPositions, wayPointsFromPlaces } from './wayPoints';
+    import { pickJourneyPlace, showProfileSettingsPopover, showRouteOptionsPopover, showSettingSliderPopover } from './directionsPopovers';
+    import { PROFILE_CHOICES, changedSettings, effectiveOptions, optionChips, profileLabel, profileSettingValues } from './profileOptions';
+    import { DirectionsRouteLayer } from './routeLayer';
+    import { type ActivityTypes, type BicycleType, type PedestrianType, alternativeRouteOptions, buildCostingOptions, buildRouteItem, computeStepsOnePass, routingResultToJSON } from './routeCosting';
+    import { type MapPos, boundsOfPositions, computeDistanceBetween, fromPosition } from '~/utils/geo';
     import { computeInsertionIndex } from '~/mapModules/features/routeWaypoint';
     import { ClickType, type ElementClickData, type FeatureClickData, type MapClickData } from '~/mapModules/MapModule';
     import { SETTINGS_DEFAULT_DIRECTION_PROFILE } from '~/utils/constants';
-    import { showSliderPopover, showSnack, showToolTip } from '~/utils/ui';
+    import { showSnack } from '~/utils/ui';
     import { ellipsiseString, promiseSeq } from '~/utils/utils';
-    import { colors, fontScaleMaxed, fonts, windowInset } from '~/variables';
+    import { colors, fontScaleMaxed, windowInset } from '~/variables';
 
     interface ItemFeature extends Feature {
         route?: Route;
         profile?: RouteProfile;
         instructions?: RouteInstruction[];
         stats?: RouteStats;
-    }
-
-    function interpolate(coord1, coord2, t) {
-        return [coord1[0] + (coord2[0] - coord1[0]) * t, coord1[1] + (coord2[1] - coord1[1]) * t];
-    }
-
-    function computeStepsOnePass(coords, stepKm, totalLengthKm) {
-        const startTime = Date.now();
-        const steps = [];
-        let cumulative = 0;
-        let nextStepDist = stepKm;
-        const levels = [100, 50, 10, 5, 1];
-        for (let i = 0; i < coords.length - 1 && nextStepDist <= totalLengthKm; i++) {
-            const a = coords[i];
-            const b = coords[i + 1];
-            const segLen = getDistance(a, b);
-
-            while (nextStepDist <= cumulative + segLen) {
-                const t = (nextStepDist - cumulative) / segLen;
-                const point = interpolate(a, b, t);
-                steps.push({
-                    geometry: {
-                        type: 'Point',
-                        coordinates: point
-                    },
-                    level: levels.findIndex((l) => (nextStepDist / 1000) % l === 0) + 1,
-                    distFromStart: nextStepDist,
-                    distFromStartStr: (nextStepDist / 1000).toFixed(),
-                    distToEnd: totalLengthKm - nextStepDist,
-                    distToEndStr: ((totalLengthKm - nextStepDist) / 1000).toFixed()
-                });
-                nextStepDist += stepKm;
-            }
-            cumulative += segLen;
-        }
-        DEV_LOG && console.log('computesteps', Date.now() - startTime);
-        return steps;
-    }
-
-    function routingResultToJSON(computed: Awaited<ReturnType<typeof packageService.computeRoute>>, costing_options, waypoints, positions: MapPos[]) {
-        DEV_LOG && console.log('routingResultToJSON', waypoints);
-        const instructions = instructionsFromResult(computed.instructions);
-        const route = {
-            costing_options,
-            waypoints: waypoints.map((w) => {
-                if (w.properties.showOnMap) {
-                    w.properties.index = isLocationOnPath({ lat: w.geometry.coordinates[1], lon: w.geometry.coordinates[0] }, positions, false, true, 50);
-                }
-                return w;
-            }),
-            totalTime: computed.totalTime,
-            totalDistance: computed.totalDistance
-        } as Route;
-
-        return { route, instructions };
     }
 
     /** A row of the points: the pill and the air above and below it */
@@ -141,8 +81,6 @@
     const MIN_WAYPOINT_DISTANCE = 10;
     // what stays of the panel under the status bar once a route is computed
     const STRIP_HEIGHT = 36;
-    /** The grabber of the expanded panel: the handle, with room to take hold of it */
-    const GRABBER_HEIGHT = 28;
     /** Set once the tip about computing online has been shown */
     const SETTING_ONLINE_ROUTE_TIP = 'tip_online_route_seen';
     /** Characters of each end of the collapsed summary */
@@ -150,12 +88,10 @@
 </script>
 
 <script lang="ts">
-    let { colorError, colorOnPrimary, colorOnSurface, colorOnSurfaceVariant, colorPrimary } = $colors;
-    $: ({ colorError, colorOnPrimary, colorOnSurface, colorOnSurfaceVariant, colorPrimary } = $colors);
+    let { colorOnPrimary } = $colors;
+    $: ({ colorOnPrimary } = $colors);
     const mapContext = getMapContext();
     const dispatch = createEventDispatcher();
-    let _routeDataSource: MassifSource<'massif::GeoJSONVectorTileDataSource'>;
-    let _routeLayer: MassifLayer<'massif::VectorTileLayer'>;
     let waypoints: ObservableArray<WayPoint> = new ObservableArray([]);
     let nbWayPoints = 0;
     let features: ItemFeature[] = [];
@@ -182,8 +118,8 @@
     let modeHistoryItems: Readable<unknown[]>;
     $: modeHistoryItems = activeMode?.history?.items;
     $: loadModeOptions(activeMode);
-    let bicycle_type: 'enduro' | 'road' | 'normal' | 'gravel' | 'mountain' = ApplicationSettings.getString('bicycle_type', 'normal') as any;
-    let pedestrian_type: 'normal' | 'mountainairing' | 'running' = ApplicationSettings.getString('pedestrian_type', 'normal') as any;
+    let bicycle_type: BicycleType = ApplicationSettings.getString('bicycle_type', 'normal') as any;
+    let pedestrian_type: PedestrianType = ApplicationSettings.getString('pedestrian_type', 'normal') as any;
     let loading = false;
     let loaded = false;
     let gridLayout: NativeViewElementNode<GridLayout>;
@@ -199,19 +135,9 @@
     let requestProfile = ApplicationSettings.getBoolean('auto_fetch_profile', false);
     let requestStats = ApplicationSettings.getBoolean('auto_fetch_stats', false);
 
-    $: buttonsColor = colorOnSurface;
-
     export let editingItem: IItem = null;
     export let translationY = 0;
     export let translationFunction: Function = null;
-
-    const used_settings = {
-        common: ['service_factor', 'service_penalty', 'use_living_streets', 'use_tracks', 'use_ferry'],
-        pedestrian: ['walking_speed', 'weight', 'use_hills', 'max_hiking_difficulty', 'step_penalty', 'driveway_factor', 'walkway_factor', 'sidewalk_factor', 'alley_factor', 'use_roads'],
-        bicycle: ['use_hills', 'weight', 'avoid_bad_surfaces', 'use_roads', 'cycling_speed', 'non_network_penalty', 'exclude_unpaved'],
-        auto: ['use_highways', 'use_distance', 'use_tolls', 'alley_factor'],
-        motorcycle: ['use_highways', 'use_tolls', 'use_trails']
-    };
 
     export let profileCostingOptions = {
         pedestrian: getSavedProfile('pedestrian', 'default', { ...defaultProfileCostingOptions.pedestrian }),
@@ -236,76 +162,7 @@
         removeSavedProfile(profile, 'default');
     }
 
-    function valhallaSettingsDefaultValue(profile: ValhallaProfile, key, currentOptions?) {
-        switch (key) {
-            case 'service_factor':
-                return 1;
-            case 'service_penalty':
-                return 15;
-            case 'use_living_streets':
-                return 0.1;
-            case 'use_tracks':
-                return 0.5;
-            case 'use_hills':
-                return profile === 'bicycle' ? getBicycleUseHills() : getPedestrianUseHills();
-            case 'max_hiking_difficulty':
-                // return pedestrian_type === 'mountainairing' ? 6 : 3;
-                // always return 6 to ensure we use all available paths
-                return 6;
-            case 'step_penalty':
-                return getPedestrianStepPenalty();
-            case 'driveway_factor':
-                return 5;
-            case 'use_ferry':
-                return 0;
-            case 'walkway_factor':
-                return 1;
-            case 'walking_speed':
-                if (currentOptions?.hasOwnProperty('weight')) {
-                    return walkingSpeed() * (1 - currentOptions['weight'] * 0.4);
-                }
-                return walkingSpeed();
-            case 'sidewalk_factor':
-                return 1;
-            case 'avoid_bad_surfaces':
-                return profile === 'bicycle' ? getBicycleAvoidSurface() : 0.25;
-            case 'use_roads':
-                return 0.25;
-            case 'non_network_penalty':
-                return 0;
-            case 'cycling_speed':
-                if (currentOptions?.hasOwnProperty('weight')) {
-                    return getBicycleSpeed() * (1 - currentOptions['weight'] * 0.4);
-                }
-                return getBicycleSpeed();
-            case 'use_highways':
-                return 0.5;
-            case 'use_distance':
-                return 0;
-            case 'use_tolls':
-                return 0.5;
-            case 'alley_factor':
-                return profile === 'auto' ? 1 : 2;
-            case 'use_trails':
-                return 0;
-            case 'bicycle_type':
-                switch (bicycle_type) {
-                    case 'enduro':
-                    case 'mountain':
-                        return 'Mountain';
-                    case 'gravel':
-                        return 'Cross';
-                    case 'road':
-                        return 'Road';
-                    default:
-                        return 'Hybrid';
-                }
-            case 'weight':
-                return 0;
-            case 'exclude_unpaved':
-                return false;
-        }
-    }
+    const activityTypes = (): ActivityTypes => ({ pedestrian: pedestrian_type, bicycle: bicycle_type });
     function switchValhallaSetting(key: string, options: any = profileCostingOptions) {
         try {
             if (options === profileCostingOptions) {
@@ -316,7 +173,7 @@
                 const index = settings.indexOf(options[key]);
                 options[key] = settings[(index + 1) % settings.length];
             } else {
-                options[key] = valhallaSettingToggled(key, profile, effectiveOptions(options, key));
+                options[key] = valhallaSettingToggled(key, profile, effectiveOptions(profile, options, key, activityTypes()));
             }
             profileCostingOptions = profileCostingOptions; // for svelte to see the update
             saveProfileSettings(profile);
@@ -358,27 +215,8 @@
 
     // let steps= [peekHeight];
 
-    onDestroy(() => {
-        if (_routeDataSource) {
-            _routeDataSource = null;
-        }
+    onDestroy(() => routeLayer.destroy());
 
-        if (_routeLayer) {
-            // _routeLayer.setVectorElementEventListener(null);
-            _routeLayer = null;
-        }
-    });
-
-    function getRouteDataSource() {
-        if (!_routeDataSource) {
-            _routeDataSource = mapContext.getMap().source('source.directions', { type: 'geojson', defaultLayerBuffer: 0, simplifyTolerance: 2, minZoom: 0, maxZoom: 24 });
-            _routeDataSource.createLayer('directions');
-        }
-        return _routeDataSource;
-    }
-
-    // while a point of the route is dragged, the route steps back behind the preview that replaces a part of it
-    const DRAG_DIMMED_OPACITY = 0.3;
     const routeDragHost: RouteDragHost = {
         getRoute() {
             if (!visible || loading || activeMode) {
@@ -393,7 +231,7 @@
             return {
                 id: item.properties.id,
                 positions: getRoutePositions(item),
-                waypoints: waypoints['_array'].map((waypoint) => ({ lat: waypoint.geometry.coordinates[1], lon: waypoint.geometry.coordinates[0] })),
+                waypoints: wayPointPositions(waypoints['_array']),
                 profile: item.properties.class,
                 costingOptions: item.route.costing_options,
                 totalDistance: item.route.totalDistance,
@@ -402,50 +240,28 @@
             };
         },
         setRouteDimmed(dimmed) {
-            _routeLayer?.opacity(dimmed ? DRAG_DIMMED_OPACITY : 1);
+            routeLayer.setDimmed(dimmed);
         },
         commit: (index, position) => insertWayPointAndRecompute(index, position)
     };
 
-    function updateRouteLayer() {
-        cancel();
-        const oldLayer = _routeLayer;
-        _routeLayer = null;
-        getRouteLayer(false);
-        mapContext.replaceLayer(oldLayer, _routeLayer);
-    }
-    function getRouteLayer(add = true) {
-        if (!_routeLayer) {
-            _routeLayer = mapContext.getMap().buildLayer(`layer.directions.${mapContext.innerDecoder.handle}`, {
-                type: 'vector',
-                source: getRouteDataSource().id,
-                style: mapContext.innerDecoder.id,
-                labelRenderOrder: 'VECTOR_TILE_RENDER_ORDER_LAST',
-                clickRadius: ApplicationSettings.getNumber('route_click_radius', 16),
-                layerBlendingSpeed: 0,
-                labelBlendingSpeed: 0
-            });
-            _routeLayer.onFeatureClick((e) => {
-                const info = mapContext.featureClickData(e);
-                const feature = features.find((f) => f.properties.id === info.featureData.id);
-                if (feature && info.clickType === ClickType.LONG && repeatWayPoint(feature)) {
-                    e.consumed = true;
-                    return;
-                }
-                if (feature) {
-                    mapContext.selectItem({ item: feature as any, isFeatureInteresting: true });
-                    e.consumed = true;
-                    return;
-                }
-                e.consumed = mapContext.vectorTileElementClicked(info);
-            });
-            if (add) {
-                mapContext.addLayer(_routeLayer, 'directions');
+    const routeLayer = new DirectionsRouteLayer(mapContext, {
+        onFeatureClick(e) {
+            const info = mapContext.featureClickData(e);
+            const feature = features.find((f) => f.properties.id === info.featureData.id);
+            if (feature && info.clickType === ClickType.LONG && repeatWayPoint(feature)) {
+                e.consumed = true;
+                return;
             }
-            mapContext.mapModule('routeDrag')?.attach(routeDragHost);
-        }
-        return _routeLayer;
-    }
+            if (feature) {
+                mapContext.selectItem({ item: feature as any, isFeatureInteresting: true });
+                e.consumed = true;
+                return;
+            }
+            e.consumed = mapContext.vectorTileElementClicked(info);
+        },
+        onLayerBuilt: () => mapContext.mapModule('routeDrag')?.attach(routeDragHost)
+    });
     function reversePoints() {
         if (waypoints.length > 1) {
             waypoints.splice(0, waypoints.length, ...waypoints.reverse());
@@ -466,20 +282,7 @@
     }
 
     function addInternalWayPoint(position: MapPos, metaData?, index?: number) {
-        const id = Date.now() + '';
-        const toAdd: ItemFeature = {
-            type: 'Feature',
-            properties: {
-                id,
-                showOnMap: false,
-                ...metaData
-            },
-            geometry: {
-                type: 'Point',
-                coordinates: [position.lon, position.lat]
-            }
-        };
-        toAdd.properties.name = metaData.title || metaData.name;
+        const toAdd: ItemFeature = createWayPoint(position, metaData);
         if (metaData.isStart) {
             features.unshift(toAdd);
             waypoints.unshift(toAdd as any);
@@ -501,25 +304,7 @@
 
     function updateWayPointLines() {
         features = features.filter((f) => f.geometry.type !== 'LineString');
-        let lastWp: { geometry: Point };
-        waypoints.forEach((w, i) => {
-            if (lastWp) {
-                const id = Date.now() + '' + i;
-                features.push({
-                    type: 'Feature',
-                    properties: {
-                        id,
-                        class: 'waypointline',
-                        text: formatDistance(getDistance(lastWp.geometry.coordinates, w.geometry.coordinates))
-                    },
-                    geometry: {
-                        type: 'LineString',
-                        coordinates: [lastWp.geometry.coordinates, w.geometry.coordinates]
-                    }
-                });
-            }
-            lastWp = w;
-        });
+        features.push(...wayPointLines(waypoints['_array']));
     }
     export function addInternalStartPoint(position: MapPos, metaData?) {
         const firstPoint = waypoints.getItem(0);
@@ -872,55 +657,6 @@
         dispatch('cancel');
         return hide();
     }
-    function walkingSpeed() {
-        return flatSpeedKmh(activityFromRoute({ type: 'pedestrian', subtype: pedestrian_type }));
-    }
-    function getBicycleSpeed() {
-        return flatSpeedKmh(activityFromRoute({ type: 'bicycle', subtype: bicycle_type }));
-    }
-    function getBicycleUseHills() {
-        switch (bicycle_type) {
-            case 'enduro':
-            case 'mountain':
-                return 1;
-            case 'gravel':
-            case 'road':
-                return 0.5;
-            default:
-                return 0.25;
-        }
-    }
-    function getPedestrianUseHills() {
-        switch (pedestrian_type) {
-            case 'mountainairing':
-                return 1;
-            default:
-                return 0.5;
-        }
-    }
-    function getPedestrianStepPenalty() {
-        switch (pedestrian_type) {
-            case 'running':
-                return 130;
-            default:
-                return 10;
-        }
-    }
-
-    function getBicycleAvoidSurface() {
-        switch (bicycle_type) {
-            case 'enduro':
-                return 0;
-            case 'mountain':
-                return 0.25;
-            case 'gravel':
-                return 0.25;
-            case 'road':
-                return 0.75;
-            default:
-                return 0.5;
-        }
-    }
     function getWalkingSpeed() {
         switch (pedestrian_type) {
             case 'running':
@@ -937,34 +673,8 @@
         let route: { route: Route; instructions: RouteInstruction[]; stats?: RouteStats; profile?: RouteProfile };
         let positions;
         const { style, ...options } = optionsWithStyle;
-        const points = waypoints['_array'].map((r) => ({ lat: r.geometry.coordinates[1], lon: r.geometry.coordinates[0] }));
-        const costing_options = {
-            [profile]: Object.assign({}, costingOptions, profileCostingOptions[profile], options || {})
-        };
-
-        if (profile === 'bicycle') {
-            switch (bicycle_type) {
-                case 'enduro':
-                case 'mountain':
-                    costing_options[profile]['bicycle_type'] = 'Mountain';
-                    break;
-                case 'gravel':
-                    costing_options[profile]['bicycle_type'] = 'Cross';
-                    break;
-                case 'road':
-                    costing_options[profile]['bicycle_type'] = 'Road';
-                    break;
-                default:
-                    costing_options[profile]['bicycle_type'] = 'Hybrid';
-                    break;
-            }
-        }
-        const profile_used_settings = used_settings[profile].concat(used_settings.common);
-        profile_used_settings.forEach((key) => {
-            if (!costing_options[profile].hasOwnProperty(key)) {
-                costing_options[profile][key] = valhallaSettingsDefaultValue(profile, key, costing_options[profile]);
-            }
-        });
+        const points = wayPointPositions(waypoints['_array']);
+        const costing_options = buildCostingOptions(profile, activityTypes(), costingOptions, profileCostingOptions[profile], options);
 
         let startTime = Date.now();
         DEV_LOG && console.log('calculateRoute', profile, JSON.stringify(points), JSON.stringify(costing_options));
@@ -989,52 +699,16 @@
 
         if (route && positions) {
             const startTime = Date.now();
-            const id = Date.now();
             const totalDist = route.route.totalDistance;
             const stepDist = totalDist > 30000 ? 10000 : totalDist > 10000 ? 5000 : 1000;
-            const item: any = {
-                type: 'Feature',
-                _parsedRoute: route.route,
-                _parsedInstructions: route.instructions,
-                _parsedStats: route.stats,
-                _parsedProfile: route.profile,
-                get stats() {
-                    return this._parsedStats;
-                },
-                get instructions() {
-                    return this._parsedInstructions;
-                },
-                get route() {
-                    return this._parsedRoute;
-                },
-                get profile() {
-                    return this._parsedProfile;
-                },
-                properties: {
-                    name: formatter.getItemTitle(waypoints.getItem(0)) + ' - ' + formatter.getItemTitle(waypoints.getItem(waypoints.length - 1)),
-                    hasRealName: false,
-                    class: profile,
-                    id,
-                    zoomBounds: boundsOfPositions(positions),
-                    route: {
-                        ...route.route,
-                        type: profile,
-                        subtype: profile === 'pedestrian' ? pedestrian_type : profile === 'bicycle' ? bicycle_type : undefined
-                    },
-                    ...(style ? { style: { color: style.color } } : {}),
-                    ...(route.profile ? { profile: { dplus: route.profile.dplus, dmin: route.profile.dmin } } : {})
-                },
-                _geometry: JSON.stringify({ type: 'LineString', coordinates: positions.map(toPosition) }),
-                get geometry() {
-                    if (!this._parsedGeometry) {
-                        this._parsedGeometry = JSON.parse(this._geometry);
-                    }
-                    return this._parsedGeometry;
-                },
-                toJSON() {
-                    return { type: this.type, id: this.id, properties: this.properties, geometry: this.geometry, stats: this.stats, route: this.route, instructions: this.instructions };
-                }
-            };
+            const item = buildRouteItem({
+                activity: activityTypes(),
+                name: formatter.getItemTitle(waypoints.getItem(0)) + ' - ' + formatter.getItemTitle(waypoints.getItem(waypoints.length - 1)),
+                positions,
+                profile,
+                route,
+                style
+            });
             if (ApplicationSettings.getBoolean('route_compute_steps', false)) {
                 route.route.steps = computeStepsOnePass(item.geometry.coordinates, stepDist, totalDist);
             }
@@ -1080,12 +754,7 @@
     }
     /** Replaces the route's points, and picks the mode asked for. */
     export function setPlaces(places: DirectionsPlace[], modeId?: string) {
-        const id = Date.now();
-        const restored: ItemFeature[] = places.map(({ name, position }, index) => ({
-            type: 'Feature',
-            properties: { id: id + index + '', showOnMap: false, isStart: index === 0, isStop: index === places.length - 1, name },
-            geometry: { type: 'Point', coordinates: [position.lon, position.lat] }
-        }));
+        const restored: ItemFeature[] = wayPointsFromPlaces(places);
         waypoints.splice(0, waypoints.length);
         waypoints.push(...(restored as any));
         nbWayPoints = restored.length;
@@ -1103,7 +772,7 @@
         const routeItem = getRouteItem();
         const [lon, lat] = item.geometry.coordinates;
         const position = { lat, lon };
-        const points: MapPos[] = waypoints['_array'].map((waypoint) => ({ lat: waypoint.geometry.coordinates[1], lon: waypoint.geometry.coordinates[0] }));
+        const points = wayPointPositions(waypoints['_array']);
         if (points.some((point) => computeDistanceBetween(point, position) < MIN_WAYPOINT_DISTANCE)) {
             return null;
         }
@@ -1139,9 +808,6 @@
             setLayerGeoJSONString();
         }
     }
-    function copyWayPoints(source: any[]) {
-        return source.map((waypoint) => ({ ...waypoint, properties: { ...waypoint.properties } }));
-    }
     function takeSnapshot(): RouteSnapshot {
         return { waypoints: copyWayPoints(waypoints['_array']), routes: features.filter((feature) => feature.route), focused: focusedRoute };
     }
@@ -1162,7 +828,7 @@
     }
     /** A route was computed and is shown: it is what an undo comes back to. A drag only gets here on release, with the route it computes. */
     function pushHistory() {
-        history = [...history.slice(0, historyIndex + 1), takeSnapshot()].slice(-MAX_HISTORY);
+        history = appendHistory(history, historyIndex, takeSnapshot(), MAX_HISTORY);
         historyIndex = history.length - 1;
     }
     export function undoRoute() {
@@ -1218,33 +884,7 @@
             const usingOnline = forceOnline || !packageService.offlineRoutingSearchService();
             DEV_LOG && console.log('usingOnline', usingOnline);
             if (computeMultiple) {
-                let options = [];
-                if (profile === 'bicycle') {
-                    options = [
-                        {},
-                        { shortest: true, style: { color: '#5994e0' } },
-                        { avoid_bad_surfaces: 1, use_hills: 1, use_roads: 1, non_network_penalty: 0, style: { color: '#AD5FC4' } },
-                        { avoid_bad_surfaces: 1, use_hills: 0, use_roads: 1, non_network_penalty: 25, style: { color: '#5FC476' } },
-                        { avoid_bad_surfaces: 1, use_hills: 1, use_roads: 0, non_network_penalty: 50, style: { color: '#C49F5F' } }
-                    ];
-                } else if (profile === 'pedestrian') {
-                    options = [
-                        {},
-                        { shortest: true, style: { color: '#5994e0' } },
-                        // very steep
-                        { use_roads: 0, use_hills: 1, style: { color: '#AD5FC4' } },
-                        // least steep
-                        { use_roads: 0, use_hills: 0.4, step_penalty: 60, style: { color: '#5FC476' } }
-                    ];
-                } else {
-                    options = [
-                        {},
-                        { shortest: true, style: { color: '#5994e0' } },
-                        { shortest: false, use_tolls: 1, use_highways: 1, style: { color: '#AD5FC4' } },
-                        { shortest: false, use_tolls: 0, use_highways: 1, style: { color: '#5FC476' } },
-                        { shortest: false, use_highways: 0, style: { color: '#C49F5F' } }
-                    ];
-                }
+                const options = alternativeRouteOptions(profile);
                 const results = usingOnline
                     ? await promiseSeq(
                           options.map((opts) => () => computeAndAddRoute(opts)),
@@ -1285,24 +925,12 @@
             loading = false;
         }
     }
-    function ensureRouteLayer() {
-        return getRouteLayer() !== null;
-    }
     function setLayerGeoJSONString() {
-        ensureRouteLayer();
-        // TODO: fix the timeout should not be needed, but without the first setLayerGeoJSONString wont show anything
-        setTimeout(() => {
-            _routeDataSource.setGeoJSON(1, {
-                type: 'FeatureCollection',
-                features
-            });
-        }, 0);
+        routeLayer.setGeoJSON(() => features);
     }
     function clearRouteDatasource() {
-        if (_routeDataSource) {
+        if (routeLayer.clear()) {
             features = [];
-            _routeDataSource.deleteLayer(1);
-            _routeDataSource.createLayer('directions');
         }
     }
     function clearCurrentRoutes(shouldUpdateGeoJSONLayer = true) {
@@ -1402,63 +1030,35 @@
         }
     }
 
-    // what a setting is at, and where it starts (what a route uses when it was never changed)
-    function profileSettingValues(profileId: ValhallaProfile, key: string) {
-        const options = profileCostingOptions[profileId];
-        const defaultValue = defaultProfileCostingOptions[profileId]?.[key] ?? valhallaSettingsDefaultValue(profileId, key, options);
-        return { value: options[key] ?? defaultValue, defaultValue };
-    }
-    const ACTIVITIES: { [profileId: string]: { value: string; icon: string }[] } = {
-        pedestrian: [
-            { value: 'normal', icon: 'ph-person-simple-walk' },
-            { value: 'mountainairing', icon: 'ph-person-simple-hike' },
-            { value: 'running', icon: 'ph-person-simple-run' }
-        ],
-        bicycle: [
-            { value: 'enduro', icon: 'ph-lightning' },
-            { value: 'road', icon: 'ph-road-horizon' },
-            { value: 'normal', icon: 'ph-bicycle' },
-            { value: 'gravel', icon: 'ph-path' },
-            { value: 'mountain', icon: 'ph-mountains' }
-        ]
-    };
+    const settingValues = (profileId: ValhallaProfile, key: string) => profileSettingValues(profileId, profileCostingOptions[profileId], key, activityTypes());
 
     async function showProfileSettings(profileId: ValhallaProfile, event) {
         try {
-            const SettingsPopover = (await import('~/components/directions/DirectionsSettingsPopover.svelte')).default;
-            await showPopover({
-                view: SettingsPopover,
+            await showProfileSettingsPopover({
                 anchor: event.object,
-                vertPos: VerticalPosition.BELOW,
-                props: {
-                    profile: profileId,
-                    title: profileLabel(profileId),
-                    icon: PROFILE_CHOICES.find((choice) => choice.value === profileId).icon,
-                    activities: ACTIVITIES[profileId]?.map((activityChoice) => ({ ...activityChoice, title: lc(`ps_activity_${activityChoice.value}`) })) ?? null,
-                    activity: profileId === 'bicycle' ? bicycle_type : pedestrian_type,
-                    onActivity: (value: string) => {
-                        // in valhalla the type of bicycle only changes the speed, the surfaces it rides and the defaults of some settings
-                        if (profileId === 'bicycle') {
-                            bicycle_type = value as typeof bicycle_type;
-                            ApplicationSettings.setString('bicycle_type', bicycle_type);
-                        } else {
-                            pedestrian_type = value as typeof pedestrian_type;
-                            ApplicationSettings.setString('pedestrian_type', pedestrian_type);
-                        }
-                    },
-                    getValues: (key: string) => profileSettingValues(profileId, key),
-                    setValue: (key: string, value: number | boolean | null) => {
-                        if (value === null) {
-                            delete profileCostingOptions[profileId][key];
-                        } else {
-                            profileCostingOptions[profileId][key] = value;
-                        }
-                        profileCostingOptions = profileCostingOptions; // for svelte to see the update
-                        saveProfileSettings(profileId);
-                    },
-                    onResetAll: () => resetProfileSettings(profileId),
-                    onInfo: (key: string) => showToolTip(lc(key))
-                }
+                profileId,
+                activity: profileId === 'bicycle' ? bicycle_type : pedestrian_type,
+                onActivity: (value: string) => {
+                    // in valhalla the type of bicycle only changes the speed, the surfaces it rides and the defaults of some settings
+                    if (profileId === 'bicycle') {
+                        bicycle_type = value as typeof bicycle_type;
+                        ApplicationSettings.setString('bicycle_type', bicycle_type);
+                    } else {
+                        pedestrian_type = value as typeof pedestrian_type;
+                        ApplicationSettings.setString('pedestrian_type', pedestrian_type);
+                    }
+                },
+                getValues: (key: string) => settingValues(profileId, key),
+                setValue: (key: string, value: number | boolean | null) => {
+                    if (value === null) {
+                        delete profileCostingOptions[profileId][key];
+                    } else {
+                        profileCostingOptions[profileId][key] = value;
+                    }
+                    profileCostingOptions = profileCostingOptions; // for svelte to see the update
+                    saveProfileSettings(profileId);
+                },
+                onResetAll: () => resetProfileSettings(profileId)
             });
         } catch (error) {
             showError(error);
@@ -1470,31 +1070,17 @@
             if (options === profileCostingOptions) {
                 options = profileCostingOptions[profile];
             }
-            // the same slider as the profile settings: the right end is the more wanted one, a factor or a penalty is drawn reversed
-            const scale = settingScale(key);
-            const { min, max } = scale;
-            const flip = (current: number) => (scale.reversed ? Math.round((min + max - current) * 1e6) / 1e6 : current);
-            const captions = settingCaptions(key);
-            const caption = (end: string) => (captions.literal ? end : lc(`ps_${end}`));
-            const { value, defaultValue } = profileSettingValues(profile, key);
-            await showSliderPopover({
-                debounceDuration: 0,
+            const { value, defaultValue } = settingValues(profile, key);
+            await showSettingSliderPopover({
                 anchor: event.object,
-                vertPos: VerticalPosition.BELOW,
-                min,
-                max,
-                step: scale.step,
-                value: flip(Number(value)),
-                defaultValue: flip(Number(defaultValue)),
-                formatter: (end) => caption(end === min ? captions.left : captions.right),
-                valueFormatter: (current) => formatSettingValue(key, flip(current)),
+                key,
+                value,
+                defaultValue,
                 onChange(sliderValue) {
-                    options[key] = flip(sliderValue);
+                    options[key] = sliderValue;
                     profileCostingOptions = profileCostingOptions; // for svelte to see the update
                     saveProfileSettings(profile);
-                },
-                title: lc(`ps_title_${key}`),
-                icon: valhallaSettingIcon[key]
+                }
             });
             // const SliderPopover = (await import('~/components/common/SliderPopover.svelte')).default;
             // await showPopover({
@@ -1533,31 +1119,23 @@
 
     async function showMoreOptions(event) {
         try {
-            const SwitchMenu = (await import('~/components/ui/SwitchMenu.svelte')).default;
             const switches = [
                 { id: 'auto_fetch_profile', title: lc('auto_fetch_profile'), subtitle: lc('auto_fetch_profile_desc'), value: requestProfile },
                 { id: 'auto_fetch_stats', title: lc('auto_fetch_stats'), subtitle: lc('auto_fetch_stats_desc'), value: requestStats },
                 { id: 'route_compute_steps', title: lc('route_compute_steps'), subtitle: lc('route_compute_steps_desc'), value: ApplicationSettings.getBoolean('route_compute_steps', false) }
             ];
-            await showPopover({
-                view: SwitchMenu,
+            await showRouteOptionsPopover({
                 anchor: event.object,
-                horizPos: HorizontalPosition.ALIGN_RIGHT,
-                vertPos: VerticalPosition.BELOW,
-                props: {
-                    title: lc('route_options'),
-                    icon: 'ph-sliders-horizontal',
-                    switches,
-                    onToggle(id: string, value: boolean) {
-                        ApplicationSettings.setBoolean(id, value);
-                        switch (id) {
-                            case 'auto_fetch_profile':
-                                requestProfile = value;
-                                break;
-                            case 'auto_fetch_stats':
-                                requestStats = value;
-                                break;
-                        }
+                switches,
+                onToggle(id: string, value: boolean) {
+                    ApplicationSettings.setBoolean(id, value);
+                    switch (id) {
+                        case 'auto_fetch_profile':
+                            requestProfile = value;
+                            break;
+                        case 'auto_fetch_stats':
+                            requestStats = value;
+                            break;
                     }
                 }
             });
@@ -1566,23 +1144,7 @@
         }
     }
 
-    // stations, stops and cities first: these are what a journey starts and ends at
-    async function pickPlace(event): Promise<any> {
-        const SearchModal = (await import('~/components/search/SearchModal.svelte')).default;
-        const position = fromPosition(mapContext.getMap().camera().position()) as GeoLocation;
-        const anchorView = event.object as View;
-        return showPopover({
-            vertPos: VerticalPosition.ALIGN_TOP,
-            horizPos: HorizontalPosition.ALIGN_LEFT,
-            view: SearchModal,
-            anchor: anchorView,
-            props: {
-                width: Utils.layout.toDeviceIndependentPixels(anchorView.getMeasuredWidth()),
-                position,
-                rankMode: 'journey'
-            }
-        });
-    }
+    const pickPlace = (event) => pickJourneyPlace(event.object as View, () => fromPosition(mapContext.getMap().camera().position()) as GeoLocation);
     // the row after a lone first point: searching it adds the other end, no need to tap the map
     async function searchSecondPoint(event) {
         try {
@@ -1638,46 +1200,6 @@
         refreshCollectionView();
     });
 
-    function profileLabel(id: string) {
-        switch (id) {
-            case 'auto':
-                return lc('car');
-            case 'motorcycle':
-                return lc('motorcycle');
-            case 'pedestrian':
-                return lc('walk');
-            default:
-                return lc('bicycle');
-        }
-    }
-
-    // the short names the option chips carry
-    const OPTION_LABELS = {
-        use_highways: 'highways',
-        use_tolls: 'tolls',
-        use_roads: 'roads',
-        use_hills: 'hills',
-        non_network_penalty: 'off_network',
-        weight: 'weight',
-        avoid_bad_surfaces: 'surfaces',
-        driveway_factor: 'driveways',
-        step_penalty: 'steps'
-    };
-    // the chips of each profile: the settings a tap turns and a hold sets exactly
-    const PROFILE_OPTIONS: { [profile in ValhallaProfile]?: string[] } = {
-        auto: ['use_highways', 'use_tolls'],
-        motorcycle: ['use_highways', 'use_tolls'],
-        bicycle: ['use_roads', 'use_hills', 'non_network_penalty', 'weight', 'avoid_bad_surfaces'],
-        pedestrian: ['driveway_factor', 'use_hills', 'weight', 'step_penalty']
-    };
-
-    // `image` is what the system's segmented control draws for an icon-only segment (iOS)
-    const PROFILE_CHOICES: { value: ValhallaProfile; icon: string; image: string }[] = [
-        { value: 'auto', icon: 'ph-car', image: 'res://ph_car' },
-        { value: 'motorcycle', icon: 'ph-motorcycle', image: 'res://ph_motorcycle' },
-        { value: 'pedestrian', icon: 'ph-person-simple-walk', image: 'res://ph_person_simple_walk' },
-        { value: 'bicycle', icon: 'ph-bicycle', image: 'res://ph_bicycle' }
-    ];
     // a feature's mode (public transport) comes after the profiles
     $: choices = [
         ...PROFILE_CHOICES.map((choice) => ({ ...choice, title: profileLabel(choice.value) })),
@@ -1693,30 +1215,8 @@
         }
     }
 
-    // a setting nobody changed is not in the profile's options: it is at the value a route starts with
-    // (the profile's options are an argument: a reactive statement only follows what it names itself)
-    // eslint-disable-next-line @typescript-eslint/no-unused-vars
-    function effectiveOptions(options: { [key: string]: unknown }, key: string, ..._activityTypes: string[]) {
-        return { [key]: options[key] ?? valhallaSettingsDefaultValue(profile, key, options) };
-    }
-    // a setting is changed when it is not what the profile starts with
-    function isSettingChanged(profileId: ValhallaProfile, options: { [key: string]: unknown }, key: string) {
-        const startValue = defaultProfileCostingOptions[profileId]?.[key] ?? valhallaSettingsDefaultValue(profileId, key, options);
-        return options[key] !== undefined && options[key] !== startValue;
-    }
-    // the arguments after the options only make svelte run it again when the type of activity (which changes the defaults) does
-    // eslint-disable-next-line @typescript-eslint/no-unused-vars
-    function changedSettings(profileId: ValhallaProfile, options: { [key: string]: unknown }, ..._activityTypes: string[]) {
-        return used_settings[profileId].concat(used_settings.common).filter((key) => isSettingChanged(profileId, options, key));
-    }
-    $: profileChanged = !activeMode && changedSettings(profile, profileCostingOptions[profile], pedestrian_type, bicycle_type).length > 0;
-    $: optionChips = activeMode
-        ? []
-        : (PROFILE_OPTIONS[profile] ?? []).map((key) => {
-              const options = effectiveOptions(profileCostingOptions[profile], key, pedestrian_type, bicycle_type);
-              // on: turned up at all within its range, what a tap toggles; the meter is where it is in that range
-              return { key, icon: valhallaSettingIcon[key], label: lc(OPTION_LABELS[key]), level: valhallaSettingLevel(key, profile, options), on: valhallaSettingIsOn(key, profile, options) };
-          });
+    $: profileChanged = !activeMode && changedSettings(profile, profileCostingOptions[profile], { pedestrian: pedestrian_type, bicycle: bicycle_type }).length > 0;
+    $: chips = activeMode ? [] : optionChips(profile, profileCostingOptions[profile], { pedestrian: pedestrian_type, bicycle: bicycle_type });
 </script>
 
 <!-- the panel hangs from the top of the screen, docked: rounded at the bottom only (UX rule 1) -->
@@ -1742,7 +1242,7 @@
                 use:swallowTaps>
                 <!-- the travel mode: the chosen one names itself and says it has settings under a hold -->
                 <gridlayout colSpan={2} columns="auto,*">
-                    <RoundButton class="dir-back" icon="ph-arrow-left" plain={true} size="bar" verticalAlignment="middle" onTap={() => cancel()} />
+                    <RoundButton class="dir-back" accessibilityLabel={lc('back')} icon="ph-arrow-left" plain={true} size="bar" verticalAlignment="middle" onTap={() => cancel()} />
                     <gridlayout col={1} marginLeft={8} verticalAlignment="middle">
                         <ChoiceBar
                             card={false}
@@ -1768,59 +1268,27 @@
                     on:itemReorderStarting={onItemReorderStarting}
                     on:itemReordered={onItemReordered}>
                     <Template let:item>
-                        <gridlayout columns="30,*">
-                            <!-- the line of the route: where it starts, the stops, where it ends -->
-                            <canvaslabel color={buttonsColor}>
-                                <cspan
-                                    fontFamily={$fonts.ph}
-                                    fontSize={12 * $fontScaleMaxed}
-                                    horizontalAlignment="center"
-                                    text="ph-dots-three-vertical"
-                                    verticalAlignment="top"
-                                    visibility={item.properties.isStart ? 'hidden' : 'visible'} />
-                                <cspan
-                                    fontFamily={$fonts.ph}
-                                    fontSize={12 * $fontScaleMaxed}
-                                    horizontalAlignment="center"
-                                    text="ph-dots-three-vertical"
-                                    verticalAlignment="bottom"
-                                    visibility={item.properties.isStop ? 'hidden' : 'visible'} />
-                                <cspan
-                                    color={isEInk ? buttonsColor : item.properties.isStop ? colorError : item.properties.isStart ? colorPrimary : colorOnSurfaceVariant}
-                                    fontFamily={item.properties.isStart ? $fonts.ph : $fonts.phf}
-                                    fontSize={(item.properties.isStop ? 22 : item.properties.isStart ? 20 : 10) * $fontScaleMaxed}
-                                    horizontalAlignment="center"
-                                    text={item.properties.isStop ? 'phf-map-pin' : item.properties.isStart ? 'ph-target' : 'phf-circle'}
-                                    verticalAlignment="middle" />
-                            </canvaslabel>
-                            <gridlayout class="dir-point" col={1} columns="auto,*,auto,auto" height={DIR_POINT_HEIGHT * $fontScaleMaxed} on:tap={(event) => openSearchFromItem(event, item)}>
-                                <label class="dir-point-grip" fontFamily={$fonts.ph} text="ph-dots-six-vertical" />
-                                <label class="dir-point-title ignoreA11yFontScale" col={1} fontSize={15 * $fontScaleMaxed} lineBreak="end" maxLines={1} text={formatter.getItemTitle(item)} />
-                                <RoundButton col={2} icon="ph-eye" plain={true} selected={item.properties.showOnMap} size="compact" onTap={() => toggleWayPointShowOnMap(item)} />
-                                <RoundButton col={3} icon="ph-trash" plain={true} size="compact" onTap={() => clearWayPoint(item)} />
-                            </gridlayout>
-                        </gridlayout>
+                        <DirectionsWayPointRow
+                            {item}
+                            pointHeight={DIR_POINT_HEIGHT * $fontScaleMaxed}
+                            onDelete={() => clearWayPoint(item)}
+                            onSearch={(event) => openSearchFromItem(event, item)}
+                            onToggleShowOnMap={() => toggleWayPointShowOnMap(item)} />
                     </Template>
                 </collectionview>
                 <!-- the second row after a lone first point: search the other end, no need to tap the map -->
-                <gridlayout
+                <DirectionsSearchRow
                     colSpan={2}
-                    columns="30,*"
                     height={ROW_HEIGHT * $fontScaleMaxed}
                     marginRight={48}
                     marginTop={ROW_HEIGHT * $fontScaleMaxed}
+                    pointHeight={DIR_POINT_HEIGHT * $fontScaleMaxed}
                     row={1}
                     verticalAlignment="top"
-                    visibility={nbWayPoints === 1 ? 'visible' : 'collapse'}>
-                    <canvaslabel color={buttonsColor}>
-                        <cspan fontFamily={$fonts.ph} fontSize={12 * $fontScaleMaxed} horizontalAlignment="center" text="ph-dots-three-vertical" verticalAlignment="top" />
-                        <cspan color={isEInk ? buttonsColor : colorError} fontFamily={$fonts.phf} fontSize={22 * $fontScaleMaxed} horizontalAlignment="center" text="phf-map-pin" verticalAlignment="middle" />
-                    </canvaslabel>
-                    <gridlayout class="dir-point empty" col={1} height={DIR_POINT_HEIGHT * $fontScaleMaxed} on:tap={searchSecondPoint}>
-                        <label class="dir-point-title ignoreA11yFontScale" color={colorOnSurfaceVariant} fontSize={15 * $fontScaleMaxed} lineBreak="end" marginLeft={16} maxLines={1} text={lc('search_destination')} />
-                    </gridlayout>
-                </gridlayout>
+                    visibility={nbWayPoints === 1 ? 'visible' : 'collapse'}
+                    onSearch={searchSecondPoint} />
                 <RoundButton
+                    accessibilityLabel={lc('reverse_route')}
                     col={1}
                     disabled={nbWayPoints < 2}
                     horizontalAlignment="right"
@@ -1839,7 +1307,7 @@
                                 <svelte:component this={modeOptions} />
                             {/if}
                         {:else}
-                            {#each optionChips as chip (chip.key)}
+                            {#each chips as chip (chip.key)}
                                 <OptionChip icon={chip.icon} label={chip.label} level={chip.level} on={chip.on} onLongPress={(event) => setSliderCostingOptions(chip.key, event)} onTap={() => switchValhallaSetting(chip.key)} />
                             {/each}
                             <OptionChip icon="ph-timer" label={lc('shortest')} on={costingOptions.shortest} onTap={() => (costingOptions.shortest = !costingOptions.shortest)} />
@@ -1858,52 +1326,34 @@
                         onTap={() => (activeMode ? computeMode() : computeRoutes())} />
                     <activityindicator busy={true} color={isEInk ? 'white' : colorOnPrimary} height={28} horizontalAlignment="center" verticalAlignment="middle" visibility={loading ? 'visible' : 'hidden'} width={28} />
                     {#if !activeMode}
-                        <RoundButton col={1} disabled={!canUndo || loading} icon="ph-arrow-counter-clockwise" marginLeft={8} size="bar" tonal={true} onTap={undoRoute} />
-                        <RoundButton col={2} disabled={!canRedo || loading} icon="ph-arrow-clockwise" marginLeft={8} size="bar" tonal={true} onTap={redoRoute} />
-                        <RoundButton col={3} icon="ph-dots-three-vertical" marginLeft={8} size="bar" tonal={true} onTap={showMoreOptions} />
+                        <RoundButton
+                            accessibilityLabel={lc('undo')}
+                            col={1}
+                            disabled={!canUndo || loading}
+                            icon="ph-arrow-counter-clockwise"
+                            marginLeft={8}
+                            size="bar"
+                            tonal={true}
+                            onTap={undoRoute}
+                        />
+                        <RoundButton accessibilityLabel={lc('redo')} col={2} disabled={!canRedo || loading} icon="ph-arrow-clockwise" marginLeft={8} size="bar" tonal={true} onTap={redoRoute} />
+                        <RoundButton accessibilityLabel={lc('more')} col={3} icon="ph-dots-three-vertical" marginLeft={8} size="bar" tonal={true} onTap={showMoreOptions} />
                     {:else if $modeHistoryItems?.length > 0}
-                        <RoundButton col={3} icon="ph-clock-counter-clockwise" marginLeft={8} size="bar" tonal={true} onTap={() => activeMode.history.show()} />
+                        <RoundButton accessibilityLabel={lc('history')} col={3} icon="ph-clock-counter-clockwise" marginLeft={8} size="bar" tonal={true} onTap={() => activeMode.history.show()} />
                     {/if}
-                    <RoundButton col={4} disabled={!canExpandList} icon={listExpanded ? 'ph-caret-up' : 'ph-caret-down'} marginLeft={8} size="bar" tonal={true} onTap={toggleListExpanded} />
+                    <RoundButton
+                        accessibilityLabel={listExpanded ? lc('fold') : lc('expand')}
+                        col={4}
+                        disabled={!canExpandList}
+                        icon={listExpanded ? 'ph-caret-up' : 'ph-caret-down'}
+                        marginLeft={8}
+                        size="bar"
+                        tonal={true}
+                        onTap={toggleListExpanded}
+                    />
                 </gridlayout>
             </gridlayout>
-            <!-- the grabber of the expanded panel, and all that remains of it once collapsed -->
-            <gridlayout
-                accessibilityLabel={lc('directions_expand')}
-                accessibilityRole={AccessibilityRole.Button}
-                columns="*,auto"
-                height={panelState === 'collapsed' ? stripHeight + stripCap : GRABBER_HEIGHT}
-                ios:iosIgnoreSafeArea={true}
-                isEnabled={!loading}
-                rows="auto,*"
-                on:tap={onStripTap}
-                on:swipe={onStripSwipe}>
-                <absolutelayout class="ui-grabber" colSpan={2} marginTop={panelState === 'collapsed' ? stripCap + 1 : 6} verticalAlignment="top" />
-                <label
-                    class="ignoreA11yFontScale"
-                    color={buttonsColor}
-                    fontSize={15 * $fontScaleMaxed}
-                    lineBreak="end"
-                    marginLeft={16}
-                    maxLines={1}
-                    row={1}
-                    verticalTextAlignment="center"
-                    visibility={panelState === 'collapsed' ? 'visible' : 'hidden'}>
-                    <span fontFamily={$fonts.ph} fontSize={18 * $fontScaleMaxed} text={summary.icon + '  '} />
-                    <span text={summary.text} />
-                </label>
-                <label
-                    class="ignoreA11yFontScale"
-                    col={1}
-                    color={buttonsColor}
-                    fontFamily={$fonts.ph}
-                    fontSize={20 * $fontScaleMaxed}
-                    marginRight={16}
-                    row={1}
-                    text="ph-caret-down"
-                    verticalTextAlignment="center"
-                    visibility={panelState === 'collapsed' ? 'visible' : 'hidden'} />
-            </gridlayout>
+            <DirectionsStrip {loading} {panelState} {stripCap} {stripHeight} {summary} onSwipe={onStripSwipe} onTap={onStripTap} />
         </stacklayout>
 </Surface>
 {/if}

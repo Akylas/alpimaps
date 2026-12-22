@@ -170,9 +170,29 @@
 <canvasview bind:this={statsCanvas} {...$$restProps} on:draw={drawStats}>
     <!-- a button that has nothing to go to is gone, not disabled: one disabled while it is pressed keeps its pressed look -->
     {#if viewIndex < viewIds.length - 1}
-        <IconButton fontSize={18} horizontalAlignment="right" marginRight={4} marginTop={4} size={36} text="mdi-chevron-right" verticalAlignment="top" on:tap={() => setStatsKey(viewIds[viewIndex + 1])} />
+        <IconButton
+            fontSize={18}
+            horizontalAlignment="right"
+            marginRight={4}
+            marginTop={4}
+            size={36}
+            text="mdi-chevron-right"
+            tooltip={lc('next')}
+            verticalAlignment="top"
+            on:tap={() => setStatsKey(viewIds[viewIndex + 1])}
+        />
     {/if}
     {#if viewIndex > 0}
-        <IconButton fontSize={18} horizontalAlignment="right" marginRight={40} marginTop={4} size={36} text="mdi-chevron-left" verticalAlignment="top" on:tap={() => setStatsKey(viewIds[viewIndex - 1])} />
+        <IconButton
+            fontSize={18}
+            horizontalAlignment="right"
+            marginRight={40}
+            marginTop={4}
+            size={36}
+            text="mdi-chevron-left"
+            tooltip={lc('previous')}
+            verticalAlignment="top"
+            on:tap={() => setStatsKey(viewIds[viewIndex - 1])}
+        />
     {/if}
 </canvasview>

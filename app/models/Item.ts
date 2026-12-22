@@ -329,7 +329,7 @@ export class ItemRepository extends BaseRepository<Item> {
             onMap: item.onMap,
             image_path: item.image_path,
             properties: item._properties || (JSON.stringify(item.properties) as any),
-            route: item._route || (JSON.stringify(item.route) as any),
+            route: item._route || (item.route ? (JSON.stringify(item.route) as any) : null),
             profile: item._profile || (JSON.stringify(item.profile) as any),
             stats: item._stats || (JSON.stringify(item.stats) as any),
             analysis: analysisColumn(item) as any,
@@ -345,7 +345,8 @@ export class ItemRepository extends BaseRepository<Item> {
                 // onMap: item.onMap,
                 image_path: item.image_path,
                 properties: item._properties || JSON.stringify(item.properties),
-                route: item._route || JSON.stringify(item.route),
+                // no route stays SQL NULL: the text 'null' would make a marker pass `"route" IS NOT NULL`
+                route: item._route || (item.route ? JSON.stringify(item.route) : null),
                 profile: item._profile || JSON.stringify(item.profile),
                 stats: item._stats || JSON.stringify(item.stats),
                 analysis: analysisColumn(item),

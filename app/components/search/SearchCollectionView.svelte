@@ -27,6 +27,7 @@
     import { arraySortOn } from '~/utils/utils';
     import { colors } from '~/variables';
     import SearchRow from '~/components/search/SearchRow.svelte';
+    import { isSameResult } from '~/components/search/searchContent';
     import { rowPosition } from '~/components/ui/classes';
     import { HereFeature, PhotonFeature } from './Features';
 
@@ -249,14 +250,23 @@
             }
             // the station query and the general one both find a station
             const seen = new Set<string>();
+            // the sources do not tag a stop the same way: the same name next to it is the same stop
+            const kept: SearchItem[] = [];
             function addItems(allItems: SearchItem[]) {
                 const items = allItems.filter((candidate) => {
                     const { osm_id: osmId, osm_type: osmType } = candidate.properties;
-                    if (osmId === undefined) {
-                        return true;
+                    if (osmId !== undefined) {
+                        const key = `${osmType}${osmId}`;
+                        if (seen.has(key)) {
+                            return false;
+                        }
+                        seen.add(key);
                     }
-                    const key = `${osmType}${osmId}`;
-                    return !seen.has(key) && !!seen.add(key);
+                    if (kept.some((other) => isSameResult(candidate, other))) {
+                        return false;
+                    }
+                    kept.push(candidate);
+                    return true;
                 });
                 if (newDataItems.length === 0) {
                     dataItems = newDataItems = new ObservableArray(items.slice().sort((first, second) => (precedes(first, second) ? -1 : precedes(second, first) ? 1 : 0)));

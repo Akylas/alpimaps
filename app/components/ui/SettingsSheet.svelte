@@ -9,6 +9,7 @@
     import { AccessibilityRole, Color, type EventData, type GridLayout } from '@nativescript/core';
     import { onMount } from 'svelte';
     import { quickReturn } from '~/components/common/quickReturn';
+    import { lc } from '~/helpers/locale';
     import { isEInk, isGlass } from '~/helpers/theme';
     import { colors, fonts, screenHeightDips, windowInset } from '~/variables';
     import { SHEET_HANDLE_SPACE, bottomSafeInset } from './metrics';
@@ -106,7 +107,7 @@
             </label>
             <stacklayout col={2} orientation="horizontal" verticalAlignment="middle">
                 <slot name="headerEnd">
-                    <RoundButton icon="ph-x" onTap={() => onClose?.()} visibility={onClose ? 'visible' : 'collapse'} />
+                    <RoundButton accessibilityLabel={lc('close')} icon="ph-x" onTap={() => onClose?.()} visibility={onClose ? 'visible' : 'collapse'} />
                 </slot>
             </stacklayout>
         </gridlayout>

@@ -1,7 +1,7 @@
 <script lang="ts">
     // One option of a layer, drawn like a setting of the profile popover: a slider (`SettingRow`), a switch, a choice (a segmented bar for up to
     // three values, else a chip that opens a menu), or a colour. A dot and an arrow back say the layer has a value of its own.
-    import { Color } from '@nativescript/core';
+    import { AccessibilityRole, Color } from '@nativescript/core';
     import { showError } from '@shared/utils/showError';
     import { HorizontalPosition, VerticalPosition } from '@nativescript-community/ui-popover';
     import Segmented from '~/components/ui/Segmented.svelte';
@@ -52,13 +52,31 @@
 {#if option.type === 'enum' && option.values.length <= 3}
     <gridlayout class="layer-option" columns="*,auto" rows="auto,auto">
         <label class="ui-srow-title" text={title} />
-        <label class="ui-srow-reset" col={1} fontFamily={$fonts.ph} text="ph-arrow-counter-clockwise" visibility={$overridden ? 'visible' : 'collapse'} on:tap={() => store.reset()} />
+        <label
+            class="ui-srow-reset"
+            accessibilityLabel={lc('reset')}
+            accessibilityRole={AccessibilityRole.Button}
+            col={1}
+            fontFamily={$fonts.ph}
+            text="ph-arrow-counter-clockwise"
+            visibility={$overridden ? 'visible' : 'collapse'}
+            on:tap={() => store.reset()}
+        />
         <Segmented colSpan={2} marginTop={8} onChange={(value) => store.set(`${value}`)} options={option.values.map((value) => ({ value, title: value.toLowerCase() }))} row={1} value={`${$store}`} />
     </gridlayout>
 {:else if option.type === 'enum'}
     <gridlayout class="layer-option inline" columns="*,auto,auto" on:tap={pickChoice}>
         <label class="ui-srow-title" text={title} />
-        <label class="ui-srow-reset" col={1} fontFamily={$fonts.ph} text="ph-arrow-counter-clockwise" visibility={$overridden ? 'visible' : 'collapse'} on:tap={() => store.reset()} />
+        <label
+            class="ui-srow-reset"
+            accessibilityLabel={lc('reset')}
+            accessibilityRole={AccessibilityRole.Button}
+            col={1}
+            fontFamily={$fonts.ph}
+            text="ph-arrow-counter-clockwise"
+            visibility={$overridden ? 'visible' : 'collapse'}
+            on:tap={() => store.reset()}
+        />
         <label class="ui-chip ui-srow-value" col={2}>
             <span text={`${$store}`.toLowerCase()} />
             <span fontFamily={$fonts.ph} text=" ph-caret-down" />
@@ -67,7 +85,16 @@
 {:else if option.type === 'color'}
     <gridlayout class="layer-option inline" columns="*,auto,auto,auto" on:longPress={() => store.reset()} on:tap={pick}>
         <label class="ui-srow-title" text={title} />
-        <label class="ui-srow-reset" col={1} fontFamily={$fonts.ph} text="ph-arrow-counter-clockwise" visibility={$overridden ? 'visible' : 'collapse'} on:tap={() => store.reset()} />
+        <label
+            class="ui-srow-reset"
+            accessibilityLabel={lc('reset')}
+            accessibilityRole={AccessibilityRole.Button}
+            col={1}
+            fontFamily={$fonts.ph}
+            text="ph-arrow-counter-clockwise"
+            visibility={$overridden ? 'visible' : 'collapse'}
+            on:tap={() => store.reset()}
+        />
         <absolutelayout class="layer-swatch" backgroundColor={toColor($store)} col={2} />
         <label class="ui-chip ui-srow-value" col={3} text={`${$store}`.toUpperCase()} />
     </gridlayout>

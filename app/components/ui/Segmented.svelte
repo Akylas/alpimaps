@@ -3,8 +3,10 @@
     // on iOS, a connected button group on Android. A value and a callback, no store: the caller decides where the value lives.
     // An option is a title, an icon (a Phosphor glyph, `ph-name`) or both: both are one rich text, which iOS draws into an
     // image because a segment there only shows plain text.
-    import { SegmentedBarItem } from '@nativescript-community/ui-segmentedbar';
+    import type { NativeViewElementNode } from '@nativescript-community/svelte-native/dom';
+    import { SegmentedBar, SegmentedBarItem } from '@nativescript-community/ui-segmentedbar';
     import { Color, FormattedString, ImageSource, Span } from '@nativescript/core';
+    import { afterUpdate } from 'svelte';
     import { colors, fonts } from '~/variables';
 
     interface Option {
@@ -91,6 +93,30 @@
             onChange?.(option.value);
         }
     }
+
+    // An icon or rich text segment has no plain title: VoiceOver reads the image (iOS), TalkBack the glyph (Android).
+    // The title of the option is its label; the system announces the chosen one as selected.
+    let bar: NativeViewElementNode<SegmentedBar>;
+    function labelSegments() {
+        const native = bar?.nativeView;
+        if (!native) {
+            return;
+        }
+        options.forEach((option, index) => {
+            if (!option.title) {
+                return;
+            }
+            if (__IOS__) {
+                const image = native.ios?.imageForSegmentAtIndex(index);
+                if (image) {
+                    image.accessibilityLabel = option.title;
+                }
+            } else {
+                native.android?.getChildAt(index)?.setContentDescription(option.title);
+            }
+        });
+    }
+    afterUpdate(labelSegments);
 </script>
 
-<segmentedbar class={className} {items} {selectedIndex} {...$$restProps} on:selectedIndexChange={handleSelected} />
+<segmentedbar bind:this={bar} class={className} {items} {selectedIndex} {...$$restProps} on:selectedIndexChange={handleSelected} />

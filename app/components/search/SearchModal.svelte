@@ -130,7 +130,16 @@
                 on:textChange={onTextChange}
                 on:unloaded={blurTextField} />
             <activityindicator busy={true} col={2} height={20} margin="0 8" visibility={loading ? 'visible' : 'collapse'} width={20} />
-            <IconButton col={3} color={colorOnSurfaceVariant} isVisible={!!currentSearchText?.length && !loading} size={40} text="mdi-close" verticalAlignment="middle" on:tap={clearText} />
+            <IconButton
+                col={3}
+                color={colorOnSurfaceVariant}
+                isVisible={!!currentSearchText?.length && !loading}
+                size={40}
+                text="mdi-close"
+                tooltip={lc('clear')}
+                verticalAlignment="middle"
+                on:tap={clearText}
+            />
         </gridlayout>
         <SearchCollectionView bind:this={collectionView} {rankMode} row={1} showItemMenu={false} on:tap={close} />
     </gridlayout>

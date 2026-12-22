@@ -1,22 +1,14 @@
 <script context="module" lang="ts">
     import { share } from '@akylas/nativescript-app-utils/share';
-    import { isSensorAvailable } from '@nativescript-community/sensors';
     import * as api from '@nativescript-community/ui-massifmaps/api';
-    import type { MassifLayer, MassifMap, MassifObject, MassifSource } from '@nativescript-community/ui-massifmaps/api';
+    import type { MassifLayer, MassifMap, MassifSource } from '@nativescript-community/ui-massifmaps/api';
     import type { MassifMap as MassifMapView } from '@nativescript-community/ui-massifmaps/ui';
-    import { openFilePicker } from '@nativescript-community/ui-document-picker';
     import { isBottomSheetOpened, showBottomSheet } from '@nativescript-community/ui-bottomsheet/svelte';
-    import { showSettingsSheet } from '~/components/ui/sheetOptions';
-    import { prompt } from '@nativescript-community/ui-dialogs';
-    import { HorizontalPosition, VerticalPosition } from '@nativescript-community/ui-popover';
-    import { closePopover, showPopover } from '@nativescript-community/ui-popover/svelte';
     import { getUniversalLink, registerUniversalLinkCallback } from '@nativescript-community/universal-links';
-    import { Application, ApplicationSettings, Color, File, GridLayout, Page, Utils } from '@nativescript/core';
+    import { Application, ApplicationSettings, Color, GridLayout, Page, Utils } from '@nativescript/core';
     import type { AndroidActivityBackPressedEventData, OrientationChangedEventData } from '@nativescript/core/application/application-interfaces';
-    import { Folder, knownFolders, path } from '@nativescript/core/file-system';
-    import { Screen } from '@nativescript/core/platform';
-    import { SDK_VERSION, debounce } from '@nativescript/core/utils';
-    import { Sentry, isSentryEnabled } from '@shared/utils/sentry';
+    import { SDK_VERSION } from '@nativescript/core/utils';
+    import { isSentryEnabled } from '@shared/utils/sentry';
     import { showError } from '@shared/utils/showError';
     import { globalObservable } from '@shared/utils/svelte/ui';
     import { tryCatch, tryCatchFunction } from '@shared/utils/ui';
@@ -32,11 +24,10 @@
     import RouteDragOverlay from '~/components/directions/RouteDragOverlay.svelte';
     import LocationInfoPanel from '~/components/map/LocationInfoPanel.svelte';
     import MapScrollingWidgets from '~/components/map/MapScrollingWidgets.svelte';
-    import { featureRows } from '~/components/map/mainMenuState';
     import Search from '~/components/search/Search.svelte';
     import { GeoHandler } from '~/handlers/GeoHandler';
-    import { l, lc, onLanguageChanged, onMapLanguageChanged } from '~/helpers/locale';
-    import { currentRealTheme, forceDarkMode, isDarkTheme, isEInk, theme, toggleForceDarkMode } from '~/helpers/theme';
+    import { l, lc } from '~/helpers/locale';
+    import { currentRealTheme, isDarkTheme, isEInk, theme } from '~/helpers/theme';
     import watcher from '~/helpers/watcher';
     import CustomLayersModule from '~/mapModules/CustomLayersModule';
     import ItemsModule from '~/mapModules/ItemsModule';
@@ -47,22 +38,10 @@
     import { registerRouteDragModule } from '~/mapModules/RouteDragModule';
     import type { LayerType } from '~/mapModules/layerStack';
     import { LayerStack } from '~/mapModules/layerStack';
-    import {
-        ClickType,
-        type ElementClickData,
-        type FeatureClickData,
-        type MapClickData,
-        type MapDecoder,
-        type MapMoveReason,
-        getMapContext,
-        handleMapAction,
-        setMapContext
-    } from '~/mapModules/MapModule';
+    import { getMapContext, setMapContext } from '~/mapModules/MapModule';
     import { registerMapModule } from '~/mapModules/registry';
     import { installMacMouse } from './macMouse';
-    import { FeaturePicker, clearIgnoreNextMapClick, consumeIgnoreNextMapClick, isOverlayPickerPending } from '~/mapModules/featurePicker';
-    import { featureMenuItems, featureShowsItemButtons, featureSideButtons } from '~/mapModules/mapFeatures';
-    import { isLensFeature } from '~/routeFeatures/lens/sections';
+    import { featureMenuItems, featureSideButtons } from '~/mapModules/mapFeatures';
     // registers the built-in map features; imported for side effect
     import '~/mapModules/features/admin';
     import '~/mapModules/features/colorBoost';
@@ -79,7 +58,7 @@
     import '~/features';
     import { startWebServerIfWanted, stopWebServer } from '~/mapModules/features/tileServer';
     import { keepScreenAwake, keepScreenAwakeFullBrightness } from '~/mapModules/features/screenAwake';
-    import UserLocationModule, { getUserBitmapUrl } from '~/mapModules/UserLocationModule';
+    import UserLocationModule from '~/mapModules/UserLocationModule';
     import type { IItem, Item, RouteInstruction } from '~/models/Item';
     import { onServiceLoaded, onServiceUnloaded } from '~/services/BgService.common';
     import { navigationService } from '~/services/NavigationService';
@@ -90,43 +69,23 @@
     import type { NetworkConnectionStateEventData } from '~/services/NetworkService';
     import { NetworkConnectionStateEvent, networkService } from '~/services/NetworkService';
     import { packageService } from '~/services/PackageService';
-    import { innerNutiProps, itemLock, layerProps, nutiProps, preloading, projectionModeSpherical, rotateEnabled, showItemsLayer, styleParameterKeys, styleParameterValues } from '~/stores/mapStore';
-    import { legendVersion, showLegend } from '~/stores/legendStore';
-    import {
-        MASSIF_PACKAGE,
-        MASSIF_VARIANTS,
-        type MassifIconFont,
-        VARIANT_PARAMETER_KEYS,
-        einkColorParameters,
-        iconFontParameters,
-        innerStyleFor,
-        isMassifStyle,
-        massifIconFont,
-        massifLook,
-        massifVariant,
-        rankingFor,
-        rankingParameters,
-        setRankingFor,
-        variantParameters
-    } from '~/utils/massif';
-    import type { MassifRanking } from '~/utils/massif';
+    import { itemLock, layerProps, preloading, projectionModeSpherical, rotateEnabled, showItemsLayer } from '~/stores/mapStore';
+    import { showLegend } from '~/stores/legendStore';
     import { mapTiltRange, peakFinderActive, peakFinderArActive, terrain3dActive, terrainTouchMode } from '~/stores/terrainStore';
-    import { type MapBounds, type MapPos, fromPosition, geometryBounds, getBoundsZoomLevel, toBounds, toPosition } from '~/utils/geo';
-    import { parseUrlQueryParameters } from '~/utils/http';
-    import { showMapPointMenu } from '~/mapModules/mapPointMenu';
-    import { hideLoading, onBackButton, showLoading, showPopoverMenu, showSnack } from '~/utils/ui';
-    import { clearTimeout, getDataFolder, getSavedMBTilesDir, setTimeout } from '~/utils/utils';
+    import type { MapBounds } from '~/utils/geo';
+    import { hideLoading, onBackButton, showLoading } from '~/utils/ui';
+    import { clearTimeout, setTimeout } from '~/utils/utils';
     import { colors, fonts, windowInset, windowSize } from '../../variables';
-    import { focusOffsetOf, getFocusInsets, onFocusInsetsChanged, setFocusInset, viewportOf } from '~/mapModules/focusInsets';
+    import { focusOffsetOf, getFocusInsets, onFocusInsetsChanged, setFocusInset } from '~/mapModules/focusInsets';
     import MapResultPager from '../search/MapResultPager.svelte';
-    import type { StyleFamily, StyleVariant } from './StylePicker.svelte';
-
-    const GEO_TEXT_REGEXP = /([+-]?([0-9]*[.])?[0-9])+\,([+-]?([0-9]*[.])?[0-9]+)(?:\(.*\))/;
-
-    // Alpimaps OSM over Massif: a folder while developing, massif.zip in release (styleSpec picks)
-    // a fresh install opens on the Massif project's Outdoor variant
-    const DEFAULT_STYLE = `${MASSIF_PACKAGE}~${MASSIF_PACKAGE}`;
-    const DEFAULT_VARIANT = 'outdoor';
+    import { createAppUrlHandler } from './appUrl';
+    import { createMapCamera } from './mapCamera';
+    import { createMapClicks } from './mapClicks';
+    import { itemSheetLayout, landscapeColumnWidth, widgetsFadeOpacity } from './mapLayout';
+    import { subscribeToMapEvents } from './mapEvents';
+    import { createMapMenus } from './mapMenus';
+    import { createMapSelection } from './mapSelection';
+    import { DEFAULT_STYLE, DEFAULT_VARIANT, createMapStyle } from './mapStyle';
 </script>
 
 <script lang="ts">
@@ -142,12 +101,6 @@
     // terrain shader params and post-process effects are object-API only, hence the view itself
     let mapViewInstance: MassifMapView;
     let uninstallMacMouse: () => void;
-    const LARGE_SCREEN_MIN_WIDTH = 600;
-    // the item sheet is full width at the smallest large window, then takes this share of each extra dip
-    const LARGE_SHEET_GROWTH = 0.6;
-    const LARGE_SHEET_MAX_WIDTH = Number.MAX_SAFE_INTEGER;
-    // the widest the map buttons and the scale reach in from a screen edge
-    const WIDGETS_EDGE_WIDTH = 220;
     let directionsPanel: DirectionsPanel;
     let directionsPanelVisible: boolean;
     let mapResultsPager: MapResultPager;
@@ -156,21 +109,43 @@
     let locationInfoPanel: LocationInfoPanel;
     let searchView: Search;
     const mapContext = getMapContext();
+    const mapStyle = createMapStyle(mapContext);
+    const mapCamera = createMapCamera({ getMap: () => massifMap, getWindowInsetTop: () => windowInsetTop });
+    export const zoomToItem = mapCamera.zoomToItem;
     const featureMenuItemsStore = featureMenuItems('overflow');
     const mainMenuItemsStore = featureMenuItems('main');
     const featureSideButtonsStore = featureSideButtons();
 
-    let selectedOSMId: string;
-    let selectedId: string;
-    let selectedMapId: string;
-    // parameterised on purpose: a bare MassifObject accepts ANY path, hiding read-only writes
-    let selectedPosMarker: MassifObject<'massif::Marker'>;
     const selectedItem = watcher<Item>(null, onSelectedItemChanged);
     let editingItem: Item = null;
-    let didIgnoreAlreadySelected = false;
+    const selection = createMapSelection({
+        mapContext,
+        selectedItem,
+        getMap: () => massifMap,
+        getItemModule: () => itemModule,
+        addLayer: (layer, layerId) => addLayer(layer, layerId),
+        onMarkerClicked: (data) => onVectorElementClicked(data),
+        endPendingFit: mapCamera.endPendingFit,
+        zoomToItem: mapCamera.zoomToItem,
+        peekItemSheet,
+        setTimeout,
+        closeItemSheet: () => {
+            bottomSheetStepIndex = 0;
+        }
+    });
+    const { selectItem, setSelectedItem } = selection;
+    export const unselectItem = selection.unselectItem;
+    const { onMainMapClicked, onMapSecondaryClick, onVectorElementClicked, onVectorTileClicked, onVectorTileElementClicked } = createMapClicks({
+        mapContext,
+        selectedItem,
+        selection,
+        getMap: () => massifMap,
+        getMapView: () => mapViewInstance,
+        getItemModule: () => itemModule,
+        getBottomSheetInner: () => bottomSheetInner,
+        unFocusSearch
+    });
 
-    let currentLayerStyle: string;
-    let vectorTileDecoder: MapDecoder;
 
     let bottomSheetStepIndex = 0;
     // where a selected item's sheet opens: the step the user last dragged it to, 1 header only or 2 with the
@@ -253,7 +228,6 @@
 
     const layerStack = new LayerStack(() => massifMap);
 
-    let currentLanguage = ApplicationSettings.getString('map_language', ApplicationSettings.getString('language', 'en'));
     let currentMapRotation = 0;
 
     let navigationInstructions: {
@@ -263,8 +237,6 @@
         distanceToNextInstruction: number;
     };
 
-    // let localVectorDataSource: LocalVectorDataSource;
-    let localVectorLayer: MassifLayer<'massif::VectorLayer'>;
 
     $: {
         if (steps) {
@@ -273,151 +245,15 @@
         }
     }
 
-    // $: {
-    //     if (showClickedFeatures === false) {
-    //         currentClickedFeatures = null;
-    //         if (selectedClickMarker) {
-    //             selectedClickMarker.visible = false;
-    //         }
-    //     }
-    // }
-
     const onAppUrl = tryCatchFunction(
-        async (link: string) => {
-            // if (__ANDROID__) {
-            //     const activity = Application.android.startActivity;
-            //     const visible = activity && activity.getWindow().getDecorView().getRootView().isShown();
-            //     if (!visible) {
-            //         if (args && args.eventName === AndroidApplication.activityStartedEvent) {
-            //             //ignoring newIntent in background as we already received start activity event with intent
-            //             return;
-            //         } else {
-            //         }
-            //     }
-            // }
-            DEV_LOG && console.log('Got the following appURL', link);
-            // a trip shared from SNCF Connect: offer to follow its trains
-            if (__ANDROID__ && link.includes('sncf-connect.com')) {
-                const legs = (await import('~/features/trains/sharedTrip')).parseSncfTripShare(link);
-                if (legs) {
-                    (await import('~/features/trains/sharedTripOffer')).offerSharedTrip(legs);
-                    return;
-                }
-            }
-            const loaded = !!massifMap;
-            const isGeoUrl = link.startsWith('geo:');
-            let locationMatch = isGeoUrl ? null : link.match(GEO_TEXT_REGEXP);
-            let query: string;
-            if (isGeoUrl || locationMatch) {
-                let pos: MapPos;
-                let posName: string;
-                let searchQuery: string;
-                if (isGeoUrl) {
-                    const latlong = link.split(':')[1].split(',').map(parseFloat) as [number, number];
-                    if (latlong[0] !== 0 || latlong[1] !== 0) {
-                        pos = { lat: latlong[0], lon: latlong[1] };
-                    }
-                    const params = parseUrlQueryParameters(link);
-                    if (params.hasOwnProperty('z')) {
-                        const zoom = parseFloat(params.z);
-                        if (loaded) {
-                            massifMap.camera().zoom(zoom);
-                        } else {
-                            ApplicationSettings.setNumber('mapZoom', zoom);
-                        }
-                    }
-                    if (params.q) {
-                        locationMatch = params.q.match(GEO_TEXT_REGEXP);
-                        if (!locationMatch && !pos) {
-                            query = params.q;
-                        }
-                    }
-                }
-                if (locationMatch) {
-                    pos = { lat: parseFloat(locationMatch[2]), lon: parseFloat(locationMatch[1]) };
-                    if (locationMatch[3]) {
-                        posName = decodeURIComponent(locationMatch[3]).replace(/\+/g, ' ');
-                    }
-                }
-                if (pos) {
-                    const item = {
-                        properties: {
-                            name: posName
-                        },
-                        geometry: {
-                            coordinates: [pos.lon, pos.lat]
-                        } as any
-                    };
-                    if (loaded) {
-                        ApplicationSettings.remove('selectPosOnLoad');
-                        massifMap.camera().position(toPosition(pos));
-                        selectItem({
-                            item,
-                            isFeatureInteresting: true
-                        });
-                        // geo:lat,lon?pf=1 opens the panorama directly: debug aid to reproduce the exact
-                        // same viewpoint with one adb command, &ph=<degrees> aims it
-                        if (isGeoUrl && parseUrlQueryParameters(link).pf) {
-                            const { enterPeakFinder } = await import('~/mapModules/features/peakFinder');
-                            const heading = parseFloat(parseUrlQueryParameters(link).ph);
-                            await enterPeakFinder(item as any, isNaN(heading) ? undefined : heading);
-                        }
-                    } else {
-                        // happens before map ready
-                        ApplicationSettings.setString('mapFocusPos', JSON.stringify(pos));
-                        ApplicationSettings.setString('selectPosOnLoad', JSON.stringify(item));
-                    }
-                }
-                if (searchQuery) {
-                    query = decodeURIComponent(searchQuery).replace(/\+/g, ' ');
-                }
-            } else if (/(http(s?):\/\/)?((maps\.google\..*?\/)|((www\.)?google\..*?\/maps\/)|(goo.gl\/maps\/)).*/.test(link)) {
-                const params = parseUrlQueryParameters(link);
-                Object.keys(params).forEach((k) => {
-                    const value = params[k];
-                    if (k === 'saddr') {
-                        if (value) {
-                            if (/[\d.-]+,[\d.-]+/.test(value)) {
-                                const pos = value.split(',').map(parseFloat);
-                                massifMap.camera().position([pos[1], pos[0]]);
-                                directionsPanel.addStartPoint({
-                                    lat: pos[0],
-                                    lon: pos[1]
-                                });
-                            }
-                        }
-                    } else if (k === 'daddr') {
-                        if (value) {
-                            if (/[\d.-]+,[\d.-]+/.test(value)) {
-                                const pos = value.split(',').map(parseFloat);
-                                massifMap.camera().position([pos[1], pos[0]]);
-                                directionsPanel.addStopPoint({
-                                    lat: pos[0],
-                                    lon: pos[1]
-                                });
-                            }
-                        }
-                    }
-                });
-            } else if (link.endsWith('.gpx')) {
-                showLoading();
-                await itemModule.importGPXFile(link);
-            } else if (link.endsWith('.geojson')) {
-                showLoading();
-                await itemModule.importGeoJSONFile(link);
-            } else {
-                query = decodeURIComponent(link).replace(/\+/g, ' ');
-            }
-            if (query) {
-                if (loaded) {
-                    ApplicationSettings.remove('searchOnLoad');
-                    searchView.searchForQuery(query);
-                } else {
-                    ApplicationSettings.setString('searchOnLoad', query);
-                }
-                searchView.searchForQuery(query);
-            }
-        },
+        createAppUrlHandler({
+            getMap: () => massifMap,
+            getDirectionsPanel: () => directionsPanel,
+            getSearchView: () => searchView,
+            getItemModule: () => itemModule,
+            selectItem,
+            showLoading
+        }),
         undefined,
         hideLoading
     );
@@ -431,15 +267,7 @@
     let isLandscape = Application.orientation() === 'landscape';
     // a Mac window has no orientation, only a size
     $: if (__CATALYST__) isLandscape = $windowSize.width > $windowSize.height;
-    // large screen (Mac window, tablet): the item sheet is a centered column, not full width
-    $: shortSide = Math.min($windowSize.width, $windowSize.height);
-    // the window store only follows a Mac window: elsewhere the width comes from the orientation
-    $: windowWidth = __CATALYST__ ? $windowSize.width : isLandscape ? Math.max($windowSize.width, $windowSize.height) : shortSide;
-    $: largeScreen = (__CATALYST__ ? windowWidth : shortSide) >= LARGE_SCREEN_MIN_WIDTH;
-    $: largeSheetWidth = Math.round(Math.min(windowWidth, LARGE_SCREEN_MIN_WIDTH + Math.max(0, windowWidth - LARGE_SCREEN_MIN_WIDTH) * LARGE_SHEET_GROWTH, LARGE_SHEET_MAX_WIDTH));
-    $: itemSheetWidth = largeScreen ? largeSheetWidth : isLandscape ? Math.max($windowSize.width / 2, 400) : $windowSize.width;
-    // the map buttons sit on both edges: once the column leaves them room, the sheet cannot cover them
-    $: widgetsClearOfSheet = !$isNavigating && largeScreen && (windowWidth - largeSheetWidth) / 2 >= WIDGETS_EDGE_WIDTH;
+    $: ({ itemSheetWidth, largeScreen, widgetsClearOfSheet } = itemSheetLayout({ catalyst: __CATALYST__, isLandscape, isNavigating: $isNavigating, windowSize: $windowSize }));
     $: moveWidgetsWithSheet(widgetsClearOfSheet);
     function onOrientationChanged(event: OrientationChangedEventData) {
         DEV_LOG && console.log('onOrientationChanged', event.newValue);
@@ -469,15 +297,15 @@
             getMap: () => massifMap,
             getMapView: () => mapViewInstance,
             getMainPage: () => page,
-            getCurrentLanguage: () => currentLanguage,
+            getCurrentLanguage: () => mapStyle.currentLanguage,
             getSelectedItem: () => $selectedItem,
             getEditingItem: () => editingItem,
             vectorElementClicked: onVectorElementClicked,
             vectorTileElementClicked: onVectorTileElementClicked,
             vectorTileClicked: onVectorTileClicked,
-            getMapViewPort,
+            getMapViewPort: mapCamera.getMapViewPort,
             // getCurrentLayer,
-            selectStyle,
+            selectStyle: mapStyle.selectStyle,
             selectItem,
             unselectItem,
             unFocusSearch,
@@ -531,9 +359,9 @@
         if (!PRODUCTION) {
             defaultLiveSync = global.__onLiveSync.bind(global);
             global.__onLiveSync = (...args) => {
-                DEV_LOG && console.log('__onLiveSync', args, currentLayerStyle);
+                DEV_LOG && console.log('__onLiveSync', args, mapStyle.currentLayerStyle);
                 const context = args[0];
-                if (!context && !!currentLayerStyle && !currentLayerStyle.endsWith('.zip')) {
+                if (!context && !!mapStyle.currentLayerStyle && !mapStyle.currentLayerStyle.endsWith('.zip')) {
                     reloadMapStyle && reloadMapStyle();
                 }
                 defaultLiveSync.apply(global, args);
@@ -542,7 +370,7 @@
     });
     function onColorsChange() {
         // the primary is black on an e-ink theme: color e-ink keeps the style's own color for the route
-        if (massifMap && !(isEInk && einkColorOn())) {
+        if (massifMap && !(isEInk && mapStyle.einkColorOn())) {
             mapContext.innerDecoder?.call('setStyleParameters', {
                 main_color: $colors.colorPrimary,
                 main_darker_color: new Color($colors.colorPrimary).darken(10).hex
@@ -556,14 +384,6 @@
         uninstallMacMouse?.();
         mapContext.runOnModules('onMapDestroyed');
 
-        // localVectorLayer = null;
-        // if (localVectorDataSource) {
-        //     localVectorDataSource = null;
-        // }
-        // if (massifMap) {
-        //     massifMap = null;
-        // }
-        // selectedPosMarker = null;
         if (DEV_LOG) {
             global.__onLiveSync = defaultLiveSync;
         }
@@ -606,52 +426,24 @@
         });
     function reloadMapStyle() {
         // a folder style is compiled when its decoder is created: a new one picks up the edited files
-        setMapStyle(currentLayerStyle, true);
+        mapStyle.setMapStyle(mapStyle.currentLayerStyle, true);
         mapContext.runOnModules('reloadMapStyle');
     }
 
-    function getOrCreateLocalVectorLayer(position) {
-        if (!localVectorLayer) {
-            const localVectorDataSource = massifMap.source('source.selection', { type: 'local', projection: { type: 'EPSG:4326' } });
-
-            // a marker, not a point: drawn without depth, it sits on the terrain instead of above its drape lift
-            // a light ring wider than a POI icon, so a selected POI shows through; plain black on e-ink
-            const selectionColor = isEInk ? '#000000' : new Color(colorPrimary).setAlpha(153).hex;
-            const selectionFill = isEInk ? '#00000000' : new Color(colorPrimary).setAlpha(36).hex;
-            selectedPosMarker = massifMap.object('element', 'element.selection', {
-                type: 'marker',
-                position: toPosition(position),
-                style: {
-                    type: 'marker',
-                    size: 34,
-                    clickSize: 0,
-                    bitmap: { type: 'url', url: getUserBitmapUrl('ring', selectionColor, selectionFill) },
-                    // this ring *is* the place, so centred like the user marker
-                    anchorPointX: 0,
-                    anchorPointY: 0,
-                    causesOverlap: false,
-                    hideIfOverlapped: false,
-                    // lies on the ground like the point it replaces, rather than standing up to face the camera
-                    orientationMode: 'BILLBOARD_ORIENTATION_GROUND',
-                    scalingMode: 'BILLBOARD_SCALING_CONST_SCREEN_SIZE'
-                }
-            });
-            localVectorDataSource.call('add', selectedPosMarker.handle);
-            localVectorLayer = massifMap.buildLayer('layer.selection', { type: 'elements', source: localVectorDataSource.id });
-            // billboards draw after every layer, over the map's last labels: this puts the marker under them.
-            // `trySet`: a no-op on an SDK without the property
-            const selectionLayer: MassifLayer = localVectorLayer;
-            selectionLayer.trySet('billboardsUnderLabels', true);
-            localVectorLayer.onElementClick((e) => {
-                e.consumed = onVectorElementClicked(mapContext.elementClickData(e));
-            });
-            addLayer(localVectorLayer, 'selection');
-        }
-        return localVectorLayer;
-    }
 
     function resetBearing() {
         massifMap?.camera().rotation(0);
+    }
+    // the item sheet is not mounted while navigating: selecting still works, the sheet
+    // just comes back with the item already set once navigation ends
+    function peekItemSheet({ showButtons, showCard }: { showCard?: string; showButtons: boolean }) {
+        bottomSheetInner?.loadView().then(async () => {
+            // after the sheet has rebuilt its steps: raised first, the steps clamp drops it back to 0 and closes the sheet
+            await tick();
+            const cardStep = showCard ? bottomSheetInner.cardStepIndex(showCard) : -1;
+            const restingStep = sheetRestingStep || (showButtons ? 2 : 1);
+            bottomSheetStepIndex = Math.max(cardStep >= 0 ? cardStep : restingStep, bottomSheetStepIndex);
+        });
     }
     function hideBottomSheetCard(id: string) {
         const step = bottomSheetInner?.cardStepIndex(id);
@@ -659,63 +451,45 @@
             bottomSheetStepIndex = step - 1;
         }
     }
-    // never closer to an edge than the widget band under the status bar and the side margins
-    function getMapViewPort() {
-        const { height, width } = massifMap.size();
-        const viewPort = viewportOf({ width: Utils.layout.toDeviceIndependentPixels(width), height: Utils.layout.toDeviceIndependentPixels(height) }, getFocusInsets(), {
-            top: windowInsetTop + 90,
-            bottom: 0,
-            left: 40,
-            right: 40
-        });
-        return {
-            left: Utils.layout.toDevicePixels(viewPort.left),
-            top: Utils.layout.toDevicePixels(viewPort.top),
-            width: Utils.layout.toDevicePixels(viewPort.width),
-            height: Utils.layout.toDevicePixels(viewPort.height)
-        };
-    }
-    const saveSettings = debounce(function () {
-        if (!massifMap) {
-            return;
-        }
-        const camera = massifMap.camera();
-        ApplicationSettings.setNumber('mapZoom', camera.zoom());
-        ApplicationSettings.setNumber('mapBearing', camera.rotation());
-        ApplicationSettings.setString('mapFocusPos', JSON.stringify(fromPosition(camera.position())));
-    }, 500);
 
     let appUrlRegistered = false;
 
     async function onMainMapReady(e) {
         try {
+            if (massifMap) {
+                // an activity re-create: the previous native map and everything built on it is gone, so
+                // the modules drop what they hold and rebuild their layers on this one in `onMapReady`
+                mapContext.runOnModules('onMapDestroyed');
+                layerStack.clear();
+                selection.reset();
+            }
             mapViewInstance = e.object;
             massifMap = api.attach(e.object);
             // massifMap.set('drawDistance', 4);
             api.log().apply({ showDebug: DEV_LOG, showInfo: DEV_LOG, showWarn: DEV_LOG, showError: DEV_LOG });
             mapContext.setMapDefaultOptions(massifMap);
-            subscribeToMapEvents();
+            subscribeToMapEvents(massifMap, {
+                mapContext,
+                unFocusSearch,
+                endPendingFit: mapCamera.endPendingFit,
+                saveCameraState: mapCamera.saveCameraState,
+                onMapClicked: onMainMapClicked,
+                onRotationChanged: (rotation) => {
+                    currentMapRotation = rotation;
+                }
+            });
             if (__CATALYST__) {
                 uninstallMacMouse = installMacMouse(mapViewInstance, onMapSecondaryClick, () => ($terrain3dActive ? $terrainTouchMode : 'classic'));
             }
 
-            const pos = JSON.parse(ApplicationSettings.getString('mapFocusPos', '{"lat":45.2012,"lon":5.7222}')) as MapPos;
-            const zoom = ApplicationSettings.getNumber('mapZoom', 10);
-            const bearing = ApplicationSettings.getNumber('mapBearing', 0);
-            // ONE move: position, zoom and rotation set separately animate against each other
-            massifMap.camera().moveTo(pos, { zoom, rotation: bearing });
-            DEV_LOG && console.log('onMainMapReady', JSON.stringify(pos), zoom, bearing, layerStack.layers.length, theme);
-            // re-add what modules registered before the map existed, and after an activity re-create
-            layerStack.layers.forEach((added) => {
-                addLayer(added.layer, added.layerId, true);
-            });
-
+            const { pos, zoom, bearing } = mapCamera.restoreCamera();
+            DEV_LOG && console.log('onMainMapReady', JSON.stringify(pos), zoom, bearing, layerStack.getLayers().length, theme);
             tryCatch(async () => {
                 packageService.start();
                 if (!ApplicationSettings.hasKey('mapStyle')) {
                     ApplicationSettings.setString('mapStyleVariant.' + DEFAULT_STYLE, DEFAULT_VARIANT);
                 }
-                setMapStyle(ApplicationSettings.getString('mapStyle', DEFAULT_STYLE), true);
+                mapStyle.setMapStyle(ApplicationSettings.getString('mapStyle', DEFAULT_STYLE), true);
                 onColorsChange();
                 // setMapStyle('mobile-sdk-styles~voyager', true);
             });
@@ -753,343 +527,10 @@
             console.error(error, error.stack);
         }
     }
-    let mapMoved = false;
-
-    // `map.moved` fires above frame rate during a drag, hence the throttle. The camera is saved on
-    // `map.stable` (once per movement), not `map.idle`, which also fires when tiles finish loading.
-    function subscribeToMapEvents() {
-        massifMap.subscribe(
-            'map.moved',
-            (e) => {
-                mapContext.runOnModules('onMapMove', { data: { reason: e.reason as MapMoveReason } });
-                mapMoved = true;
-                currentMapRotation = Math.round(massifMap.camera().rotation() * 100) / 100;
-            },
-            { throttle: 100 }
-        );
-        massifMap.onInteraction((e) => {
-            // an interaction is by definition the user: the SDK only raises it from the touch pipeline
-            if (!mapMoved) {
-                unFocusSearch();
-            }
-            endPendingFit();
-            mapContext.runOnModules('onMapInteraction', {
-                data: {
-                    panAction: e.panAction,
-                    zoomAction: e.zoomAction,
-                    rotateAction: e.rotateAction,
-                    tiltAction: e.tiltAction,
-                    animationStarted: e.animationStarted
-                }
-            });
-            mapMoved = true;
-        });
-        massifMap.onStable((e) => {
-            if (mapMoved) {
-                mapMoved = false;
-                saveSettings();
-            }
-            mapContext.runOnModules('onMapStable', { data: { reason: e.reason as MapMoveReason } });
-        });
-        massifMap.onIdle((e) => mapContext.runOnModules('onMapIdle', e));
-        massifMap.onClick((e) => onMainMapClicked({ data: { clickType: e.clickType as ClickType, position: fromPosition(e.getPos('clickPos')) } }));
-    }
-
-    function onMainMapClicked(e: { data: MapClickData }) {
-        const { clickType, position } = e.data;
-        // DEV_LOG && console.log('onMainMapClicked', clickType, JSON.stringify(position), ignoreNextMapClick);
-        // handleClickedFeatures(position);
-        if (consumeIgnoreNextMapClick()) {
-            return;
-        }
-        unFocusSearch();
-        if (didIgnoreAlreadySelected) {
-            didIgnoreAlreadySelected = false;
-            return;
-        }
-        const handledByModules = mapContext.runOnModules('onMapClicked', e);
-        // console.log('mapTile', latLngToTileXY(position.lat, position.lon, massifMap.zoom), clickType === ClickType.SINGLE, handledByModules, !!selectedItem);
-        if (!handledByModules && clickType === ClickType.SINGLE) {
-            selectItem({ item: { geometry: { type: 'Point', coordinates: [position.lon, position.lat] }, properties: {} }, isFeatureInteresting: !$selectedItem });
-        } else if (!handledByModules && clickType === ClickType.LONG) {
-            showLongPressMenu(position);
-        }
-    }
-    // a long press: a pin where it is, and what can be done there. While a route is edited the directions panel takes it as a waypoint instead
-    async function showLongPressMenu(position: MapPos) {
-        try {
-            const screenPoint = massifMap.camera().mapToScreen(toPosition(position));
-            if (!selectedPosMarker) {
-                getOrCreateLocalVectorLayer(position);
-            } else {
-                selectedPosMarker.set('geometry', { type: 'point', pos: toPosition(position) });
-                selectedPosMarker.set('visible', true);
-            }
-            await showMapPointMenu(position, mapViewInstance, { x: Utils.layout.toDeviceIndependentPixels(screenPoint.x), y: Utils.layout.toDeviceIndependentPixels(screenPoint.y) });
-        } catch (error) {
-            showError(error);
-        } finally {
-            // the pin stays only on the place that got selected
-            const current = $selectedItem;
-            if (current?.geometry?.type === 'Point' && !current.route) {
-                selectedPosMarker?.set('geometry', { type: 'point', pos: current.geometry.coordinates as [number, number] });
-            } else {
-                selectedPosMarker?.set('visible', false);
-            }
-        }
-    }
-    // right-click selects the place under the cursor and lists what the sheet can do with it, there
-    async function onMapSecondaryClick(point: { x: number; y: number }, position: MapPos) {
-        try {
-            unFocusSearch();
-            await selectItem({ item: { geometry: { type: 'Point', coordinates: [position.lon, position.lat] }, properties: {} }, isFeatureInteresting: true });
-            await bottomSheetInner?.showActionsMenu(mapViewInstance, point);
-        } catch (error) {
-            showError(error);
-        }
-    }
     function onSelectedItemChanged(oldValue: IItem, value: IItem) {
         mapContext.runOnModules('onSelectedItem', value, oldValue);
     }
 
-    function setSelectedItem(item, updateProperties?) {
-        // DEV_LOG && console.log('setSelectedItem', item?.id, Date.now());
-        if (updateProperties) {
-            item.properties = item.properties || {};
-            Object.assign(item.properties, updateProperties);
-        }
-        $selectedItem = item;
-        itemModule?.onItemSelected(item);
-    }
-    async function selectItem({
-        forceZoomOut = false,
-        isFeatureInteresting = false,
-        item,
-        minZoom,
-        peek = true,
-        preventZoom = true,
-        setMapSelected = false,
-        setSelected = true,
-        showButtons = false,
-        showCard,
-        showMarker = true,
-        zoom,
-        zoomDuration
-    }: {
-        item: IItem;
-        showButtons?: boolean;
-        showMarker?: boolean;
-        showCard?: string;
-        isFeatureInteresting?: boolean;
-        peek?: boolean;
-        setSelected?: boolean;
-        setMapSelected?: boolean;
-        preventZoom?: boolean;
-        minZoom?: number;
-        zoom?: number;
-        zoomDuration?: number;
-        forceZoomOut?: boolean;
-    }) {
-        try {
-            // the peak finder has its own selection (the summit chip); anything else would raise the
-            // item sheet behind chrome the mode hides
-            if ($peakFinderActive) {
-                return;
-            }
-            endPendingFit();
-            if (isFeatureInteresting && setSelected && $itemLock && $selectedItem) {
-                return;
-            }
-            didIgnoreAlreadySelected = false;
-            if (isFeatureInteresting) {
-                const isCurrentItem = item === $selectedItem;
-                // DEV_LOG && console.log('selectItem', setSelected, isCurrentItem, item.properties?.class, item.properties?.name, peek, setSelected, showButtons, Date.now());
-                if (setSelected && isCurrentItem && !item) {
-                    unselectItem(false);
-                }
-                const route = item?.route;
-                const props = item.properties;
-                if (peek) {
-                    // the item sheet is not mounted while navigating: selecting still works, the sheet
-                    // just comes back with the item already set once navigation ends
-                    bottomSheetInner?.loadView().then(async () => {
-                        // after the sheet has rebuilt its steps: raised first, the steps clamp drops it back to 0 and closes the sheet
-                        await tick();
-                        const cardStep = showCard ? bottomSheetInner.cardStepIndex(showCard) : -1;
-                        const restingStep = sheetRestingStep || (showButtons ? 2 : 1);
-                        bottomSheetStepIndex = Math.max(cardStep >= 0 ? cardStep : restingStep, bottomSheetStepIndex);
-                    });
-                }
-                if (setSelected) {
-                    setSelectedItem(item);
-                }
-                if (setSelected && route) {
-                    (async () => {
-                        // DEV_LOG && console.log('selected_id', typeof route.osmid, route.osmid, typeof props.id, props.id, setSelected);
-                        if (setMapSelected) {
-                            selectedMapId = (route.osmid || props.osmid || props.id || props.name + props.class) + '';
-                            // `selected_id` is the osm styles' (a string), `selected_osmid` Massif's routes' (a number)
-                            mapContext.mapDecoder.call('setStyleParameters', { selected_id: selectedMapId, selected_osmid: /^\d+$/.test(selectedMapId) ? selectedMapId : '0' });
-                            const styleParameters = {};
-                            styleParameters['selected_osmid'] = '0';
-                            styleParameters['selected_id_str'] = '0';
-                            styleParameters['selected_id'] = '0';
-                            mapContext.innerDecoder.call('setStyleParameters', styleParameters);
-                        } else {
-                            if (selectedMapId) {
-                                mapContext.mapDecoder.call('setStyleParameters', { selected_id: '', selected_osmid: '0' });
-                                selectedMapId = null;
-                            }
-                            // selected_osmid is for routes
-                            // mapContext.mapDecoder.setStyleParameter('selected_id', '');
-                            const styleParameters = {};
-                            if (props.id !== undefined) {
-                                selectedId = props.id;
-                                selectedOSMId = undefined;
-                                styleParameters['selected_osmid'] = '0';
-                                if (typeof props.id === 'string') {
-                                    styleParameters['selected_id_str'] = selectedId;
-                                    styleParameters['selected_id'] = '0';
-                                } else {
-                                    styleParameters['selected_id_str'] = '0';
-                                    styleParameters['selected_id'] = selectedId + '';
-                                }
-                            } else if (route.osmid !== undefined) {
-                                if (typeof route.osmid === 'string') {
-                                    selectedId = route.osmid;
-                                    selectedOSMId = undefined;
-                                    styleParameters['selected_id_str'] = selectedId + '';
-                                    styleParameters['selected_osmid'] = '0';
-                                    styleParameters['selected_id'] = '0';
-                                } else {
-                                    selectedId = undefined;
-                                    selectedOSMId = route.osmid;
-                                    styleParameters['selected_osmid'] = selectedOSMId + '';
-                                    styleParameters['selected_id_str'] = '0';
-                                    styleParameters['selected_id'] = '0';
-                                }
-                            }
-                            mapContext.innerDecoder.call('setStyleParameters', styleParameters);
-                        }
-
-                        if (selectedPosMarker) {
-                            selectedPosMarker.set('visible', false);
-                        }
-                    })();
-                } else {
-                    (async () => {
-                        const geometry = item.geometry as GeoJSONPoint;
-                        const position = { lat: geometry.coordinates[1], lon: geometry.coordinates[0] };
-                        if (!selectedPosMarker) {
-                            getOrCreateLocalVectorLayer(position);
-                        } else {
-                            // the whole geometry: PointGeometry's `pos` is read-only
-                            selectedPosMarker.set('geometry', { type: 'point', pos: toPosition(position) });
-                            selectedPosMarker.set('visible', true);
-                        }
-                        if (!showMarker) {
-                            selectedPosMarker.set('visible', false);
-                        }
-                        if (setMapSelected) {
-                            // TODO: not enabled for now as really slow
-                            DEV_LOG && console.log('mapDecoder selected_id', props.name + props.class);
-                            // if (props.subclass) {
-                            selectedMapId = props.name + props.class;
-                            // `selected_id` is the osm styles' (a string), `selected_osmid` Massif's routes' (a number)
-                            mapContext.mapDecoder.call('setStyleParameters', { selected_id: selectedMapId, selected_osmid: /^\d+$/.test(selectedMapId) ? selectedMapId : '0' });
-                            // } else {
-                            // mapContext.mapDecoder.setStyleParameter('selected_id', '');
-                            // }
-                        } else if (selectedMapId) {
-                            mapContext.mapDecoder.call('setStyleParameters', { selected_id: '', selected_osmid: '0' });
-                            selectedMapId = null;
-                        }
-                        if (setSelected) {
-                            const styleParameters = {};
-                            if (props.id !== undefined) {
-                                selectedId = props.id;
-                                if (typeof props.id === 'string') {
-                                    styleParameters['selected_id_str'] = selectedId + '';
-                                    styleParameters['selected_id'] = '0';
-                                } else {
-                                    styleParameters['selected_id'] = selectedId + '';
-                                    styleParameters['selected_id_str'] = '';
-                                }
-                                styleParameters['selected_osmid'] = '0';
-                            } else {
-                                if (selectedOSMId !== undefined) {
-                                    selectedOSMId = undefined;
-                                    styleParameters['selected_osmid'] = '0';
-                                }
-                                if (selectedId !== undefined) {
-                                    selectedId = undefined;
-                                    // styleParameters['selected_osmid'] = '0';
-                                    styleParameters['selected_id_str'] = '';
-                                    styleParameters['selected_id'] = '0';
-                                }
-                            }
-                            mapContext.innerDecoder.call('setStyleParameters', styleParameters);
-                        }
-                    })();
-                }
-                if (setSelected && !route) {
-                    // independent lookups, so elevation doesn't wait on the much slower geocoder
-                    if (props && 'ele' in props === false && packageService.hasElevation()) {
-                        (async () => {
-                            const geometry = item.geometry as GeoJSONPoint;
-                            const position = { lat: geometry.coordinates[1], lon: geometry.coordinates[0] };
-                            const ele = await packageService.getElevation(position);
-                            if (ele && $selectedItem?.geometry === item.geometry) {
-                                // DEV_LOG && console.log('found elevation', ele);
-                                setSelectedItem($selectedItem, { ele });
-                            }
-                        })();
-                    }
-                    if (!props.address?.['city']) {
-                        // off the selection tick: the offline geocoder opens its databases synchronously
-                        // on first use, which would hold the item sheet back
-                        setTimeout(async () => {
-                            if ($selectedItem?.geometry !== item.geometry) {
-                                return;
-                            }
-                            const address = await packageService.getItemAddress(item);
-                            if (address && $selectedItem?.geometry === item.geometry) {
-                                // DEV_LOG && console.log('found addresses', JSON.stringify(address));
-                                const toUpdate = { address } as Record<string, any>;
-                                if (address.name && !$selectedItem.properties.name) {
-                                    toUpdate.name = address.name;
-                                }
-                                setSelectedItem($selectedItem, toUpdate);
-                            }
-                        }, 0);
-                    }
-                    // if (props && 'timezone' in props === false) {
-                    //     const geometry = item.geometry as GeoJSONPoint;
-                    //     const position = { lat: geometry.coordinates[1], lon: geometry.coordinates[0] };
-                    //     packageService.getTimezone(position).then((result) => {
-                    //         DEV_LOG && console.log('getTimezone', position, result.getFeatureCount());
-                    //         const tzid = result?.getFeature(0).properties['tzid'];
-                    //         if (tzid) {
-                    //             if (__ANDROID__) {
-                    //                 const timezone = java.util.TimeZone.getTimeZone(tzid);
-                    //                 const offset = timezone.getOffset(Date.now()) / 3600000;
-                    //                 DEV_LOG && console.log('timezone', tzid, timezone.getDisplayName(), offset, dayjs.utc().utcOffset(offset).format('lll'));
-                    //             }
-                    //         }
-                    //     });
-                    // }
-                }
-
-                if (!preventZoom) {
-                    zoomToItem({ item, zoom, minZoom, duration: zoomDuration, forceZoomOut });
-                }
-            } else {
-                unselectItem();
-            }
-        } catch (error) {
-            console.error(error, error.stack);
-        }
-    }
     let mapResultItems: IItem<GeoJSONPoint>[] = [];
     let mapResultQuery = '';
     let mapResultPagerLoaded = false;
@@ -1099,158 +540,9 @@
         mapResultQuery = query;
     }
 
-    interface ZoomToItemOptions {
-        item: IItem;
-        zoom?: number;
-        minZoom?: number;
-        duration?;
-        forceZoomOut?: boolean;
-        followInsets?: boolean;
-    }
-    // the sheet and panel resting states are decided a few frames after the fit: refit until they settle
-    const FOLLOW_INSETS_WINDOW = 800;
-    /** dp. A fit keeps this far from the free area's edges: the start and end flags of a route stay in view */
-    const FIT_PADDING = 40;
-    let pendingFit: ZoomToItemOptions = null;
-    let pendingFitTimer;
-    function endPendingFit() {
-        clearTimeout(pendingFitTimer);
-        pendingFit = null;
-    }
-    export function zoomToItem(options: ZoomToItemOptions) {
-        const { duration = 200, followInsets = false, forceZoomOut = false, item, minZoom, zoom } = options;
-        endPendingFit();
-        if (followInsets) {
-            pendingFit = options;
-            pendingFitTimer = setTimeout(endPendingFit, FOLLOW_INSETS_WINDOW);
-        }
-        const viewPort = getMapViewPort();
-        // DEV_LOG && console.log('zoomToItem', viewPort, item.properties?.zoomBounds, item.properties?.extent, !!item.route);
-        const padding = Utils.layout.toDevicePixels(FIT_PADDING);
-        const screen = {
-            min: { x: viewPort.left + padding, y: viewPort.top + padding },
-            max: { x: viewPort.left + viewPort.width - padding, y: viewPort.top + viewPort.height - padding }
-        };
-        const camera = massifMap.camera();
-        if (item.properties?.zoomBounds) {
-            const zoomLevel = getBoundsZoomLevel(item.properties.zoomBounds, {
-                width: Screen.mainScreen.widthDIPs,
-                height: Screen.mainScreen.widthDIPs
-            });
-            if (forceZoomOut || camera.zoom() < zoomLevel) {
-                camera.fitBounds(toBounds(item.properties.zoomBounds), { screen, resetRotation: true, duration });
-            }
-        } else if (item.properties?.extent) {
-            let extent: [number, number, number, number] = item.properties.extent as [number, number, number, number];
-            if (typeof extent === 'string') {
-                if (extent[0] !== '[') {
-                    extent = `[${extent as string}]` as any;
-                }
-                extent = JSON.parse(extent as any);
-            }
-            camera.fitBounds(
-                [
-                    [extent[0], extent[1]],
-                    [extent[2], extent[3]]
-                ],
-                { screen, integerZoom: true, resetRotation: true, duration: 200 }
-            );
-        } else if (item.route) {
-            const bounds = geometryBounds(item.geometry);
-            if (bounds) {
-                camera.fitBounds(toBounds(bounds), { screen, integerZoom: true, resetRotation: true, duration: 200 });
-            }
-        } else if (item.geometry.type === 'Point') {
-            // one move rather than a zoom animation racing a position animation
-            const target = item.geometry.coordinates as [number, number];
-            camera.moveTo(target, { zoom: zoom ?? (minZoom ? Math.max(minZoom, camera.zoom()) : undefined), duration });
-        }
-        // DEV_LOG && console.log('zoomToItem done ');
-    }
-    export function unselectItem(updateBottomSheet = true, forceUnlock = false) {
-        // DEV_LOG && console.log('unselectItem', updateBottomSheet, !!$selectedItem, new Error().stack);
 
-        // the route being followed cannot be dropped: a map tap or a pan would otherwise leave
-        // navigation running against an item nothing is showing anymore
-        if ($itemLock) {
-            if (forceUnlock) {
-                $itemLock = false;
-            } else {
-                return;
-            }
-        }
-        if (!!$selectedItem) {
-            // mapContext.mapDecoder.setStyleParameter('selected_id', '');
-            setSelectedItem(null);
-            if (selectedPosMarker) {
-                selectedPosMarker.set('visible', false);
-            }
-
-            if (selectedMapId) {
-                selectedMapId = null;
-                mapContext.mapDecoder.call('setStyleParameters', { selected_id: '', selected_osmid: '0' });
-            }
-            const styleParameters = {};
-            if (selectedOSMId !== undefined) {
-                selectedOSMId = undefined;
-                styleParameters['selected_osmid'] = '0';
-            }
-            if (selectedId !== undefined) {
-                selectedId = undefined;
-                styleParameters['selected_id'] = '0';
-                styleParameters['selected_id_str'] = '';
-            }
-            mapContext.innerDecoder.call('setStyleParameters', styleParameters);
-            if (updateBottomSheet) {
-                bottomSheetStepIndex = 0;
-            }
-        }
-    }
-
-    //    $: {
-    //        try {
-    //            massifMap && mapContext?.innerDecoder?.setStyleParameter('routes_type', $routesType + '');
-    //        } catch (error) {
-    //           console.error(error, error.stack);
-    //       }
-    //    }
-    //    $: {
-    //        try {
-    //            massifMap && mapContext?.innerDecoder?.setStyleParameter('route_shields', $showRouteShields ? '1' : '0');
-    //       } catch (error) {
-    //            console.error(error, error.stack);
-    //       }
-    //    }
     $: massifMap?.set('renderProjectionMode', $projectionModeSpherical ? 'RENDER_PROJECTION_MODE_SPHERICAL' : 'RENDER_PROJECTION_MODE_PLANAR');
 
-    nutiProps.on('change', (event: any) => {
-        // console.log('nutichange', event.key, event.nutiValue);
-        if (event.nutiValue == null) {
-            // reset to the style: its own value, then a Massif variant's, which the reset key may carry
-            if (styleDefaults[event.key] != null) {
-                setStyleParameter(event.key, styleDefaults[event.key]);
-            }
-            if (isMassifStyle(currentLayerStyle)) {
-                vectorTileDecoder?.call('setStyleParameters', massifParameters(currentLayerStyle, mapStyleVariant(currentLayerStyle)));
-            }
-        } else {
-            const value = styleValue(event.key, event.nutiValue);
-            if (value != null) {
-                setStyleParameter(event.key, value);
-            }
-        }
-        if (event.key === 'travel_mode' || event.key === 'oneway_emphasis') {
-            applyOnewayEmphasis();
-        }
-        if (event.key === 'eink_color') {
-            vectorTileDecoder?.call('setStyleParameters', einkColorParameters(event.nutiValue === '1'));
-            syncInnerStyle(currentLayerStyle, mapStyleVariant(currentLayerStyle));
-        }
-        styleParametersChanged();
-    });
-    innerNutiProps.on('change', (event: any) => {
-        setStyleParameter(event.key, event.nutiValue, mapContext.innerDecoder);
-    });
     layerProps.on('change', (event: any) => {
         switch (event.key) {
             case 'showSlopePercentages': {
@@ -1263,14 +555,6 @@
             }
         }
     });
-    // $: {
-    //   const visible = $showRoutes;
-    //    getLayers('routes').forEach((l) => {
-    //           l.layer.visible = visible;
-    //        });
-    //      massifMap?.requestRedraw();
-    //   }
-    //    $: customLayersModule?.toggleHillshadeSlope($showSlopePercentages);
     $: itemModule?.setVisibility($showItemsLayer);
     // `rotationGestures`, not `rotatable`: the latter blocks EVERY rotation, compass reset included
     $: massifMap?.set('rotationGestures', $rotateEnabled);
@@ -1322,9 +606,7 @@
         clearTimeout(focusInsetsTimer);
         focusInsetsTimer = setTimeout(() => {
             applyFocusOffset();
-            if (pendingFit) {
-                zoomToItem(pendingFit);
-            }
+            mapCamera.refitPending();
         }, 0);
     });
     onDestroy(() => {
@@ -1334,199 +616,6 @@
 
     // $: shouldShowNavigationBarOverlay = $navigationBarHeight !== 0 && !!selectedItem;
 
-    const routePicker = new FeaturePicker({
-        id: 'routes',
-        key: (item) => item.route.osmid,
-        label: (item) => item.properties.name,
-        select: (item) => selectItem({ item, isFeatureInteresting: true, setMapSelected: true })
-    });
-    // function handleClickedFeatures(position: GeoLocation) {
-    //     let fakeIndex = 0;
-    //     // currentClickedFeatures = [...new Map(clickedFeatures.map((item) => [JSON.stringify(item), item])).values()];
-    //     if (!selectedClickMarker) {
-    //         getOrCreateLocalVectorLayer();
-    //         const styleBuilder = new TextStyleBuilder({
-    //             color: 'black',
-    //             scaleWithDPI: true,
-    //             borderWidth: 0,
-    //             strokeWidth: 0,
-    //             fontSize: 20,
-    //             anchorPointX: 0.3,
-    //             anchorPointY: -0.1
-    //         });
-    //         selectedClickMarker = new Text<LatLonKeys>({ position, projection, styleBuilder, text: '+' });
-    //         localVectorDataSource.add(selectedClickMarker);
-    //     } else {
-    //         selectedClickMarker.position = position;
-    //         selectedClickMarker.visible = true;
-    //     }
-    //     // clickedFeatures = [];
-    // }
-
-    // These three handlers must return a real boolean: `e.consumed` goes to native as a Boolean and
-    // `undefined` unboxes to null, crashing the UI thread (`runOnModules` returns `unknown`).
-    function onVectorTileClicked(data: FeatureClickData): boolean {
-        DEV_LOG && console.log('onVectorTileClicked', data);
-        if (isOverlayPickerPending()) {
-            return false;
-        }
-        const { clickType, featureData, featureGeometry, featureId, featureLayerName, featurePosition, layer, position } = data;
-
-        const handledByModules = !!mapContext.runOnModules('onVectorTileClicked', data);
-        DEV_LOG &&
-            console.log(
-                'onVectorTileClicked',
-                clickType,
-                featureLayerName,
-                featureId,
-                featureData.class,
-                featureData.subclass,
-                // featureData,
-                JSON.stringify(position),
-                JSON.stringify(featurePosition),
-                handledByModules
-            );
-        if (!handledByModules && clickType === ClickType.SINGLE) {
-            const currentProperties = $selectedItem?.properties;
-            const currentGeometry = $selectedItem?.geometry;
-            if (
-                !!$selectedItem &&
-                (didIgnoreAlreadySelected ||
-                    (currentProperties && featureData.osmid && featureData.osmid === currentProperties.osmid) ||
-                    featureId === currentProperties.id ||
-                    (featureData.name === currentProperties.name &&
-                        currentGeometry &&
-                        currentGeometry.type === 'Point' &&
-                        currentGeometry.coordinates[1] === featurePosition.lat &&
-                        currentGeometry.coordinates[0] === featurePosition.lon))
-            ) {
-                didIgnoreAlreadySelected = true;
-                return false;
-            }
-            featureData.layer = featureLayerName;
-            if (featureLayerName === 'route') {
-                DEV_LOG && console.log('handling route ');
-                const added = routePicker.add({
-                    properties: {
-                        ...featureData
-                    },
-                    _nativeGeometry: featureGeometry,
-                    route: {
-                        osmid: featureData.osmid || featureData.ref || featureData.name
-                    },
-                    layer
-                });
-                return false;
-            }
-
-            //    const isFeatureInteresting = featureLayerName === 'poi' || featureLayerName === 'mountain_peak' || featureLayerName === 'housenumber' || (!!featureData.name && !selectedRoutes);
-            const isFeatureInteresting = !routePicker.pending;
-            // DEV_LOG && console.log('isFeatureInteresting', featureLayerName, featureData.name, isFeatureInteresting, featureGeometry.constructor.name, featurePosition, position);
-            if (isFeatureInteresting) {
-                clearIgnoreNextMapClick();
-                routePicker.cancel();
-                const result: IItem = {
-                    properties: { featureId, ...featureData },
-                    geometry: {
-                        type: 'Point',
-                        // GeoJSON geometry: test its `type`, not its constructor name
-                        coordinates: isFeatureInteresting && !/Line|Polygon/.test(featureGeometry?.type ?? '') ? [featurePosition.lon, featurePosition.lat] : [position.lon, position.lat]
-                    }
-                };
-                selectItem({
-                    item: result,
-                    isFeatureInteresting,
-                    showButtons: featureShowsItemButtons(result),
-                    setMapSelected: /park|water_name|waterway/.test(featureLayerName)
-                });
-            }
-            unFocusSearch();
-            // if (isFeatureInteresting && showClickedFeatures) {
-            //     didIgnoreAlreadySelected = true;
-            //     return false;
-            // }
-            // return true to only look at first vector found
-            return isFeatureInteresting;
-        }
-        return handledByModules;
-    }
-    function onVectorElementClicked(data: ElementClickData): boolean {
-        const { clickType, elementPosition, metaData, position } = data;
-        DEV_LOG && console.log('onVectorElementClicked', clickType, position, metaData);
-        Object.keys(metaData).forEach((k) => {
-            if (metaData[k][0] === '{' || metaData[k][0] === '[') {
-                metaData[k] = JSON.parse(metaData[k]);
-            }
-        });
-
-        const handledByModules = mapContext.runOnModules('onVectorElementClicked', data);
-        // if (DEV_LOG) {
-        //     console.log('handledByModules', handledByModules);
-        // }
-        if (!!metaData.instruction) {
-            return true;
-        }
-        if (!handledByModules && clickType === ClickType.SINGLE && Object.keys(metaData).length > 0) {
-            const item: IItem = {
-                geometry: {
-                    type: 'Point',
-                    coordinates: [elementPosition.lon, elementPosition.lat]
-                },
-                properties: metaData
-            };
-            // }
-            if (item.id && $selectedItem && $selectedItem.id === item.id) {
-                return true;
-            }
-            // if (item.properties?.route) {
-            //     item.properties.route.positions = (element as Line<LatLonKeys>).getPoses() as any;
-            // }
-            selectItem({ item, isFeatureInteresting: true });
-            unFocusSearch();
-            return true;
-        }
-        return !!handledByModules;
-    }
-    function onVectorTileElementClicked(data: FeatureClickData): boolean {
-        const { clickType, featureData, featurePosition, position } = data;
-        DEV_LOG && console.log('onVectorTileElementClicked', clickType, position, featurePosition, featureData.id);
-        // a slice or a plate of the lens is not an item: the lens card of the selected route reads the tap
-        if (isLensFeature(featureData)) {
-            mapContext.runOnModules('onVectorTileElementClicked', data);
-            return true;
-        }
-        const feature = itemModule.getFeature(featureData.id);
-        if (!feature) {
-            return false;
-        }
-        // Object.keys(feature.properties).forEach((k) => {
-        //     if (feature.properties[k][0] === '{' || feature.properties[k][0] === '[') {
-        //         feature.properties[k] = JSON.parse(feature.properties[k]);
-        //     }
-        // });
-        const handledByModules = !!mapContext.runOnModules('onVectorTileElementClicked', data);
-        // if (DEV_LOG) {
-        //     console.log('handledByModules', handledByModules);
-        // }
-        if (!!featureData.instruction) {
-            return true;
-        }
-        DEV_LOG && console.log('onVectorTileElementClicked', clickType, JSON.stringify(position), JSON.stringify(featurePosition), featureData.id, handledByModules, $selectedItem?.id);
-        if (!handledByModules && clickType === ClickType.SINGLE) {
-            const item: IItem = feature;
-            // }
-            if (item.id && $selectedItem && $selectedItem.id === item.id) {
-                return true;
-            }
-            // if (item.properties?.route) {
-            //     item.properties.route.positions = (element as Line<LatLonKeys>).getPoses() as any;
-            // }
-            selectItem({ item, isFeatureInteresting: true });
-            unFocusSearch();
-            return true;
-        }
-        return handledByModules;
-    }
     function unFocusSearch() {
         // executeOnMainThread(function () {
         // DEV_LOG && console.log('unFocusSearch', searchView?.hasFocus());
@@ -1542,323 +631,7 @@
         // });
     }
 
-    /** The user's one-way arrow emphasis, for the bike's arrows (app-rules.mss); Massif's own follow it, or are hidden in bike mode (`styleValue`). */
-    function applyOnewayEmphasis() {
-        const emphasis = nutiProps.getNutiValue('oneway_emphasis');
-        if (emphasis != null) {
-            setStyleParameter('app_oneway_emphasis', emphasis);
-            setStyleParameter('oneway_emphasis', styleValue('oneway_emphasis', emphasis));
-        }
-    }
-
-    function setStyleParameter(key: string, value: string | number, decoder?) {
-        decoder = decoder || mapContext.mapDecoder;
-        // DEV_LOG && console.log('setStyleParameter', key, value);
-        decoder?.call('setStyleParameter', key, value + '');
-    }
-
-    function handleNewLanguage(newLang) {
-        // DEV_LOG && console.log('handleNewLanguage', newLang);
-        currentLanguage = newLang;
-        packageService.currentLanguage = newLang;
-        setStyleParameter('lang', newLang);
-    }
-    onLanguageChanged(handleNewLanguage);
-    onMapLanguageChanged(handleNewLanguage);
-
-    // function getCurrentLayer() {
-    //     return currentLayer;
-    // }
-
-    function setMapStyle(layerStyle: string, force = false) {
-        layerStyle = layerStyle.toLowerCase();
-        // a variant project (`massif~outdoor`, stored by an earlier build) is the variant row's project at that variant
-        const massifProject = isMassifStyle(layerStyle) && layerStyle.split('~')[1];
-        if (massifProject && (MASSIF_VARIANTS as readonly string[]).includes(massifProject)) {
-            layerStyle = `${MASSIF_PACKAGE}~${MASSIF_PACKAGE}`;
-            ApplicationSettings.setString('mapStyleVariant.' + layerStyle, massifProject);
-        }
-        let mapStyle = layerStyle;
-        let mapStyleLayer = 'streets';
-        if (layerStyle.indexOf('~') !== -1) {
-            const array = layerStyle.split('~');
-            mapStyle = array[0];
-            mapStyleLayer = array[1];
-        }
-        DEV_LOG && console.log('setMapStyle', layerStyle, currentLayerStyle, mapStyle, mapStyleLayer, force);
-        //  showToast('setMapStyle ' + layerStyle);
-        if (layerStyle !== currentLayerStyle || !!force) {
-            const isZip = mapStyle.endsWith('.zip');
-            const stylePath = mapStyle.startsWith('/') ? mapStyle : `~/assets/styles/${mapStyle}`;
-            DEV_LOG && console.log('stylePath', stylePath, isZip, stylePath.startsWith('~/assets/'));
-            if (!stylePath.startsWith('~/assets/') && ((isZip && !File.exists(stylePath)) || (!isZip && !Folder.exists(stylePath)))) {
-                return setMapStyle(DEFAULT_STYLE, true);
-            }
-            currentLayerStyle = layerStyle;
-            ApplicationSettings.setString('mapStyle', layerStyle);
-            try {
-                vectorTileDecoder = mapContext.createMapDecoder(mapStyle, mapStyleLayer);
-                readStyleDefaults(vectorTileDecoder);
-                // the default click filter follows the style family
-                mapContext.mapModules.customLayers?.updateClickHandlerLayerFilter();
-                const nutiPropsToApply = nutiProps.getKeys().reduce((acc, key) => {
-                    const value = styleValue(key, nutiProps.getNutiValue(key));
-                    if (value != null) {
-                        acc[key] = value;
-                    }
-                    return acc;
-                }, {});
-                if (isMassifStyle(layerStyle)) {
-                    const variant = mapStyleVariant(layerStyle);
-                    Object.assign(nutiPropsToApply, massifParameters(layerStyle, variant));
-                    nutiPropsToApply['app_oneway_emphasis'] = nutiProps.getNutiValue('oneway_emphasis');
-                    if (innerStyleFor(variant, einkColorOn()) === 'eink') {
-                        mapContext.setInnerStyle('eink', mapStyle);
-                    }
-                }
-                if (Object.keys(nutiPropsToApply).length > 0) {
-                    //    showToast(JSON.stringify(nutiPropsToApply));
-                    vectorTileDecoder.call('setStyleParameters', nutiPropsToApply);
-                }
-                massifVariant.set(mapStyleVariant(layerStyle));
-                styleParametersChanged();
-            } catch (error) {
-                vectorTileDecoder = null;
-                showError(error);
-            }
-
-            handleNewLanguage(currentLanguage);
-        }
-    }
-
-    /** the style's own value of each parameter the app knows, read before the app sets any: what a zoom left unset goes back to */
-    let styleDefaults: Record<string, string> = {};
-    function readStyleDefaults(decoder) {
-        const defaults: Record<string, string> = {};
-        for (const key of new Set([...nutiProps.getKeys(), ...VARIANT_PARAMETER_KEYS])) {
-            try {
-                defaults[key] = decoder.call('getStyleParameter', key);
-            } catch (error) {
-                // not a parameter of this style
-            }
-        }
-        // the hillshade layer's own max visible zoom is the limit, the style's z16 cut-off would override it
-        if (defaults.hillshade_max_zoom != null) {
-            defaults.hillshade_max_zoom = '24';
-        }
-        styleDefaults = defaults;
-        styleParameterKeys.set(Object.keys(defaults));
-    }
-    /** the legend and the map options follow what the style draws with now */
-    function styleParametersChanged() {
-        const values: Record<string, string> = {};
-        Object.keys(styleDefaults).forEach((key) => {
-            try {
-                values[key] = vectorTileDecoder?.call('getStyleParameter', key);
-            } catch (error) {}
-        });
-        styleParameterValues.set(values);
-        legendVersion.update((v) => v + 1);
-    }
-    type NutiKey = ReturnType<typeof nutiProps.getKeys>[number];
-    const isNutiKey = (key: string): key is NutiKey => nutiProps.getKeys().includes(key as NutiKey);
-    /** a zoom parameter at -1 is unset: the style's own value, not zoom -1 */
-    function styleValue(key: string, value: string) {
-        if (value === '-1' && isNutiKey(key) && nutiProps.getProps(key)?.settingsOptionsType === 'zoom') {
-            return styleDefaults[key] ?? null;
-        }
-        // a bike has its own arrows (app-rules.mss): none of Massif's layers is gated on 3, so they are not drawn
-        if (key === 'oneway_emphasis' && value != null && nutiProps.getNutiValue('travel_mode') === '1') {
-            return '3';
-        }
-        return value;
-    }
-
-    // a Massif project draws every variant and every POI ranking: style parameters, stored per project
-    function mapStyleVariant(layerStyle: string) {
-        return isMassifStyle(layerStyle) && layerStyle.split('~')[1] === MASSIF_PACKAGE ? ApplicationSettings.getString('mapStyleVariant.' + layerStyle, null) : null;
-    }
-    /** the variant project's own parameters, under the user's settings, then the variant and the ranking */
-    function massifParameters(layerStyle: string, variant: string) {
-        const params: Record<string, string> = {};
-        VARIANT_PARAMETER_KEYS.forEach((key) => {
-            if (styleDefaults[key] != null) {
-                params[key] = styleValue(key, isNutiKey(key) ? nutiProps.getNutiValue(key) : null) ?? styleDefaults[key];
-            }
-        });
-        const overrides = variantParameters(variant);
-        Object.keys(overrides).forEach((key) => {
-            if (!isNutiKey(key) || !ApplicationSettings.hasKey(nutiProps.getKey(key))) {
-                params[key] = overrides[key];
-            }
-        });
-        Object.assign(params, rankingParameters(rankingFor(massifLook(layerStyle, variant))), iconFontParameters(), einkColorParameters(einkColorOn()));
-        if (variant) {
-            params['variant'] = variant;
-        }
-        return params;
-    }
-    function setMapStyleVariant(layerStyle: string, variant: string) {
-        ApplicationSettings.setString('mapStyleVariant.' + layerStyle, variant);
-        if (layerStyle !== currentLayerStyle) {
-            return setMapStyle(layerStyle, true);
-        }
-        // same decoder, a few parameters: a re-decode, not a new style
-        vectorTileDecoder?.call('setStyleParameters', massifParameters(layerStyle, variant));
-        massifVariant.set(variant);
-        syncInnerStyle(layerStyle, variant);
-        styleParametersChanged();
-    }
-    function einkColorOn() {
-        return nutiProps.getNutiValue('eink_color') === '1';
-    }
-    function syncInnerStyle(layerStyle: string, variant: string) {
-        const innerStyle = innerStyleFor(variant, einkColorOn());
-        if (ApplicationSettings.getString('innerStyle') !== innerStyle) {
-            mapContext.setInnerStyle(innerStyle, layerStyle.split('~')[0]);
-        }
-    }
-    /** the map loads its icon font with the decoder: a new one */
-    function setMassifIconFont(font: MassifIconFont) {
-        massifIconFont.set(font);
-        setMapStyle(currentLayerStyle, true);
-    }
-    function setMapStyleRanking(ranking: MassifRanking) {
-        setRankingFor(massifLook(currentLayerStyle, mapStyleVariant(currentLayerStyle)), ranking);
-        vectorTileDecoder?.call('setStyleParameters', rankingParameters(ranking));
-        legendVersion.update((v) => v + 1);
-    }
-
-    const VARIANT_LOOKS: { [k: string]: { icon: string; iconColor: string; swatch: [string, string] } } = {
-        streets: { icon: 'mdi-city-variant-outline', iconColor: '#5d6b7a', swatch: ['#f7f4ee', '#c9d7e6'] },
-        outdoor: { icon: 'mdi-pine-tree', iconColor: '#3f6b2a', swatch: ['#eef3e3', '#a9cf8a'] },
-        topo: { icon: 'mdi-terrain', iconColor: '#7a5a32', swatch: ['#f6eedc', '#c9ad7e'] },
-        hybrid: { icon: 'mdi-satellite-variant', iconColor: '#e8efe2', swatch: ['#3d5236', '#1f2a1c'] },
-        eink: { icon: 'mdi-book-open-variant', iconColor: '#000000', swatch: ['#ffffff', '#9a9a9a'] }
-    };
-    const LEGACY_LOOK = { icon: 'mdi-map-outline', iconColor: '#5d6b7a', swatch: ['#f2efe9', '#d6d2c8'] as [string, string] };
-
-    function stylePreview(name: string) {
-        const file = path.join(knownFolders.currentApp().path, 'assets', 'images', 'styles', `massif-${name}.png`);
-        return File.exists(file) ? file : undefined;
-    }
-    async function listStyleFamilies(): Promise<StyleFamily[]> {
-        function filterEntity(e) {
-            return !/(inner|admin|cleaned|base)/.test(e.name);
-        }
-        async function getFolderEntities(folderPath): Promise<(File | Folder)[]> {
-            if (Folder.exists(folderPath)) {
-                return (await Folder.fromPath(folderPath).getEntities()).filter(filterEntity);
-            }
-            return [];
-        }
-        const stylePath = path.join(knownFolders.currentApp().path, 'assets', 'styles');
-        const entities = (
-            await Promise.all(
-                [stylePath, path.join(getDataFolder(), 'styles'), path.join(getSavedMBTilesDir(), 'styles'), ...(PRODUCTION ? [] : ['/storage/emulated/0/Documents/dev/alpimaps/dev_assets/styles'])].map(getFolderEntities)
-            )
-        ).flat();
-        const families: StyleFamily[] = [];
-        for (let index = 0; index < entities.length; index++) {
-            const e = entities[index];
-            const packageName = e.path.startsWith(stylePath) ? e.name.replace(/\.zip$/, '') : e.path;
-            let styleNames: string[];
-            if (Folder.exists(e.path)) {
-                styleNames = (await Folder.fromPath(e.path).getEntities()).filter((s) => s.name.endsWith('.json') || s.name.endsWith('.xml')).map((s) => s.name.split('.')[0]);
-            } else {
-                try {
-                    // the archive, only to list what is in it: `assetNames` is a plain property
-                    const pack = api.create('assets', `assets.probe.${e.name}`, { type: 'zip', data: { type: 'url', url: `file://${e.path}` } });
-                    styleNames = pack
-                        .get('assetNames')
-                        .filter((s) => s.endsWith('.xml'))
-                        .map((s) => s.split('.')[0]);
-                    pack.destroy();
-                } catch (error) {
-                    console.error(error, error.stack);
-                    continue;
-                }
-            }
-            const data = (name: string) => (e.path.startsWith(stylePath) ? e.name : e.path) + '~' + name;
-            if (packageName === MASSIF_PACKAGE) {
-                // the folder (dev) and the zip (release) are the same styles: list them once
-                if (families.some((f) => f.id === 'massif')) {
-                    continue;
-                }
-                // one row: the five variants of one project (a style parameter, no reload), then the
-                // Alpimaps OSM look, a project of its own (its colour sheets differ)
-                const variants: StyleVariant[] = MASSIF_VARIANTS.map((variant) => {
-                    const look = VARIANT_LOOKS[variant];
-                    return {
-                        id: variant,
-                        name: lc('variant_' + variant),
-                        style: `${MASSIF_PACKAGE}~${MASSIF_PACKAGE}`,
-                        variant,
-                        icon: look.icon,
-                        iconColor: look.iconColor,
-                        swatch: look.swatch,
-                        preview: stylePreview(variant)
-                    };
-                });
-                if (styleNames.includes('alpimaps')) {
-                    variants.push({
-                        id: 'alpimaps',
-                        name: 'OSM',
-                        style: `${MASSIF_PACKAGE}~alpimaps`,
-                        icon: 'mdi-map-legend',
-                        iconColor: '#7a5a32',
-                        swatch: ['#f2efe9', '#aad3df'],
-                        preview: stylePreview('osm')
-                    });
-                }
-                families.unshift({ id: 'massif', name: 'Massif', subtitle: '', variants });
-                continue;
-            }
-            const variants = styleNames
-                .filter((name) => name !== 'project' && name !== 'legend')
-                .map((name) => {
-                    const look = VARIANT_LOOKS[name] || LEGACY_LOOK;
-                    return { id: name, name, style: data(name), icon: look.icon, iconColor: look.iconColor, swatch: look.swatch };
-                });
-            if (variants.length) {
-                families.push({ id: data(''), name: e.name.replace(/\.zip$/, ''), subtitle: e.name.endsWith('.zip') ? 'ZIP' : lc('legacy'), variants });
-            }
-        }
-        return families;
-    }
-
-    async function selectStyle() {
-        try {
-            const families = await listStyleFamilies();
-            const StylePicker = (await import('./StylePicker.svelte')).default;
-            await showSettingsSheet({
-                view: StylePicker,
-                // opens at the chips and a family or two, drags up to the whole list
-                detents: [280, 'content'],
-                skipCollapsedState: undefined,
-                trackingScrollView: 'collectionView',
-                disableDimBackground: true,
-                dismissOnBackgroundTap: true,
-                props: {
-                    families,
-                    current: { style: currentLayerStyle, variant: mapStyleVariant(currentLayerStyle) },
-                    onSelect: (family: StyleFamily, variant: StyleVariant) => {
-                        if (variant.variant) {
-                            setMapStyleVariant(variant.style.toLowerCase(), variant.variant);
-                        } else {
-                            setMapStyle(variant.style, true);
-                        }
-                    },
-                    onRanking: setMapStyleRanking,
-                    onIconFont: setMassifIconFont
-                }
-            });
-        } catch (error) {
-            showError(error);
-        }
-    }
-
-    const addLayer = (layer: MassifLayer, layerId: LayerType, force = false) => layerStack.addLayer(layer, layerId, force);
+    const addLayer = (layer: MassifLayer, layerId: LayerType) => layerStack.addLayer(layer, layerId);
     const insertLayer = (layer: MassifLayer, layerId: LayerType, index: number) => layerStack.insertLayer(layer, layerId, index);
     const removeLayer = (layer: MassifLayer) => layerStack.removeLayer(layer);
     const moveLayer = (layer: MassifLayer, newIndex: number) => layerStack.moveLayer(layer, newIndex);
@@ -1868,7 +641,7 @@
     const getLayers = (layerId?: LayerType) => layerStack.getLayers(layerId);
     // landscape: banner and bar share a left column (a bike mount), the map gets the rest
     $: landscapeNavigation = $isNavigating && isLandscape;
-    $: navigationColumnWidth = Math.round(Math.min(Math.max($windowSize.width * 0.42, 320), 460));
+    $: navigationColumnWidth = landscapeColumnWidth($windowSize.width);
     // the map button bar keeps its portrait place on the left edge, the column starts right of it
     $: navigationColumnLeft = landscapeNavigation ? windowInsetLeft + 50 : 0;
     // the banner is reserved in every navigation state, so what sits under it never moves; in
@@ -1886,11 +659,7 @@
         if (sheetOpacity !== undefined) {
             return sheetOpacity;
         }
-        if (translation >= -300) {
-            return 1;
-        } else {
-            return Math.max(0, 1 - (-translation - 300) / 30);
-        }
+        return widgetsFadeOpacity(translation);
     }
 
     // the item sheet reaches the screen edge (its steps include the inset); over the recording bar it stops above it
@@ -1991,197 +760,15 @@
         mapContext.selectItem({ item, isFeatureInteresting: true, peek, preventZoom: false });
     });
 
-    function switchLocationInfo() {
-        locationInfoPanel.switchLocationInfo();
-    }
-
-    async function shareScreenshot() {
-        const image = await massifMap.capture(true);
-        return share({
-            image
-        });
-    }
-
     onDestroy(stopWebServer);
-    const showMapMenu = tryCatchFunction(
-        async (event) => {
-            // whatever the registered features contribute lands in its section — see ~/mapModules/features/
-            const items = $mainMenuItemsStore;
-            const MainMenu = (await import('~/components/map/MainMenu.svelte')).default;
-            // on iOS we need to wait or if onClose shows an alert dialog it wont work
-            const closeAndRun = async (result) => {
-                await closePopover();
-                return onClose(result);
-            };
-
-            await showPopover({
-                view: MainMenu,
-                anchor: event.object,
-                vertPos: VerticalPosition.BELOW,
-                horizPos: HorizontalPosition.ALIGN_RIGHT,
-                props: {
-                    // a switch closes the menu, then applies
-                    toggles: [
-                        { id: 'dark_mode', icon: 'ph-circle-half', title: lc('dark'), selected: $forceDarkMode },
-                        { id: 'offline_mode', icon: 'ph-wifi-slash', title: lc('menu_tile_offline'), selected: networkService.forcedOffline },
-                        { id: 'legend', icon: 'ph-list-bullets', title: lc('menu_tile_legend'), selected: $showLegend },
-                        { id: 'location_info', icon: 'ph-speedometer', title: lc('menu_tile_speed'), selected: locationInfoPanel.isLocationInfoShown() }
-                    ],
-                    tools: [
-                        { title: lc('compass'), id: 'compass', icon: 'ph-compass' },
-                        ...(isSensorAvailable('barometer') ? [{ title: lc('altimeter'), id: 'altimeter', icon: 'ph-mountains' }] : []),
-                        { title: lc('astronomy'), id: 'astronomy', icon: 'ph-moon-stars' },
-                        { title: lc('menu_tile_screenshot'), id: 'share_screenshot', icon: 'ph-camera' },
-                        ...(__ANDROID__ ? [{ title: lc('menu_tile_satellites'), id: 'gps_status', icon: 'ph-broadcast' }] : []),
-                        ...featureRows(items, 'tools')
-                    ],
-                    rows: [
-                        { title: lc('menu_map_options'), id: 'map_options', icon: 'ph-sliders-horizontal' },
-                        ...(customLayersModule.hasLocalData ? [{ title: lc('menu_map_style'), id: 'select_style', icon: 'ph-stack' }] : []),
-                        ...featureRows(items, 'map'),
-                        { title: lc('menu_import_data'), id: 'import', icon: 'ph-download-simple' },
-                        ...featureRows(items, 'data'),
-                        ...featureRows(items, 'app')
-                    ],
-                    onToggle: (toggle) => {
-                        switch (toggle.id) {
-                            case 'dark_mode':
-                                toggleForceDarkMode();
-                                break;
-                            case 'legend':
-                                showLegend.set(toggle.selected);
-                                break;
-                            case 'location_info':
-                                switchLocationInfo();
-                                break;
-                            default:
-                                networkService.forcedOffline = toggle.selected;
-                        }
-                    },
-                    onSelect: tryCatchFunction(closeAndRun, undefined, hideLoading),
-                    onLongPress: tryCatchFunction(async (result) => {
-                        if (result) {
-                            await $mainMenuItemsStore.find((item) => item.id === result.id)?.onLongPress?.();
-                        }
-                    })
-                }
-            });
-        },
-        undefined,
-        hideLoading
-    );
-    const onClose = async (result) => {
-                    if (result) {
-                        switch (result.id) {
-                            case 'select_style':
-                                await selectStyle();
-                                break;
-                            case 'map_options':
-                                await showMapOptions();
-                                break;
-                            case 'location_info':
-                                switchLocationInfo();
-                                break;
-                            case 'share_screenshot':
-                                shareScreenshot();
-                                break;
-                            case 'keep_awake':
-                                keepScreenAwake.set(!$keepScreenAwake);
-                                break;
-                            case 'dark_mode':
-                                toggleForceDarkMode();
-                                break;
-                            case 'offline_mode':
-                                networkService.forcedOffline = !networkService.forcedOffline;
-                                break;
-                            case 'sentry':
-                                await sendBugReport();
-                                break;
-                            case 'import': {
-                                const result = await openFilePicker({
-                                    documentTypes: ['com.akylas.gpx'],
-                                    mimeTypes: ['*/*'],
-                                    multipleSelection: true,
-                                    pickerMode: 0
-                                });
-                                DEV_LOG && console.log('selected', result.files);
-
-                                const geojsonFiles = [];
-                                const gpxFiles = [];
-                                const files = result.files?.filter((f) => {
-                                    let filePath = f;
-                                    if (__ANDROID__) {
-                                        filePath = akylas.alpi.maps.Utils.Companion.getFileNameSync(Utils.android.getApplicationContext(), f);
-                                    }
-                                    if (filePath.match(/(\.gpx)$/i)) {
-                                        gpxFiles.push(f);
-                                    } else if (filePath.match(/(\.geojson)$/i)) {
-                                        geojsonFiles.push(f);
-                                    }
-                                });
-                                DEV_LOG && console.log('fil?es', files);
-                                if (geojsonFiles?.length || gpxFiles?.length) {
-                                    showLoading();
-                                    for (let index = 0; index < geojsonFiles.length; index++) {
-                                        const filePath = geojsonFiles[index];
-                                        if (filePath && File.exists(filePath)) {
-                                            await getMapContext().mapModule('items').importGeoJSONFile(filePath);
-                                        }
-                                    }
-                                    for (let index = 0; index < gpxFiles.length; index++) {
-                                        const filePath = gpxFiles[index];
-                                        if (filePath && File.exists(filePath)) {
-                                            await getMapContext().mapModule('items').importGPXFile(filePath);
-                                        }
-                                    }
-                                }
-                                break;
-                            }
-                            default: {
-                                const featureItem = $mainMenuItemsStore.find((item) => item.id === result.id);
-                                if (featureItem) {
-                                    await featureItem.run();
-                                } else {
-                                    await handleMapAction(result.id);
-                                }
-                                break;
-                            }
-                        }
-                    }
-    };
-    const showMapOptions = tryCatchFunction(async () => {
-        const MapOptions = (await import('~/components/map/MapOptions.svelte')).default;
-        // one detent, the height of the view: no peek to drag open before the list scrolls. iOS: the sheet goes under the home indicator
-        return showSettingsSheet({
-            view: MapOptions,
-            detents: ['content'],
-            skipCollapsedState: undefined,
-            // no dim: the map stays readable while an option changes it, a tap on it closes the sheet
-            disableDimBackground: true,
-            dismissOnBackgroundTap: true,
-            trackingScrollView: 'collectionView'
-        });
+    const { overflowButton, showMapMenu, showMapOptions } = createMapMenus({
+        getMap: () => massifMap,
+        getLocationInfoPanel: () => locationInfoPanel,
+        getCustomLayersModule: () => customLayersModule,
+        selectStyle: mapStyle.selectStyle,
+        mainMenuItems: mainMenuItemsStore,
+        overflowMenuItems: featureMenuItemsStore
     });
-
-    async function sendBugReport() {
-        if (SENTRY_ENABLED) {
-            const result = await prompt({
-                title: lc('send_bug_report'),
-                message: lc('send_bug_report_desc'),
-                okButtonText: l('send'),
-                cancelButtonText: l('cancel'),
-                autoFocus: true,
-                hintText: lc('description'),
-                helperText: lc('please_describe_error')
-            });
-            if (result?.result) {
-                Sentry.captureMessage(result.text);
-                // flush doesn't work on Android yet: the event is sent on restart
-                setTimeout(() => Sentry.flush(0), 1000);
-                showSnack({ message: l('bug_report_sent') });
-            }
-        }
-    }
 
     let drawn = false;
     function reportFullyDrawn() {
@@ -2195,40 +782,6 @@
         }
     }
 
-    // outside the reactive statement below, or the linter flags a possible loop
-    const overflowButton = {
-        text: 'ph-dots-three-vertical',
-        fontFamily: $fonts.ph,
-        order: 90,
-        onTap: tryCatchFunction(
-            async (event) => {
-                // entirely fed by the registered features — see ~/mapModules/features/
-                const options = $featureMenuItemsStore.map(({ color, icon, id, title }) => ({ color, icon, id, title }));
-
-                await showPopoverMenu({
-                    options,
-                    vertPos: VerticalPosition.BELOW,
-                    horizPos: HorizontalPosition.LEFT,
-                    anchor: event.object,
-                    props: {
-                        maxHeight: Screen.mainScreen.heightDIPs - 100
-                    },
-                    onLongPress: tryCatchFunction(async (result) => {
-                        if (result) {
-                            await $featureMenuItemsStore.find((item) => item.id === result.id)?.onLongPress?.();
-                        }
-                    }),
-                    onClose: async (result) => {
-                        if (result) {
-                            await $featureMenuItemsStore.find((item) => item.id === result.id)?.run();
-                        }
-                    }
-                });
-            },
-            undefined,
-            hideLoading
-        )
-    };
     $: hasOverflowMenu = $featureMenuItemsStore.length > 0;
     // features slot themselves in by order rather than the bar knowing where each one belongs
     $: sideButtons = [...$featureSideButtonsStore, ...(hasOverflowMenu ? [overflowButton] : [])].sort((first, second) => (first.order ?? 0) - (second.order ?? 0));
@@ -2480,6 +1033,7 @@
                 <!-- the needle of the glyph points north-east at rest: -45 sets it to the map's north -->
                 <RoundButton
                     id="orientation"
+                    accessibilityLabel={lc('north_up')}
                     color={isEInk ? null : colorPrimary}
                     floating={true}
                     horizontalAlignment="right"

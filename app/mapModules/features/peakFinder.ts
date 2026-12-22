@@ -1,33 +1,55 @@
 import { showSettingsSheet } from '~/components/ui/sheetOptions';
-import * as api from '@nativescript-community/ui-massifmaps/api';
-import type { MassifLayer, MassifMap, MassifSource, Position } from '@nativescript-community/ui-massifmaps/api';
+import type { MassifMap, MassifSource, Position } from '@nativescript-community/ui-massifmaps/api';
 import type { MassifMap as MassifMapView } from '@nativescript-community/ui-massifmaps/ui';
-import { File, Folder, Screen, knownFolders, path } from '@nativescript/core';
+import { Screen } from '@nativescript/core';
 import { showError } from '@shared/utils/showError';
 import { showToast, tryCatchFunction } from '@shared/utils/ui';
 import { get } from 'svelte/store';
 import { lc } from '~/helpers/locale';
-import { type SourceItem, panoramaImagery } from '~/mapModules/CustomLayersModule';
-import { type FeatureClickData, featureClickData, getMapContext } from '~/mapModules/MapModule';
+import { panoramaImagery } from '~/mapModules/CustomLayersModule';
+import { getMapContext } from '~/mapModules/MapModule';
 import { registerMapFeature } from '~/mapModules/mapFeatures';
 import { registerMapModule } from '~/mapModules/registry';
-import { GEO_THREE, PEAKFINDER_LOOK, RELIEF_DEFAULTS, RELIEF_SURFACE_SHADER, reliefPalette, reliefSilhouetteShader } from '~/mapModules/terrain/reliefShaders';
-import { PANORAMA_PEAKS_LAYER, collectPanoramaPeaks, peaksToGeoJSON } from '~/mapModules/terrain/panoramaPeaks';
-import { peaksStyle, summitRowHeight } from '~/mapModules/terrain/peaksStyle';
+import { forgetShaderSky } from '~/mapModules/terrain/atmosphere';
+import { GEO_THREE, PEAKFINDER_LOOK } from '~/mapModules/terrain/reliefShaders';
 import type { PeakFinderTabId } from '~/components/peaks/peakFinderSettingRows';
-import { MAP_GAP, MAP_TOP_ROW } from '~/components/ui/metrics';
-import { windowInset } from '~/variables';
-import { NO_SKY_BITMAP, applyCelestialSky, argb, forgetShaderSky, resetShaderSky } from '~/mapModules/terrain/atmosphere';
-import { skyAt } from '~/mapModules/terrain/skyShaders';
-import { type PeakFinderSkyContext, clearSkySelection, raiseSkySelection, setupSkySelection, skyMoment, teardownSkySelection } from '~/mapModules/features/peakFinderCelestial';
+import { type PeakFinderSkyContext, clearSkySelection, setupSkySelection, teardownSkySelection } from '~/mapModules/features/peakFinderCelestial';
 import { setupPeakFinderMoon, teardownPeakFinderMoon, updatePeakFinderMoon } from '~/mapModules/features/peakFinderMoon';
 import { setupPeakFinderStars, teardownPeakFinderStars, updatePeakFinderStars } from '~/mapModules/features/peakFinderStars';
-import { raisePeakFinderSun, setupPeakFinderSun, teardownPeakFinderSun, updatePeakFinderSun } from '~/mapModules/features/peakFinderSun';
-import { sunPositionAt } from '~/utils/astronomy/sun';
+import { setupPeakFinderSun, teardownPeakFinderSun, updatePeakFinderSun } from '~/mapModules/features/peakFinderSun';
+import {
+    applySelectedPeak,
+    buildPeaksLayer,
+    checkStaticPeaks,
+    forgetPeaks,
+    hasDetailPeaksSource,
+    hasStaticPeaksSource,
+    loadStaticPeaks,
+    rebuildDetailPeaks,
+    rebuildPeaksLayer,
+    rebuildPeaksLayerIfRowMoved,
+    refreshStaticPeaks,
+    resetDetailPeaksSource
+} from '~/mapModules/features/peakFinderPeaks';
+import {
+    applyAtmosphere,
+    applyBackground,
+    applyImagery,
+    applyLensCorrection,
+    applyLook,
+    applyReliefOutline,
+    applyReliefSurface,
+    applySun,
+    applyTileCoarsening,
+    applyViewDistance,
+    changeLook,
+    dropEffect,
+    forgetLook,
+    resetTileCoarsening,
+    terrainViewDistance
+} from '~/mapModules/features/peakFinderLook';
 import type { IItem } from '~/models/Item';
 import { packageService } from '~/services/PackageService';
-import { archiveSpec } from '~/mapModules/localData/archives';
-import { nutiProps } from '~/stores/mapStore';
 import {
     PANORAMA_RANGE,
     isPeakFinderDark,
@@ -46,7 +68,6 @@ import {
     peakFinderEnabled,
     peakFinderExaggeration,
     peakFinderFlyElevation,
-    peakFinderFlyZoom,
     peakFinderFog,
     peakFinderFogDistance,
     peakFinderHeading,
@@ -93,17 +114,13 @@ import {
     peakFinderViewDistance,
     peakFinderViewDistanceMetres,
     terrainCameraClearance,
-    terrainDrapeResolution,
-    terrainShadowCascades,
-    terrainShadowCasterMargin,
-    terrainShadowDistance,
-    terrainShadowMapSize,
-    terrainShadowSoftness,
     terrainSunAltitude,
     terrainSunAzimuth
 } from '~/stores/terrainStore';
-import { type CameraFieldOfView, type CameraPreviewInfo, type LensDistortion, type PreviewGeometrySource, cameraFieldOfView } from '~/utils/cameraFov';
-import { type MapPos, bearingBetween, computeDistanceBetween, fromPosition, toPosition } from '~/utils/geo';
+import type { PreviewGeometrySource } from '~/utils/cameraFov';
+import { currentFieldOfViewY, effectiveZoom, setArPreview } from '~/mapModules/features/peakFinderGeometry';
+import { type MapPos, bearingBetween, computeDistanceBetween, toPosition } from '~/utils/geo';
+import { camera, currentEye, isRealistic, session, terrain } from '~/mapModules/features/peakFinderSession';
 import { lockOrientation } from '~/utils/orientation';
 
 // The panorama is a second map mounted over the live one (`components/peaks/PeakFinderMap.svelte`). It
@@ -111,218 +128,39 @@ import { lockOrientation } from '~/utils/orientation';
 
 /** Two maps in one app must not share the `map` registry id. */
 export const PANORAMA_MAP_ID = 'map.peakFinder';
-const PEAKS_LAYER_ID = 'layer.peaks';
-const PEAKS_DECODER_ID = 'decoder.peaks';
-/** Fixed, not generation-stamped: one summit set per panorama. */
-const STATIC_PEAKS_SOURCE_ID = 'source.peaks.static';
-const DETAIL_PEAKS_SOURCE_ID = 'source.peaks.detail';
-const DETAIL_PEAKS_CACHE_ID = 'source.peaks.detail.cache';
-const DETAIL_PEAKS_BASE_ID = 'source.peaks.detail.base';
-const DETAIL_PEAKS_STORE_ID = 'source.peaks.detail.store';
-/** A rebuild reads 64 detail tiles, 1-2 s per coarse tile on a Crosscall. */
-const DETAIL_PEAKS_STORE_BYTES = 64 * 1024 * 1024;
-const DETAIL_PEAKS_STORE_FOLDER = 'peakfinder_cache';
-/**
- * Rebuilding one coarse tile reads 4^levels finer ones (64 by default), so a miss costs 64 reads and a
- * rebuild. The SDK default (6 MB) is sized for raster tiles.
- */
-const DETAIL_PEAKS_CACHE_BYTES = 32 * 1024 * 1024;
-const EFFECT_ID = 'relief_outline';
 
-let panorama: MassifMap = null;
-/** For what the surface API has no verb for: the effect and the surface shader. */
-let panoramaView: MassifMapView = null;
-/** The live map's own sources, shared by handle. */
+/** The live map's own DEM source, shared by handle. */
 let demSource: MassifSource = null;
-let peaksSource: MassifSource = null;
-let staticPeaksSource: MassifSource = null;
-let detailPeaksSource: MassifSource = null;
-/** Wraps the detail source; what the layer actually reads. */
-let detailPeaksCache: MassifSource = null;
-/** Disk cache between the detail source and the memory cache. */
-let detailPeaksStore: MassifSource = null;
-/** The base map files the detail source reads, without the contours and routes merged into the map's. */
-let detailPeaksBase: MassifSource = null;
-let detailSourceAvailable: boolean | undefined;
-let peaksLayer: MassifLayer = null;
-let peaksDecoder: api.MassifObject<'massif::MBVectorTileDecoder'> = null;
-/** Bumped per rebuild, so a new layer/decoder pair never collides with the one still on the map. */
-let peaksGeneration = 0;
-let effect = null;
-let effectVariant = '';
-/** The realistic look's imagery on the panorama, and the provider id it was built for. */
-let imagery: SourceItem = null;
-let imageryId: string = null;
-/** Serialises the builds: each awaits a source, and two at once would race on the layer's id. */
-let imageryLoad = Promise.resolve();
-/** The panorama carries settings only the realistic look writes, so the relief look has them to put back. */
-let realisticApplied = false;
-/** The live EYE position, not the camera focus nor the entry point: distances and bearings are measured from it. */
-let viewpoint: MapPos = null;
-/** Where the camera is aimed at setup, and only that. */
-let entryPosition: MapPos = null;
-/**
- * Ground height under the eye, metres, from the DEM: `camera().eyePosition()` carries no usable altitude.
- * The eye is this plus `peakFinderElevation`.
- */
-let eyeGroundElevation = 0;
 /** Taken from the live map, so the view opens as the map looked. */
 let initialRotation = 0;
 /** Whether AR is what started the orientation sensors, so turning it off knows to stop them. */
 let arStartedFollowing = false;
-/** Handed over from `Map.svelte`: only the view owning the session can report the preview geometry. */
-let arPreview: PreviewGeometrySource = null;
-
-function terrain() {
-    return panorama?.terrain();
-}
-
-function camera() {
-    return panorama?.camera();
-}
-
-/** The SDK's own vertical field of view, which is the widest this mode ever asks for. */
-const DEFAULT_FIELD_OF_VIEW_Y = 70;
-
-const TO_RADIANS = Math.PI / 180;
-const TO_DEGREES = 180 / Math.PI;
-
-/**
- * The SDK takes only the vertical field and derives the horizontal from the aspect (`ViewState.cpp`), so a
- * horizontal half-angle H becomes atan(tan(H) / aspect). Outside AR it is a cap: min with the SDK default.
- */
-function fieldOfViewY(viewAspect: number): number {
-    const matched = arGeometry(viewAspect);
-    if (matched) {
-        return 2 * Math.atan(matched.renderTan[1]) * TO_DEGREES;
-    }
-    const preference = get(peakFinderMaxFieldOfView);
-    const horizontal = preference > 0 ? Math.max(10, Math.min(170, preference)) : cameraHorizontalField();
-    const halfHorizontal = (horizontal / 2) * TO_RADIANS;
-    return Math.min(DEFAULT_FIELD_OF_VIEW_Y, 2 * Math.atan(Math.tan(halfHorizontal) / viewAspect) * TO_DEGREES);
-}
-
-/** Memoised: reading it enumerates the device's cameras, and a lens does not change. */
-let cameraLens: CameraFieldOfView | null | undefined;
-
-function cameraHorizontalField(): number {
-    if (cameraLens === undefined) {
-        cameraLens = cameraFieldOfView();
-    }
-    return cameraLens?.horizontal > 0 ? cameraLens.horizontal : DEFAULT_FIELD_OF_VIEW_Y;
-}
-
-function arPreviewInfo(): CameraPreviewInfo | null {
-    // `getPreviewInfo` is newer than the resolved ui-cameraview: without it `arGeometry` falls back to the
-    // sensor aspect and zoom 1 (the preview pins pinch zoom off).
-    if (typeof arPreview?.getPreviewInfo !== 'function') {
-        return null;
-    }
-    try {
-        return arPreview.getPreviewInfo();
-    } catch (error) {
-        DEV_LOG && console.log('peakFinder: no preview geometry', error);
-        return null;
-    }
-}
-
-interface ArGeometry {
-    /** Half-field tangents of what the preview SHOWS, (horizontal, vertical), in view orientation. */
-    screenTan: [number, number];
-    /** ...and of what has to be RENDERED so the lens warp has something to read at the corners. */
-    renderTan: [number, number];
-    /** Whether the view is a quarter turn from the camera's landscape frame. */
-    rotated: boolean;
-    distortion: LensDistortion | null;
-}
-
-/** Brown-Conrady inverse; must match the shader's loop exactly or the warp does not cancel. */
-function undistort(point: [number, number], distortion: LensDistortion): [number, number] {
-    const target: [number, number] = [point[0] - distortion.centerX, point[1] - distortion.centerY];
-    let ideal: [number, number] = [target[0], target[1]];
-    for (let iteration = 0; iteration < 3; iteration++) {
-        const radiusSquared = ideal[0] * ideal[0] + ideal[1] * ideal[1];
-        const radial = 1 + radiusSquared * (distortion.k1 + radiusSquared * (distortion.k2 + radiusSquared * distortion.k3));
-        const tangentialX = 2 * distortion.p1 * ideal[0] * ideal[1] + distortion.p2 * (radiusSquared + 2 * ideal[0] * ideal[0]);
-        const tangentialY = distortion.p1 * (radiusSquared + 2 * ideal[1] * ideal[1]) + 2 * distortion.p2 * ideal[0] * ideal[1];
-        ideal = [(target[0] - tangentialX) / Math.max(radial, 0.1), (target[1] - tangentialY) / Math.max(radial, 0.1)];
-    }
-    return [ideal[0] + distortion.centerX, ideal[1] + distortion.centerY];
-}
-
-/**
- * Matches the field VISIBLE on screen (after the preview's rotation and cover/contain crop, all read from
- * `getPreviewInfo`), plus a wider render field so the lens warp has pixels at the corners.
- * Not capped by `peakFinderMaxFieldOfView`: in AR the field is a measurement.
- */
-function arGeometry(viewAspect: number): ArGeometry | null {
-    if (!get(peakFinderArActive)) {
-        return null;
-    }
-    const lens = cameraFieldOfView();
-    if (!lens) {
-        return null;
-    }
-    const preview = arPreviewInfo();
-    // The lens's field is the UNZOOMED one; a zoom of Z narrows the tangent by Z.
-    const zoom = preview?.zoomRatio > 0 ? preview.zoomRatio : 1;
-    const tanHalfWide = Math.tan((lens.horizontal / 2) * TO_RADIANS) / zoom;
-    // the stream's aspect, not the sensor's: 16:9 is a vertical crop of a 4:3 sensor
-    const frameAspect = preview && preview.width > 0 && preview.height > 0 ? Math.max(preview.width, preview.height) / Math.min(preview.width, preview.height) : lens.aspect;
-    const tanHalfNarrow = tanHalfWide / frameAspect;
-    const rotated = preview ? preview.rotation === 90 || preview.rotation === 270 : viewAspect < 1;
-    const streamTan: [number, number] = rotated ? [tanHalfNarrow, tanHalfWide] : [tanHalfWide, tanHalfNarrow];
-    const streamAspect = streamTan[0] / streamTan[1];
-    // a contain fit leaves letterbox, and drawing terrain there is intended
-    const covers = !preview || (preview.stretch !== 'aspectFit' && preview.stretch !== 'fitCenter' && preview.stretch !== 'fitStart' && preview.stretch !== 'fitEnd');
-    const fitScale = covers ? Math.max(viewAspect / streamAspect, 1) : Math.min(viewAspect / streamAspect, 1);
-    const screenTan: [number, number] = [(streamTan[0] * viewAspect) / (streamAspect * fitScale), streamTan[1] / fitScale];
-
-    const distortion = get(peakFinderLensCorrection) ? lens.distortion : null;
-    if (!distortion) {
-        return { screenTan, renderTan: screenTan, rotated, distortion: null };
-    }
-    // undistort all four corners (the principal point is off-centre) to bound the render surplus;
-    // never below 1, a pincushion lens needs no extra
-    let scale = 1;
-    for (const signX of [-1, 1]) {
-        for (const signY of [-1, 1]) {
-            const cornerView: [number, number] = [signX * screenTan[0], signY * screenTan[1]];
-            const ideal = undistort(rotated ? [cornerView[1], -cornerView[0]] : cornerView, distortion);
-            const idealView: [number, number] = rotated ? [-ideal[1], ideal[0]] : ideal;
-            scale = Math.max(scale, Math.abs(idealView[0]) / screenTan[0], Math.abs(idealView[1]) / screenTan[1]);
-        }
-    }
-    // ...plus a hair, so the outermost pixel reads inside the render, not its clamped edge
-    scale *= 1.005;
-    return { screenTan, renderTan: [screenTan[0] * scale, screenTan[1] * scale], rotated, distortion };
-}
 
 /**
  * Re-applied on every layout: a rotation changes the aspect. Written unrounded: half a degree of rounding
  * is ~1.6% of scale at a landscape AR field.
  */
 function applyFieldOfView() {
-    if (!panorama || !panoramaView) {
+    if (!session.panorama || !session.panoramaView) {
         return;
     }
-    const width = panoramaView.getMeasuredWidth();
-    const height = panoramaView.getMeasuredHeight();
+    const width = session.panoramaView.getMeasuredWidth();
+    const height = session.panoramaView.getMeasuredHeight();
     if (!(width > 0) || !(height > 0)) {
         return;
     }
-    panorama.set('fieldOfViewY', currentFieldOfViewY());
+    session.panorama.set('fieldOfViewY', currentFieldOfViewY());
     // ...and put the camera back where it was. See `zoomForFieldOfView`.
-    panoramaView.setZoom(effectiveZoom(), 0);
+    session.panoramaView.setZoom(effectiveZoom(), 0);
     applyLensCorrection();
 }
 
 function applyLabelPadding() {
-    if (!panorama) {
+    if (!session.panorama) {
         return;
     }
     const padding = get(peakFinderLabelPadding);
-    panorama.set('labelPadding', padding > 0 ? padding : -1);
+    session.panorama.set('labelPadding', padding > 0 ? padding : -1);
     DEV_LOG && console.log('peakFinder: label padding set to', padding);
 }
 
@@ -342,94 +180,10 @@ function applyGeoThreeTerrain() {
     });
 }
 
-function currentFieldOfViewY(): number {
-    const width = panoramaView?.getMeasuredWidth() ?? 0;
-    const height = panoramaView?.getMeasuredHeight() ?? 0;
-    if (!(width > 0) || !(height > 0)) {
-        return DEFAULT_FIELD_OF_VIEW_Y;
-    }
-    return Math.max(10, fieldOfViewY(width / height));
-}
-
-/** `peakFinderFlyZoom` corrected for the field of view; every camera write goes through it. */
-function effectiveZoom(): number {
-    return zoomForFieldOfView(currentFieldOfViewY());
-}
-
-/**
- * The camera sits at zoom0Distance / 2^zoom and zoom0Distance scales with 1/tan(fovY/2), so a narrower
- * field moves it further. Adding log2 of the ratio keeps it in place: the cap stays a crop.
- */
-function zoomForFieldOfView(fovY: number): number {
-    const base = get(peakFinderFlyZoom);
-    const tanDefault = Math.tan((DEFAULT_FIELD_OF_VIEW_Y / 2) * TO_RADIANS);
-    const tanActual = Math.tan((fovY / 2) * TO_RADIANS);
-    if (!(tanActual > 0) || !(tanDefault > 0)) {
-        return base;
-    }
-    return base + Math.log2(tanDefault / tanActual);
-}
-
-/**
- * Always writes every parameter, zeroes included: an effect keeps its last values. Applied with the field
- * of view: the render is wider than the screen and the warp brings it back.
- */
-function applyLensCorrection() {
-    if (!effect) {
-        return;
-    }
-    const width = panoramaView?.getMeasuredWidth() ?? 0;
-    const height = panoramaView?.getMeasuredHeight() ?? 0;
-    const geometry = width > 0 && height > 0 ? arGeometry(width / height) : null;
-    const distortion = geometry?.distortion;
-    effect.apply({
-        'floatParams.uDistortK1': distortion?.k1 ?? 0,
-        'floatParams.uDistortK2': distortion?.k2 ?? 0,
-        'floatParams.uDistortK3': distortion?.k3 ?? 0,
-        'floatParams.uDistortP1': distortion?.p1 ?? 0,
-        'floatParams.uDistortP2': distortion?.p2 ?? 0,
-        'floatParams.uDistortCenterX': distortion?.centerX ?? 0,
-        'floatParams.uDistortCenterY': distortion?.centerY ?? 0,
-        // 1 when there is no warp: these are divisors (never read then)
-        'floatParams.uDistortScreenTanX': geometry?.screenTan[0] ?? 1,
-        'floatParams.uDistortScreenTanY': geometry?.screenTan[1] ?? 1,
-        'floatParams.uDistortRenderTanX': geometry?.renderTan[0] ?? 1,
-        'floatParams.uDistortRenderTanY': geometry?.renderTan[1] ?? 1,
-        'floatParams.uDistortRotate': geometry?.rotated ? 1 : 0
-    } as never);
-}
-
 /** `auto` turns with the device even when the system is locked to portrait: a panorama wants landscape. */
 function screenOrientation() {
     const orientation = get(peakFinderScreenOrientation);
     return orientation === 'auto' ? 'sensor' : orientation;
-}
-
-function palette() {
-    return reliefPalette(isPeakFinderDark());
-}
-
-function isRealistic() {
-    return get(peakFinderLook) === 'realistic';
-}
-
-/** Each look has its own: imagery is far costlier than ink, and the haze hides the cut anyway. */
-function viewDistanceMetres() {
-    return get(isRealistic() ? peakFinderRealisticViewDistance : peakFinderViewDistanceMetres);
-}
-
-/**
- * The SDK measures its distances in Mercator metres, which stretch by 1/cos(latitude): 150 km reaches 106 km
- * of ground at Grenoble, short of Mont Blanc (114 km). The realistic look asks for true metres. The relief
- * look keeps the raw number it was tuned with.
- */
-function terrainViewDistance() {
-    const metres = viewDistanceMetres();
-    const latitude = (viewpoint ?? entryPosition)?.lat;
-    if (!isRealistic() || !Number.isFinite(latitude)) {
-        return metres;
-    }
-    return metres / Math.max(0.2, Math.cos(latitude * TO_RADIANS));
 }
 
 export function isPeakFinderActive() {
@@ -460,211 +214,15 @@ function findPeaksSource(): MassifSource {
     return found;
 }
 
-/** The map's label size preference, so summit names match its labels. */
-function mapFontScale(): number {
-    const store = nutiProps.getSettingsOptions('_fontscale')?.store;
-    return store ? get(store) || 1 : 1;
-}
-
-/** Air between the top controls and the highest names: a name wrapped on two lines rises past the height estimated for it. */
-const LABEL_TOP_AIR = 5 * MAP_GAP;
-
-/** Auto: the height of a name wrapped at `peakFinderLabelWrap` at the label angle, plate included, under the top controls. */
-let builtRowFraction = 0;
-function labelRowFraction() {
-    const height = (panoramaView?.getMeasuredHeight() ?? 0) / Screen.mainScreen.scale;
-    const size = get(peakFinderLabelTextSize) * mapFontScale();
-    const width = (get(peakFinderLabelWrap) || 160) + size * 2.5 + 10;
-    const angle = get(peakFinderLabelAngle) * TO_RADIANS;
-    const row = summitRowHeight({
-        manual: get(peakFinderLabelRowHeight),
-        nameHeight: width * Math.sin(angle) + (size * 2.6 + 4) * Math.cos(angle) + 10,
-        // the names rise above the row: keep them under the status bar and the close, heading and settings controls
-        topClearance: get(windowInset).top + MAP_TOP_ROW + LABEL_TOP_AIR
-    });
-    builtRowFraction = height > 0 ? Math.min(0.9, row / height) : 0.2;
-    return builtRowFraction;
-}
-
 /** A rotation changes the height, so the fraction: rebuilt when it moved. */
 function onPanoramaLayout() {
     applyFieldOfView();
-    const previous = builtRowFraction;
-    if (Math.abs(labelRowFraction() - previous) > 0.005) {
-        rebuildPeaksLayer();
-    }
-}
-
-/** With stars and labels-on-summits on, follow the skyline to keep the sky clear. */
-function labelLayout() {
-    return get(peakFinderStars) && get(peakFinderStarsLabelsOnSummits) ? 'skyline' : get(peakFinderLabelLayout);
-}
-
-function currentPeaksStyle() {
-    return peaksStyle({
-        dark: isPeakFinderDark(),
-        // baked in: CartoCSS has no camera height, and the style is rebuilt when the viewpoint changes
-        eyeElevation: eyeGroundElevation + get(peakFinderElevation),
-        fontScale: mapFontScale(),
-        pinTop: labelLayout() === 'top',
-        followSkyline: labelLayout() === 'skyline',
-        band: labelRowFraction(),
-        // A row held at a fixed height is held at the band's.
-        topOffset: labelRowFraction(),
-        textSize: get(peakFinderLabelTextSize),
-        wrapWidth: get(peakFinderLabelWrap),
-        selectedFill: isPeakFinderDark() ? '#a8c0ff' : '#2f4f9e',
-        textAngle: get(peakFinderLabelAngle),
-        maxRows: get(peakFinderLabelRows),
-        minDistance: get(peakFinderLabelMinDistance),
-        persistPasses: get(peakFinderLabelPersist),
-        maxDistance: get(peakFinderLabelMaxDistance)
-    });
-}
-
-/** Ids carry a generation: a rebuild stands its new layer up while the old one is still on the map. */
-function createPeaks(): { layer: MassifLayer; decoder: api.MassifObject<'massif::MBVectorTileDecoder'> } {
-    // engine-side source first (no viewpoint needed), then the collected snapshot, then the raw tiles.
-    // The store is read here so switching the snapshot off falls back to the live tiles.
-    const source = ensureDetailPeaksSource() ?? (get(peakFinderStaticPeaks) ? staticPeaksSource : null) ?? peaksSource;
-    if (!panorama || !source) {
-        return null;
-    }
-    peaksGeneration += 1;
-    const css = currentPeaksStyle();
-    DEV_LOG &&
-        console.log(
-            'peakFinder: label style',
-            JSON.stringify(css.split('\n').filter((line) => /callout-screen-anchor|callout-max-rows|callout-align|text-orientation|text-min-distance|callout-step|text-size|text-rank/.test(line)))
-        );
-    const decoder = panorama.style(`${PEAKS_DECODER_ID}.${peaksGeneration}`, {
-        type: 'mbvt',
-        cartocss: { type: 'cartocss', css }
-    });
-    applySelectedPeak(decoder);
-    const layer = panorama.buildLayer(`${PEAKS_LAYER_ID}.${peaksGeneration}`, {
-        type: 'vector',
-        source: source.handle,
-        style: decoder.id,
-        preloading: true,
-        // The labels are the only thing drawn over the relief, so they go last.
-        labelRenderOrder: 'VECTOR_TILE_RENDER_ORDER_LAST',
-        tileSubstitutionPolicy: 'TILE_SUBSTITUTION_POLICY_VISIBLE'
-        // no `postProcessed: false`: first post-process opt-out switches to the blend-blit path
-        // and the panorama renders visibly darker
-    });
-    layer.onFeatureClick((e) => {
-        e.consumed = onPeakClicked(featureClickData(e));
-    });
-    return { layer, decoder };
-}
-
-function buildPeaksLayer() {
-    const built = createPeaks();
-    if (!built) {
-        DEV_LOG && console.log('peakFinder: no vector source, so no summit labels');
-        return;
-    }
-    peaksLayer = built.layer;
-    peaksDecoder = built.decoder;
-    panorama.add(peaksLayer);
-}
-
-function applyDetailPeaksOptions() {
-    detailPeaksSource?.apply({
-        maxDetailLevels: get(peakFinderDetailLevels),
-        maxFeatures: get(peakFinderDetailFeatures),
-        // What the cap ranks by, and the order a panorama is read in.
-        rankProperty: 'ele'
-    } as never);
-}
-
-/**
- * The base map alone: the map's source merges contours and routes behind one lock, and summits are only
- * in the base file. Half the time.
- */
-function detailPeaksBaseSource(): MassifSource {
-    const archives = packageService.localBaseArchives;
-    if (!archives?.length) {
-        return peaksSource;
-    }
-    const specs = archives.map(archiveSpec);
-    const spec = specs.reduce((first, second) => ({ type: 'ordered' as const, source: first, source2: second }) as unknown as (typeof specs)[0]);
-    detailPeaksBase = panorama.source(DETAIL_PEAKS_BASE_ID, spec);
-    return detailPeaksBase;
-}
-
-/**
- * The disk cache's file, named for everything that decides what a rebuilt tile holds - so a change
- * opens another file rather than serving stale tiles. Older files are removed.
- */
-function detailPeaksStorePath() {
-    const folder = Folder.fromPath(path.join(knownFolders.temp().path, DETAIL_PEAKS_STORE_FOLDER));
-    const archives = packageService.localBaseArchives ?? [];
-    const signature = archives.map((archive) => `${archive.path}:${archive.size}`).join('|');
-    let hash = 0;
-    for (let index = 0; index < signature.length; index++) {
-        hash = (hash * 31 + signature.charCodeAt(index)) | 0;
-    }
-    const name = `peaks.${get(peakFinderPeakZoom)}.${get(peakFinderDetailLevels)}.${get(peakFinderDetailFeatures)}.${(hash >>> 0).toString(16)}.db`;
-    folder
-        .getEntitiesSync()
-        .filter((entity) => entity.name !== name && entity.name.startsWith('peaks.'))
-        .forEach((entity) => File.fromPath(entity.path).removeSync());
-    return path.join(folder.path, name);
-}
-
-function resetDetailPeaksSource() {
-    for (const source of [detailPeaksCache, detailPeaksStore, detailPeaksSource, detailPeaksBase]) {
-        source?.destroy();
-    }
-    detailPeaksCache = detailPeaksStore = detailPeaksSource = detailPeaksBase = null;
-}
-
-function ensureDetailPeaksSource(): MassifSource {
-    if (!get(peakFinderDetailSource) || !panorama || !peaksSource || detailSourceAvailable === false) {
-        return null;
-    }
-    if (detailPeaksCache) {
-        return detailPeaksCache;
-    }
-    try {
-        // cast: the generated spec union predates this source (hence the try/catch too)
-        const spec = { type: 'point-detail', source: detailPeaksBaseSource().handle, layer: PANORAMA_PEAKS_LAYER, detailZoom: get(peakFinderPeakZoom) } as unknown as Parameters<
-            typeof panorama.source
-        >[1];
-        detailPeaksSource = panorama.source(DETAIL_PEAKS_SOURCE_ID, spec);
-        applyDetailPeaksOptions();
-        detailPeaksStore = panorama.source(DETAIL_PEAKS_STORE_ID, {
-            type: 'persistent-cache',
-            source: detailPeaksSource.handle,
-            capacity: DETAIL_PEAKS_STORE_BYTES,
-            databasePath: detailPeaksStorePath()
-        });
-        // the layer reads the memory cache, so a dropped tile is not 64 reads and a rebuild
-        detailPeaksCache = panorama.source(DETAIL_PEAKS_CACHE_ID, {
-            type: 'memory-cache',
-            source: detailPeaksStore.handle,
-            capacity: DETAIL_PEAKS_CACHE_BYTES
-        });
-        detailSourceAvailable = true;
-        DEV_LOG && console.log('peakFinder: summit detail source built, detail zoom', get(peakFinderPeakZoom));
-    } catch (error) {
-        detailSourceAvailable = false;
-        resetDetailPeaksSource();
-        DEV_LOG && console.log('peakFinder: no PointDetailTileDataSource in this SDK build', error);
-    }
-    return detailPeaksCache;
-}
-
-function currentEye(): MapPos {
-    const position = camera()?.eyePosition();
-    return position ? fromPosition(position) : null;
+    rebuildPeaksLayerIfRowMoved();
 }
 
 /** 0 on failure: the rank is then measured from sea level rather than showing no labels. */
 async function resolveEyeGroundElevation(): Promise<number> {
-    const eye = currentEye() ?? entryPosition;
+    const eye = currentEye() ?? session.entryPosition;
     if (!eye || !packageService.hasElevation()) {
         return 0;
     }
@@ -680,479 +238,8 @@ async function resolveEyeGroundElevation(): Promise<number> {
 function updateViewpoint() {
     const eye = currentEye();
     if (eye) {
-        viewpoint = eye;
+        session.viewpoint = eye;
     }
-}
-
-/** The margin is the hysteresis: no recollection until the eye has moved viewDistance x (MARGIN - 1). */
-const PEAKS_COLLECT_MARGIN = 1.25;
-
-let staticPeaksCentre: MapPos = null;
-let staticPeaksRadius = 0;
-/** The declared layer inside `staticPeaksSource`; a refresh replaces its document rather than it. */
-let staticPeaksLayerIndex = 0;
-/** One sweep at a time. Two would read the same tiles twice and race on the document. */
-let staticPeaksLoading = false;
-/**
- * A failed sweep is not retried: no collected centre is the retry condition, and a sweep reads thousands
- * of tiles on every move event.
- */
-let staticPeaksFailed = false;
-
-/** The snapshot is only the fallback for a build without `PointDetailTileDataSource`. */
-function staticPeaksNeeded(): boolean {
-    return get(peakFinderStaticPeaks) && !ensureDetailPeaksSource();
-}
-
-/**
- * Fire and forget: the live layer draws until the sweep lands. A refresh is `setGeoJSON` in place so the
- * layer never moves; only the first collection swaps the layer's source.
- */
-async function loadStaticPeaks() {
-    if (!panorama || staticPeaksLoading || staticPeaksFailed || !staticPeaksNeeded()) {
-        return;
-    }
-    const centre = currentEye();
-    if (!centre) {
-        return;
-    }
-    const radius = viewDistanceMetres() * PEAKS_COLLECT_MARGIN;
-    staticPeaksLoading = true;
-    try {
-        const peaks = await collectPanoramaPeaks(centre, {
-            radius,
-            zoom: get(peakFinderPeakZoom),
-            maxCount: get(peakFinderPeakCount),
-            minElevation: get(peakFinderPeakMinElevation)
-        });
-        // only the map going away matters: an outdated set is still better than none
-        if (!peaks.length || !panorama) {
-            DEV_LOG && console.log('peakFinder: no static summit set', peaks.length);
-            return;
-        }
-        const first = !staticPeaksSource;
-        if (first) {
-            // minZoom 0 / maxZoom 24: the set is in memory, so every zoom serves all of it
-            staticPeaksSource = panorama.source(STATIC_PEAKS_SOURCE_ID, { type: 'geojson', defaultLayerBuffer: 0, simplifyTolerance: 0, minZoom: 0, maxZoom: 24 });
-            staticPeaksLayerIndex = staticPeaksSource.createLayer(PANORAMA_PEAKS_LAYER);
-        }
-        staticPeaksSource.setGeoJSON(staticPeaksLayerIndex, peaksToGeoJSON(peaks));
-        staticPeaksCentre = centre;
-        staticPeaksRadius = radius;
-        DEV_LOG && console.log('peakFinder: static summit set', peaks.length, 'peaks', first ? '(first)' : '(refresh)');
-        if (first) {
-            rebuildPeaksLayer();
-        }
-    } catch (error) {
-        // not worth a dialog (the live layer still works), nor a retry: see `staticPeaksFailed`
-        staticPeaksFailed = true;
-        DEV_LOG && console.log('peakFinder: collecting the summit set failed, not retrying', error);
-    } finally {
-        staticPeaksLoading = false;
-    }
-}
-
-/** Recollects once the collected disc no longer reaches the full view distance from the eye. */
-function checkStaticPeaks() {
-    if (staticPeaksLoading || staticPeaksFailed || !staticPeaksNeeded()) {
-        return;
-    }
-    if (!staticPeaksCentre) {
-        loadStaticPeaks();
-        return;
-    }
-    const centre = currentEye();
-    if (centre && computeDistanceBetween(staticPeaksCentre, centre) > staticPeaksRadius - viewDistanceMetres()) {
-        loadStaticPeaks();
-    }
-}
-
-function refreshStaticPeaks() {
-    staticPeaksCentre = null;
-    staticPeaksRadius = 0;
-    // The knobs that size the sweep are also the ones that can make a failing one succeed, so
-    // changing any of them is what clears the refusal.
-    staticPeaksFailed = false;
-    loadStaticPeaks();
-}
-
-/** Label knobs are style TEXT, hence a new decoder; swapped in place to keep its stack position. */
-function rebuildPeaksLayer() {
-    if (!panorama || !peaksLayer) {
-        return;
-    }
-    const previousLayer = peaksLayer;
-    const previousDecoder = peaksDecoder;
-    const built = createPeaks();
-    if (!built) {
-        return;
-    }
-    peaksLayer = built.layer;
-    peaksDecoder = built.decoder;
-    panorama.removeLayer(previousLayer);
-    panorama.add(peaksLayer);
-    raisePeakFinderSun();
-    raiseSkySelection();
-    previousLayer.destroy();
-    previousDecoder?.destroy();
-}
-
-function applyReliefSurface() {
-    if (!panorama || isRealistic()) {
-        return;
-    }
-    const colors = palette();
-    // no surface shader in AR (the ground is the camera preview); the ridge lines still come from the
-    // post-process effect off the terrain depth
-    terrain().apply({
-        surfaceShaderSource: get(peakFinderArActive) ? '' : RELIEF_SURFACE_SHADER,
-        'surfaceColorParams.uPaperColor': colors.paper,
-        'surfaceColorParams.uShadeColor': colors.shade,
-        'surfaceParams.uRidgeInkStrength': PEAKFINDER_LOOK.ridgeInk,
-        'surfaceParams.uSlopeShade': 0,
-        'surfaceParams.uShadeStrength': 0,
-        'surfaceParams.uAmbient': PEAKFINDER_LOOK.ambient,
-        'surfaceParams.uInkCap': PEAKFINDER_LOOK.inkCap,
-        'surfaceParams.uHillshade': get(peakFinderHillshade)
-    } as never);
-}
-
-/** The post-process effect rides on the renderer; null takes it off. */
-function attachEffect(value: unknown) {
-    panorama
-        ?.camera()
-        .renderer()
-        .set('postProcessEffect', (value ?? null) as never);
-}
-
-function dropEffect() {
-    attachEffect(null);
-    effect?.destroy();
-    effect = null;
-    effectVariant = '';
-}
-
-/** Silhouettes (operator 2) and the skyline stroke. */
-function applyReliefOutline() {
-    if (!panoramaView || isRealistic()) {
-        return;
-    }
-    const colors = palette();
-    // The shader is COMPILED for what it draws - see reliefSilhouetteShader - so AR and a line wider
-    // than a pixel each want their own.
-    const ar = get(peakFinderArActive);
-    // AR's own widths when set, 0 falling back to the panorama's.
-    const outlineWidth = (ar && get(peakFinderArOutlineWidth)) || get(peakFinderOutlineWidth);
-    const rings = Math.min(3, Math.max(0, Math.ceil(outlineWidth) - 1));
-    const variant = `${ar ? 'ar' : 'view'}.${rings}`;
-    if (!effect || effectVariant !== variant) {
-        const previous = effect;
-        effect = panorama.object('effect', `${EFFECT_ID}.${variant}`, {
-            type: 'postprocess',
-            name: `${EFFECT_ID}.${variant}`,
-            fragmentShader: reliefSilhouetteShader({ ar, rings }),
-            terrainDepthRequired: true
-        } as never) as never;
-        effectVariant = variant;
-        if (previous) {
-            // the new one is attached below, so the old id can go
-            previous.destroy();
-        }
-    }
-    const skylineWidth = (ar && get(peakFinderArHorizonBoost)) || get(peakFinderHorizonBoost);
-    effect.apply({
-        'floatParams.uOperator': 2,
-        'floatParams.uIntensity': PEAKFINDER_LOOK.silhouetteInk,
-        'floatParams.uOutlineWidth': outlineWidth,
-        'floatParams.uOutlineGain': PEAKFINDER_LOOK.silhouetteGain,
-        'floatParams.uOutlinePower': 1,
-        'floatParams.uOutlineFloor': PEAKFINDER_LOOK.silhouetteFloor,
-        'floatParams.uOutlineCeiling': 1,
-        'floatParams.uInkSky': 0,
-        'floatParams.uHorizonBoost': skylineWidth > 0 ? PEAKFINDER_LOOK.skylineInk : 0,
-        'floatParams.uHorizonWidth': Math.max(skylineWidth, 1),
-        // The outline effect's uFar is in INTERNAL units and its depth range is in metres.
-        'floatParams.uMetersPerUnit': RELIEF_DEFAULTS.metersPerUnit,
-        // AR draws the ink alone, over the camera preview — see the shader's own note.
-        'floatParams.uTransparent': get(peakFinderArActive) ? 1 : 0,
-        'colorParams.uInkColor': colors.ink
-    } as never);
-    applyLensCorrection();
-    attachEffect(effect);
-}
-
-/**
- * No sky: the sky shader, the legacy sky bitmap (off via transparent `skyColor`) and the background plane
- * (off via null `backgroundBitmap`) must all be off, each leaves a band. Needs no terrain, so it runs first.
- */
-function applyBackground() {
-    panorama?.apply({
-        skyColor: NO_SKY_BITMAP,
-        backgroundBitmap: null,
-        clearColor: get(peakFinderArActive) ? 0 : argb(palette().paper)
-    });
-}
-
-/** Where the haze starts, as a fraction of where it is total. */
-const PANORAMA_FOG_START = 0.15;
-/** A mid earth tone: unpainted ground in the realistic look must not read as the white of the fog. */
-const PANORAMA_GROUND_COLOR = '#76796a';
-
-function applyAtmosphere() {
-    if (!panorama) {
-        return;
-    }
-    if (isRealistic()) {
-        applyRealisticAtmosphere();
-        return;
-    }
-    resetShaderSky(panorama);
-    panorama.sky({ type: 'sky' }).set('enabled', false);
-    panorama.fog({ type: 'fog' }).set('enabled', false);
-    applyBackground();
-    terrain().set('backgroundColor', get(peakFinderArActive) ? 0 : argb(palette().paper));
-}
-
-/**
- * The shader sky and the haze; no sky leaves the fog colour as the clear colour. In AR the sky is the
- * camera preview (a clear colour of 0), so the shader sky stays off.
- */
-function applyRealisticAtmosphere() {
-    const ar = get(peakFinderArActive);
-    // A first person camera's fog range is of the view distance (SDK): the slider's fraction of it is fully fogged,
-    // so the cut at the far clip is hidden whatever the eye looks at.
-    const fogEnd = get(peakFinderFogDistance);
-    // uniform over altitude: the point is to hide the ground's cut, high ground included
-    const haze = applyCelestialSky(panorama, {
-        sunAltitude: panoramaSun().altitude,
-        sky: get(peakFinderSky) && !ar,
-        fog: get(peakFinderFog),
-        rangeStart: fogEnd * PANORAMA_FOG_START,
-        rangeEnd: fogEnd,
-        verticalRangeStart: 0,
-        verticalRangeEnd: 0,
-        // the star layer replaces the sky shader's stars
-        starLayer: get(peakFinderStars),
-        // the sun layer draws the disc
-        sunLayer: get(peakFinderSun)
-    });
-    panorama.apply({ skyColor: NO_SKY_BITMAP, backgroundBitmap: null, clearColor: ar ? 0 : haze });
-    // What an imagery tile not baked yet (or a ground with no elevation) shows: the fog's white read as holes.
-    terrain().set('backgroundColor', ar ? 0 : argb(PANORAMA_GROUND_COLOR));
-}
-
-/**
- * The real sun at the chosen moment: the realistic look is lit by it at any height and always follows the chosen
- * moment, the sun overlay or not. The relief look uses it while it is up and the overlay is on, else the 3D mode's.
- * Overrides the style's sun. The relief look has no shadows: the surface shader draws all the light.
- */
-const LIT_BY_THE_SUN_ABOVE = 2;
-const PANORAMA_SHADOW_MAP_SIZE = 2048;
-const PANORAMA_SHADOW_CASCADES = 1;
-function panoramaSun() {
-    let azimuth = get(terrainSunAzimuth);
-    let altitude = get(terrainSunAltitude);
-    const eye = viewpoint ?? entryPosition;
-    if ((isRealistic() || get(peakFinderSun)) && eye) {
-        const sun = sunPositionAt(skyMoment(), eye);
-        if (isRealistic() || sun.altitude > LIT_BY_THE_SUN_ABOVE) {
-            azimuth = sun.azimuth;
-            altitude = sun.altitude;
-        }
-    }
-    return { azimuth, altitude };
-}
-
-const DAY_LIGHT = (() => {
-    const day = skyAt(90);
-    return { sunColor: day.sunColor, sunIntensity: day.sunIntensity, ambientColor: day.ambientColor, ambientIntensity: day.ambientIntensity };
-})();
-
-function applySun() {
-    const { altitude: sunAltitude, azimuth: sunAzimuth } = panoramaSun();
-    const realistic = isRealistic();
-    // the ground's light goes with the sky: warm at a low sun, the sky's own cool light once it has set
-    const look = skyAt(sunAltitude);
-    panorama?.light({ type: 'light' }).apply(
-        realistic
-            ? {
-                  sunOverridingStyle: true,
-                  terrainLightingEnabled: true,
-                  sunAzimuth,
-                  sunAltitude,
-                  sunColor: look.sunColor,
-                  sunIntensity: look.sunIntensity,
-                  ambientColor: look.ambientColor,
-                  ambientIntensity: look.ambientIntensity,
-                  // strength is where shadows OFF lives: `LightOptions` has no shadow switch
-                  shadowStrength: get(peakFinderShadows) ? get(peakFinderShadowStrength) : 0,
-                  shadowDistance: get(terrainShadowDistance),
-                  shadowMapSize: Math.min(get(terrainShadowMapSize), PANORAMA_SHADOW_MAP_SIZE),
-                  // one caster pass: a second cascade doubles it for a view that is mostly far ground
-                  shadowCascades: Math.min(get(terrainShadowCascades), PANORAMA_SHADOW_CASCADES),
-                  shadowSoftness: get(terrainShadowSoftness),
-                  shadowCasterMargin: get(terrainShadowCasterMargin)
-              }
-            : {
-                  sunOverridingStyle: true,
-                  sunAzimuth,
-                  sunAltitude,
-                  // the day light, which the realistic look may have left dimmed
-                  ...DAY_LIGHT,
-                  shadowStrength: 0
-              }
-    );
-    // the sky follows the sun's altitude
-    if (realistic && panorama) {
-        applyRealisticAtmosphere();
-    }
-}
-
-/** The ground the look draws: ink and paper from the surface shader, or the imagery draped and lit. */
-function applyLook() {
-    if (!panorama) {
-        return;
-    }
-    if (isRealistic()) {
-        // once: rewriting the drape's size on a palette change would flush its cache
-        if (!realisticApplied) {
-            applyRealisticTerrain();
-        }
-        dropEffect();
-        terrain().set('surfaceShaderSource', '');
-    } else {
-        if (realisticApplied) {
-            restoreReliefTerrain();
-        }
-        applyReliefSurface();
-        applyReliefOutline();
-    }
-    applyAtmosphere();
-    applySun();
-}
-
-/** A look change on a running panorama: the first frame's `applyLook` plus what needs the map up. */
-function changeLook() {
-    applyLook();
-    applyViewDistance();
-    applyImagery();
-}
-
-/** The relief look paints the ground itself, which is why it needs none of these. */
-function applyRealisticTerrain() {
-    realisticApplied = true;
-    terrain().apply({
-        drapeFillsEnabled: true,
-        drapeLinesEnabled: false,
-        sharedGroundEnabled: true,
-        seamlessTileEdgesEnabled: true,
-        drapeResolution: panoramaDrapeResolution(),
-        // always WITH the resolution: a fixed one isn't sized against the cache (see `resolveDrapeCacheSize`)
-        drapeCacheSize: get(peakFinderDrapeCacheSize)
-    });
-    panorama.set('tileLODFactor', get(peakFinderTileLodFactor));
-}
-
-/**
- * Not the map's 1024: the imagery is 256 px tiles, so 512 loses nothing, and the cover is hundreds of leaves
- * where the map's is a few dozen (4 MB each at 1024 is the 3.4 GB the first run reached).
- */
-const PANORAMA_DRAPE_RESOLUTION = 512;
-/** The SDK's own `tileLODFactor` default, put back when the look leaves realistic. */
-const SDK_TILE_LOD_FACTOR = 0.5;
-
-function panoramaDrapeResolution() {
-    const setting = get(terrainDrapeResolution);
-    return setting > 0 ? Math.min(setting, PANORAMA_DRAPE_RESOLUTION) : PANORAMA_DRAPE_RESOLUTION;
-}
-
-/**
- * The SDK floors a vector layer's tile zoom at (camera zoom - coarsening), and a first-person camera takes its
- * zoom from the ground it looks at: 14 at the horizon, 21+ looking down. Left alone, the floor follows it and
- * the whole viewing disc is cut into hundreds of fine tiles (954 drape leaves in the first run). The coarsening
- * is raised with the zoom to hold the floor where the opening view put it. The imagery is out of it: its
- * tile zoom follows the distance alone.
- */
-let appliedCoarsening = -1;
-function applyTileCoarsening() {
-    if (!panorama) {
-        return;
-    }
-    const base = get(peakFinderTileCoarsening);
-    const cameraZoom = camera()?.zoom();
-    const coarsening = Number.isFinite(cameraZoom) ? Math.max(base, Math.ceil(cameraZoom - (effectiveZoom() - base))) : base;
-    if (coarsening === appliedCoarsening) {
-        return;
-    }
-    appliedCoarsening = coarsening;
-    try {
-        terrain()?.set('maxTileZoomCoarsening', coarsening);
-    } catch (error) {
-        // a move can land before the terrain exists or after it is gone: the next one sets it
-        if (!String(error?.message).includes('NULL_OBJECT')) {
-            throw error;
-        }
-        appliedCoarsening = -1;
-        return;
-    }
-    DEV_LOG && console.log('peakFinder: tile coarsening', coarsening, 'at camera zoom', cameraZoom);
-}
-
-function restoreReliefTerrain() {
-    realisticApplied = false;
-    terrain().apply({ drapeFillsEnabled: false, drapeLinesEnabled: false, sharedGroundEnabled: false, seamlessTileEdgesEnabled: false });
-    panorama.set('tileLODFactor', SDK_TILE_LOD_FACTOR);
-    panorama.light({ type: 'light' }).set('terrainLightingEnabled', false);
-}
-
-/** Under the summit layer, on its own cache: the live map's hybrid imagery is another map's. */
-function applyImagery() {
-    imageryLoad = imageryLoad.then(syncImagery).catch(showError);
-}
-
-async function syncImagery() {
-    const map = panorama;
-    if (!map) {
-        return;
-    }
-    const wanted = isRealistic() ? get(peakFinderSource) : null;
-    if (wanted === imageryId) {
-        return;
-    }
-    if (!wanted) {
-        dropImagery();
-        return;
-    }
-    // built before the current one goes: a refused token keeps the current one
-    const item = await getMapContext().mapModule('customLayers').createPanoramaImagery(map, wanted);
-    if (!item) {
-        return;
-    }
-    // the map went, or the choice changed again meanwhile: the call that changed it queued its own sync
-    if (panorama !== map || !isRealistic() || get(peakFinderSource) !== wanted) {
-        try {
-            item.layer.destroy();
-        } catch (error) {
-            DEV_LOG && console.log('peakFinder: could not release a stale imagery layer', error);
-        }
-        return;
-    }
-    dropImagery();
-    map.layers().insert(0, item.layer);
-    imagery = item;
-    imageryId = wanted;
-    panoramaImagery.set(item);
-}
-
-function dropImagery() {
-    const layer = imagery?.layer;
-    if (layer) {
-        panorama?.removeLayer(layer);
-        layer.destroy();
-    }
-    imagery = null;
-    imageryId = null;
-    panoramaImagery.set(null);
 }
 
 /** The label palette is style text, hence the decoder rebuild. */
@@ -1179,7 +266,7 @@ function publishHeading() {
 
 /** On iOS `activeFormat` is the session's only once the session opens, so the field is re-read then. */
 export function onArCameraOpen(preview: PreviewGeometrySource) {
-    arPreview = preview;
+    setArPreview(preview);
     applyFieldOfView();
 }
 
@@ -1206,9 +293,9 @@ export const enterPeakFinder = tryCatchFunction(async (item: IItem, heading?: nu
         showToast(lc('no_elevation_data'));
         return;
     }
-    entryPosition = itemPosition(item);
+    session.entryPosition = itemPosition(item);
     // Stands in until the camera is placed and `updateViewpoint` can read the eye for real.
-    viewpoint = entryPosition;
+    session.viewpoint = session.entryPosition;
     // `heading` is in degrees clockwise from north, the opposite of the camera's rotation
     initialRotation = heading === undefined ? (getMapContext().getMap()?.camera().rotation() ?? 0) : -heading;
     peakFinderSelectedPeak.set(null);
@@ -1222,20 +309,20 @@ export const enterPeakFinder = tryCatchFunction(async (item: IItem, heading?: nu
 export const setupPanorama = tryCatchFunction(async (map: MassifMap, view: MassifMapView) => {
     // `mapReady` can fire twice per mode (activity re-create, second mount): tear the old one down or its
     // ids collide (RESULT_BAD_HANDLE) and the panorama goes blank
-    if (panorama && panorama !== map) {
+    if (session.panorama && session.panorama !== map) {
         teardownPanorama();
     }
-    panorama = map;
-    panoramaView = view;
+    session.panorama = map;
+    session.panoramaView = view;
     if (__ANDROID__) {
         // Above the live map's surface from the start - see setMapTranslucent.
         view.mapView?.setZOrderMediaOverlay?.(true);
     }
     applyBackground();
     demSource = findDemSource();
-    peaksSource = findPeaksSource();
+    session.peaksSource = findPeaksSource();
     // The view is created from the store, so in principle it can arrive after the mode was left again.
-    if (!entryPosition) {
+    if (!session.entryPosition) {
         return;
     }
     if (!demSource) {
@@ -1308,14 +395,14 @@ export const setupPanorama = tryCatchFunction(async (map: MassifMap, view: Massi
         // ElevationManager busy (11x the render thread on a Crosscall)
         elevationCacheSize: get(peakFinderElevationCacheSize)
     });
-    appliedCoarsening = -1;
+    resetTileCoarsening();
     // After the terrain exists — it is what carries these.
     applyTerrainZoomCap();
     applyGeoThreeTerrain();
 
     // placed before the first-person touch model, or setTilt/setMapRotation would turn it in place.
     // `moveEyeTo`, not `moveTo`: `moveTo` takes a focus, which at this tilt puts the eye km behind the summit.
-    camera().moveEyeTo(toPosition(entryPosition), {
+    camera().moveEyeTo(toPosition(session.entryPosition), {
         zoom: effectiveZoom(),
         rotation: initialRotation,
         tilt: get(peakFinderTilt)
@@ -1328,14 +415,14 @@ export const setupPanorama = tryCatchFunction(async (map: MassifMap, view: Massi
     applyLook();
     applyImagery();
     // before the layer: the style bakes the eye altitude into `text-rank`; after the camera: it reads the eye
-    eyeGroundElevation = await resolveEyeGroundElevation();
+    session.eyeGroundElevation = await resolveEyeGroundElevation();
     buildPeaksLayer();
     // After the summit layer, which the sun's top layer has to stay over.
     const skyContext: PeakFinderSkyContext = {
         map,
-        eye: () => viewpoint,
+        eye: () => session.viewpoint,
         dark: () => isPeakFinderDark(),
-        degreesPerDp: () => currentFieldOfViewY() / Math.max(1, (panoramaView?.getMeasuredHeight() ?? 0) / Screen.mainScreen.scale)
+        degreesPerDp: () => currentFieldOfViewY() / Math.max(1, (session.panoramaView?.getMeasuredHeight() ?? 0) / Screen.mainScreen.scale)
     };
     setupSkySelection(skyContext);
     setupPeakFinderSun(skyContext);
@@ -1382,11 +469,11 @@ export const setupPanorama = tryCatchFunction(async (map: MassifMap, view: Massi
  */
 export function teardownPanorama() {
     // idempotent: one mode can produce two `onDestroy` calls
-    if (!panorama && !panoramaView) {
+    if (!session.panorama && !session.panoramaView) {
         return;
     }
-    panoramaView?.off('layoutChanged', onPanoramaLayout);
-    panoramaView?.off('mapInteraction', onPanoramaInteraction);
+    session.panoramaView?.off('layoutChanged', onPanoramaLayout);
+    session.panoramaView?.off('mapInteraction', onPanoramaInteraction);
     dropEffect();
     // layers off the map first: `destroy()` leaves them in the native `Layers`, keeping the ElevationManager
     // and its prefetch threads alive (six threads burned 11x the render thread on a Crosscall)
@@ -1394,34 +481,24 @@ export function teardownPanorama() {
     teardownPeakFinderMoon();
     teardownPeakFinderStars();
     teardownSkySelection();
-    // the imagery goes with the cleared layers and the map; the item is dropped, not destroyed twice
-    imagery = null;
-    imageryId = null;
-    realisticApplied = false;
-    forgetShaderSky(panorama);
-    appliedCoarsening = -1;
+    forgetLook();
+    forgetShaderSky(session.panorama);
     panoramaImagery.set(null);
     try {
-        panorama?.layers().clear();
+        session.panorama?.layers().clear();
     } catch (error) {
         DEV_LOG && console.log('peakFinder: could not clear the panorama layers', error);
     }
-    peaksLayer = null;
-    peaksDecoder = null;
-    // Both are built ON the panorama's map, so `destroy()` below releases them - only the
-    // references go here. `detailSourceAvailable` is a fact about the BUILD, so it survives.
-    staticPeaksSource = null;
-    staticPeaksFailed = false;
-    detailPeaksCache = detailPeaksStore = detailPeaksSource = detailPeaksBase = null;
+    forgetPeaks();
     // detach the terrain: the view's Options still holds it, with its ElevationManager, threads and grid
     // cache (a GB leaked per visit). The bridge's options object resolves; the view wrapper's does not.
-    panorama?.set('terrainOptions', null as never);
-    panorama?.destroy();
-    panorama = null;
-    panoramaView = null;
+    session.panorama?.set('terrainOptions', null as never);
+    session.panorama?.destroy();
+    session.panorama = null;
+    session.panoramaView = null;
     // borrowed, not owned: destroying them tore down the live map's own sources
     demSource = null;
-    peaksSource = null;
+    session.peaksSource = null;
 }
 
 /** Nothing to put back: the live map was never touched, and the panorama's map goes with its component. */
@@ -1438,38 +515,11 @@ export const exitPeakFinder = tryCatchFunction(async () => {
     skyTime.set(null);
     peakFinderElevation.set(get(peakFinderMinElevation));
     peakFinderActive.set(false);
-    viewpoint = null;
-    entryPosition = null;
-    eyeGroundElevation = 0;
+    session.viewpoint = null;
+    session.entryPosition = null;
+    session.eyeGroundElevation = 0;
     lockOrientation('auto');
 });
-
-/** A style parameter, so a write on the live decoder rather than a rebuild. */
-function applySelectedPeak(decoder = peaksDecoder) {
-    decoder?.set('params.selected_peak', get(peakFinderSelectedPeak)?.key ?? '');
-}
-
-/** A tap on a summit label fills the overlay's chip instead of opening the item sheet. */
-function onPeakClicked({ featureData, featurePosition }: FeatureClickData): boolean {
-    if (!featurePosition) {
-        return false;
-    }
-    const name = featureData?.name;
-    if (!name) {
-        return false;
-    }
-    const elevation = featureData.ele !== undefined ? Math.round(Number(featureData.ele)) : undefined;
-    clearSkySelection();
-    peakFinderSelectedPeak.set({
-        // What the style compares with, `[name] + '|' + [ele]` - the raw values, as the tile has them.
-        key: `${name}|${featureData.ele ?? ''}`,
-        name,
-        elevation,
-        position: featurePosition,
-        distance: viewpoint ? computeDistanceBetween(viewpoint, featurePosition) : 0
-    });
-    return true;
-}
 
 /**
  * `flyTo` takes the FOCUS, km ahead of the eye at this tilt, so the target is the summit plus the
@@ -1477,8 +527,8 @@ function onPeakClicked({ featureData, featurePosition }: FeatureClickData): bool
  */
 export const flyToSelectedPeak = tryCatchFunction(async () => {
     const peak = get(peakFinderSelectedPeak);
-    const from = currentEye() ?? viewpoint;
-    if (!peak || !panorama || !panoramaView || !from) {
+    const from = currentEye() ?? session.viewpoint;
+    if (!peak || !session.panorama || !session.panoramaView || !from) {
         return;
     }
     peakFinderSelectedPeak.set(null);
@@ -1488,8 +538,8 @@ export const flyToSelectedPeak = tryCatchFunction(async () => {
     const eye = mapCamera.eyePosition();
     const target: Position = [summit[0] + (focus[0] - eye[0]), summit[1] + (focus[1] - eye[1])];
     // The eye is about to land ON the summit, which is what `viewpoint` means.
-    viewpoint = peak.position;
-    panoramaView.flyTo(
+    session.viewpoint = peak.position;
+    session.panoramaView.flyTo(
         { longitude: target[0], latitude: target[1] },
         { zoom: effectiveZoom(), tilt: get(peakFinderTilt), climbHeight: Math.min(2000, computeDistanceBetween(from, peak.position) * 0.1) }
     );
@@ -1538,7 +588,7 @@ export const toggleArMode = tryCatchFunction(async () => {
 });
 
 function setMapTranslucent(translucent: boolean) {
-    const nativeMapView = panoramaView?.mapView;
+    const nativeMapView = session.panoramaView?.mapView;
     // Guarded: `setTranslucent` is on the SDK's own MapView, not on the NativeScript wrapper.
     if (nativeMapView?.setTranslucent) {
         nativeMapView.setTranslucent(translucent);
@@ -1563,14 +613,14 @@ function applyTiltRange() {
     const aimed = get(peakFinderArActive) || get(peakFinderHeadingFollowing);
     applyTiltBounds();
     if (!aimed) {
-        panoramaView?.setTilt(get(peakFinderTilt), 0.3);
+        session.panoramaView?.setTilt(get(peakFinderTilt), 0.3);
     }
 }
 
 /** The stars are overhead: with them on, the finger may look straight up too. */
 function applyTiltBounds() {
     const aimed = get(peakFinderArActive) || get(peakFinderHeadingFollowing);
-    panorama.set('tiltRange', aimed || get(peakFinderStars) ? [-90, 90] : PANORAMA_RANGE);
+    session.panorama.set('tiltRange', aimed || get(peakFinderStars) ? [-90, 90] : PANORAMA_RANGE);
 }
 
 export function stopOrientationFollowing() {
@@ -1584,7 +634,7 @@ export function stopOrientationFollowing() {
 
 /** The panorama's view, for the orientation sensors: they turn the VIEW, not the camera. */
 export function panoramaMapView(): MassifMapView {
-    return panoramaView;
+    return session.panoramaView;
 }
 
 /** When the user last touched the panorama, ms: the sensors yield to the finger. */
@@ -1610,7 +660,7 @@ export const showPeakFinderSettings = tryCatchFunction(async (tab?: PeakFinderTa
 /** The look changes that are live property writes. The label ones rebuild the decoder instead. */
 function applyLive(store: { subscribe: (run: (value) => void) => unknown }, apply: () => void) {
     store.subscribe(() => {
-        if (!panorama) {
+        if (!session.panorama) {
             return;
         }
         try {
@@ -1646,22 +696,15 @@ applyLive(peakFinderSun, applySun);
 applyLive(skyTime, applySun);
 applyLive(peakFinderOcclusion, () => terrain().set('billboardOcclusionTolerance', get(peakFinderOcclusion)));
 applyLive(peakFinderViewDistance, () => terrain().set('viewDistanceFactor', get(peakFinderViewDistance)));
-function applyViewDistance() {
-    const distance = terrainViewDistance();
-    terrain().apply({ viewDistance: distance, viewDistanceMax: distance });
-    DEV_LOG && console.log('peakFinder: view distance', viewDistanceMetres(), 'm asked,', Math.round(distance), 'm to the SDK');
-    // It sizes the collected disc as well as the ground, so the set has to be re-cut to match.
-    refreshStaticPeaks();
-}
 applyLive(peakFinderViewDistanceMetres, () => !isRealistic() && applyViewDistance());
 applyLive(peakFinderRealisticViewDistance, () => isRealistic() && applyViewDistance());
 applyLive(peakFinderDrapeCacheSize, () => isRealistic() && terrain().set('drapeCacheSize', get(peakFinderDrapeCacheSize)));
-applyLive(peakFinderTileLodFactor, () => isRealistic() && panorama.set('tileLODFactor', get(peakFinderTileLodFactor)));
+applyLive(peakFinderTileLodFactor, () => isRealistic() && session.panorama.set('tileLODFactor', get(peakFinderTileLodFactor)));
 // The other three knobs that decide WHAT was collected rather than how it is drawn.
 applyLive(peakFinderPeakZoom, () => {
     // Shared with the engine-side source, where it is the zoom the tiles are READ at - and part of
     // the disk cache's name, so the chain is rebuilt.
-    if (detailPeaksSource) {
+    if (hasDetailPeaksSource()) {
         resetDetailPeaksSource();
         rebuildPeaksLayer();
     }
@@ -1669,11 +712,6 @@ applyLive(peakFinderPeakZoom, () => {
 });
 applyLive(peakFinderPeakCount, refreshStaticPeaks);
 applyLive(peakFinderPeakMinElevation, refreshStaticPeaks);
-// What a rebuilt tile holds, so a new disk cache: see `detailPeaksStorePath`.
-function rebuildDetailPeaks() {
-    resetDetailPeaksSource();
-    rebuildPeaksLayer();
-}
 applyLive(peakFinderDetailLevels, rebuildDetailPeaks);
 applyLive(peakFinderDetailFeatures, rebuildDetailPeaks);
 // Switching it OFF wants the layer pointed back at whatever is behind it, and ON wants the source
@@ -1683,7 +721,7 @@ applyLive(peakFinderMeshResolution, () => terrain().set('meshResolution', get(pe
 applyLive(peakFinderTerrainMaxZoom, applyTerrainZoomCap);
 // A re-cull, not a re-decode: `TileLayer` watches this one and drops its cull state when it moves.
 applyLive(peakFinderTileCoarsening, applyTileCoarsening);
-applyLive(peakFinderTilt, () => panoramaView?.setTilt(get(peakFinderTilt), 0));
+applyLive(peakFinderTilt, () => session.panoramaView?.setTilt(get(peakFinderTilt), 0));
 applyLive(peakFinderMaxFieldOfView, applyFieldOfView);
 applyLive(peakFinderLensCorrection, applyFieldOfView);
 applyLive(peakFinderLabelLayout, rebuildPeaksLayer);
@@ -1700,7 +738,7 @@ applyLive(peakFinderLabelPadding, applyLabelPadding);
 applyLive(peakFinderLabelMaxDistance, rebuildPeaksLayer);
 // on again is free: the collected source is kept, owned and released by the panorama's map
 applyLive(peakFinderStaticPeaks, () => {
-    if (get(peakFinderStaticPeaks) && !staticPeaksSource) {
+    if (get(peakFinderStaticPeaks) && !hasStaticPeaksSource()) {
         loadStaticPeaks();
     } else {
         rebuildPeaksLayer();
@@ -1732,9 +770,9 @@ applyLive(peakFinderStars, () => {
 function onMapDestroyed() {
     stopOrientationFollowing();
     teardownPanorama();
-    viewpoint = null;
-    entryPosition = null;
-    eyeGroundElevation = 0;
+    session.viewpoint = null;
+    session.entryPosition = null;
+    session.eyeGroundElevation = 0;
     peakFinderActive.set(false);
     peakFinderArActive.set(false);
 }

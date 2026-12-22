@@ -26,7 +26,6 @@
 
     const fontMetrics = labelPaint.getFontMetrics();
     const MAX_NMEA_ID = 336;
-    northPaint.setColor('#F44336');
 
     // ascent is negative, so descent - ascent is the full text height (not getTextSize)
     const textHeight = Math.ceil(fontMetrics.descent - fontMetrics.ascent);
@@ -52,13 +51,14 @@
     import { isEInk } from '~/helpers/theme';
     import CompassDialView from '../compass/CompassDialView.svelte';
     import PanelHeader from '../common/PanelHeader.svelte';
-    let { colorOnSurface, colorOutlineVariant, colorPrimary } = $colors;
-    $: ({ colorHairline, colorOnSurface, colorOnSurfaceVariant, colorOutlineSoft, colorOutlineVariant, colorPrimary, colorSurfaceContainer, colorSurfaceContainerHighest } = $colors);
+    let { colorError, colorOnSurface, colorOutlineVariant, colorPrimary } = $colors;
+    $: ({ colorError, colorHairline, colorOnSurface, colorOnSurfaceVariant, colorOutlineSoft, colorOutlineVariant, colorPrimary, colorSurfaceContainer, colorSurfaceContainerHighest } = $colors);
 
     // the design's hairlines, muted labels; satellites in the fix in the accent, the others grey
     $: gridPaint.setColor(isEInk ? colorOnSurface : colorHairline);
     $: gridPaintStrong.setColor(isEInk ? colorOnSurface : colorOutlineSoft);
     $: labelPaint.setColor(colorOnSurfaceVariant);
+    $: northPaint.setColor(colorError);
     $: activePaint.setColor(isEInk ? colorOnSurface : colorPrimary);
     $: inactivePaint.setColor(isEInk ? '#bbb' : colorOutlineSoft);
     export let height: number = 350;

@@ -245,7 +245,7 @@
                 <label class="ui-status-pill-text" text={lc('results_position', capitalize(query), selectedPageIndex + 1, oItems.length)} />
             </gridlayout>
         </Surface>
-        <RoundButton col={2} floating={true} icon="ph-x" onTap={close} size="compact" />
+        <RoundButton accessibilityLabel={lc('close')} col={2} floating={true} icon="ph-x" onTap={close} size="compact" />
     </gridlayout>
     <pager
         bind:this={pager}

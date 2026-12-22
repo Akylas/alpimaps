@@ -2,6 +2,7 @@
     // while following a bike route: a card under the maneuver card when a fast road without a separated lane is near
     // or underfoot, with its speed sign and what is left of it. Banner only: no sound, no vibration. The cross hides
     // it until the next section
+    import { AccessibilityRole } from '@nativescript/core';
     import NavigationCard from '~/components/navigation/NavigationCard.svelte';
     import { formatDistance } from '~/helpers/formatter';
     import { lc } from '~/helpers/locale';
@@ -47,6 +48,8 @@
             <label color={colorOnSurfaceVariant} fontSize={12.5 * scale} lineBreak="end" maxLines={1} text={detail} />
         </stacklayout>
         <label
+            accessibilityLabel={lc('close')}
+            accessibilityRole={AccessibilityRole.Button}
             col={2}
             color={colorOnSurfaceVariant}
             fontFamily={$fonts.mdi}

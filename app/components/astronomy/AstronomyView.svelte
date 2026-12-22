@@ -376,7 +376,7 @@
     <scrollview>
         <stacklayout paddingBottom={sheetListPadding($windowInset.bottom)}>
             <gridlayout class="astro-date" columns="auto,*,auto">
-                <RoundButton icon="ph-caret-left" onTap={() => updateStartTime(startTime.subtract(1, 'd'))} size="bar" tonal={true} />
+                <RoundButton accessibilityLabel={lc('previous')} icon="ph-caret-left" onTap={() => updateStartTime(startTime.subtract(1, 'd'))} size="bar" tonal={true} />
                 <Button
                     col={1}
                     color={colorOnSurface}
@@ -388,7 +388,7 @@
                     onTap={selectDate}
                     horizontalAlignment="stretch"
                 />
-                <RoundButton col={2} icon="ph-caret-right" onTap={() => updateStartTime(startTime.add(1, 'd'))} size="bar" tonal={true} />
+                <RoundButton accessibilityLabel={lc('next')} col={2} icon="ph-caret-right" onTap={() => updateStartTime(startTime.add(1, 'd'))} size="bar" tonal={true} />
             </gridlayout>
 
             <gridlayout class="astro-card astro-chart-card" columns="auto,auto,auto,auto,*" rows="auto,150">

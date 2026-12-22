@@ -4,7 +4,7 @@ import { get } from 'svelte/store';
 import { type GeoHandler, type GeoLocation, type Session, UserLocationdEvent } from '~/handlers/GeoHandler';
 import { getMapContext } from '~/mapModules/MapModule';
 import type { ValhallaProfile } from '~/utils/routing';
-import { IItem, Item, type RouteInstruction, RoutingAction } from '~/models/Item';
+import { IItem, Item, RoutingAction } from '~/models/Item';
 import { NavigationDetour, NavigationRoute, positionsToGeoJSONLine } from '~/services/navigation/NavigationRoute';
 import { packageService } from '~/services/PackageService';
 import {
@@ -15,15 +15,12 @@ import {
     navigationAutoPauseSpeed,
     navigationAutoReroute,
     navigationAutoRerouteMaxDistance,
-    navigationAutoZoom,
     navigationBackgroundUpdateInterval,
-    navigationBearingRefreshAngle,
     navigationDetour,
     navigationFinishedRide,
     navigationGpsUpdateDistance,
     navigationItem,
     navigationLocation,
-    navigationManeuverRefreshDistance,
     navigationManeuverWakeDistance,
     navigationOffRouteDistance,
     navigationOffRouteFixes,
@@ -33,33 +30,19 @@ import {
     navigationRecordStats,
     navigationRejoinTarget,
     navigationRerouting,
-    navigationScreenRefreshInterval,
-    navigationSpeedDropWake,
-    navigationSpeedDropWakeRatio,
     navigationState,
     navigationStats,
-    navigationTurnRefreshAngle,
-    navigationTurnRefreshDelay,
-    navigationZoomDenseManeuverDistance,
-    navigationZoomFactor,
-    navigationZoomLookAhead,
-    navigationZoomManeuverFrameRatio,
-    navigationZoomManeuverVisibleDistance,
-    navigationZoomMax,
-    navigationZoomMaxLookAhead,
-    navigationZoomMin,
-    navigationZoomMinLookAhead
 } from '~/stores/navigationStore';
 import { watchingLocation } from '~/stores/mapStore';
-import { getRhumbLineBearing } from '~/helpers/geolib';
-import { computeDistanceBetween, fromPosition } from '~/utils/geo';
+import { SPEED_WINDOW, ScreenRefresher } from '~/services/navigation/ScreenRefresher';
+import { autoRerouteSkipReason } from '~/services/navigation/autoReroute';
+import { backgroundUpdateInterval, navigationWatchOptions } from '~/services/navigation/gpsRate';
+import { ZoomController } from '~/services/navigation/ZoomController';
 import {
     NavigationProfileTuning,
     OffRouteDetector,
     RouteProgress,
-    angleDifference,
     chooseRejoinTarget,
-    computeNavigationLookAhead,
     isNavigableRoute,
     navigationProfileTuning
 } from '~/utils/navigation';
@@ -76,45 +59,8 @@ export const NavigationOffRouteEvent = 'navigationOffRoute';
 /** a detour or a whole new route was applied, `data.auto` telling whether the user asked for it */
 export const NavigationReroutedEvent = 'navigationRerouted';
 
-/** fraction of the screen height that lies ahead of the user, given the navigation focus offset */
-const AHEAD_SCREEN_FRACTION = 0.75;
-/** fraction of the *full* screen width a point must stay within, ie 80% of the half width; the rest is margin */
-const LATERAL_SCREEN_FRACTION = 0.4;
-/** vertices of the current leg the framing looks at, so its cost does not follow the route's density */
-const LEG_FRAME_SAMPLES = 20;
-/** ignore zoom changes smaller than this so the camera does not hunt */
-const ZOOM_MIN_DELTA = 0.25;
-/** zooming out must hold for this many fixes: otherwise the view pops out the instant a turn completes */
-const ZOOM_OUT_HOLD_FIXES = 3;
-/** how many recent fixes feed the speed median/average */
-const SPEED_WINDOW = 5;
-/** m/s: below this average a speed drop means nothing, we are already crawling */
-const SPEED_DROP_MIN_AVERAGE = 2;
-/** ms between two speed-drop wakes */
-const SPEED_DROP_MIN_INTERVAL = 20000;
-/**
- * meters: closer than this there is no time to read the screen, waking only shows the middle of the
- * turn. Happens with clustered maneuvers, a roundabout's enter and exit especially.
- */
-const MIN_WAKE_LEAD = 30;
-/** ms: gps rate while navigation is auto-paused, just enough to notice we started moving again */
-const PAUSED_UPDATE_INTERVAL = 10000;
-/** ms: nothing reads the speed of a pause the user asked for, so the dot only has to stay roughly live */
-const MANUAL_PAUSED_UPDATE_INTERVAL = 60000;
-/** seconds to the next maneuver past which the background gps rate can be slowed down */
-const FAR_FROM_MANEUVER_TIME = 60;
-/** how much the background rate is slowed down out there */
-const FAR_FROM_MANEUVER_INTERVAL_FACTOR = 4;
-/** ms: however far the next maneuver is, the map still has to be roughly current */
-const MAX_BACKGROUND_UPDATE_INTERVAL = 20000;
 /** meters from the end at which we consider the route done */
 const ARRIVAL_DISTANCE = 30;
-/** ms between two automatic reroute attempts, so a failing one does not run on every fix */
-const REROUTE_RETRY_INTERVAL = 30000;
-/** ms off route before the first automatic reroute: stepping aside for a moment must cost nothing */
-const AUTO_REROUTE_MIN_OFF_ROUTE_TIME = 20000;
-/** meters travelled since leaving the route that earn an attempt before that delay is up */
-const AUTO_REROUTE_MIN_OFF_ROUTE_DISTANCE = 100;
 
 export class NavigationService extends Observable {
     geoHandler: GeoHandler;
@@ -124,35 +70,35 @@ export class NavigationService extends Observable {
     /** how the route is travelled decides what counts as far and as slow, see `navigationProfileTuning` */
     private mProfileTuning: NavigationProfileTuning = null;
     private speeds: number[] = [];
-    private currentZoom = 0;
-    private zoomOutHoldCount = 0;
-    private lastWokenInstructionIndex = -1;
-    private lastSpeedDropWake = 0;
     private belowPauseSpeedSince = 0;
     private autoPaused = false;
     private arrived = false;
     private listening = false;
     /** owns everything about where the user is relative to the route, and whether they left it */
     private readonly offRouteDetector = new OffRouteDetector(() => ({ distance: get(navigationOffRouteDistance), fixes: get(navigationOffRouteFixes) }));
+    /** decides when the screen is refreshed, and remembers what it needs between two fixes */
+    private readonly screen = new ScreenRefresher(() => ({ geoHandler: this.geoHandler, appInBackground: this.appInBackground, bearing: this.lastBearing, speeds: this.speeds }));
+    /** keeps the road ahead in frame */
+    private readonly zoom = new ZoomController(() => ({
+        speed: this.medianSpeed(),
+        positions: this.route?.activePositions,
+        bearing: this.lastBearing,
+        tuning: this.profileTuning,
+        profile: this.routeProfile,
+        userLocationModule: this.userLocationModule
+    }));
     private wasOffRoute = false;
     /** where the user left the route, so we can tell going astray from stepping aside */
     private offRouteLocation: GeoLocation = null;
     /** one reroute at a time, and never one per fix while the last one is still failing */
     private rerouting = false;
     private lastRerouteAttempt = 0;
-    private lastScreenRefresh = 0;
     /** time of the last fix acted on, so one replayed by a watch restart can be told from a new one */
     private lastFixTime = 0;
     /** background gps rate currently registered, so a restart only happens when it actually changes */
     private currentBackgroundInterval = 0;
-    /** heading of the last fix, and the heading the map was last drawn at */
+    /** heading of the last fix */
     private lastBearing = -1;
-    private lastRefreshBearing = -1;
-    /** a maneuver still owed a refresh once it is behind us, -1 when nothing is */
-    private pendingTurnRefreshIndex = -1;
-    /** where and when that maneuver went behind us, ie what the wait past it is measured from */
-    private pendingTurnPassedLocation: GeoLocation = null;
-    private pendingTurnPassedTime = 0;
     /** so stopping navigation does not leave the gps running when it was off beforehand */
     private wasWatchingBeforeStart = false;
 
@@ -345,7 +291,7 @@ export class NavigationService extends Observable {
         DEV_LOG && console.log(TAG, 'resume');
         this.autoPaused = false;
         this.belowPauseSpeedSince = 0;
-        this.zoomOutHoldCount = 0;
+        this.zoom.resetHold();
         if (this.geoHandler.isSessionPaused()) {
             this.geoHandler.resumeSession();
         }
@@ -364,10 +310,7 @@ export class NavigationService extends Observable {
     private reset() {
         this.mProfileTuning = null;
         this.speeds = [];
-        this.currentZoom = 0;
-        this.zoomOutHoldCount = 0;
-        this.lastWokenInstructionIndex = -1;
-        this.lastSpeedDropWake = 0;
+        this.zoom.reset();
         this.belowPauseSpeedSince = 0;
         this.autoPaused = false;
         this.arrived = false;
@@ -378,12 +321,10 @@ export class NavigationService extends Observable {
         this.offRouteLocation = null;
         navigationRejoinTarget.set(null);
         navigationRerouting.set(false);
-        this.lastScreenRefresh = Date.now();
         this.lastFixTime = 0;
         this.currentBackgroundInterval = 0;
-        this.armManeuverRefresh(-1);
+        this.screen.reset();
         this.lastBearing = -1;
-        this.lastRefreshBearing = -1;
     }
 
     private setState(state: NavigationState) {
@@ -425,32 +366,22 @@ export class NavigationService extends Observable {
         if (!navigating) {
             return {};
         }
-        const updateDistance = get(navigationGpsUpdateDistance);
-        if (this.state === NavigationState.PAUSED) {
-            // an automatic pause has to notice movement to undo itself; a pause the user asked for is
-            // undone by the user, so nothing there reads the speed at all
-            return { minimumUpdateTime: this.autoPaused ? PAUSED_UPDATE_INTERVAL : MANUAL_PAUSED_UPDATE_INTERVAL, updateDistance };
-        } else if (this.appInBackground) {
-            return { minimumUpdateTime: this.backgroundUpdateInterval(), updateDistance };
-        } else {
-            // in foreground only the distance filter applies, the rate stays the user's own setting
-            return updateDistance > 0 ? { updateDistance } : null;
-        }
+        return navigationWatchOptions({
+            paused: this.state === NavigationState.PAUSED,
+            autoPaused: this.autoPaused,
+            appInBackground: this.appInBackground,
+            updateDistance: get(navigationGpsUpdateDistance),
+            backgroundInterval: () => this.backgroundUpdateInterval()
+        });
     }
 
-    // slowed down when far (in time) from the next maneuver, back to the user's rate well before it
     private backgroundUpdateInterval() {
-        const interval = get(navigationBackgroundUpdateInterval);
-        const progress = get(navigationProgress);
-        if (!interval || !progress || progress.stale || !(progress.distanceToNextInstruction > 0)) {
-            return interval;
-        }
-        const timeToManeuver = progress.distanceToNextInstruction / Math.max(this.medianSpeed(), 1);
-        if (timeToManeuver <= FAR_FROM_MANEUVER_TIME || progress.distanceToNextInstruction <= get(navigationManeuverWakeDistance)) {
-            return interval;
-        }
-        // never faster than what the user asked for: the cap is there to slow us down, not to speed us up
-        return Math.max(interval, Math.min(interval * FAR_FROM_MANEUVER_INTERVAL_FACTOR, MAX_BACKGROUND_UPDATE_INTERVAL));
+        return backgroundUpdateInterval({
+            interval: get(navigationBackgroundUpdateInterval),
+            progress: get(navigationProgress),
+            speed: this.medianSpeed(),
+            wakeDistance: get(navigationManeuverWakeDistance)
+        });
     }
 
     // only on a change: restarting the watch every fix costs more than the fixes it saves
@@ -525,9 +456,9 @@ export class NavigationService extends Observable {
             }
 
             this.checkOffRoute(progress, location);
-            this.updateZoom(progress);
+            this.zoom.update(progress);
             this.checkArrival(progress);
-            this.checkWakeTriggers(progress, speed, location);
+            this.screen.check(progress, speed, location);
             this.checkAutoPause(speed);
             this.updateBackgroundInterval();
         } catch (error) {
@@ -586,7 +517,7 @@ export class NavigationService extends Observable {
             this.notify({ eventName: NavigationOffRouteEvent, object: this, data: progress });
             if (__ANDROID__ && this.appInBackground) {
                 // leaving the route is exactly the moment the user needs to see the screen without asking
-                this.refreshScreen(offRoute ? 'went off route' : 'back on route');
+                this.screen.refresh(offRoute ? 'went off route' : 'back on route');
             }
         }
         if (offRoute) {
@@ -608,50 +539,23 @@ export class NavigationService extends Observable {
         });
     }
 
-    // only when the way back is short; anything further is left to the navigation bar buttons
     private checkAutoReroute(location: GeoLocation) {
-        if (!get(navigationAutoReroute)) {
-            DEV_LOG && console.log(TAG, 'auto reroute skipped, disabled');
-            return;
-        }
-        if (this.rerouting) {
-            DEV_LOG && console.log(TAG, 'auto reroute skipped, one is already running');
-            return;
-        }
-        if (this.route?.hasDetour) {
-            DEV_LOG && console.log(TAG, 'auto reroute skipped, already on a detour');
-            return;
-        }
         const now = Date.now();
-        if (now - this.lastRerouteAttempt < REROUTE_RETRY_INTERVAL) {
-            DEV_LOG && console.log(TAG, 'auto reroute skipped, last attempt was', Math.round((now - this.lastRerouteAttempt) / 1000), 's ago');
-            return;
-        }
-        // leaving the route for a moment — a photo, a shortcut across a bend, a bad fix — is not being
-        // lost, and routing it costs the same battery as routing something the user needs
-        if (!this.lastRerouteAttempt) {
-            const offRouteFor = this.offRouteDetector.offRouteSince ? now - this.offRouteDetector.offRouteSince : 0;
-            const travelled = this.offRouteLocation ? computeDistanceBetween(this.offRouteLocation, location) : 0;
-            if (offRouteFor < AUTO_REROUTE_MIN_OFF_ROUTE_TIME && travelled < AUTO_REROUTE_MIN_OFF_ROUTE_DISTANCE) {
-                DEV_LOG && console.log(TAG, 'auto reroute skipped, off route for only', Math.round(offRouteFor / 1000), 's and', Math.round(travelled), 'm');
-                return;
-            }
-        }
-        const target = get(navigationRejoinTarget);
-        if (!target) {
-            DEV_LOG && console.log(TAG, 'auto reroute skipped, no rejoin target');
-            return;
-        }
-        // straight line, on purpose: it is what we know before routing, and routing is what we are
-        // deciding whether to pay for
-        const distance = computeDistanceBetween(location, target.position);
-        if (distance > get(navigationAutoRerouteMaxDistance)) {
-            DEV_LOG && console.log(TAG, 'auto reroute skipped, rejoin point is', Math.round(distance), 'm away');
-            return;
-        }
-        if (!packageService.offlineRoutingSearchService()) {
-            // online routing off route is exactly where there is no network: never wait on it silently
-            DEV_LOG && console.log(TAG, 'auto reroute skipped, no offline routing');
+        const skipReason = autoRerouteSkipReason({
+            enabled: get(navigationAutoReroute),
+            rerouting: this.rerouting,
+            onDetour: !!this.route?.hasDetour,
+            now,
+            lastAttempt: this.lastRerouteAttempt,
+            offRouteSince: this.offRouteDetector.offRouteSince,
+            offRouteLocation: this.offRouteLocation,
+            location,
+            target: get(navigationRejoinTarget),
+            maxDistance: get(navigationAutoRerouteMaxDistance),
+            hasOfflineRouting: () => !!packageService.offlineRoutingSearchService()
+        });
+        if (skipReason) {
+            DEV_LOG && console.log(TAG, 'auto reroute skipped,', skipReason);
             return;
         }
         this.lastRerouteAttempt = now;
@@ -692,7 +596,7 @@ export class NavigationService extends Observable {
             this.setDetour({ positions, instructions: instructionsFromResult(instructions), rejoinIndex: target.index, totalDistance, totalTime });
             this.notify({ eventName: NavigationReroutedEvent, object: this, data: { auto, kind: 'detour' } });
             if (__ANDROID__ && this.appInBackground) {
-                this.refreshScreen('rerouted back to the route');
+                this.screen.refresh('rerouted back to the route');
             }
             return true;
         } finally {
@@ -750,7 +654,7 @@ export class NavigationService extends Observable {
             navigationItem.set(item);
             this.notify({ eventName: NavigationReroutedEvent, object: this, data: { auto: false, kind: 'route' } });
             if (__ANDROID__ && this.appInBackground) {
-                this.refreshScreen('rerouted to the destination');
+                this.screen.refresh('rerouted to the destination');
             }
             return true;
         } finally {
@@ -823,159 +727,6 @@ export class NavigationService extends Observable {
         return sorted[Math.floor(sorted.length / 2)];
     }
 
-    private updateZoom(progress: RouteProgress) {
-        if (!get(navigationAutoZoom)) {
-            DEV_LOG && console.log(TAG, 'zoom: auto zoom disabled');
-            return;
-        }
-        const speed = this.medianSpeed();
-        // off route the maneuver distances describe a point the user is walking away from: let the
-        // speed alone decide how much road to frame until they are back on it
-        const onRoute = progress.stale ? { onPathIndex: progress.onPathIndex } : progress;
-        const lookAhead = this.computeLookAhead(onRoute, speed);
-        const legFrame = this.legFrameRequirement(onRoute, speed);
-        const zoom = this.zoomToFrame(lookAhead, legFrame);
-        if (zoom === null) {
-            DEV_LOG && console.log(TAG, 'zoom: could not measure the map', lookAhead);
-            return;
-        }
-        const target = Math.min(Math.max(zoom, get(navigationZoomMin)), get(navigationZoomMax));
-        const current = this.currentZoom || getMapContext().getMap()?.camera().zoom() || target;
-        const delta = target - current;
-        DEV_LOG &&
-            console.log(
-                TAG,
-                'zoom',
-                JSON.stringify({
-                    speed: Math.round(speed * 10) / 10,
-                    profile: this.routeProfile,
-                    toNext: Math.round(progress.distanceToNextInstruction),
-                    toFollowing: Math.round(progress.distanceToFollowingInstruction),
-                    lookAhead: Math.round(lookAhead),
-                    legForward: legFrame ? Math.round(legFrame.forward) : null,
-                    legLateral: legFrame ? Math.round(legFrame.lateral) : null,
-                    raw: Math.round(zoom * 100) / 100,
-                    target: Math.round(target * 100) / 100,
-                    current: Math.round(current * 100) / 100,
-                    delta: Math.round(delta * 100) / 100,
-                    following: this.userLocationModule?.userFollow
-                })
-            );
-        if (Math.abs(delta) < ZOOM_MIN_DELTA) {
-            this.zoomOutHoldCount = 0;
-            return;
-        }
-        if (delta < 0 && ++this.zoomOutHoldCount < ZOOM_OUT_HOLD_FIXES) {
-            DEV_LOG && console.log(TAG, 'zoom: holding zoom out', this.zoomOutHoldCount, '/', ZOOM_OUT_HOLD_FIXES);
-            return;
-        }
-        this.zoomOutHoldCount = 0;
-        this.currentZoom = target;
-        const userLocationModule = this.userLocationModule;
-        if (userLocationModule) {
-            DEV_LOG && console.log(TAG, 'zoom: applying', target);
-            userLocationModule.navigationZoom = target;
-        }
-    }
-
-    /** The framed distance, with every distance setting scaled to how the route is travelled. */
-    private computeLookAhead(progress: RouteProgress, speed: number) {
-        const distanceFactor = this.profileTuning.distance;
-        return computeNavigationLookAhead({
-            speed,
-            distanceToNextInstruction: progress.distanceToNextInstruction,
-            distanceToFollowingInstruction: progress.distanceToFollowingInstruction,
-            lookAheadSeconds: get(navigationZoomLookAhead),
-            // a time based look ahead already follows the speed, so the profile only scales distances
-            denseManeuverDistance: get(navigationZoomDenseManeuverDistance) * distanceFactor,
-            maneuverVisibleDistance: get(navigationZoomManeuverVisibleDistance) * distanceFactor,
-            minLookAhead: get(navigationZoomMinLookAhead) * distanceFactor,
-            maxLookAhead: get(navigationZoomMaxLookAhead) * distanceFactor,
-            maneuverFrameRatio: get(navigationZoomManeuverFrameRatio),
-            zoomFactor: get(navigationZoomFactor)
-        });
-    }
-
-    // Look-ahead only covers road straight ahead: the leg's vertices give the forward and lateral
-    // ground the zoom must satisfy. Null when crawling a long stretch (would zoom out too far).
-    private legFrameRequirement(progress: RouteProgress, speed: number) {
-        const route = this.route;
-        const instruction = progress.instruction;
-        const location = get(navigationLocation);
-        const bearing = this.lastBearing;
-        if (!route || !instruction || progress.stale || !location || bearing < 0) {
-            return null;
-        }
-        const tuning = this.profileTuning;
-        if (speed < tuning.slowSpeed && progress.distanceToNextInstruction > tuning.longStretch) {
-            return null;
-        }
-        const positions = route.activePositions;
-        const size = positions?.length ?? 0;
-        // on a detour the maneuvers and the polyline are the detour's, so the index has to be too
-        const fromIndex = progress.onDetour ? progress.detourIndex : progress.onPathIndex;
-        const toIndex = Math.min(instruction.index, size - 1);
-        if (size < 2 || fromIndex < 0 || toIndex <= fromIndex) {
-            return null;
-        }
-        // every vertex of the leg, but at most LEG_FRAME_SAMPLES of them: a dense track would otherwise
-        // cost thousands of distances per fix for an answer a handful of points already gives
-        const step = Math.max(1, Math.ceil((toIndex - fromIndex) / LEG_FRAME_SAMPLES));
-        let forward = 0;
-        let lateral = 0;
-        const measure = (index: number) => {
-            const vertex = positions[index];
-            const distance = computeDistanceBetween(location, vertex);
-            if (!(distance > 0)) {
-                return;
-            }
-            // the map is drawn heading up, so "ahead" and "to the side" are relative to where we go
-            const angle = (getRhumbLineBearing(location, vertex) - bearing) * Math.PI * (1 / 180);
-            forward = Math.max(forward, distance * Math.cos(angle));
-            lateral = Math.max(lateral, Math.abs(distance * Math.sin(angle)));
-        };
-        for (let index = fromIndex + step; index < toIndex; index += step) {
-            measure(index);
-        }
-        // the maneuver itself, always: the step rarely divides the leg evenly, and the end of the leg is
-        // the one point this whole computation exists to keep on screen
-        measure(toIndex);
-        return forward > 0 || lateral > 0 ? { forward, lateral } : null;
-    }
-
-    // measures what the map shows rather than modelling the screen (density/tile size independent);
-    // the most demanding constraint wins, so the leg can only widen the view
-    private zoomToFrame(lookAheadMeters: number, legFrame: { forward: number; lateral: number }) {
-        const map = getMapContext().getMap();
-        if (!map || !(lookAheadMeters > 0)) {
-            return null;
-        }
-        const { height, width } = map.size();
-        if (!width || !height) {
-            return null;
-        }
-        const camera = map.camera();
-        const y = height / 2;
-        // measured horizontally at mid screen, where the navigation tilt distorts the least
-        const left = fromPosition(camera.screenToMap(width * 0.25, y));
-        const right = fromPosition(camera.screenToMap(width * 0.75, y));
-        const metersPerScreenWidth = computeDistanceBetween(left, right) * 2;
-        if (!(metersPerScreenWidth > 0)) {
-            return null;
-        }
-        const currentZoom = camera.zoom();
-        const metersAhead = metersPerScreenWidth * (height / width) * AHEAD_SCREEN_FRACTION;
-        const metersLateral = metersPerScreenWidth * LATERAL_SCREEN_FRACTION;
-        let zoom = currentZoom + Math.log2(metersAhead / lookAheadMeters);
-        if (legFrame?.forward > 0) {
-            zoom = Math.min(zoom, currentZoom + Math.log2(metersAhead / legFrame.forward));
-        }
-        if (legFrame?.lateral > 0) {
-            zoom = Math.min(zoom, currentZoom + Math.log2(metersLateral / legFrame.lateral));
-        }
-        return zoom;
-    }
-
     private checkArrival(progress: RouteProgress) {
         // off route the figures are the last on-route ones, and a detour ends at the rejoin point, not
         // at the destination: neither is in a position to say the route is done
@@ -994,122 +745,6 @@ export class NavigationService extends Observable {
             if (__ANDROID__) {
                 requestScreenRefresh(this.geoHandler);
             }
-        }
-    }
-
-    // `requestScreenRefresh` throttles itself: only stamp a refresh that happened, else the periodic
-    // one is held off
-    private refreshScreen(reason: string) {
-        DEV_LOG && console.log(TAG, 'screen refresh:', reason);
-        if (requestScreenRefresh(this.geoHandler)) {
-            this.lastScreenRefresh = Date.now();
-            this.lastRefreshBearing = this.lastBearing;
-        }
-    }
-
-    /** A maneuver is owed a refresh once it is behind the user, so they see the heading they ended on. */
-    private armManeuverRefresh(instructionIndex: number) {
-        this.pendingTurnRefreshIndex = instructionIndex;
-        this.pendingTurnPassedLocation = null;
-        this.pendingTurnPassedTime = 0;
-    }
-
-    // roundabouts always turn the user: valhalla's angle is only the few-degree turn *into* the ring
-    private turnsTheUser(instruction: RouteInstruction) {
-        switch (instruction.a) {
-            case RoutingAction.ENTER_ROUNDABOUT:
-            case RoutingAction.STAY_ON_ROUNDABOUT:
-            case RoutingAction.LEAVE_ROUNDABOUT:
-            case RoutingAction.UTURN:
-                return true;
-        }
-        return Math.abs(instruction.angle ?? 0) >= get(navigationTurnRefreshAngle);
-    }
-
-    // held until far enough past the maneuver (mid turn the heading still swings); distance works on
-    // foot and in a car, the delay setting caps it for a stop just past the turn
-    private checkManeuverRefresh(progress: RouteProgress, location: GeoLocation) {
-        if (this.pendingTurnRefreshIndex < 0 || !(progress.instructionIndex > this.pendingTurnRefreshIndex)) {
-            return false;
-        }
-        if (!this.pendingTurnPassedLocation) {
-            // the fix the maneuver went behind us on, which is what the distance is measured from
-            this.pendingTurnPassedLocation = location;
-            this.pendingTurnPassedTime = Date.now();
-            return false;
-        }
-        const travelled = computeDistanceBetween(this.pendingTurnPassedLocation, location);
-        const waited = Date.now() - this.pendingTurnPassedTime;
-        if (travelled < get(navigationManeuverRefreshDistance) && waited < get(navigationTurnRefreshDelay) * 1000) {
-            return false;
-        }
-        const turnIndex = this.pendingTurnRefreshIndex;
-        this.armManeuverRefresh(-1);
-        this.refreshScreen(`${Math.round(travelled)}m past maneuver ${turnIndex}, new heading`);
-        return true;
-    }
-
-    private checkWakeTriggers(progress: RouteProgress, speed: number, location: GeoLocation) {
-        if (!__ANDROID__) {
-            DEV_LOG && console.log(TAG, 'screen refresh skipped: not android');
-            return;
-        }
-        if (!this.appInBackground) {
-            DEV_LOG && console.log(TAG, 'screen refresh skipped: app is in foreground, the screen is already on');
-            return;
-        }
-        const wakeDistance = get(navigationManeuverWakeDistance);
-        // a stale distance to the next maneuver would announce a turn the user is not walking towards
-        if (!progress.stale && progress.instruction && progress.distanceToNextInstruction <= wakeDistance) {
-            // one wake per maneuver, else it fires again on every fix as we close in
-            if (progress.instructionIndex !== this.lastWokenInstructionIndex) {
-                this.lastWokenInstructionIndex = progress.instructionIndex;
-                // maneuvers come clustered — a roundabout's enter and exit are metres apart — so the
-                // index can advance to one we are already on top of. Waking for that shows the middle
-                // of the turn, pointing the wrong way, with nothing of what comes after in frame
-                const tooClose = progress.distanceToNextInstruction < MIN_WAKE_LEAD;
-                // a maneuver that turns us changes what is ahead, so a refresh is owed once it is
-                // behind us. So is one we could not usefully announce: that refresh is all the user gets
-                this.armManeuverRefresh(tooClose || this.turnsTheUser(progress.instruction) ? progress.instructionIndex : -1);
-                if (!tooClose) {
-                    this.refreshScreen(`maneuver ${progress.instructionIndex} within ${Math.round(progress.distanceToNextInstruction)}m of ${wakeDistance}m`);
-                    return;
-                }
-                DEV_LOG && console.log(TAG, `maneuver ${progress.instructionIndex} is already ${Math.round(progress.distanceToNextInstruction)}m away, refreshing past it instead`);
-            }
-        }
-        // deliberately not an else: with clustered maneuvers the next one is still inside wakeDistance,
-        // and the refresh owed for the one just completed has to happen all the same
-        if (this.checkManeuverRefresh(progress, location)) {
-            return;
-        }
-
-        const bearingThreshold = get(navigationBearingRefreshAngle);
-        if (bearingThreshold > 0 && this.lastRefreshBearing >= 0 && this.lastBearing >= 0) {
-            const change = angleDifference(this.lastBearing, this.lastRefreshBearing);
-            if (change >= bearingThreshold) {
-                this.refreshScreen(`heading changed by ${Math.round(change)}° since the last refresh`);
-                return;
-            }
-        }
-
-        if (get(navigationSpeedDropWake) && this.speeds.length >= SPEED_WINDOW) {
-            const average = this.speeds.reduce((total, value) => total + value, 0) / this.speeds.length;
-            // slowing down usually means a maneuver is coming, but only when we were actually moving
-            if (average > SPEED_DROP_MIN_AVERAGE && speed < average * get(navigationSpeedDropWakeRatio)) {
-                const now = Date.now();
-                if (now - this.lastSpeedDropWake > SPEED_DROP_MIN_INTERVAL) {
-                    this.lastSpeedDropWake = now;
-                    this.refreshScreen(`speed dropped from ${average.toFixed(1)} to ${speed.toFixed(1)} m/s`);
-                    return;
-                }
-            }
-        }
-
-        // nothing eventful, but a long straight still needs the map to catch up now and then
-        const interval = get(navigationScreenRefreshInterval);
-        if (interval > 0 && Date.now() - this.lastScreenRefresh >= interval * 1000) {
-            this.refreshScreen(`periodic, ${interval}s elapsed`);
         }
     }
 

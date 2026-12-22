@@ -38,3 +38,35 @@ export function elevationSpace(delta: number, minRange: number, inCard: boolean)
     const around = Math.max(0, Math.min(minRange, CARD_MIN_RANGE) - delta) / 2;
     return { spaceMin: around, spaceMax: around };
 }
+
+/** km between x labels: whatever gives about the count of them */
+const X_INTERVALS = [0.1, 0.2, 0.5, 1, 2, 3, 5, 10, 15, 20, 25, 50, 100];
+
+/** Meters between the labels of the distance axis, the least of the usual steps that gives no more than `labelCount` of them. */
+export function distanceInterval(totalDistance: number, labelCount: number): number {
+    const target = totalDistance / labelCount / 1000;
+    return X_INTERVALS.filter((candidate) => candidate >= target).sort((first, second) => first - second)[0] * 1000;
+}
+
+/**
+ * Whether the label the axis adds at its end (a distance that is not a step of the interval) would touch the step before it.
+ * `pixelsPerMeter` is the plot's scale, `minGap` the pixels the two labels need between their centres.
+ */
+export function endLabelCrowded(value: number, interval: number, pixelsPerMeter: number, minGap: number): boolean {
+    if (!(pixelsPerMeter > 0) || !Number.isFinite(pixelsPerMeter) || !(interval > 0)) {
+        return false;
+    }
+    const past = value % interval;
+    // within half a meter of a step: a step of the interval, not the end label
+    if (past < 0.5 || interval - past < 0.5) {
+        return false;
+    }
+    return past * pixelsPerMeter < minGap;
+}
+
+/** Meters between the labels of the elevation axis, in 50 m steps when they are close, else in 100 m ones. */
+export function elevationInterval(delta: number, minRange: number, labelCount: number): number {
+    const span = Math.max(minRange, delta) / labelCount;
+    const step = span < 100 ? 50 : 100;
+    return Math.round(span / step) * step;
+}

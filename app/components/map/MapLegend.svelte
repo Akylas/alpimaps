@@ -1,6 +1,6 @@
 <script lang="ts">
     import { Align, Canvas, DashPathEffect, Paint, Rect, Style } from '@nativescript-community/ui-canvas';
-    import { ApplicationSettings, File, ImageSource, knownFolders, path } from '@nativescript/core';
+    import { AccessibilityRole, ApplicationSettings, File, ImageSource, knownFolders, path } from '@nativescript/core';
     import { get } from 'svelte/store';
     import { lang, lc } from '~/helpers/locale';
     import { getMapContext } from '~/mapModules/MapModule';
@@ -106,7 +106,7 @@
 
     function stroke(line: LegendLine, maxWidth: number) {
         paint.setStyle(Style.STROKE);
-        paint.color = line.color ?? '#000';
+        paint.color = line.color ?? colorOnSurface;
         paint.strokeWidth = Math.min(line.width ?? 1, maxWidth);
         paint.setAlpha(Math.round((line.opacity ?? 1) * 255));
         paint.setPathEffect(line.dasharray?.length ? new DashPathEffect(line.dasharray, 0) : null);
@@ -224,7 +224,17 @@
 <gridlayout backgroundColor={colorSurfaceContainer} borderRadius={12} height={Math.min(HEADER_H + Math.max(height, 40), maxHeight)} rows={`${HEADER_H},*`} width={220} {...$$restProps}>
     <gridlayout columns="*,auto" padding="0 6 0 10">
         <label color={colorOnSurface} fontSize={14} fontWeight="bold" text={lc('legend')} verticalAlignment="middle" />
-        <label class="mdi" col={1} color={colorOnSurfaceVariant} fontSize={20} padding={4} text="mdi-close" on:tap={() => showLegend.set(false)} />
+        <label
+            class="mdi"
+            accessibilityLabel={lc('close')}
+            accessibilityRole={AccessibilityRole.Button}
+            col={1}
+            color={colorOnSurfaceVariant}
+            fontSize={20}
+            padding={4}
+            text="mdi-close"
+            on:tap={() => showLegend.set(false)}
+        />
     </gridlayout>
     <scrollview row={1}>
         <stacklayout padding="0 0 8 10">

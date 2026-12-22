@@ -1,6 +1,7 @@
 <script lang="ts">
     // A card of the info page of a place: its glyph, its title, what it holds as chips (the open state, the ways to reach it) and, when it
     // has more to say, a caret that opens its rows (the default slot). The chips act by themselves, so they sit beside the tapped header, not in it.
+    import { AccessibilityRole } from '@nativescript/core';
     import { fonts } from '~/variables';
     import Chip from '~/components/ui/Chip.svelte';
     import type { IItem } from '~/models/Item';
@@ -27,7 +28,7 @@
 <stacklayout class="item-card" {...$$restProps}>
     <!-- the glyph and the caret are centred on the whole header, the title and the chips -->
     <gridlayout class="item-card-head" columns="auto,*,auto" rows="auto,auto">
-        <label class="item-card-icon" fontFamily={$fonts.ph} rowSpan={2} text={icon} on:tap={toggle} />
+        <label class="item-card-icon" accessibilityLabel={title} accessibilityRole={AccessibilityRole.Button} fontFamily={$fonts.ph} rowSpan={2} text={icon} on:tap={toggle} />
         <stacklayout class="item-card-tap" col={1} verticalAlignment="middle" on:tap={toggle}>
             <label class="item-card-title" text={title} />
             <label class="item-card-subtitle" text={subtitle ?? ''} visibility={subtitle ? 'visible' : 'collapse'} />

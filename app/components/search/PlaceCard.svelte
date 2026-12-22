@@ -47,7 +47,15 @@
         <Button icon="ph-bookmark-simple" label={lc('save')} onTap={() => onSave?.()} />
         <stacklayout clipToBounds={false} col={1} horizontalAlignment="right" orientation="horizontal">
             {#each actions as action (action.id + (action.value ?? ''))}
-                <RoundButton class="result-action" icon={action.icon} onLongPress={() => onActionHint?.(lc(action.titleKey))} onTap={() => onAction?.(action)} size="bar" tonal={true} />
+                <RoundButton
+                    class="result-action"
+                    accessibilityLabel={lc(action.titleKey)}
+                    icon={action.icon}
+                    onLongPress={() => onActionHint?.(lc(action.titleKey))}
+                    onTap={() => onAction?.(action)}
+                    size="bar"
+                    tonal={true}
+                />
             {/each}
         </stacklayout>
     </gridlayout>

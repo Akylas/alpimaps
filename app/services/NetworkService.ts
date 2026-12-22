@@ -460,7 +460,8 @@ export class NetworkService extends Observable {
                 try {
                     content = await response.content.toJSONAsync();
                 } catch (err) {
-                    console.error('error parsing json response', err);
+                    // an error page or a mirror's plain text: read as a string below and handled by the caller
+                    DEV_LOG && console.log('not json', requestParams.url, statusCode, err);
                 }
             }
 

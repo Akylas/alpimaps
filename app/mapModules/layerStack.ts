@@ -20,9 +20,9 @@ export class LayerStack {
 
     constructor(private readonly getMap: () => MassifMap) {}
 
-    /** The tracked layers, in map order. Used to re-add everything after an activity re-create. */
-    get layers(): AddedLayer[] {
-        return this.addedLayers;
+    /** Forgets every layer: after an activity re-create they belong to a native map that is gone. */
+    clear() {
+        this.addedLayers.length = 0;
     }
 
     private indexOfLayer(layer: MassifLayer) {
@@ -33,17 +33,9 @@ export class LayerStack {
         return LAYERS_ORDER.indexOf(layerId);
     }
 
-    /**
-     * `force` re-adds a layer to a freshly created map without touching the bookkeeping: after an
-     * activity re-create the array is still populated but the native map is empty.
-     */
-    addLayer(layer: MassifLayer, layerId: LayerType, force = false) {
+    addLayer(layer: MassifLayer, layerId: LayerType) {
         const map = this.getMap();
         if (!map) {
-            return;
-        }
-        if (force) {
-            map.add(layer);
             return;
         }
         if (this.indexOfLayer(layer) !== -1) {

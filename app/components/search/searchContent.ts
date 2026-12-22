@@ -1,3 +1,5 @@
+import { searchResultKind } from '~/utils/searchRank';
+
 export type SearchContent = 'results' | 'recent' | 'hint' | 'searching' | 'noResult';
 
 /** The shortest query that is searched: under it the screen keeps showing the recent searches. */
@@ -40,4 +42,28 @@ export function parseCoordinates(query: string): [number, number] | null {
         return null;
     }
     return [lon, lat];
+}
+
+/** the stops of a name are found on each side of a street, and by more than one source */
+const SAME_STOP_METERS = 100;
+const SAME_PLACE_METERS = 10;
+const METERS_PER_DEGREE = 111320;
+
+interface ComparableResult {
+    title?: string;
+    properties?: Record<string, any>;
+    geometry: { coordinates: number[] };
+}
+
+/** Whether two search results are one place: the same name, close together (a stop's platforms are not as close as one spot). */
+export function isSameResult(first: ComparableResult, second: ComparableResult): boolean {
+    if (!first.title || !second.title || first.title.localeCompare(second.title, undefined, { sensitivity: 'base' }) !== 0) {
+        return false;
+    }
+    const [firstLon, firstLat] = first.geometry.coordinates;
+    const [secondLon, secondLat] = second.geometry.coordinates;
+    const northMeters = (firstLat - secondLat) * METERS_PER_DEGREE;
+    const eastMeters = (firstLon - secondLon) * METERS_PER_DEGREE * Math.cos(((firstLat + secondLat) / 2) * (Math.PI / 180));
+    const isStop = [first, second].every((result) => ['station', 'transit'].includes(searchResultKind(result.properties)));
+    return Math.hypot(northMeters, eastMeters) <= (isStop ? SAME_STOP_METERS : SAME_PLACE_METERS);
 }

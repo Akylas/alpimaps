@@ -254,7 +254,7 @@ export interface MapContext {
     saveItem: (item?: IItem, peek?: boolean) => Promise<void>;
     getEditingItem: () => IItem;
     getLayers: (layerId?: LayerType) => AddedLayer[];
-    addLayer: (layer: MassifLayer, layerId: LayerType, force?: boolean) => void;
+    addLayer: (layer: MassifLayer, layerId: LayerType) => void;
     insertLayer: (layer: MassifLayer, layerId: LayerType, index: number) => void;
     removeLayer: (layer: MassifLayer, layerId?: LayerType) => void;
     moveLayer: (layer: MassifLayer, newIndex: number) => void;

@@ -19,7 +19,8 @@
     import { packageService } from '~/services/PackageService';
     import { TO_RAD } from '~/utils/geo';
     import { colors, windowInset, windowSize } from '~/variables';
-    import CompassDialView from './CompassDialView.svelte';
+    import CompassDialView, { LETTER_RADIUS, LETTER_SIZE } from './CompassDialView.svelte';
+    import { labelBoxes, pickLabelBox, type Disc } from './compassLabel';
     import CalibrationHint from './CalibrationHint.svelte';
     import Chip from '~/components/ui/Chip.svelte';
     import SettingsSheet from '~/components/ui/SettingsSheet.svelte';
@@ -207,6 +208,21 @@
             const distance = dialRadius * (BODY_HORIZON - (BODY_HORIZON - BODY_ZENITH) * (Math.max(0, altitude) / 90));
             return [rx + Math.cos(rad) * distance, ry + Math.sin(rad) * distance];
         }
+        // where the dial turned by `rotation` puts a point of its own frame, on the screen
+        const rotationRad = TO_RAD * rotation;
+        function toScreen(x: number, y: number) {
+            const dx = x - rx;
+            const dy = y - ry;
+            return { x: rx + dx * Math.cos(rotationRad) - dy * Math.sin(rotationRad), y: ry + dx * Math.sin(rotationRad) + dy * Math.cos(rotationRad) };
+        }
+        // what a label must keep clear of: the dial's letters, and the sun and the moon
+        const letterDistance = LETTER_RADIUS * dialRadius;
+        const glyphs: Disc[] = [
+            [0, -letterDistance],
+            [0, letterDistance],
+            [-letterDistance, 0],
+            [letterDistance, 0]
+        ].map(([offsetX, offsetY]) => ({ ...toScreen(rx + offsetX, ry + offsetY), radius: LETTER_SIZE * dialRadius * 0.6 }));
         if (moonBearing !== null) {
             // the sun over the moon, the dial's pivot between them
             const unit = Math.max(MIN_BODY_UNIT, dialRadius * BODY_UNIT);
@@ -214,6 +230,7 @@
             drawMoon(canvas, moonCenter[0], moonCenter[1], unit, moonBearing.altitude < 0);
             const sunCenter = getBodyCenter(sunBearing.azimuth, sunBearing.altitude);
             drawSun(canvas, sunCenter[0], sunCenter[1], unit, sunBearing.altitude < 0);
+            glyphs.push({ ...toScreen(moonCenter[0], moonCenter[1]), radius: unit * 0.75 }, { ...toScreen(sunCenter[0], sunCenter[1]), radius: unit });
             paint.setStyle(Style.FILL);
             paint.setAlpha(255);
             paint.setColor(isEInk ? '#000000' : colorOnSurface);
@@ -236,23 +253,17 @@
                 const textW = Math.min(Utils.calcTextSize(textPaint, text).width, staticLayout.getWidth());
                 const textH = staticLayout.getHeight();
                 const bearingRotated = (bearing + rotation + 360) % 360;
-                let textX = 0;
-                let textY = 0;
-                if (bearingRotated > 340 || bearingRotated < 20) {
-                    textY += 10;
-                } else if (bearingRotated > 160 && bearingRotated < 200) {
-                    textY -= 10 + textH;
-                } else if (bearingRotated >= 200) {
-                    textY -= textH / 2;
-                    textX += 10 + textW / 2;
-                } else {
-                    textY -= textH / 2;
-                    textX -= 10 + textW / 2;
-                }
+                // inward from the rim; another side when a glyph of the dial is there
+                const side = bearingRotated > 340 || bearingRotated < 20 ? 'below' : bearingRotated > 160 && bearingRotated < 200 ? 'above' : bearingRotated >= 200 ? 'right' : 'left';
+                const dot = toScreen(centerCanvas[0], centerCanvas[1]);
+                const box = pickLabelBox(
+                    labelBoxes(textW, textH, side),
+                    glyphs.map((glyph) => ({ ...glyph, x: glyph.x - dot.x, y: glyph.y - dot.y }))
+                );
                 canvas.rotate(-rotation);
-                canvas.translate(textX - textW / 2, textY);
                 paint.setColor('#000000');
-                canvas.drawRoundRect(-2, -1, textW + 4, textH + 2, 2, 2, paint);
+                canvas.drawRoundRect(box.left, box.top, box.right, box.bottom, 2, 2, paint);
+                canvas.translate((box.left + box.right - textW) / 2, (box.top + box.bottom - textH) / 2);
                 staticLayout.draw(canvas);
                 canvas.restore();
             });

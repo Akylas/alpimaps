@@ -2,137 +2,36 @@ import { shareFile } from '@akylas/nativescript-app-utils/share';
 import type { MassifLayer, MassifMap, MassifObject, MassifSource } from '@nativescript-community/ui-massifmaps/api';
 import { getImagePipeline } from '@nativescript-community/ui-image';
 import { ShareFile } from '@nativescript-community/ui-share-file';
-import { ApplicationSettings, File, Folder, ImageSource, Screen, knownFolders, path, profile } from '@nativescript/core';
+import { ApplicationSettings, File, Folder, ImageSource, knownFolders, path, profile } from '@nativescript/core';
 import { showError } from '@shared/utils/showError';
-import type { Feature, FeatureCollection, Point as GeometryPoint, LineString } from 'geojson';
+import type { Feature, FeatureCollection } from 'geojson';
 import SqlQuery from 'kiss-orm/dist/Queries/SqlQuery';
 import { get } from 'svelte/store';
 
-import { osmicon } from '~/helpers/formatter';
-import { getCachedOSMElement, osmElementTypes, osmItemKey, setCachedOSMElement, updateOSMDetailsState } from '~/helpers/osmDetails';
-import { formatter } from '~/mapModules/ItemFormatter';
+import { getCachedOSMElement, osmItemKey, setCachedOSMElement, updateOSMDetailsState } from '~/helpers/osmDetails';
 import { applyRouteFocus, setRouteFocus } from '~/routeFeatures/lens/lensStyle';
-import { routeFeatureChanges, routeFeatures, routeMapFeatures } from '~/routeFeatures/registry';
+import { routeFeatures, routeMapFeatures } from '~/routeFeatures/registry';
 import { legendVersion } from '~/stores/legendStore';
 import { navigationItem } from '~/stores/navigationStore';
 
 import { lc } from '@nativescript-community/l';
 import NSQLDatabase from '@shared/db/NSQLDatabase';
-import { getBoundsOfDistance, getDistanceSimple, getMetersPerPixel } from '~/helpers/geolib';
 import { GroupRepository, IItem, Item, ItemRepository, Route, RouteInstruction, RouteProfile, RouteStats } from '~/models/Item';
-import { maxAgeMonth, networkService } from '~/services/NetworkService';
-import { JSONtoXML, importGPXToGeojson } from '~/utils/gpx';
+import { importGPXToGeojson } from '~/utils/gpx';
 import { parseAnalysis } from '~/utils/routeAnalysis/storage';
 import { showSnack } from '~/utils/ui';
 import { clearTimeout, getItemsDataFolder, pick, setTimeout } from '~/utils/utils';
 import { fonts } from '~/variables';
 import MapModule, { type MapDecoder, getMapContext } from './MapModule';
-import { type MapPos, fromBounds, fromPosition, toPosition } from '~/utils/geo';
+import { itemsAsGPX, itemsAsGeoJSON } from './itemsExport';
+import { getRoutePositions } from './routePositions';
+import { routeOverlayFeatures } from './routeOverlayFeatures';
+import { watchSelectedRouteRedraw } from './routeRedraw';
+import { getOSMElement, ignoredOSMKeys, osmElementProperties } from './overpass';
+import { type MapPos, fromBounds, toPosition } from '~/utils/geo';
 const mapContext = getMapContext();
 
-/** registry ids must be unique */
-let localPointId = 0;
-
-function ring(corners: [number, number][]): GeoJSON.Polygon {
-    return { type: 'Polygon', coordinates: [[...corners, corners[0]]] };
-}
-
 const TAG = '[ItemsModule]';
-/** ms of calm after a route feature's change before the selected route is drawn again */
-const ROUTE_FEATURE_REFRESH_DELAY = 120;
-
-// tried in order: the next one starts when the previous failed or is still silent after the hedge delay
-const overpassEndpoints = ['https://overpass-api.de/api/interpreter', 'https://overpass.private.coffee/api/interpreter', 'https://overpass.openstreetmap.fr/api/interpreter'];
-const OVERPASS_HEDGE_DELAY = 1500;
-const OVERPASS_MIN_INTERVAL = 300;
-const OSM_DETAILS_CACHE_SIZE = 100;
-
-interface OverpassElement {
-    type: string;
-    id: number;
-    lat?: number;
-    lon?: number;
-    center?: { lat: number; lon: number };
-    tags?: Record<string, string>;
-}
-
-let lastOverpassStart = 0;
-let overpassRequestCount = 0;
-async function waitOverpassTurn() {
-    const now = Date.now();
-    const startAt = Math.max(now, lastOverpassStart + OVERPASS_MIN_INTERVAL);
-    lastOverpassStart = startAt;
-    if (startAt > now) {
-        await new Promise((resolve) => setTimeout(resolve, startAt - now));
-    }
-}
-
-async function overpassRequest(data: string, force: boolean) {
-    await waitOverpassTurn();
-    const headers = {
-        'Cache-Control': networkService.getCacheControl(maxAgeMonth, maxAgeMonth - 1, force),
-        'User-Agent': __APP_ID__
-    };
-    const requestId = ++overpassRequestCount;
-    const tags: string[] = [];
-    return new Promise<{ elements: OverpassElement[] }>((resolve, reject) => {
-        let nextIndex = 0;
-        let pending = 0;
-        let settled = false;
-        let lastError;
-        let hedgeTimer;
-        const startNext = () => {
-            clearTimeout(hedgeTimer);
-            if (settled || nextIndex >= overpassEndpoints.length) {
-                return;
-            }
-            const tag = `overpass_${requestId}_${nextIndex}`;
-            tags.push(tag);
-            pending++;
-            networkService
-                .request({ url: overpassEndpoints[nextIndex++], method: 'GET', tag, headers, queryParams: { data } })
-                .then((result) => {
-                    if (!Array.isArray(result?.elements) || /runtime error/.test(result.remark ?? '')) {
-                        throw new Error('invalid overpass response');
-                    }
-                    return result;
-                })
-                .then(
-                    (result) => {
-                        if (!settled) {
-                            settled = true;
-                            clearTimeout(hedgeTimer);
-                            networkService.clearRequests(...tags.filter((t) => t !== tag));
-                            resolve(result);
-                        }
-                    },
-                    (error) => {
-                        pending--;
-                        lastError = error;
-                        if (settled) {
-                            return;
-                        }
-                        if (nextIndex < overpassEndpoints.length) {
-                            startNext();
-                        } else if (pending === 0) {
-                            settled = true;
-                            reject(lastError);
-                        }
-                    }
-                );
-            if (nextIndex < overpassEndpoints.length) {
-                hedgeTimer = setTimeout(startNext, OVERPASS_HEDGE_DELAY);
-            }
-        };
-        startNext();
-    });
-}
-
-function escapeOverpassString(value: string) {
-    return value.replace(/\\/g, '\\\\').replace(/"/g, '\\"').replace(/\n/g, '\\n');
-}
-
-const osmDetailsCache = new Map<string, Promise<OverpassElement | undefined>>();
 
 /** what an OSM element adds to an item's properties, and when it was read */
 export interface OSMItemDetails {
@@ -210,52 +109,10 @@ export default class ItemsModule extends MapModule {
         //     mapContext.addLayer(this.localVectorLayer, 'items');
         // }
         this.initDb();
-        // a feature switched on or off changes what is drawn with the selected route
-        let first = true;
-        this.unsubscribeRouteFeatures?.();
-        this.unsubscribeRouteFeatures = routeFeatures.subscribe(() => {
-            const selected = mapContext.getSelectedItem();
-            if (!first && selected?.route) {
-                this.onItemSelected(selected);
-            }
-            first = false;
-        });
-        // and so does a change one of them announces: another lens, a section focused
-        let firstChange = true;
-        let pendingRefresh: ReturnType<typeof setTimeout>;
-        this.unsubscribeRouteFeatureChanges?.();
-        const unsubscribe = routeFeatureChanges.subscribe(() => {
-            if (firstChange) {
-                firstChange = false;
-                return;
-            }
-            // a slider dragged announces a change at each step: the route is drawn once the changes stop
-            clearTimeout(pendingRefresh);
-            pendingRefresh = setTimeout(() => {
-                const selected = mapContext.getSelectedItem();
-                if (selected?.route) {
-                    this.onItemSelected(selected);
-                }
-            }, ROUTE_FEATURE_REFRESH_DELAY);
-        });
-        this.unsubscribeRouteFeatureChanges = () => {
-            clearTimeout(pendingRefresh);
-            unsubscribe();
-        };
-        // following a route moves what is drawn with it to the navigation layer, and back
-        let firstNavigation = true;
-        this.unsubscribeNavigation?.();
-        this.unsubscribeNavigation = navigationItem.subscribe(() => {
-            // with nothing selected too: the route focus the navigation set goes when it stops
-            if (!firstNavigation) {
-                this.onItemSelected(mapContext.getSelectedItem());
-            }
-            firstNavigation = false;
-        });
+        this.unsubscribeRedraw?.();
+        this.unsubscribeRedraw = watchSelectedRouteRedraw((selected) => this.onItemSelected(selected));
     }
-    private unsubscribeNavigation: () => void;
-    private unsubscribeRouteFeatures: () => void;
-    private unsubscribeRouteFeatureChanges: () => void;
+    private unsubscribeRedraw: () => void;
     onDbInitListeners = [];
     onDbInit(callback) {
         if (this.dbInitialized) {
@@ -266,12 +123,8 @@ export default class ItemsModule extends MapModule {
     }
     onMapDestroyed() {
         super.onMapDestroyed();
-        this.unsubscribeRouteFeatures?.();
-        this.unsubscribeRouteFeatures = null;
-        this.unsubscribeRouteFeatureChanges?.();
-        this.unsubscribeRouteFeatureChanges = null;
-        this.unsubscribeNavigation?.();
-        this.unsubscribeNavigation = null;
+        this.unsubscribeRedraw?.();
+        this.unsubscribeRedraw = null;
         this.db && this.db.disconnect();
 
         if (this.localVectorDataSource) {
@@ -385,152 +238,8 @@ export default class ItemsModule extends MapModule {
             animated: true // optional iOS
         });
     }
-    /**
-     * A route in vector tiles is split into many features (per tile): find them all by id and stitch
-     * them. The search is bounded by the route extent or the screen, else it scans the world.
-     */
-    async getRoutePositions(item: IItem) {
-        const layer = item.layer;
-        const properties = item.properties;
-        const source = layer.child('dataSource');
-        const maxZoom = source.get('maxZoom') as number;
-        const searchService = mapContext.getMap().object('search', 'search.routePositions', {
-            type: 'vectortile',
-            layer: layer.id,
-            minZoom: maxZoom,
-            maxZoom
-        });
-        let extent: [number, number, number, number] = item.properties.extent as any;
-        let boundsGeoJSON: GeoJSON.Polygon;
-        if (extent) {
-            if (typeof extent === 'string') {
-                if (extent[0] !== '[') {
-                    extent = `[${extent}]` as any;
-                }
-                extent = JSON.parse(extent as any);
-            }
-            boundsGeoJSON = ring([
-                [extent[0], extent[1]],
-                [extent[0], extent[3]],
-                [extent[2], extent[3]],
-                [extent[2], extent[1]]
-            ]);
-        } else {
-            const camera = mapContext.getMap().camera();
-            const position = fromPosition(camera.position());
-            const mpp = getMetersPerPixel(position, camera.zoom());
-            const searchRadius = Math.min(Math.max(mpp * Screen.mainScreen.widthPixels * 2, mpp * Screen.mainScreen.heightPixels * 2), 50000); //meters;
-            const bounds = getBoundsOfDistance(position, searchRadius);
-            boundsGeoJSON = ring([
-                [bounds.northeast.lon, bounds.northeast.lat],
-                [bounds.southwest.lon, bounds.northeast.lat],
-                [bounds.southwest.lon, bounds.southwest.lat],
-                [bounds.northeast.lon, bounds.southwest.lat]
-            ]);
-        }
-        const key = ['route_id', 'osmid', 'id'].find((k) => properties.hasOwnProperty(k));
-        const request = mapContext.getMap().object('search', `search.request.route.${++localPointId}`, {
-            type: 'request',
-            filterExpression: `${key}='${properties[key]}'`,
-            geometry: { type: 'geojson', geojson: boundsGeoJSON },
-            // a request with a geometry and no projection is refused: ours is lon/lat
-            projection: 'EPSG:4326'
-        });
-        // One geometry per feature, read while the result is alive: the collection dies with the
-        // delivery, so nothing here can hand it back.
-        const geometries = (await searchService.callAsync('findFeatures', [request.handle], ((collection) =>
-            collection.collect((feature) => feature.get('geometryGeoJSON'))))) as unknown as string[];
-        request.destroy();
-        source.destroy();
-        if (!geometries?.length) {
-            return null;
-        }
-        const geojson = { features: geometries.map((geometry) => ({ type: 'Feature', geometry: JSON.parse(geometry) })) } as GeoJSON.FeatureCollection<
-            GeoJSON.LineString | GeoJSON.MultiLineString
-        >;
-        const features = geojson.features;
-
-        const listCoordinates: GeoJSON.Position[][] = [];
-        features.forEach((f, i) => {
-            if (f.geometry.type === 'MultiLineString') {
-                listCoordinates.push(...f.geometry.coordinates);
-            } else {
-                listCoordinates.push(f.geometry.coordinates);
-            }
-        });
-        // const test = join_em(listCoordinates);
-        const sorted = listCoordinates.slice();
-        // const indexTest = new Array(sorted.length).fill(0).map((value, i) => i);
-        listCoordinates.forEach((coords, i) => {
-            // try to find the current sorted one where the end point is the closest to our start point.
-            const start = coords[0];
-            let minDist = Number.MAX_SAFE_INTEGER;
-            let foundNearest;
-            listCoordinates.forEach((s2, j) => {
-                if (i === j) {
-                    return;
-                }
-                const end = s2[s2.length - 1];
-                const distance = getDistanceSimple([start[1], start[0]], [end[1], end[0]]);
-                if (distance < minDist) {
-                    minDist = distance;
-                    foundNearest = s2;
-                }
-            });
-            if (foundNearest) {
-                const index = sorted.indexOf(foundNearest);
-                const indexOther = sorted.indexOf(coords);
-                if (index !== -1) {
-                    sorted.splice(index, 1);
-                    sorted.splice(indexOther, 0, foundNearest);
-                    // const removed = indexTest.splice(index, 1);
-                    // indexTest.splice(indexOther, 0, removed[0]);
-                }
-            }
-        });
-        // listCoordinates.forEach((coords, i) => {
-        //     // try to find the current sorted one where the end point is the closest to our start point.
-        //     const end = coords[coords.length - 1];
-        //     let minDist = Number.MAX_SAFE_INTEGER;
-        //     let foundNearest;
-        //     listCoordinates.forEach((s2, j) => {
-        //         if (i === j) {
-        //             return;
-        //         }
-        //         const start = s2[0];
-        //         const distance = getDistanceSimple([start[1], start[0]], [end[1], end[0]]);
-        //         if (distance < minDist) {
-        //             minDist = distance;
-        //             foundNearest = s2;
-        //         }
-        //     });
-        //     if (foundNearest) {
-        //         const index = sorted.indexOf(foundNearest);
-        //         const indexOther = sorted.indexOf(coords);
-        //         if (index !== -1) {
-        //             sorted.splice(index, 1);
-        //             sorted.splice(indexOther + 1, 0, foundNearest);
-        //         }
-        //     }
-        // });
-        // console.log(
-        //     'test2',
-        //     indexTest,
-        //     sorted.map((s, i) => {
-        //         if (i < sorted.length - 1) {
-        //             const start = sorted[i][sorted[i].length - 1];
-        //             const end = sorted[i + 1][0];
-        //             return getDistanceSimple([start[1], start[0]], [end[1], end[0]]);
-        //         }
-        //         return 0;
-        //     })
-        // );
-
-        return {
-            type: 'LineString' as any,
-            coordinates: sorted.flat()
-            // bbox: extent
-        };
+    getRoutePositions(item: IItem) {
+        return getRoutePositions(item);
     }
     async saveItem(item: Mutable<IItem>, onMap = true) {
         const { mdiData: mdi } = get(fonts);
@@ -613,60 +322,7 @@ export default class ItemsModule extends MapModule {
         // the legend explains the lens of the selected route
         legendVersion.update((version) => version + 1);
         if (item?.route) {
-            const features = [];
-            if (item.route.waypoints?.length > 0) {
-                // DEV_LOG && console.log('waypoints', JSON.stringify(item.route.waypoints));
-                item.route.waypoints.forEach((p) => {
-                    if (p.properties.showOnMap) {
-                        features.push({
-                            geometry: p.geometry,
-                            type: 'Feature',
-                            properties: {
-                                ...p.properties,
-                                class: 'waypoint',
-                                icon: p.properties.style?.icon ?? osmicon(formatter.geItemIcon(p), true)
-                            }
-                        });
-                    }
-                });
-            }
-            if (item.route.steps?.length > 0) {
-                features.push(
-                    ...item.route.steps.map((p) => ({
-                        geometry: p.geometry,
-                        type: 'Feature',
-                        properties: {
-                            class: 'step',
-                            distFromStart: p.distFromStart,
-                            distToEnd: p.distToEnd,
-                            level: p.level,
-                            distFromStartStr: p.distFromStartStr,
-                            distToEndStr: p.distToEndStr
-                        }
-                    }))
-                );
-            }
-            if (item.profile?.ascents?.length > 0) {
-                const positions = item.geometry?.['coordinates'];
-                item.profile.ascents.forEach((a) => {
-                    const actualIndex = Math.max(0, Math.min(a.highestPointIndex, positions.length - 1));
-                    const position = positions[actualIndex];
-                    features.push({
-                        geometry: {
-                            type: 'Point',
-                            coordinates: position
-                        },
-                        type: 'Feature',
-                        properties: {
-                            class: 'waypoint',
-                            icon: '',
-                            iconSize: 10,
-                            iconDx: 0.5,
-                            iconDy: -1
-                        }
-                    });
-                });
-            }
+            const features = routeOverlayFeatures(item);
             // while it is followed the navigation layer draws these, over the maneuver arrows
             if (!get(navigationItem)) {
                 features.push(...routeMapFeatures(get(routeFeatures), { item, navigating: false }));
@@ -728,6 +384,7 @@ export default class ItemsModule extends MapModule {
         if (item.id) {
             await this.itemRepository.delete(item as Item);
         }
+        this.notify({ eventName: 'itemDeleted', item });
     }
     async takeItemPicture(item: IItem, restore = false) {
         if (!item.route || !ApplicationSettings.getBoolean('route_image_capture', false)) {
@@ -873,120 +530,11 @@ export default class ItemsModule extends MapModule {
             mapContext.selectItem({ item: dbItem, isFeatureInteresting: true, peek: true, preventZoom: false, forceZoomOut: true, zoomDuration: 0 });
         }
     }
-    async itemsAsGeoJSON(items: IItem[], { withAnalysis = false } = {}) {
-        const features = [];
-        for (let index = 0; index < items.length; index++) {
-            const item = items[index];
-            // const { id, image_path, profile, layer, onMap, ...toShare } = item;
-
-            const itemIsRoute = !!item.route;
-            const toShare = {
-                type: 'Feature',
-                properties: {
-                    ...item.properties,
-                    stats: item.stats,
-                    type: item.type,
-                    instructions: item.instructions,
-                    groups: item.groups,
-                    route: item.route,
-                    profile: item.profile,
-                    analysis: withAnalysis ? item.analysis : undefined
-                },
-                geometry: item.geometry
-            };
-            toShare.type = 'Feature';
-            if (itemIsRoute && item.profile) {
-                (item.geometry as LineString).coordinates.forEach((c, index) => {
-                    const d = item.profile.data[index];
-                    if (c.length === 2) {
-                        c.push(d.a);
-                    }
-                });
-            }
-            DEV_LOG && console.log('shareItemsAsGeoJSON', JSON.stringify(toShare));
-            // in case of routes the image will be created on import
-            if (!itemIsRoute && item.image_path) {
-                toShare.properties['image'] = await (await ImageSource.fromFile(item.image_path)).toBase64StringAsync('jpg');
-            }
-            features.push(toShare);
-        }
-        return { type: 'FeatureCollection', features } as FeatureCollection;
+    itemsAsGeoJSON(items: IItem[], options?: { withAnalysis?: boolean }) {
+        return itemsAsGeoJSON(items, options);
     }
-    async itemsAsGPX(items: IItem[], name = 'items') {
-        // all items are routes!
-        const mapBounds = {
-            northeast: {
-                lat: Number.MAX_SAFE_INTEGER,
-                lon: Number.MAX_SAFE_INTEGER
-            },
-            southwest: {
-                lat: -Number.MAX_SAFE_INTEGER,
-                lon: -Number.MAX_SAFE_INTEGER
-            }
-        } as any as IMapBounds;
-        const tracks = [];
-        items.forEach((item) => {
-            const bounds = item.properties.zoomBounds;
-            if (bounds.northeast.lon < mapBounds.northeast.lon) {
-                mapBounds.northeast.lon = bounds.northeast.lon;
-            }
-            if (bounds.southwest.lon > mapBounds.southwest.lon) {
-                mapBounds.southwest.lon = bounds.southwest.lon;
-            }
-            if (bounds.northeast.lat < mapBounds.northeast.lat) {
-                mapBounds.northeast.lat = bounds.northeast.lat;
-            }
-            if (bounds.southwest.lat > mapBounds.southwest.lat) {
-                mapBounds.southwest.lat = bounds.southwest.lat;
-            }
-            const profile = item.profile?.data;
-            tracks.push({
-                trkseg: (item.geometry as GeoJSON.LineString).coordinates.map((l, index) => {
-                    const trkpt = {
-                        trkpt: {
-                            _attrs: {
-                                lat: Math.round(l[1] * 1000000) / 1000000,
-                                lon: Math.round(l[0] * 1000000) / 1000000
-                            }
-                        }
-                    } as any;
-                    if (profile) {
-                        trkpt.trkpt.ele = profile?.[index].a;
-                        trkpt.trkpt.grade = profile?.[index].g;
-                    }
-                    return trkpt;
-                })
-            });
-        });
-        const gpx = JSONtoXML({
-            gpx: {
-                _attrs: {
-                    version: '1.1',
-                    xmlns: 'http://www.topografix.com/GPX/1/1',
-                    'xmlns:xsi': 'http://www.w3.org/2001/XMLSchema-instance',
-                    'xsi:schemaLocation':
-                        'http://www.topografix.com/GPX/1/1 http://www.topografix.com/GPX/1/1/gpx.xsd http://www.garmin.com/xmlschemas/GpxExtensions/v3 http://www.garmin.com/xmlschemas/GpxExtensionsv3.xsd http://www.garmin.com/xmlschemas/TrackPointExtension/v1 https://www8.garmin.com/xmlschemas/TrackPointExtensionv1.xsd',
-                    creator: 'AlpiMaps',
-                    'xmlns:gpxx': 'http://www.garmin.com/xmlschemas/GpxExtensions/v3',
-                    'xmlns:gpxtpx': 'http://www.garmin.com/xmlschemas/TrackPointExtension/v1'
-                },
-                metadata: {
-                    name,
-                    bounds: {
-                        minlat: Math.round(mapBounds.southwest.lat * 1000000) / 1000000,
-                        minlon: Math.round(mapBounds.southwest.lon * 1000000) / 1000000,
-                        maxlat: Math.round(mapBounds.northeast.lat * 1000000) / 1000000,
-                        maxlon: Math.round(mapBounds.northeast.lon * 1000000) / 1000000
-                    },
-                    copyright: {
-                        author: 'AlpiMaps',
-                        year: 2021
-                    }
-                },
-                trk: tracks
-            }
-        });
-        return gpx;
+    itemsAsGPX(items: IItem[], name = 'items') {
+        return itemsAsGPX(items, name);
     }
 
     async shareItemsAsGeoJSON(items: IItem[], name = 'items', withAnalysis = false) {
@@ -1016,48 +564,10 @@ export default class ItemsModule extends MapModule {
         await this.itemRepository.setItemGroup(item, groupName);
         this.notify({ eventName: 'itemChanged', item });
     }
-    ignoredOSMKeys = ['source', 'building', 'wall', 'bench', 'shelter_type', 'amenity', 'check_date', 'note', 'comment', 'ele', 'tourism'];
+    ignoredOSMKeys = ignoredOSMKeys;
 
     async getOSMDetails(item: IItem, mapZoom?: number, force = false) {
-        const properties = item.properties;
-        const coordinates = (item.geometry as GeometryPoint).coordinates;
-        const distance = mapZoom ? Math.max(14 - mapZoom, 1) * 20 : properties.class === 'country' ? 500 : 40;
-        const osmType = osmElementTypes[properties.osm_type];
-        const osmId = /^\d+$/.test(String(properties.osm_id)) ? properties.osm_id : undefined;
-        const key = osmType && osmId ? `${osmType}/${osmId}` : `${coordinates[1]},${coordinates[0]},${distance},${properties.name}`;
-        let promise = force ? undefined : osmDetailsCache.get(key);
-        if (!promise) {
-            promise = this.fetchOSMElement(item, coordinates, distance, force, osmType && osmId ? `${osmType}(${osmId});out tags center;` : undefined);
-            osmDetailsCache.set(key, promise);
-            if (osmDetailsCache.size > OSM_DETAILS_CACHE_SIZE) {
-                const [oldest] = osmDetailsCache.keys();
-                osmDetailsCache.delete(oldest);
-            }
-            const created = promise;
-            created.catch(() => {
-                if (osmDetailsCache.get(key) === created) {
-                    osmDetailsCache.delete(key);
-                }
-            });
-        }
-        const result = await promise;
-        if (properties.int_name) {
-            properties.name_int = properties.int_name;
-            delete properties.int_name;
-        }
-        return result;
-    }
-
-    /** the item's properties an OSM element completes */
-    osmElementProperties(item: IItem, element: { id: number; tags?: Record<string, string> }) {
-        const properties: Record<string, any> = {};
-        for (const [key, value] of Object.entries(element.tags ?? {})) {
-            if (!key.startsWith('addr:') && !this.ignoredOSMKeys.includes(key) && value !== item.properties?.class) {
-                properties[key] = value;
-            }
-        }
-        properties.osmid = element.id;
-        return properties;
+        return getOSMElement(item, mapZoom, force);
     }
 
     /** getOSMDetails, with the lookup state for the views and the saved copy for offline */
@@ -1075,7 +585,7 @@ export default class ItemsModule extends MapModule {
             if (!item.route) {
                 setCachedOSMElement(key, { id: element.id, type: element.type, tags: element.tags, fetchedAt });
             }
-            return { properties: this.osmElementProperties(item, element), fetchedAt };
+            return { properties: osmElementProperties(item, element), fetchedAt };
         } catch (error) {
             updateOSMDetailsState(key, { loading: false, missed: true });
             throw error;
@@ -1087,7 +597,7 @@ export default class ItemsModule extends MapModule {
         const entry = await getCachedOSMElement(key);
         if (entry) {
             updateOSMDetailsState(key, { missed: !entry.tags.opening_hours, fetchedAt: entry.fetchedAt });
-            return { properties: this.osmElementProperties(item, entry), fetchedAt: entry.fetchedAt };
+            return { properties: osmElementProperties(item, entry), fetchedAt: entry.fetchedAt };
         }
     }
 
@@ -1113,28 +623,6 @@ export default class ItemsModule extends MapModule {
         return details;
     }
 
-    private async fetchOSMElement(item: IItem, coordinates: number[], distance: number, force: boolean, idStatement?: string) {
-        if (idStatement) {
-            const { elements } = await overpassRequest(`[out:json][timeout:10];${idStatement}`, force);
-            const element = elements.find((e) => e.tags);
-            if (element) {
-                return element;
-            }
-        }
-        const name = item.properties.name;
-        const around = `(around:${distance},${coordinates[1]},${coordinates[0]})`;
-        const nameFilter = name ? `="${escapeOverpassString(name)}"` : '';
-        const data = `[out:json][timeout:10];${['way', 'node'].map((type) => `${type}["name"${nameFilter}]${around};out tags center;`).join('')}`;
-        const { elements } = await overpassRequest(data, force);
-        const matches = name
-            ? elements.filter((e) => e.tags && e.tags.name === name)
-            : elements
-                  .filter((e) => e.tags)
-                  .sort((a, b) => getDistanceSimple(a.center || a, coordinates) - getDistanceSimple(b.center || b, coordinates))
-                  .sort((a, b) => (a.type === b.type ? 0 : a.type === 'node' ? -1 : 1));
-        // TODO: try to find the one with the same class / subclass
-        return matches[0];
-    }
     // async getFacebookDetails(item: Item, mapZoom?: number) {
     //     const coordinates = (item.geometry as GeometryPoint).coordinates;
     //     const distance = mapZoom ? Math.max(14 - mapZoom, 1) * 20 : item.properties.class === 'country' ? 500 : 40;

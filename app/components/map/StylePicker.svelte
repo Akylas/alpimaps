@@ -1,26 +1,3 @@
-<script context="module" lang="ts">
-    export interface StyleVariant {
-        id: string;
-        name: string;
-        /** `<package>~<project>`, what setMapStyle takes */
-        style: string;
-        /** set for a Massif project: the `variant` style parameter, switched without a reload */
-        variant?: string;
-        icon: string;
-        swatch: [string, string];
-        iconColor: string;
-        /** a rendered square of the style, shown instead of the swatch */
-        preview?: string;
-        selected?: boolean;
-    }
-    export interface StyleFamily {
-        id: string;
-        name: string;
-        subtitle: string;
-        variants: StyleVariant[];
-    }
-</script>
-
 <script lang="ts">
     // The style picker, in the shared `SettingsSheet`: a header, then one list: the Massif settings as filter chips (each opens a menu
     // of its values), and a card per family of styles with its variants side by side.
@@ -36,6 +13,7 @@
     import { MASSIF_ICON_FONTS, MASSIF_RANKINGS, type MassifIconFont, type MassifRanking, isMassifStyle, massifIconFont, massifLook, rankingFor } from '~/utils/massif';
     import { nutiProps } from '~/stores/mapStore';
     import { showActionMenu } from '~/utils/ui';
+    import type { StyleFamily, StyleVariant } from './styleFamilies';
     $: ({ colorOnSurface, colorOutlineSoft, colorPrimary } = $colors);
 
     export let families: StyleFamily[] = [];

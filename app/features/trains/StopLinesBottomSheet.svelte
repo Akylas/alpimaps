@@ -169,7 +169,7 @@
 
 <gridlayout rows="auto,auto,*,auto">
     <PageHeader {onBack} icon="phf-bus" {subtitle} title={name}>
-        <RoundButton col={2} icon="ph-arrows-clockwise" size="bar" onTap={() => refresh(true)} />
+        <RoundButton accessibilityLabel={lc('refresh')} col={2} icon="ph-arrows-clockwise" size="bar" onTap={() => refresh(true)} />
     </PageHeader>
     <scrollview height={lines.length ? 44 : 0} orientation="horizontal" row={1} scrollBarIndicatorVisible={false}>
         <stacklayout class="transit-strip" orientation="horizontal">

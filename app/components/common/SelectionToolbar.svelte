@@ -3,6 +3,7 @@
     import { EventData, ObservableArray, Utils, View } from '@nativescript/core';
     import type { OptionType } from '@shared/components/OptionSelect.svelte';
     import { slide } from '@shared/utils/svelte/ui';
+    import { lc } from '~/helpers/locale';
     import { showPopoverMenu } from '~/utils/ui';
     import { actionBarButtonHeight, colors, windowInset } from '~/variables';
 
@@ -66,10 +67,17 @@
     <stacklayout col={hasOverflow ? 1 : 0} horizontalAlignment="center" orientation="horizontal">
         {#each visibleOptions as option}
             {@const color = typeof option.color === 'function' ? option['color'](options) : option.color}
-            <mdbutton class="selectionToolbarButton" color={color || colorOnSurface} text={option.icon} variant="text" on:tap={(event) => handleAction(event, option)} />
+            <mdbutton
+                class="selectionToolbarButton"
+                accessibilityLabel={option.name}
+                color={color || colorOnSurface}
+                text={option.icon}
+                variant="text"
+                on:tap={(event) => handleAction(event, option)}
+            />
         {/each}
     </stacklayout>
     {#if hasOverflow}
-        <mdbutton class="selectionToolbarButton" col={2} color={colorOnSurface} text="mdi-dots-vertical" variant="text" on:tap={showMoreOptions} />
+        <mdbutton class="selectionToolbarButton" accessibilityLabel={lc('more')} col={2} color={colorOnSurface} text="mdi-dots-vertical" variant="text" on:tap={showMoreOptions} />
     {/if}
 </gridlayout>

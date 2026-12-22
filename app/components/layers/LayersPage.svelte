@@ -5,7 +5,7 @@
     import { Template } from '@nativescript-community/svelte-native/components';
     import type { NativeViewElementNode } from '@nativescript-community/svelte-native/dom';
     import { HorizontalPosition, VerticalPosition } from '@nativescript-community/ui-popover';
-    import { ContentView, type GestureEventData } from '@nativescript/core';
+    import { AccessibilityRole, ContentView, type GestureEventData } from '@nativescript/core';
     // not from the barrel: ui/gestures/index.d.ts redeclares TouchGestureEventData with an unexported
     // Pointer type that startDragging does not accept
     import type { TouchGestureEventData } from '@nativescript/core/ui/gestures/gestures-types';
@@ -245,7 +245,7 @@
                     <!-- a tap opens the settings, a hold the menu; the glyph at the end says there is more behind the row -->
                     <gridlayout class="layer-card" columns="auto,*,auto" rows="auto,auto" on:longPress={(event) => showLayerMenu(item, event)} on:tap={() => showSourceOptions(item)}>
                         <!-- drag to reorder -->
-                        <label class="layer-grip" fontFamily={$fonts.ph} rowSpan={2} text="ph-dots-six-vertical" on:touch={(event) => onGripTouch(item, event)} />
+                        <label class="layer-grip" accessibilityLabel={lc('reorder')} fontFamily={$fonts.ph} rowSpan={2} text="ph-dots-six-vertical" on:touch={(event) => onGripTouch(item, event)} />
                         <gridlayout col={1} columns="*,auto" rows="auto,auto">
                             <label
                                 class={classes('layer-name', item.layer.opacity() === 0 && 'hidden', __IOS__ && 'ignoreA11yFontScale')}
@@ -266,12 +266,31 @@
                                 on:linkTap={onLinkTap}
                             />
                         </gridlayout>
-                        <slider col={1} maxValue={1} minValue={0} row={1} value={item.layer.opacity()} verticalAlignment="middle" on:valueChange={(event) => onLayerOpacityChanged(item, event)} />
+                        <slider
+                            accessibilityLabel={`${layerTitle(item)} · ${lc('opacity')}`}
+                            col={1}
+                            maxValue={1}
+                            minValue={0}
+                            row={1}
+                            value={item.layer.opacity()}
+                            verticalAlignment="middle"
+                            on:valueChange={(event) => onLayerOpacityChanged(item, event)}
+                        />
                         <label class="layer-settings-glyph" col={2} fontFamily={$fonts.ph} rowSpan={2} text="ph-sliders-horizontal" />
                         <progress class="ui-progress" col={1} row={1} value={item.downloadProgress} verticalAlignment="bottom" visibility={item.downloading > 0 ? 'visible' : 'collapse'} />
                     </gridlayout>
                 </gridlayout>
-                <label prop:leftDrawer id="deleteBtn" class="layer-delete" fontFamily={$fonts.ph} opacity={0} text="ph-trash" on:tap={() => deleteSource(item)} />
+                <label
+                    prop:leftDrawer
+                    id="deleteBtn"
+                    class="layer-delete"
+                    accessibilityLabel={lc('delete')}
+                    accessibilityRole={AccessibilityRole.Button}
+                    fontFamily={$fonts.ph}
+                    opacity={0}
+                    text="ph-trash"
+                    on:tap={() => deleteSource(item)}
+                />
             </swipemenu>
         </Template>
     </collectionview>
