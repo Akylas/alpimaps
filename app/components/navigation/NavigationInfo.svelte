@@ -13,7 +13,7 @@
 </script>
 
 <label lineBreak="end" maxLines={2} verticalAlignment="center" {...$$restProps}>
-    <cspan color={colorOnSurfaceVariant} fontSize={labelFontSize * $navigationScale} text={label ? label + '\n' : ''} />
+    <cspan color={colorOnSurfaceVariant} fontSize={labelFontSize * $navigationScale} text={label ? label.toUpperCase() + '\n' : ''} />
     <cspan color={colorOnSurface} fontSize={valueFontSize * $navigationScale} fontWeight="bold" text={value} />
     <cspan color={colorOnSurfaceVariant} fontSize={11 * $navigationScale} text={unit ? ' ' + unit : ''} />
 </label>
