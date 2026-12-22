@@ -145,6 +145,22 @@ describe('ItemRepository analysis column', () => {
         expect(update.mock.calls[1][1]).not.toHaveProperty('analysis');
     });
 
+    it('keeps a marker out of the routes when it is saved whole', async () => {
+        const { itemRepository, update } = repository();
+        const marker = itemRepository.prepareGetItem({
+            id: 1,
+            geometry: JSON.stringify({ type: 'Point', coordinates: [6, 45] }),
+            properties: '{}',
+            route: null,
+            profile: null,
+            stats: null,
+            instructions: null
+        } as any);
+        await itemRepository.updateItem(marker as any);
+        // the text 'null' is not SQL NULL: the row would pass `"route" IS NOT NULL`
+        expect(update.mock.calls[0][1].route).toBeNull();
+    });
+
     it('updates a single field without touching the analysis', async () => {
         const { itemRepository, update } = repository();
         const item = itemRepository.prepareGetItem(row(JSON.stringify(createAnalysis(line(10)))));

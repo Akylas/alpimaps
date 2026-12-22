@@ -384,6 +384,7 @@ export default class ItemsModule extends MapModule {
         if (item.id) {
             await this.itemRepository.delete(item as Item);
         }
+        this.notify({ eventName: 'itemDeleted', item });
     }
     async takeItemPicture(item: IItem, restore = false) {
         if (!item.route || !ApplicationSettings.getBoolean('route_image_capture', false)) {
