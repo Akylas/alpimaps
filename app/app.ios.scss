@@ -18,8 +18,9 @@ button {
     ios-a11y-adjusts-font-size: false;
 }
 
+// the system switch stays the system's: green, not the app's tint
 switch {
-    on-background-color: var(--colorPrimary)
+    on-background-color: #34C759;
 }
 
 

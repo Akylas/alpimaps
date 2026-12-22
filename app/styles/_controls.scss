@@ -1,0 +1,1039 @@
+// The shared control classes of the v8 design (docs/design/redesign-v8). Components in `components/ui` only pick
+// classes and states: every colour is a `--color*` variable, set at runtime from the palette, so none of them
+// subscribes to the colors store. Platform looks live here and nowhere else:
+//   .ns-ios      Liquid Glass on what floats, plain system-like surfaces elsewhere
+//   .ns-android  Material 3 Expressive: rounder shapes, container colours
+//   .ns-eink     black on white, outlined, no alpha
+
+// ---------------------------------------------------------------- surfaces
+
+// a plain grouped card: lists, option groups
+.ui-card {
+    background-color: var(--colorCard);
+    border-radius: 24;
+
+    .ns-android & {
+        border-radius: 28;
+    }
+
+    .ns-eink & {
+        background-color: white;
+        border-width: 1.5;
+        border-color: black;
+        border-radius: 12;
+    }
+}
+
+// a surface floating over the map: buttons, bars, pills. `.glass` is added when the system draws the material
+.ui-floating {
+    background-color: var(--colorMapControl);
+    border-radius: 22;
+
+    .ns-android & {
+        elevation: 2;
+        border-radius: 16;
+    }
+
+    .ns-eink & {
+        background-color: white;
+        border-width: 1.5;
+        border-color: black;
+        border-radius: 10;
+        elevation: 0;
+    }
+
+    &.glass {
+        background-color: transparent;
+    }
+
+    &.round {
+        border-radius: 999;
+    }
+
+    &.capsule {
+        border-radius: 28;
+    }
+}
+
+// the docked sheet: radius on the free side only, no side or bottom margin
+.ui-sheet {
+    background-color: var(--colorBackground);
+    border-top-left-radius: 38;
+    border-top-right-radius: 38;
+
+    .ns-android & {
+        background-color: var(--colorSurfaceContainerLow);
+        border-top-left-radius: 36;
+        border-top-right-radius: 36;
+    }
+
+    .ns-eink & {
+        background-color: white;
+        border-top-left-radius: 16;
+        border-top-right-radius: 16;
+        border-width: 1.5;
+        border-color: black;
+    }
+}
+
+.ui-grabber {
+    width: 40;
+    height: 4;
+    border-radius: 2;
+    background-color: var(--colorOutlineVariant);
+    horizontal-alignment: center;
+
+    .ns-android & {
+        width: 32;
+    }
+
+    .ns-eink & {
+        background-color: black;
+    }
+}
+
+// ---------------------------------------------------------------- buttons
+
+// pill, 40 high; the kinds say how much it asks for. One filled button per surface (UX rule 7)
+.ui-btn {
+    height: 40;
+    min-width: 48;
+    padding: 0 16;
+    border-radius: 20;
+    border-width: 0;
+    font-size: 16;
+    font-weight: 600;
+    text-align: center;
+    vertical-text-alignment: center;
+    white-space: nowrap;
+    background-color: var(--colorPrimary);
+    color: var(--colorOnPrimary);
+    ripple-color: var(--colorOnPrimary);
+
+    // the selected or pressed shape morphs from pill to a rounded square
+    .ns-android &.selected {
+        border-radius: 16;
+    }
+
+    &.small {
+        height: 32;
+        padding: 0 12;
+        font-size: 14;
+        border-radius: 16;
+    }
+
+    &.tonal {
+        background-color: var(--colorPrimaryContainer);
+        color: var(--colorOnPrimaryContainer);
+        ripple-color: var(--colorPrimary);
+    }
+
+    &.outline {
+        background-color: transparent;
+        border-width: 1;
+        border-color: var(--colorOutlineVariant);
+        color: var(--colorPrimary);
+        ripple-color: var(--colorPrimary);
+
+        .ns-android & {
+            border-width: 2;
+            border-color: var(--colorOutline);
+        }
+    }
+
+    &.text {
+        background-color: transparent;
+        color: var(--colorPrimary);
+        ripple-color: var(--colorPrimary);
+    }
+
+    &.danger {
+        background-color: var(--colorErrorContainer);
+        color: var(--colorOnErrorContainer);
+        ripple-color: var(--colorError);
+    }
+
+    // unavailable is dimmed, not hidden (UX rule 9)
+    &.disabled {
+        opacity: 0.38;
+    }
+
+    .ns-eink & {
+        background-color: black;
+        color: white;
+        border-radius: 10;
+        font-weight: bold;
+
+        &.tonal,
+        &.outline,
+        &.text,
+        &.danger {
+            background-color: white;
+            color: black;
+            border-width: 1.5;
+            border-color: black;
+        }
+
+        &.text {
+            border-width: 0;
+        }
+
+        &.selected {
+            background-color: black;
+            color: white;
+        }
+    }
+}
+
+// a round icon button: 44 on the map, 40 in bars, 32 compact. Icon fonts come from `.mdi`
+.ui-iconbtn {
+    width: 44;
+    height: 44;
+    border-radius: 22;
+    font-size: 22;
+    text-align: center;
+    vertical-text-alignment: center;
+    color: var(--colorOnSurface);
+    ripple-color: var(--colorPrimary);
+
+    .ns-android & {
+        border-radius: 16;
+    }
+
+    &.bar {
+        width: 40;
+        height: 40;
+        border-radius: 20;
+    }
+
+    &.compact {
+        width: 32;
+        height: 32;
+        border-radius: 16;
+        font-size: 18;
+    }
+
+    // a bigger target on Android and e-ink, as drawn
+    &.large {
+        width: 48;
+        height: 48;
+        border-radius: 24;
+    }
+
+    &.round {
+        border-radius: 999;
+    }
+
+    // on: a fill and a bold glyph, never the colour alone (UX rule 4)
+    &.selected {
+        background-color: var(--colorPrimaryContainer);
+        color: var(--colorPrimary);
+        font-weight: bold;
+    }
+
+    // the one main action of the surface: locate on the map
+    &.prominent {
+        background-color: var(--colorPrimary);
+        color: var(--colorOnPrimary);
+        ripple-color: var(--colorOnPrimary);
+    }
+
+    &.disabled {
+        opacity: 0.38;
+    }
+
+    .ns-eink & {
+        color: black;
+        border-radius: 10;
+
+        &.selected,
+        &.prominent {
+            background-color: black;
+            color: white;
+        }
+    }
+}
+
+// ---------------------------------------------------------------- chips and segments
+
+// a small value or filter: plain, not glass
+.ui-chip {
+    height: 32;
+    padding: 0 12;
+    border-radius: 999;
+    font-size: 13;
+    text-align: center;
+    vertical-text-alignment: center;
+    background-color: var(--colorSurfaceVariant);
+    color: var(--colorOnSurface);
+    ripple-color: var(--colorPrimary);
+
+    .ns-android & {
+        border-radius: 12;
+    }
+
+    &.selected {
+        background-color: var(--colorPrimaryContainer);
+        color: var(--colorPrimary);
+        font-weight: bold;
+    }
+
+    .ns-eink & {
+        background-color: white;
+        border-width: 1.5;
+        border-color: black;
+        border-radius: 8;
+        color: black;
+
+        &.selected {
+            background-color: black;
+            color: white;
+        }
+    }
+}
+
+// ---------------------------------------------------------------- the tabbed settings sheet
+
+// header (optional), icon tabs, quick switches: 16 at the sides, 8 between the parts
+.ui-sheet-header {
+    height: 52;
+    padding: 0 8 0 16;
+}
+
+.ui-sheet-header-icon {
+    width: 26;
+    margin-right: 12;
+    font-size: 26;
+    color: var(--colorPrimary);
+    vertical-alignment: middle;
+
+    .ns-eink & {
+        color: black;
+    }
+}
+
+// room under the handle: both draw it over the content (17 to the tabs on iOS, SHEET_HANDLE_ANDROID on Android)
+.bottomsheet.ui-settings-sheet {
+    padding-top: 0;
+
+    .ns-android & {
+        padding-top: 28;
+    }
+
+    .ns-ios & {
+        padding-top: 14;
+    }
+}
+
+// no header: the list reaches under the handle, the bar below it has the room (SHEET_HANDLE_SPACE)
+.bottomsheet.ui-settings-sheet.no-header {
+    padding-top: 0;
+}
+
+.ui-sheet-part {
+    margin: 0 16 8 16;
+}
+
+// the bar over the list follows the corners of the sheet (the native Android sheet does not clip its content)
+.ui-sheet-bar-tone {
+    .ns-android & {
+        border-top-left-radius: 24;
+        border-top-right-radius: 24;
+    }
+}
+
+// the iOS 26 sheet is glass: the content paints nothing behind it
+.ns-ios .bottomsheet.glass {
+    background-color: transparent;
+}
+
+// the label over a section of a sheet: 20 from the edge, 16 above it, 6 over the card
+.ui-sheet-label {
+    padding: 16 20 6 20;
+    font-size: 13;
+    font-weight: 600;
+    color: var(--colorOnSurfaceVariant);
+
+    .ns-eink & {
+        color: black;
+        text-transform: uppercase;
+    }
+}
+
+// a setting of a sheet: the title (and a value chip at the end), what it does, then its control. 16 at the sides, 12 above and below
+.ui-srow {
+    padding: 12 16 12 16;
+}
+
+.ui-srow-title {
+    text-wrap: true;
+    font-size: 16;
+    color: var(--colorOnSurface);
+    vertical-alignment: middle;
+}
+
+.ui-srow-info {
+    font-size: 17;
+    color: var(--colorOutline);
+}
+
+.ui-srow-settings {
+    margin-left: 2;
+    padding: 10;
+    font-size: 21;
+    color: var(--colorOnSurfaceVariant);
+    vertical-alignment: middle;
+}
+
+.ui-srow-description {
+    margin-top: 2;
+    font-size: 13;
+    color: var(--colorOnSurfaceVariant);
+
+    .ns-eink & {
+        color: black;
+    }
+}
+
+.ui-srow-value {
+    margin-left: 8;
+    vertical-alignment: middle;
+
+    .ns-android & {
+        background-color: var(--colorSurfaceContainerHigh);
+    }
+}
+
+.ui-srow-reset {
+    margin-left: 8;
+    font-size: 18;
+    color: var(--colorOnSurfaceVariant);
+    vertical-alignment: middle;
+}
+
+// one part of a section card (the section runs up to the next section label): iOS the grey fill of the quick switches on the glass with hairline dividers,
+// Android a container one tone above the sheet with 2 between the rows, e-ink an outline
+.ui-sheet-row {
+    margin: 0 16;
+    background-color: var(--colorCard);
+
+    // on the glass the card is the grey fill of the quick switches, which stays visible with the transparency reduced
+    // a hairline between the rows of a section
+    .ns-ios & {
+        background-color: var(--colorFill);
+        border-bottom-width: 0.5;
+        border-color: var(--colorOutlineVariant);
+    }
+
+    .ns-android & {
+        margin-top: 2;
+        border-radius: 6;
+        background-color: var(--colorSurfaceContainer);
+    }
+
+    .ns-eink & {
+        background-color: white;
+        border-color: black;
+        border-left-width: 1.5;
+        border-right-width: 1.5;
+        border-bottom-width: 1.5;
+    }
+
+    &.first,
+    &.only {
+        border-top-left-radius: 24;
+        border-top-right-radius: 24;
+
+        .ns-eink & {
+            border-top-width: 1.5;
+            border-top-left-radius: 10;
+            border-top-right-radius: 10;
+        }
+    }
+
+    &.last,
+    &.only {
+        border-bottom-left-radius: 24;
+        border-bottom-right-radius: 24;
+
+        .ns-ios & {
+            border-bottom-width: 0;
+        }
+
+        .ns-eink & {
+            border-bottom-left-radius: 10;
+            border-bottom-right-radius: 10;
+        }
+    }
+}
+
+// the icon tabs: the icon over a label, the selected one filled. iOS and e-ink fill the whole tab, Android a pill behind the icon
+.ui-tab {
+    height: 54;
+    margin: 0 1;
+    border-radius: 16;
+    ripple-color: var(--colorPrimary);
+}
+
+.ui-tab-icon {
+    height: 26;
+    margin-top: 7;
+    font-size: 22;
+    color: var(--colorOnSurfaceVariant);
+    text-align: center;
+    vertical-text-alignment: center;
+
+    .ns-android & {
+        width: 52;
+        margin-top: 4;
+        border-radius: 13;
+        font-size: 20;
+    }
+
+    .ns-eink & {
+        color: black;
+    }
+}
+
+.ui-tab-title {
+    margin-top: 3;
+    font-size: 11;
+    color: var(--colorOnSurfaceVariant);
+
+    .ns-eink & {
+        color: black;
+    }
+}
+
+.ui-tab.active {
+    background-color: var(--colorPrimaryContainer);
+
+    .ns-android & {
+        background-color: transparent;
+    }
+
+    .ns-eink & {
+        background-color: black;
+    }
+}
+
+.ui-tab.active .ui-tab-icon {
+    color: var(--colorPrimary);
+
+    .ns-android & {
+        background-color: var(--colorPrimaryContainer);
+        color: var(--colorOnPrimaryContainer);
+    }
+
+    .ns-eink & {
+        color: white;
+    }
+}
+
+.ui-tab.active .ui-tab-title {
+    color: var(--colorPrimary);
+    font-weight: bold;
+
+    .ns-android & {
+        color: var(--colorOnSurface);
+    }
+
+    .ns-eink & {
+        color: white;
+    }
+}
+
+// the quick switches: 56 high, the icon above one word, on = filled and bold (never colour alone)
+.ui-qtoggles {
+    margin-left: 12;
+    margin-right: 12;
+    margin-bottom: 4;
+}
+
+.ui-qtile {
+    height: 56;
+    margin: 4;
+    border-radius: 16;
+    background-color: var(--colorFill);
+    ripple-color: var(--colorPrimary);
+
+    .ns-android & {
+        border-radius: 22;
+        background-color: var(--colorSurfaceContainerHigh);
+    }
+
+    .ns-eink & {
+        border-width: 1.5;
+        border-color: black;
+        background-color: white;
+        border-radius: 10;
+    }
+}
+
+// the small tile: 40 high, the icon and the title on one line
+.ui-qtoggles.compact .ui-qtile {
+    height: 40;
+    border-radius: 14;
+
+    .ns-android & {
+        border-radius: 20;
+    }
+
+    &.on {
+        .ns-android & {
+            border-radius: 14;
+        }
+    }
+}
+
+.ui-qtile-line {
+    font-size: 14;
+    font-weight: 500;
+    text-align: center;
+    vertical-text-alignment: center;
+    color: var(--colorOnSurface);
+
+    .ns-eink & {
+        color: black;
+    }
+}
+
+.ui-qtile-line.on {
+    font-weight: bold;
+    color: var(--colorPrimary);
+
+    .ns-android & {
+        color: var(--colorOnPrimary);
+    }
+
+    .ns-eink & {
+        color: white;
+    }
+}
+
+.ui-qtile-icon {
+    height: 26;
+    margin-top: 8;
+    font-size: 24;
+    text-align: center;
+    vertical-text-alignment: center;
+    color: var(--colorOnSurface);
+
+    .ns-eink & {
+        color: black;
+    }
+}
+
+.ui-qtile-title {
+    font-size: 11;
+    margin-bottom: 7;
+    color: var(--colorOnSurface);
+
+    .ns-eink & {
+        color: black;
+    }
+}
+
+.ui-qtile.on {
+    background-color: var(--colorAccentContainer);
+
+    .ns-android & {
+        background-color: var(--colorPrimary);
+        border-radius: 16;
+    }
+
+    .ns-eink & {
+        background-color: black;
+    }
+}
+
+.ui-qtile-icon.on,
+.ui-qtile-title.on {
+    color: var(--colorPrimary);
+    font-weight: bold;
+
+    .ns-android & {
+        color: var(--colorOnPrimary);
+    }
+
+    .ns-eink & {
+        color: white;
+    }
+}
+
+// ---------------------------------------------------------------- the choice bar (travel mode)
+
+// iOS 26: a glass capsule like the system tab bar (icon over a label) with a lens of glass under the chosen one.
+// Elsewhere (Android): a connected button group, the chosen one filled and opened to show its name
+.ui-choicebar {
+    padding: 4;
+
+    .ns-android & {
+        padding: 0;
+        elevation: 0;
+        background-color: transparent;
+    }
+}
+
+.ui-choicebar-system {
+    margin: 0 -10;
+    height: 48;
+}
+
+.ui-choice {
+    height: 48;
+    margin: 0 1;
+    border-radius: 8;
+    background-color: var(--colorPrimaryContainer);
+    ripple-color: var(--colorPrimary);
+
+    &.first {
+        border-top-left-radius: 24;
+        border-bottom-left-radius: 24;
+    }
+
+    &.last {
+        border-top-right-radius: 24;
+        border-bottom-right-radius: 24;
+    }
+
+    .ns-eink & {
+        border-width: 1.5;
+        border-color: black;
+        border-radius: 10;
+        background-color: white;
+    }
+
+    &.selected {
+        border-radius: 24;
+        background-color: var(--colorPrimary);
+
+        .ns-eink & {
+            background-color: black;
+        }
+    }
+}
+
+.ui-choice-label {
+    text-align: center;
+    vertical-text-alignment: center;
+    color: var(--colorOnPrimaryContainer);
+
+    .ns-eink & {
+        color: black;
+    }
+}
+
+.ui-choice.selected .ui-choice-label {
+    font-weight: 600;
+    color: var(--colorOnPrimary);
+
+    .ns-eink & {
+        color: white;
+    }
+}
+
+// ---------------------------------------------------------------- pages: labels over groups, rows
+
+// every block of a page is a label over one group (UX rule 17)
+.ui-section-label {
+    font-size: 13;
+    font-weight: 600;
+    color: var(--colorOnSurfaceVariant);
+    padding: 14 28 6 28;
+
+    .ns-android & {
+        padding: 18 28 6 28;
+        color: var(--colorPrimary);
+    }
+
+    .ns-eink & {
+        color: black;
+        font-weight: bold;
+    }
+}
+
+// the group of rows: one card on iOS and e-ink. On Android each row is its own segment on the page
+.ui-group {
+    margin: 0 12;
+    background-color: var(--colorCard);
+    border-radius: 24;
+
+    .ns-android & {
+        background-color: transparent;
+    }
+
+    .ns-eink & {
+        background-color: white;
+        border-width: 1.5;
+        border-color: black;
+        border-radius: 12;
+    }
+}
+
+// a row keeps its padding and grows with its text (UX rule 16)
+.ui-row {
+    min-height: 44;
+    padding: 11 16;
+    ripple-color: var(--colorPrimary);
+
+    // Android: segments with 2 gaps; the ends 28, the ones between 6
+    .ns-android & {
+        min-height: 56;
+        padding: 12 16;
+        margin-top: 2;
+        border-radius: 6;
+        background-color: var(--colorCard);
+
+        &.first,
+        &.only {
+            border-top-left-radius: 28;
+            border-top-right-radius: 28;
+        }
+
+        &.last,
+        &.only {
+            border-bottom-left-radius: 28;
+            border-bottom-right-radius: 28;
+        }
+    }
+}
+
+// the rows of a list (a collection view) cannot sit in a `Section`: each draws its part of the card
+.ui-row.carded {
+    margin: 0 12;
+    background-color: var(--colorCard);
+
+    &.first,
+    &.only {
+        border-top-left-radius: 24;
+        border-top-right-radius: 24;
+    }
+
+    &.last,
+    &.only {
+        border-bottom-left-radius: 24;
+        border-bottom-right-radius: 24;
+    }
+
+    .ns-android & {
+        margin: 2 12 0 12;
+        border-radius: 6;
+
+        &.first,
+        &.only {
+            border-top-left-radius: 28;
+            border-top-right-radius: 28;
+        }
+
+        &.last,
+        &.only {
+            border-bottom-left-radius: 28;
+            border-bottom-right-radius: 28;
+        }
+    }
+
+    // the outline of the card, a side at a time: the rows are separate views
+    .ns-eink & {
+        background-color: white;
+        border-left-width: 1.5;
+        border-right-width: 1.5;
+        border-color: black;
+        border-radius: 0;
+
+        &.first,
+        &.only {
+            border-top-width: 1.5;
+            border-top-left-radius: 12;
+            border-top-right-radius: 12;
+        }
+
+        &.last,
+        &.only {
+            border-bottom-width: 1.5;
+            border-bottom-left-radius: 12;
+            border-bottom-right-radius: 12;
+        }
+    }
+}
+
+// inset hairline between the rows of an iOS card
+.ui-row-separator {
+    height: 0.5;
+    margin-left: 16;
+    // the row's padding is inside: the line sits on its bottom edge
+    margin-bottom: -11;
+    vertical-alignment: bottom;
+    background-color: var(--colorOutlineVariant);
+
+    .ns-android & {
+        visibility: collapse;
+    }
+
+    .ns-eink & {
+        height: 1.5;
+        margin-left: 0;
+        margin-bottom: -12;
+        background-color: black;
+    }
+}
+
+.ui-row-icon {
+    width: 32;
+    height: 32;
+    margin-right: 12;
+    border-radius: 9;
+    font-size: 18;
+    text-align: center;
+    vertical-text-alignment: center;
+    // top of the row, under its padding: a row of several lines keeps the icon by its first one
+    vertical-alignment: top;
+    background-color: var(--colorPrimary);
+    color: var(--colorOnPrimary);
+
+    .ns-android & {
+        width: 40;
+        height: 40;
+        border-radius: 14;
+        font-size: 22;
+        background-color: var(--colorPrimaryContainer);
+        color: var(--colorOnPrimaryContainer);
+    }
+
+    .ns-eink & {
+        background-color: white;
+        color: black;
+        border-width: 1.5;
+        border-color: black;
+    }
+}
+
+.ui-row-title {
+    font-size: 16;
+    color: var(--colorOnSurface);
+    text-wrap: true;
+}
+
+// says what is inside the page, or what a setting does (UX rule 13)
+.ui-row-subtitle {
+    font-size: 13;
+    color: var(--colorOnSurfaceVariant);
+    text-wrap: true;
+
+    .ns-eink & {
+        color: black;
+    }
+}
+
+// the current value, at the end of its row (UX rule 18)
+.ui-row-value {
+    @extend .ui-chip;
+    margin-left: 12;
+    vertical-alignment: middle;
+}
+
+.ui-row-chevron {
+    font-size: 20;
+    margin-left: 8;
+    vertical-alignment: middle;
+    color: var(--colorOutline);
+
+    .ns-eink & {
+        color: black;
+    }
+}
+
+// ---------------------------------------------------------------- progress
+
+// iOS: a 4 bar. Android: the wavy indicator, drawn by the native view (`wavy`)
+.ui-progress {
+    height: 4;
+    color: var(--colorPrimary);
+    background-color: var(--colorSurfaceVariant);
+
+    .ns-android & {
+        background-color: var(--colorPrimaryContainer);
+    }
+
+    .ns-eink & {
+        color: black;
+        background-color: white;
+        border-width: 1;
+        border-color: black;
+    }
+}
+
+// ---------------------------------------------------------------- tiles and soft rows
+
+// a compact on/off tile: icon and one line. On: a fill, a thicker outline and a bold label, never the hue alone
+// a soft rounded row of an options sheet: a control or a slider with its title
+.ui-cardrow {
+    margin: 3 16;
+    padding: 8 14;
+    border-radius: 20;
+    background-color: var(--colorSurfaceContainer);
+    ripple-color: var(--colorPrimary);
+
+    // like the cards of the sections: the grey fill of the quick switches on the glass
+    .ns-ios & {
+        border-radius: 24;
+        background-color: var(--colorFill);
+    }
+
+    .ns-android & {
+        border-radius: 16;
+    }
+
+    .ns-eink & {
+        background-color: white;
+        border-width: 1;
+        border-color: black;
+        border-radius: 12;
+    }
+}
+
+// a row that does nothing on a tap: no ripple, which would say it does
+.ui-cardrow.static {
+    ripple-color: transparent;
+}
+
+// the line between the two halves of the locate capsule
+.ui-capsule-separator {
+    height: 1;
+    margin: 0 10;
+    vertical-alignment: top;
+    background-color: var(--colorOutlineVariant);
+    opacity: 0.7;
+
+    .ns-eink & {
+        background-color: black;
+        opacity: 1;
+    }
+}
+
+// a status beside a map control: what it is doing, in a few words
+.ui-status-pill {
+    height: 32;
+    border-radius: 16;
+    padding: 0 12;
+}
+
+.ui-status-pill-text {
+    font-size: 13;
+    font-weight: 600;
+    vertical-alignment: middle;
+    color: var(--colorOnSurface);
+
+    .ns-eink & {
+        color: black;
+    }
+}
+
+// the line starts at the text, after the icon tile
+.ui-row.iconed .ui-row-separator {
+    margin-left: 60;
+
+    .ns-eink & {
+        margin-left: 0;
+    }
+}

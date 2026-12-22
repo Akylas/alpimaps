@@ -1,4 +1,5 @@
 @import './animations';
+@import './styles/controls';
 
 .ns-root {
     --fontScale: 1;
@@ -38,6 +39,10 @@
     --colorAccentContainerSolid: #E2F3FC;
 
     --mdiFontFamily: #{$mdiFontFamily};
+    --mdiDataFontFamily: #{$mdiDataFontFamily};
+    --phFontFamily: #{$phFontFamily};
+    --phFillFontFamily: #{$phFillFontFamily};
+    --phxFontFamily: #{$phxFontFamily};
     --appFontFamily: #{$appFontFamily};
 
     --actionBarButtonHeight: 50;
@@ -67,6 +72,20 @@
 
 .alpimaps {
     @extend %alpimaps;
+}
+
+// Phosphor, the icon set of the design: `ph-name` regular, `phf-name` fill
+.ph {
+    font-family: var(--phFontFamily);
+}
+
+.phf {
+    font-family: var(--phFillFontFamily);
+}
+
+// the icons Phosphor has not got, `phx-name`
+.phx {
+    font-family: var(--phxFontFamily);
 }
 
 slider {
