@@ -39,6 +39,15 @@ export interface PeaksStyleOptions {
 }
 
 /**
+ * Where the row of names sits, from the top of the screen. The names rise above the row, so the automatic one is the
+ * height of a name under `topClearance`: the status bar and the controls along the top, which the names must not reach.
+ * A row the user set is theirs.
+ */
+export function summitRowHeight({ manual, nameHeight, topClearance }: { manual: number; nameHeight: number; topClearance: number }): number {
+    return manual > 0 ? manual : nameHeight + topClearance;
+}
+
+/**
  * Callout labels: lifted to a row and joined to the summit by a leader line meeting the name's first letter;
  * a colliding label moves one row instead of being dropped.
  */

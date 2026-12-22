@@ -439,7 +439,6 @@ export const peakFinderPlanets = settingsStore('peakFinderPlanets', true);
 export const peakFinderStarsLabelsOnSummits = settingsStore('peakFinderStarsLabelsOnSummits', true);
 /** The moment the sky is drawn for, by the panorama and by the 3D map's celestial look: ms since the epoch; null follows the clock. Not persisted: it opens on now. */
 export const skyTime = writable<number>(null);
-export const peakFinderSkyPanel = writable(false);
 
 /** A sky object the user tapped, as the overlay's chip needs it. */
 export interface SelectedSky {

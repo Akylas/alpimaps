@@ -1,25 +1,22 @@
 <script lang="ts">
-    // colours are props: shown on the app theme (settings) and on the panorama's (sky panel)
+    // the day and the time of the sky, in the settings sheet
     import { onDestroy } from 'svelte';
     import type { Readable } from 'svelte/store';
     import { formatDate, formatTime, lc } from '~/helpers/locale';
     import { peakFinderSunTimes } from '~/mapModules/features/peakFinderSun';
     import { skyTime } from '~/stores/terrainStore';
-    import { colors, fonts } from '~/variables';
+    import Button from '~/components/ui/Button.svelte';
+    import RoundButton from '~/components/ui/RoundButton.svelte';
+    import { colors } from '~/variables';
 
     export let title: string = null;
     /** The day's rise and set to show: the panorama's by default. */
     export let times: Readable<{ rise: number; set: number }> = peakFinderSunTimes;
-    export let colorOnSurface: string = null;
-    export let colorOnSurfaceVariant: string = null;
-    export let colorPrimary: string = null;
 
     const MINUTE = 60000;
     const DAY = 24 * 60 * MINUTE;
 
-    $: onSurface = colorOnSurface ?? $colors.colorOnSurface;
-    $: onSurfaceVariant = colorOnSurfaceVariant ?? $colors.colorOnSurfaceVariant;
-    $: primary = colorPrimary ?? $colors.colorPrimary;
+    $: ({ colorOnSurfaceVariant, colorPrimary } = $colors);
 
     let now = Date.now();
     const clock = setInterval(() => (now = Date.now()), 30000);
@@ -43,17 +40,17 @@
     }
 </script>
 
-<gridlayout columns="auto,*,auto,auto" padding={title ? '6 16 0 16' : 0} rows="auto,auto,auto" {...$$restProps}>
-    <label colSpan={4} color={onSurface} fontSize={16} text={title} visibility={title ? 'visible' : 'collapse'} />
-    <mdbutton color={onSurface} fontFamily={$fonts.mdi} row={1} text="mdi-chevron-left" variant="text" on:tap={() => shiftDays(-1)} />
-    <label col={1} color={onSurface} fontSize={15} row={1} text={formatDate(moment, 'll')} textAlignment="center" verticalTextAlignment="center" />
-    <mdbutton col={2} color={onSurface} fontFamily={$fonts.mdi} row={1} text="mdi-chevron-right" variant="text" on:tap={() => shiftDays(1)} />
-    <mdbutton col={3} color={$skyTime === null ? onSurfaceVariant : primary} row={1} text={lc('now')} variant="text" on:tap={() => skyTime.set(null)} />
-    <slider colSpan={3} color={primary} maxValue={1435} minValue={0} row={2} value={minutes} on:valueChange={setMinutes} />
+<gridlayout class="pk-time" columns="auto,*,auto,auto" padding={title ? '6 16 0 16' : 0} rows="auto,auto,auto" {...$$restProps}>
+    <label class="pk-time-title" colSpan={4} text={title} visibility={title ? 'visible' : 'collapse'} />
+    <RoundButton icon="ph-caret-left" onTap={() => shiftDays(-1)} plain={true} row={1} size="bar" />
+    <label class="pk-time-date" col={1} row={1} text={formatDate(moment, 'll')} />
+    <RoundButton col={2} icon="ph-caret-right" onTap={() => shiftDays(1)} plain={true} row={1} size="bar" />
+    <Button class="pk-time-now" col={3} color={$skyTime === null ? colorOnSurfaceVariant : colorPrimary} kind="text" label={lc('now')} onTap={() => skyTime.set(null)} row={1} size="small" />
+    <slider colSpan={3} color={colorPrimary} maxValue={1435} minValue={0} row={2} value={minutes} on:valueChange={setMinutes} />
     <stacklayout col={3} row={2} verticalAlignment="center">
-        <label color={onSurface} fontSize={15} fontWeight="bold" text={formatTime(moment)} textAlignment="center" />
+        <label class="pk-time-clock" text={formatTime(moment)} />
         {#if riseSet}
-            <label color={onSurfaceVariant} fontSize={11} text={riseSet} textAlignment="center" />
+            <label class="pk-time-riseset" text={riseSet} />
         {/if}
     </stacklayout>
 </gridlayout>
