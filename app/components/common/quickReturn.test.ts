@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { barTarget, quickReturn, scrollPosition } from './quickReturn';
+import { SLIDE_DURATION, barTarget, quickReturn, scrollPosition } from './quickReturn';
 
 const HEIGHT = 50;
 
@@ -16,6 +16,12 @@ describe('barTarget', () => {
     it('stays where it is on a scroll that did not move', () => {
         expect(barTarget(-HEIGHT, 0, false, HEIGHT)).toBe(-HEIGHT);
         expect(barTarget(0, 0, false, HEIGHT)).toBe(0);
+    });
+    it('stays while it may not hide yet', () => {
+        expect(barTarget(0, 5, false, HEIGHT, false)).toBe(0);
+    });
+    it('is shown on a scroll up even if it may not hide yet', () => {
+        expect(barTarget(-HEIGHT, -5, false, HEIGHT, false)).toBe(0);
     });
 });
 
@@ -40,14 +46,14 @@ describe('quickReturn', () => {
     const scroll = (offset: number, dy: number, scrollSize = 1000) => listeners.scroll({ scrollOffset: offset, scrollSize, dy });
     const slidesTo = () => bar.animate.mock.calls.map(([options]) => options.translate.y);
 
-    function mount(android: boolean) {
+    function mount(android: boolean, extra: { hideAfter?: number | (() => number); height?: number | (() => number); onTop?: (atTop: boolean) => void; onSlide?: (translation: number, duration: number) => void; hideWhenGone?: boolean } = {}) {
         vi.stubGlobal('__ANDROID__', android);
         listeners = {};
         const node = {
             addEventListener: (name: string, listener: (event: any) => void) => (listeners[name] = listener),
             removeEventListener: (name: string) => delete listeners[name]
         };
-        return quickReturn(node as any, { bar: () => bar as any, height: HEIGHT });
+        return quickReturn(node as any, { bar: () => bar as any, height: HEIGHT, ...extra });
     }
 
     beforeEach(() => {
@@ -105,6 +111,26 @@ describe('quickReturn', () => {
         });
     });
 
+    it('keeps the bar until the list has scrolled past `hideAfter`, so no gap shows where it was', () => {
+        mount(true, { hideAfter: 40 });
+        scroll(10, 10);
+        scroll(30, 20);
+        expect(slidesTo()).toEqual([]);
+        scroll(45, 15);
+        expect(slidesTo()).toEqual([-HEIGHT]);
+    });
+
+    it('takes `hideAfter` from a function, the bar height is known once laid out', () => {
+        let after = 100;
+        mount(false, { hideAfter: () => after });
+        scroll(0, 0);
+        scroll(60, 0);
+        expect(slidesTo()).toEqual([]);
+        after = 50;
+        scroll(70, 0);
+        expect(slidesTo()).toEqual([-HEIGHT]);
+    });
+
     it('slides once for a scroll that goes on the same way', () => {
         mount(true);
         scroll(10, 5);
@@ -137,6 +163,43 @@ describe('quickReturn', () => {
         await Promise.resolve();
         expect(bar.visibility).toBe('hidden');
         scroll(5, -5);
+        expect(bar.visibility).toBe('visible');
+    });
+
+    it('asks the height of the bar when it slides: it is known once laid out', () => {
+        let height = 10;
+        mount(true, { height: () => height });
+        height = 80;
+        scroll(10, 5);
+        expect(slidesTo()).toEqual([-80]);
+    });
+
+    it('tells when the list leaves and comes back to its top, once each', () => {
+        const onTop = vi.fn();
+        mount(true, { onTop });
+        scroll(0, 0);
+        scroll(10, 10);
+        scroll(20, 10);
+        scroll(0, -20);
+        expect(onTop.mock.calls).toEqual([[true], [false], [true]]);
+    });
+
+    it('tells where the bar goes and how long it takes, for what slides with it', () => {
+        const onSlide = vi.fn();
+        mount(true, { onSlide });
+        scroll(10, 5);
+        scroll(5, -5);
+        expect(onSlide.mock.calls).toEqual([
+            [-HEIGHT, SLIDE_DURATION],
+            [0, SLIDE_DURATION]
+        ]);
+    });
+
+    it('leaves the view visible once gone when it carries more than the bar', async () => {
+        mount(true, { hideWhenGone: false });
+        scroll(10, 5);
+        finish();
+        await Promise.resolve();
         expect(bar.visibility).toBe('visible');
     });
 
