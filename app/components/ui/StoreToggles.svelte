@@ -7,7 +7,7 @@
     let className: string = null;
     export { className as class };
 
-    let toggles: Readable<{ id: string; icon: string; title: string; on: boolean; onToggle: () => void; onLongPress?: () => void }[]>;
+    let toggles: Readable<{ id: string; icon: string; title: string; on: boolean; onToggle: () => void; onLongPress?: (event) => void }[]>;
     $: toggles = derived(
         options.map((option) => option.store),
         (values: boolean[]) =>
@@ -17,7 +17,7 @@
                 title: option.title,
                 on: !!values[index],
                 onToggle: () => option.store.set(!values[index]),
-                onLongPress: option.onLongPress ? () => option.onLongPress(null) : undefined
+                onLongPress: option.onLongPress ? (event) => option.onLongPress(event) : undefined
             }))
     );
 </script>
