@@ -1,0 +1,136 @@
+// v8 astronomy: the sheet of the sun and the moon (docs/design/redesign-v8, screens/as.jpg). The parts are cards one tone above
+// the sheet: the grey fill on iOS (the sheet is glass), the container on Android, an outline on e-ink.
+
+.astro-time {
+    margin-right: 8;
+    font-size: 17;
+    font-weight: bold;
+    vertical-alignment: middle;
+    color: var(--colorOnSurface);
+
+    .ns-eink & {
+        color: black;
+    }
+}
+
+// the date and its two arrows: the buttons are the shared ones
+.astro-date {
+    margin: 4 16 8 16;
+}
+
+.astro-card {
+    border-radius: 22;
+    background-color: var(--colorFill);
+
+    .ns-android & {
+        border-radius: 24;
+        background-color: var(--colorSurfaceContainer);
+    }
+
+    .ns-eink & {
+        border-radius: 14;
+        border-width: 1.5;
+        border-color: black;
+        background-color: white;
+    }
+}
+
+.astro-chart-card {
+    margin: 0 16 8 16;
+    padding: 10 12 6 8;
+}
+
+// the key over the chart: a short bar in the colour of the line, then its name
+.astro-swatch {
+    width: 18;
+    height: 6;
+    margin: 0 6 0 6;
+    border-radius: 3;
+    vertical-alignment: middle;
+
+    &.moon {
+        margin-left: 14;
+
+        // the moon is the dashed line on e-ink: a hollow bar says it is not the sun's
+        .ns-eink & {
+            border-width: 1.5;
+            border-color: black;
+            background-color: white;
+        }
+    }
+}
+
+.astro-legend {
+    font-size: 12;
+    font-weight: 500;
+    vertical-alignment: middle;
+    color: var(--colorOnSurfaceVariant);
+
+    .ns-eink & {
+        color: black;
+    }
+}
+
+.astro-legend-end {
+    horizontal-alignment: right;
+    font-weight: normal;
+}
+
+// sunrise, sunset, the moon: three tiles, 8 apart
+.astro-tiles {
+    margin: 0 12 8 12;
+}
+
+.astro-tile {
+    min-height: 56;
+    margin: 0 4;
+    padding: 6 10;
+}
+
+.astro-tile-icon {
+    width: 26;
+    margin-right: 6;
+    font-size: 24;
+    text-align: center;
+    vertical-alignment: middle;
+}
+
+.astro-tile-value {
+    font-size: 16;
+    font-weight: bold;
+    color: var(--colorOnSurface);
+
+    .ns-eink & {
+        color: black;
+    }
+}
+
+.astro-tile-caption {
+    font-size: 12;
+    color: var(--colorOnSurfaceVariant);
+
+    .ns-eink & {
+        color: black;
+    }
+}
+
+// the dial, and the two figures of the day beside it
+.astro-dial {
+    margin: 0 16;
+}
+
+.astro-figure {
+    margin: 4 0 4 12;
+    padding: 12 16;
+    vertical-alignment: stretch;
+}
+
+.astro-figure-value {
+    font-size: 20;
+    font-weight: bold;
+    color: var(--colorOnSurface);
+
+    .ns-eink & {
+        color: black;
+    }
+}
