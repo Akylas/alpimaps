@@ -23,6 +23,9 @@ export const SETTINGS_VALHALLA_MAX_DISTANCE_TRACE = 'service_limits.trace.max_di
 export const SETTINGS_TILE_SERVER_AUTO_START = 'tile.server.auto.start';
 export const SETTINGS_TILE_SERVER_PORT = 'tile.server.port';
 export const SETTINGS_VALHALLA_ONLINE_URL = 'online_valhalla_url';
+/** seconds the answers of the cache friendly requests stay fresh, whatever the server says */
+export const SETTINGS_NETWORK_CACHE_MAX_AGE = 'network_cache_max_age';
+export const DEFAULT_NETWORK_CACHE_MAX_AGE = 60 * 24 * 60 * 60;
 export const SETTINGS_NAVIGATION_TILT = 'navigation_tilt';
 export const SETTINGS_NAVIGATION_POSITION_OFFSET = 'navigation_position_offset';
 
