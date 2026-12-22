@@ -1,0 +1,225 @@
+// v8 transit sheet, the line pages (features/trains: LineDetails, LineTimesheet). Shared controls are in _controls.scss
+
+.ui-page-titles.line {
+    margin-left: 10;
+}
+
+// ---- the line page
+
+// the facts strip: scrolls sideways, 16 from the edge
+.transit-facts {
+    padding: 0 8 2 16;
+}
+
+// a stop of the line: the timeline is drawn by the row itself, 64 from the edge
+.transit-stop {
+    min-height: 48;
+}
+
+.transit-stop-names {
+    padding: 12 0 10 0;
+}
+
+.transit-stop-name {
+    font-size: 16;
+}
+
+.transit-stop-note {
+    font-size: 12;
+    color: var(--colorOnSurfaceVariant);
+
+    .ns-eink & {
+        color: black;
+    }
+}
+
+.transit-stop-time {
+    margin: 12 16 0 8;
+    vertical-alignment: top;
+}
+
+.transit-stop-clock {
+    font-size: 14;
+    color: var(--colorOnSurfaceVariant);
+
+    .ns-eink & {
+        color: black;
+    }
+}
+
+.transit-stop-delay {
+    font-size: 11;
+    font-weight: bold;
+    color: var(--colorError);
+
+    .ns-eink & {
+        color: black;
+    }
+}
+
+// what the tapped stop opens: the next times and the way to its page
+.transit-stop-open {
+    padding: 4 16 12 0;
+}
+
+// ---- the timetable
+
+.transit-chips {
+    padding: 2 16 0 16;
+}
+
+.transit-view {
+    margin: 4 16 10 16;
+}
+
+// at this stop: one row per hour, the minutes across
+.transit-hour-row {
+    padding: 6 16 0 16;
+}
+
+.transit-hour {
+    width: 40;
+    padding-top: 6;
+    font-size: 18;
+    font-weight: bold;
+    color: var(--colorOnSurface);
+
+    .ns-eink & {
+        color: black;
+    }
+}
+
+.transit-minute {
+    width: 42;
+    height: 34;
+    margin: 0 6 6 0;
+    border-radius: 12;
+    font-size: 14;
+    text-align: center;
+    vertical-text-alignment: center;
+    color: var(--colorOnSurface);
+
+    .ns-android & {
+        border-radius: 10;
+    }
+
+    &.past {
+        opacity: 0.38;
+    }
+
+    &.late {
+        color: var(--colorError);
+    }
+
+    // the next trip: filled
+    &.next {
+        font-weight: bold;
+        color: var(--colorOnPrimary);
+        background-color: var(--colorPrimary);
+    }
+
+    &.cancelled {
+        text-decoration: line-through;
+        opacity: 0.6;
+    }
+
+    .ns-eink & {
+        color: black;
+
+        &.past {
+            opacity: 1;
+            color: #6b6b6b;
+        }
+
+        &.late {
+            color: black;
+            font-weight: bold;
+        }
+
+        &.next {
+            color: white;
+            background-color: black;
+        }
+
+        &.cancelled {
+            opacity: 1;
+            border-width: 1.5;
+            border-color: black;
+        }
+    }
+}
+
+// the whole line: the names are pinned, the trips scroll sideways
+.transit-grid-head {
+    padding: 0 8 6 16;
+    font-size: 12;
+    font-weight: 600;
+    vertical-text-alignment: bottom;
+    color: var(--colorOnSurfaceVariant);
+
+    .ns-eink & {
+        color: black;
+    }
+}
+
+.transit-grid-stop {
+    padding: 0 8 0 16;
+    font-size: 14;
+    vertical-text-alignment: center;
+    color: var(--colorOnSurface);
+    border-top-width: 1;
+    border-top-color: var(--colorOutlineVariant);
+
+    .ns-eink & {
+        color: black;
+        border-top-color: black;
+    }
+}
+
+.transit-grid-trip {
+    font-size: 14;
+    text-align: center;
+    vertical-text-alignment: center;
+    color: var(--colorOnSurface);
+    border-top-width: 1;
+    border-top-color: var(--colorOutlineVariant);
+
+    &.late {
+        color: var(--colorError);
+    }
+
+    .ns-eink & {
+        color: black;
+        border-top-color: black;
+
+        &.late {
+            font-weight: bold;
+        }
+    }
+}
+
+.transit-grid-start {
+    font-size: 15;
+    font-weight: bold;
+    text-align: center;
+    color: var(--colorOnSurface);
+
+    .ns-eink & {
+        color: black;
+    }
+}
+
+.transit-grid-next {
+    font-size: 9;
+    font-weight: bold;
+    text-align: center;
+    color: var(--colorPrimary);
+
+    .ns-eink & {
+        color: black;
+    }
+}
+
+.transit-pager {
+    padding: 8 16 4 16;
+}
