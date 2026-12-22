@@ -1,6 +1,8 @@
 // Where each map option sits in the options sheet, and the list of rows a tab comes to. No store or UI
 // import: what an option is (a switch, a slider...) and whether it is available comes from `resolve`.
 
+import { type RowPosition, rowPosition } from '~/components/ui/classes';
+
 export type MapOptionTabId = 'layers' | 'labels' | 'features' | '3d' | 'display';
 
 export interface MapOptionTab {
@@ -76,7 +78,6 @@ export interface MapOptionBase {
     styleOwned?: boolean;
 }
 
-
 /**
  * A tile is a plain show/hide that means what its title says on any tile source and costs nothing.
  * Anything else gets a row: a value, a style default, or a switch that depends on the tiles, costs
@@ -96,8 +97,8 @@ export function visibleTabs<T extends MapOptionBase>(resolve: Resolve<T>): MapOp
 export type MapOptionItem<T extends MapOptionBase> =
     | { type: 'sectionheader'; title: string }
     | { type: 'tiles'; options: T[] }
-    | { type: 'row'; option: T; icon?: string; expanded?: boolean }
-    | { type: 'accordion'; title: string; options: T[]; open: boolean };
+    | { type: 'row'; option: T; icon?: string; expanded?: boolean; position?: RowPosition }
+    | { type: 'accordion'; title: string; options: T[]; open: boolean; position?: RowPosition };
 
 /**
  * The list of a tab: per group a header, its tiles as one item (the quick switches wrap them), then its other options.
@@ -121,16 +122,18 @@ export function tabItems<T extends MapOptionBase & { key: string; icon?: string 
     for (const [title, { rows, tiles }] of groups) {
         items.push({ type: 'sectionheader', title });
         if (title === ZOOM_GROUP) {
-            items.push({ type: 'accordion', title: 'map_options_zoom', options: rows, open: zoomOpen });
+            // the accordion and its thresholds are one card
+            const count = zoomOpen ? rows.length + 1 : 1;
+            items.push({ type: 'accordion', title: 'map_options_zoom', options: rows, open: zoomOpen, position: rowPosition(0, count) });
             if (zoomOpen) {
-                rows.forEach((option) => items.push({ type: 'row', option, icon: option.icon }));
+                rows.forEach((option, index) => items.push({ type: 'row', option, icon: option.icon, position: rowPosition(index + 1, count) }));
             }
             continue;
         }
         if (tiles.length) {
             items.push({ type: 'tiles', options: tiles });
         }
-        rows.forEach((option) => items.push({ type: 'row', option, icon: option.icon }));
+        rows.forEach((option, index) => items.push({ type: 'row', option, icon: option.icon, position: rowPosition(index, rows.length) }));
     }
     return items;
 }
@@ -143,9 +146,9 @@ function sameItem<T extends MapOptionBase & { key: string }>(first: MapOptionIte
         case 'tiles':
             return second.type === 'tiles' && first.options.map((option) => option.key).join() === second.options.map((option) => option.key).join();
         case 'row':
-            return second.type === 'row' && first.option.key === second.option.key && !!first.expanded === !!second.expanded;
+            return second.type === 'row' && first.option.key === second.option.key && !!first.expanded === !!second.expanded && first.position === second.position;
         case 'accordion':
-            return second.type === 'accordion' && first.title === second.title && first.open === second.open;
+            return second.type === 'accordion' && first.title === second.title && first.open === second.open && first.position === second.position;
     }
 }
 

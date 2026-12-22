@@ -3,17 +3,20 @@
     import { Template } from '@nativescript-community/svelte-native/components';
     import type { NativeViewElementNode } from '@nativescript-community/svelte-native/dom';
     import { ObservableArray } from '@nativescript/core';
+    import { tick } from 'svelte';
     import { type Readable, type Writable, derived, get } from 'svelte/store';
-    import CardRow from '~/components/common/CardRow.svelte';
     import StoreValue from '~/components/common/StoreValue.svelte';
     import SegmentBar from '~/components/common/SegmentBar.svelte';
     import SettingsSheet from '~/components/ui/SettingsSheet.svelte';
+    import { classes } from '~/components/ui/classes';
     import { sheetListPadding } from '~/components/ui/metrics';
+    import { sheetRowClass } from '~/components/ui/sections';
     import StoreToggles from '~/components/ui/StoreToggles.svelte';
     import ZoomStepper from '~/components/common/ZoomStepper.svelte';
     import { MAP_OPTION_PLACEMENT, type MapOptionBase, type MapOptionItem, type MapOptionTabId, ZOOM_GROUP, itemsChange, tabItems, visibleTabs } from '~/components/map/mapOptionRows';
+    import StoreSegment from '~/components/settings/StoreSegment.svelte';
     import StoreSlider from '~/components/settings/StoreSlider.svelte';
-    import SwitchRow from '~/components/common/SwitchRow.svelte';
+    import StoreSwitch from '~/components/settings/StoreSwitch.svelte';
     import { lc } from '~/helpers/locale';
     import { mapCapabilities } from '~/mapModules/CustomLayersModule';
     import {
@@ -34,7 +37,7 @@
     import { showSnack } from '~/utils/ui';
     import { activeTravelProfile, travelMode, travelModeLocked } from '~/stores/travelModeStore';
     import { massifVariant } from '~/utils/massif';
-    import { colors, fonts, windowInset } from '~/variables';
+    import { fonts, windowInset } from '~/variables';
 
     type OptionStore = Writable<any> & { overridden?: Readable<boolean>; reset?: () => void };
     interface Option extends MapOptionBase {
@@ -97,7 +100,8 @@
 
     function withReset<T>(store: Writable<T>, defaultValue: T): OptionStore {
         return {
-            subscribe: store.subscribe,
+            // unset until first changed: the row shows the default
+            subscribe: derived(store, (value) => value ?? defaultValue).subscribe,
             set: store.set,
             update: store.update,
             reset: () => store.set(defaultValue),
@@ -226,10 +230,6 @@
 </script>
 
 <script lang="ts">
-    import { tick } from 'svelte';
-
-    let { colorOnSurface } = $colors;
-    $: ({ colorOnSurface } = $colors);
     let tabs = visibleTabs(resolveOption);
     let selectedTab: MapOptionTabId = tabs[0]?.id;
     let zoomOpen = false;
@@ -239,13 +239,16 @@
     let itemsTab: MapOptionTabId;
     let collectionView: NativeViewElementNode<CollectionView>;
 
-
     // the layout changes with the style, a parent option or the tab, not with a value: a slider drag leaves the list alone
     // eslint-disable-next-line no-unused-expressions
     $: ($styleParameterKeys, $mapCapabilities, $massifVariant, $contoursStore, $routesStore, selectedTab, zoomOpen, expanded, refresh());
 
     function refresh() {
-        tabs = visibleTabs(resolveOption);
+        // the same tabs stay the same array: the strip and the sheet are not touched by a row that opens
+        const visible = visibleTabs(resolveOption);
+        if (visible.map((tab) => tab.id).join() !== tabs.map((tab) => tab.id).join()) {
+            tabs = visible;
+        }
         if (!tabs.some((tab) => tab.id === selectedTab)) {
             selectedTab = tabs[0]?.id;
         }
@@ -268,8 +271,10 @@
             next.add(key);
         }
         expanded = next;
-        // the new row height: the list keeps the one it measured
-        tick().then(() => collectionView?.nativeElement.refresh());
+        if (__IOS__) {
+            // the cell is measured while it is rebound, before its description is drawn: measure it again once the update is through
+            tick().then(() => collectionView?.nativeView.refreshVisibleItems());
+        }
     }
 
     function itemTemplateSelector(item: MapOptionItem<Option>) {
@@ -281,16 +286,10 @@
     let:scrollBar
     onSelect={(id) => (selectedTab = tabs.find((tab) => tab.id === id)?.id)}
     selected={selectedTab}
-    tabs={tabs.length > 1 ? tabs.map((tab) => ({ ...tab, title: lc(tab.title) })) : null}>
+    tabs={tabs.length > 1 ? tabs.map((tab) => ({ ...tab, title: lc(tab.title) })) : null}
+>
     <!-- each tab starts at the top of its list, under the bar -->
-    <collectionview
-        bind:this={collectionView}
-        id="collectionView"
-        initialScrollIndex={0}
-        {itemTemplateSelector}
-        {items}
-        use:scrollBar
-        paddingBottom={sheetListPadding($windowInset.bottom)}>
+    <collectionview bind:this={collectionView} id="collectionView" autoReloadItemOnLayout={true} initialScrollIndex={0} {itemTemplateSelector} {items} use:scrollBar paddingBottom={sheetListPadding($windowInset.bottom)}>
         <Template key="sectionheader" let:item>
             <label class="ui-sheet-label" text={lc(item.title)} />
         </Template>
@@ -298,19 +297,21 @@
             <StoreToggles compact options={item.options} />
         </Template>
         <Template key="switch" let:item>
-            <SwitchRow
-                description={item.option.description}
-                expanded={item.expanded}
+            <StoreSwitch
+                class={sheetRowClass(item.position)}
+                description={item.expanded ? item.option.description : null}
                 icon={item.icon}
-                onInfo={() => toggleInfo(item.option.key)}
+                onInfo={item.option.description ? () => toggleInfo(item.option.key) : null}
                 overridden={item.option.store.overridden}
+                rowTap
                 store={item.option.store}
                 styleOwned={item.option.styleOwned}
-                title={item.option.title} />
+                title={item.option.title}
+            />
         </Template>
         <Template key="slider" let:item>
             <StoreSlider
-                class="ui-cardrow static"
+                class={sheetRowClass(item.position)}
                 description={item.expanded ? item.option.description : null}
                 format={item.option.format}
                 icon={item.icon}
@@ -320,40 +321,55 @@
                 overridden={item.option.store.overridden}
                 step={item.option.step}
                 store={item.option.store}
-                title={item.option.title} />
+                title={item.option.title}
+            />
         </Template>
         <Template key="segment" let:item>
             {#if item.option.options[0]?.icon}
                 <!-- a choice of icons (travel mode): the bar in a card of its own, under its section label -->
                 <SegmentBar options={item.option.options} store={item.option.store} />
             {:else}
-                <CardRow description={item.option.description} expanded={item.expanded} icon={item.icon} onInfo={() => toggleInfo(item.option.key)}>
-                    <gridlayout col={1} padding="10 0" rows="auto,auto">
-                        <label color={colorOnSurface} fontSize={16} marginBottom={6} text={item.option.title} />
-                        <SegmentBar options={item.option.options} row={1} store={item.option.store} />
-                    </gridlayout>
-                </CardRow>
+                <StoreSegment
+                    class={sheetRowClass(item.position)}
+                    description={item.expanded ? item.option.description : null}
+                    icon={item.icon}
+                    onInfo={item.option.description ? () => toggleInfo(item.option.key) : null}
+                    options={item.option.options}
+                    store={item.option.store}
+                    title={item.option.title}
+                />
             {/if}
         </Template>
         <Template key="zoom" let:item>
-            <CardRow description={item.option.description} expanded={item.expanded} icon={item.icon} onInfo={() => toggleInfo(item.option.key)}>
-                <label col={1} color={colorOnSurface} fontSize={16} paddingBottom={8} paddingTop={8} text={item.option.title} textWrap={true} verticalTextAlignment="center" />
-                <ZoomStepper slot="trailing" col={3} store={item.option.store} />
-            </CardRow>
+            <gridlayout class={classes('ui-srow', sheetRowClass(item.position))} columns="auto,*,auto" rows="auto,auto">
+                <label class="ui-row-icon" fontFamily={$fonts.ph} text={item.icon ?? ''} visibility={item.icon ? 'visible' : 'collapse'} />
+                <label class="ui-srow-title" col={1} verticalTextAlignment="center" on:tap={() => item.option.description && toggleInfo(item.option.key)}>
+                    <span text={item.option.title} />
+                    <span class="ui-srow-info" fontFamily={$fonts.ph} text={item.option.description ? ' ph-info' : ''} />
+                </label>
+                <ZoomStepper col={2} marginLeft={10} store={item.option.store} />
+                <label
+                    class="ui-srow-description"
+                    col={1}
+                    colSpan={2}
+                    row={1}
+                    text={item.expanded ? (item.option.description ?? '') : ''}
+                    textWrap={true}
+                    visibility={item.expanded && item.option.description ? 'visible' : 'collapse'}
+                />
+            </gridlayout>
         </Template>
         <Template key="accordion" let:item>
-            <CardRow icon="mdi-magnify-plus-outline" on:tap={() => (zoomOpen = !zoomOpen)}>
-                <label col={1} color={colorOnSurface} fontSize={16} paddingBottom={8} paddingTop={8} text={lc(item.title)} verticalTextAlignment="center" />
-                <svelte:fragment slot="trailing">
-                    <!-- a store read in a template slot would not follow its changes -->
-                    <StoreValue store={zoomSetCount} let:value>
-                        <label col={3} color={colorOnSurface} verticalTextAlignment="center">
-                            <span fontSize={13} text={value ? lc('map_options_zoom_set', value) : lc('style_option_default')} />
-                            <span fontFamily={$fonts.mdi} fontSize={20} text={item.open ? ' mdi-chevron-up' : ' mdi-chevron-down'} />
-                        </label>
-                    </StoreValue>
-                </svelte:fragment>
-            </CardRow>
+            <!-- a section of the directions settings popover: icon, title, how many are set, a caret; open, its rows follow -->
+            <gridlayout class={classes('ui-pmenu-section', item.open && 'open', sheetRowClass(item.position))} columns="auto,*,auto,auto" on:tap={() => (zoomOpen = !zoomOpen)}>
+                <label class="ui-pmenu-section-icon" fontFamily={$fonts.ph} text="ph-magnifying-glass-plus" verticalAlignment="middle" />
+                <label class="ui-pmenu-section-title" col={1} lineBreak="end" maxLines={1} text={lc(item.title)} verticalAlignment="middle" />
+                <!-- a store read in a template slot would not follow its changes -->
+                <StoreValue store={zoomSetCount} let:value>
+                    <label class={value ? 'ui-pmenu-section-count changed' : 'ui-pmenu-section-count'} col={2} text={value ? lc('map_options_zoom_set', value) : lc('style_option_default')} verticalAlignment="middle" />
+                </StoreValue>
+                <label class="ui-pmenu-section-caret" col={3} fontFamily={$fonts.ph} text={item.open ? 'ph-caret-up' : 'ph-caret-down'} verticalAlignment="middle" />
+            </gridlayout>
         </Template>
     </collectionview>
 </SettingsSheet>
