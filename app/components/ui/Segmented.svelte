@@ -1,0 +1,78 @@
+<script lang="ts">
+    // Two to five short choices under a row or at the top of a panel (UX rule 18), the system control: a segmented control
+    // on iOS, a connected button group on Android. A value and a callback, no store: the caller decides where the value lives.
+    // An option is a title, an icon (a Phosphor glyph, `ph-name`) or both: both are one rich text, which iOS draws into an
+    // image because a segment there only shows plain text.
+    import { SegmentedBarItem } from '@nativescript-community/ui-segmentedbar';
+    import { Color, FormattedString, ImageSource, Span } from '@nativescript/core';
+    import { colors, fonts } from '~/variables';
+
+    interface Option {
+        value: string | number;
+        title?: string;
+        icon?: string;
+        /** iOS: the native image (`res://ph_…`) of an icon-only segment, a template the control tints (no rendering) */
+        image?: string;
+    }
+
+    export let options: Option[];
+    export let value: string | number;
+    export let onChange: (value: string | number) => void = null;
+    /** the icon over the title instead of before it */
+    export let stacked = false;
+    /** icon and title only on the chosen one, the others keep the icon (travel mode) */
+    export let titleOnSelected = false;
+    let className: string = null;
+    export { className as class };
+
+    // iOS draws the rich text into an image that keeps the colors of its spans: the only place a component needs a color
+    // value. Android colors the text by the state of the segment
+    function span(text: string, fontSize: number, fontFamily?: string, color?: string) {
+        const result = new Span();
+        result.text = text;
+        result.fontSize = fontSize;
+        if (fontFamily) {
+            result.fontFamily = fontFamily;
+        }
+        if (color) {
+            result.color = new Color(color);
+        }
+        return result;
+    }
+
+    // the item is made again when its arguments change: they are the colors and the layout it reads
+    function createItem(option: Option, chosen: boolean, textColor: string, vertical: boolean) {
+        const item = new SegmentedBarItem();
+        const spansColor = __IOS__ ? textColor : undefined;
+        if (option.icon && option.title && (!titleOnSelected || chosen)) {
+            const formatted = new FormattedString();
+            formatted.spans.push(span(option.icon, vertical ? 22 : 18, $fonts.ph, spansColor), span((vertical ? '\n' : '  ') + option.title, vertical ? 12 : 14, undefined, spansColor));
+            item.formattedText = formatted;
+        } else if (option.icon && __IOS__ && option.image) {
+            item.src = ImageSource.fromFileOrResourceSync(option.image);
+        } else if (option.icon) {
+            const formatted = new FormattedString();
+            formatted.spans.push(span(option.icon, 20, $fonts.ph, spansColor));
+            item.formattedText = formatted;
+        } else {
+            item.title = option.title ?? '';
+        }
+        return item;
+    }
+
+    // the bar takes its items as a property: its children are added one at a time, which its item list does not support
+    $: items = options.map((option) => createItem(option, titleOnSelected && option.value === value, $colors.colorOnSurface, stacked));
+    $: selectedIndex = Math.max(
+        0,
+        options.findIndex((option) => option.value === value)
+    );
+
+    function handleSelected(event: { value: number }) {
+        const option = options[event.value];
+        if (option && option.value !== value) {
+            onChange?.(option.value);
+        }
+    }
+</script>
+
+<segmentedbar class={className} {items} {selectedIndex} {...$$restProps} on:selectedIndexChange={handleSelected} />
