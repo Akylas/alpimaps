@@ -1,20 +1,26 @@
 <script context="module" lang="ts">
     import { closePopover } from '@nativescript-community/ui-popover/svelte';
     import PanelPopover from '~/components/common/PanelPopover.svelte';
-    import ListItemAutoSize from '~/components/common/ListItemAutoSize.svelte';
-    import SettingsCheckbox from '~/components/settings/SettingsCheckbox.svelte';
+    import Button from '~/components/ui/Button.svelte';
+    import QuickToggles from '~/components/ui/QuickToggles.svelte';
     import { hideTransitLines, setTransitModeShown, showTransitLines, shownTransitModes, showingTransitLines } from '~/features/trains/transitLines';
     import type { TransitMode } from '~/features/trains/transitLinesData';
     import { lc } from '~/helpers/locale';
 </script>
 
 <script lang="ts">
-    const modes: { title: string; mode: TransitMode }[] = [
-        { title: lc('tram'), mode: 'tram' },
-        { title: lc('bus'), mode: 'bus' },
-        { title: lc('underground'), mode: 'subway' },
-        { title: lc('regional_trains'), mode: 'rail' }
+    // COMPONENTS / MAP-AND-NAVIGATION "Transit lines popover": the action is a button, the four modes are toggle tiles
+    const modes: { title: string; icon: string; mode: TransitMode }[] = [
+        { title: lc('transit_tile_tram'), icon: 'ph-tram', mode: 'tram' },
+        { title: lc('transit_tile_bus'), icon: 'ph-bus', mode: 'bus' },
+        { title: lc('transit_tile_metro'), icon: 'ph-subway', mode: 'subway' },
+        { title: lc('transit_tile_rer'), icon: 'ph-train-regional', mode: 'rail' }
     ];
+
+    $: toggles = modes.map(({ icon, mode, title }) => {
+        const on = $shownTransitModes.includes(mode);
+        return { id: mode, icon, title, on, onToggle: () => setTransitModeShown(mode, !on) };
+    });
 
     function onAction(action: () => void) {
         closePopover();
@@ -23,19 +29,15 @@
 </script>
 
 <PanelPopover columns="auto">
-    <stacklayout width="auto">
-        <ListItemAutoSize fontSize={16} item={{ title: lc('transit_lines_here') }} leftIcon="mdi-map-search-outline" on:tap={() => onAction(showTransitLines)} />
-        {#if $showingTransitLines}
-            <ListItemAutoSize fontSize={16} item={{ title: lc('hide_transit_lines') }} leftIcon="mdi-eye-off-outline" on:tap={() => onAction(hideTransitLines)} />
-        {/if}
-        {#each modes as { mode, title }}
-            <SettingsCheckbox
-                checkboxProps={{ col: 0, margin: 0, id: title, isUserInteractionEnabled: false }}
-                columns="auto,*"
-                fontSize={16}
-                item={{ value: $shownTransitModes.includes(mode), title, mode }}
-                mainCol={1}
-                on:tap={() => setTransitModeShown(mode, !$shownTransitModes.includes(mode))} />
-        {/each}
+    <stacklayout padding="12" width="292">
+        <gridlayout columns={$showingTransitLines ? '*,auto' : '*'}>
+            <Button horizontalAlignment="stretch" icon="ph-magnifying-glass" label={lc('transit_lines_here')} onTap={() => onAction(showTransitLines)} />
+            {#if $showingTransitLines}
+                <!-- the button keeps its place (it searches again here), Hide sits beside it -->
+                <Button col={1} icon="ph-eye-slash" kind="tonal" label={lc('hide')} onTap={() => onAction(hideTransitLines)} />
+            {/if}
+        </gridlayout>
+        <label class="ui-sheet-label" padding="12 4 4 4" text={lc('transit_show_on_map')} />
+        <QuickToggles {toggles} />
     </stacklayout>
 </PanelPopover>
