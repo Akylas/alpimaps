@@ -1,24 +1,25 @@
 <script lang="ts">
+    import { showLayersSheet } from '~/components/layers/showLayersSheet';
     import RoundButton from '~/components/ui/RoundButton.svelte';
     import Surface from '~/components/ui/Surface.svelte';
     import { reducedMotion, setShown } from '~/components/ui/motion';
     import LocationPill from './LocationPill.svelte';
     import LocationPulse from './LocationPulse.svelte';
     import LocationRing from './LocationRing.svelte';
-    import { MAP_CAPSULE_MODE_HEIGHT, MAP_CAPSULE_WIDTH, MAP_GAP, MAP_SHADOW } from '~/components/ui/metrics';
+    import { MAP_CAPSULE_MODE_HEIGHT, MAP_CAPSULE_WIDTH, MAP_DIRECTIONS_BUTTON, MAP_GAP, MAP_SHADOW } from '~/components/ui/metrics';
     import { lc } from '@nativescript-community/l';
     import { Label } from '@nativescript-community/ui-label';
-    import { showBottomSheet } from '@nativescript-community/ui-bottomsheet/svelte';
     import { HorizontalPosition, VerticalPosition } from '@nativescript-community/ui-popover';
     import { alert } from '@nativescript-community/ui-dialogs';
     import { ApplicationSettings, GridLayout, StackLayout, Utils, View } from '@nativescript/core';
+    import type { GestureEventData } from '@nativescript/core';
     import { showError } from '@shared/utils/showError';
     import { navigate } from '@shared/utils/svelte/ui';
     import type { Point } from 'geojson';
     import { onDestroy } from 'svelte';
     import { NativeViewElementNode } from '@nativescript-community/svelte-native/dom';
     import IconButton from '~/components/common/IconButton.svelte';
-    import { isEInk } from '~/helpers/theme';
+    import { isEInk, isGlass } from '~/helpers/theme';
     import ScaleView from '~/components/map/ScaleView.svelte';
     import RecordButtons from '~/routeFeatures/ride/RecordButtons.svelte';
     import { getMapContext } from '~/mapModules/MapModule';
@@ -103,6 +104,9 @@
     // while navigating, only needed to bring the camera back after a pan
     $: locationButtonVisible = !$isNavigating || !$userFollowStore;
 
+    // iOS 26: the disc is the system's glass tinted with the accent
+    $: discGlassProps = __IOS__ && isGlass ? { iosGlassEffect: { variant: 'regular', tint: colorPrimary } } : {};
+
     // starting to watch fills the location half with the accent, pulses out of it and brings the buttons that
     // only make sense while watching; stopping takes it all back
     let locationFill: NativeViewElementNode<GridLayout>;
@@ -149,6 +153,22 @@
     }
     function onWatchLocation() {
         return userLocationModule?.onWatchLocation();
+    }
+    function showTravelModeHelp() {
+        showSnack({ message: lc('travel_mode_desc'), maxLines: 5 });
+    }
+    // iOS 26: the touch is on the capsule's glass button, whose top is the mode half
+    let travelModeView: NativeViewElementNode<GridLayout>;
+    const isModeHalf = (event: GestureEventData) => event.ios.locationInView(event.view.nativeView).y < MAP_CAPSULE_MODE_HEIGHT;
+    function onCapsuleTap(event: GestureEventData) {
+        if (__IOS__ && isGlass) {
+            return isModeHalf(event) ? onTravelModeTap({ object: travelModeView.nativeView }) : askUserLocation();
+        }
+    }
+    function onCapsuleLongPress(event: GestureEventData) {
+        if (__IOS__ && isGlass) {
+            return isModeHalf(event) ? showTravelModeHelp() : onWatchLocation();
+        }
     }
     async function onTravelModeTap(event) {
         try {
@@ -214,11 +234,7 @@
         //     showError(error);
         // }
         try {
-            const LayersMenu = (await import('~/components/layers/LayersMenu.svelte')).default;
-            return showBottomSheet({
-                skipCollapsedState: true,
-                view: LayersMenu
-            });
+            return showLayersSheet();
         } catch (error) {
             showError(error);
         }
@@ -296,40 +312,56 @@
     }
 </script>
 
-<gridlayout bind:this={gridLayout} id="scrollingWidgets" {...$$restProps} columns="auto,*,auto" isPassThroughParentEnabled={true} {isUserInteractionEnabled} rows="auto,*,auto,auto">
-    <stacklayout id="stack1" col={2} row={2} verticalAlignment="bottom">
-        <RoundButton
+<gridlayout bind:this={gridLayout} id="scrollingWidgets" {...$$restProps} clipToBounds={false} columns="auto,*,auto" isPassThroughParentEnabled={true} {isUserInteractionEnabled} rows="auto,*,auto,auto">
+    <stacklayout id="stack1" clipToBounds={false} col={2} row={2} verticalAlignment="bottom">
+        <!-- a turn arrow in a tinted diamond. The margin is the room of the shadow: a parent clips what is drawn outside its bounds -->
+        <gridlayout
             id="directions"
-            floating={true}
+            height={MAP_DIRECTIONS_BUTTON + MAP_SHADOW * 2}
             horizontalAlignment="center"
-            icon="ph-arrow-bend-up-right"
-            margin={`0 ${MAP_GAP} ${MAP_GAP} ${MAP_GAP}`}
-            onTap={startDirections}
-            selected={true}
-            visibility={!$isNavigating && selectedItemHasPosition ? 'visible' : 'hidden'} />
+            margin={`0 ${MAP_GAP - MAP_SHADOW} ${MAP_GAP - MAP_SHADOW} ${MAP_GAP - MAP_SHADOW}`}
+            visibility={!$isNavigating && selectedItemHasPosition ? 'visible' : 'hidden'}
+            width={MAP_DIRECTIONS_BUTTON + MAP_SHADOW * 2}
+            on:tap={() => !(__IOS__ && isGlass) && startDirections()}>
+            {#if __IOS__ && isGlass}
+                <!-- iOS 26: the system's glass button, a square turned by 45 and tinted with the accent (its css background). The arrow is a
+                     label over it that takes no touch: the button is the touched view, so the glass reacts -->
+                <mdbutton class="map-directions-diamond" variant="prominentGlass" on:tap={startDirections} />
+                <label class="map-directions-glyph" fontFamily={$fonts.ph} isUserInteractionEnabled={false} text="ph-arrow-bend-up-right" />
+            {:else}
+                <gridlayout class="map-directions-diamond">
+                    <label class="map-directions-icon" fontFamily={$fonts.ph} text="ph-arrow-bend-up-right" />
+                </gridlayout>
+            {/if}
+        </gridlayout>
         <stacklayout bind:this={watchingButtons} visibility="collapse">
-            <RecordButtons />
-            <!-- the shape the position dot takes: the arrow of the heading-up map -->
+            <!-- the shape the position dot takes: the arrow of the heading-up map. The glyph points up-left: 45 sets it upright -->
             <RoundButton
                 floating={true}
+                horizontalAlignment="center"
                 icon={$navigationModeStore ? 'phf-navigation-arrow' : 'ph-navigation-arrow'}
                 iconFontFamily={$navigationModeStore ? $fonts.phf : $fonts.ph}
                 margin={`0 ${MAP_GAP} ${MAP_GAP} ${MAP_GAP}`}
                 onTap={() => (userLocationModule.navigationMode = !$navigationModeStore)}
-                selected={$navigationModeStore} />
+                prominent={$navigationModeStore}
+                rotation={45}
+                size="bar" />
+            <RecordButtons />
         </stacklayout>
         <!-- one capsule: the mode half above the location half, which fills with the accent while watching -->
-        <!-- the padding is the room of the shadow, which is drawn outside the surface and clipped by what holds it -->
+        <!-- the surface's margin is the room of its shadow, which is drawn outside it: a parent clips what is outside its bounds.
+             Not a padding: a native layout also clips its children to its padding -->
         <gridlayout
             id="location"
+            clipToBounds={false}
             height={MAP_CAPSULE_WIDTH + MAP_CAPSULE_MODE_HEIGHT + MAP_SHADOW * 2}
             margin={`0 ${MAP_GAP - MAP_SHADOW} ${MAP_GAP - MAP_SHADOW} ${MAP_GAP - MAP_SHADOW}`}
-            padding={MAP_SHADOW}
             visibility={locationButtonVisible ? 'visible' : 'collapse'}
             width={MAP_CAPSULE_WIDTH + MAP_SHADOW * 2}>
-            <Surface kind="floating" shape="capsule">
-                <gridlayout rows={`*,${MAP_CAPSULE_WIDTH}`}>
-                    <gridlayout id="travelMode" on:longPress={() => showSnack({ message: lc('travel_mode_desc'), maxLines: 5 })} on:tap={onTravelModeTap}>
+            <!-- iOS 26: the surface is a glass button, which reacts to the touch only when it is the view touched: the content takes none, the button tells the halves apart -->
+            <Surface interactive={true} kind="floating" margin={MAP_SHADOW} onLongPress={onCapsuleLongPress} onTap={onCapsuleTap} shape="capsule">
+                <gridlayout isUserInteractionEnabled={!(__IOS__ && isGlass)} rows={`*,${MAP_CAPSULE_WIDTH}`}>
+                    <gridlayout bind:this={travelModeView} id="travelMode" on:longPress={showTravelModeHelp} on:tap={onTravelModeTap}>
                         <gridlayout>
                             <label
                                 color={colorOnSurface}
@@ -359,18 +391,13 @@
                         </gridlayout>
                     </gridlayout>
                     <gridlayout row={1} on:tap={askUserLocation} on:longPress={onWatchLocation}>
-                        <gridlayout
-                            bind:this={locationFill}
-                            backgroundColor={colorPrimary}
-                            borderRadius={(MAP_CAPSULE_WIDTH - 8) / 2}
-                            height={MAP_CAPSULE_WIDTH - 8}
-                            horizontalAlignment="center"
-                            opacity={0}
-                            verticalAlignment="middle"
-                            width={MAP_CAPSULE_WIDTH - 8} />
+                        <!-- scaled and faded as one when watching starts; the e-ink ring around the disc is its border -->
+                        <gridlayout bind:this={locationFill} class="map-locate-fill" height={MAP_CAPSULE_WIDTH - 8} opacity={0} width={MAP_CAPSULE_WIDTH - 8}>
+                            <gridlayout class={__IOS__ && isGlass ? 'map-locate-disc glass' : 'map-locate-disc'} {...discGlassProps} />
+                        </gridlayout>
                         <label
                             ios:iosAccessibilityAdjustsFontSize={false}
-                            color={watchingLocationActive ? colorOnPrimary : colorPrimary}
+                            color={watchingLocationActive ? colorOnPrimary : isEInk ? colorOnSurface : colorPrimary}
                             fontFamily={watchingLocationActive ? $fonts.phf : $fonts.ph}
                             fontSize={24 * $fontScaleMaxed}
                             text={watchingLocationActive ? 'phf-gps-fix' : 'ph-crosshair-simple'}
@@ -380,30 +407,29 @@
                     <absolutelayout class="ui-capsule-separator" row={1} />
                 </gridlayout>
             </Surface>
+            <!-- centred on the locate half of the capsule: the spinner until the fix, the pulses when watching starts. In the wrapper, so it
+                 follows the capsule: it is drawn outside it, and the wrapper and its parents do not clip -->
+            <gridlayout
+                height={MAP_CAPSULE_WIDTH + 24}
+                horizontalAlignment="center"
+                isPassThroughParentEnabled={true}
+                isUserInteractionEnabled={false}
+                margin={`0 0 ${MAP_SHADOW + MAP_CAPSULE_WIDTH / 2 - (MAP_CAPSULE_WIDTH + 24) / 2} 0`}
+                verticalAlignment="bottom"
+                width={MAP_CAPSULE_WIDTH + 24}>
+                <LocationRing color={colorPrimary} horizontalAlignment="center" size={MAP_CAPSULE_WIDTH - 8} spinning={$queryingLocation} verticalAlignment="middle" />
+                <LocationPulse bind:this={pulse} color={colorPrimary} size={MAP_CAPSULE_WIDTH - 8} />
+            </gridlayout>
         </gridlayout>
     </stacklayout>
     <stacklayout id="stack2" horizontalAlignment="left" marginTop={80} row={2} verticalAlignment="bottom" visibility={$isNavigating ? 'collapse' : 'visible'}>
         <!-- <mdbutton on:tap={open3DMap} class="small-floating-btn" color={colorPrimary} text="mdi-video-3d" /> -->
-        <RoundButton id="list" floating={true} icon="ph-list-checks" margin={`0 ${MAP_GAP} ${MAP_GAP} ${MAP_GAP}`} onLongPress={onListItemLongPress} onTap={showItemsList} />
-        <RoundButton id="layers" floating={true} icon="ph-stack" margin={`0 ${MAP_GAP} ${MAP_GAP} ${MAP_GAP}`} onLongPress={() => mapContext.selectStyle()} onTap={showMapRightMenu} />
+        <RoundButton id="list" floating={true} icon="ph-list-checks" margin={`0 ${MAP_GAP} ${MAP_GAP} ${MAP_GAP}`} onLongPress={onListItemLongPress} onTap={showItemsList} size="bar" />
+        <RoundButton id="layers" floating={true} icon="ph-stack" margin={`0 ${MAP_GAP} ${MAP_GAP} ${MAP_GAP}`} onLongPress={() => mapContext.selectStyle()} onTap={showMapRightMenu} size="bar" />
     </stacklayout>
 
-    <!-- centred on the locate half of the capsule: the spinner until the fix, the pulses when watching starts -->
-    <gridlayout colSpan={3} isUserInteractionEnabled={false} row={2}>
-        <gridlayout
-            height={MAP_CAPSULE_WIDTH + 24}
-            horizontalAlignment="right"
-            isUserInteractionEnabled={false}
-            margin={`0 ${MAP_GAP + MAP_CAPSULE_WIDTH / 2 - (MAP_CAPSULE_WIDTH + 24) / 2} ${MAP_GAP + MAP_CAPSULE_WIDTH / 2 - (MAP_CAPSULE_WIDTH + 24) / 2} 0`}
-            verticalAlignment="bottom"
-            width={MAP_CAPSULE_WIDTH + 24}>
-            <LocationRing color={colorPrimary} horizontalAlignment="center" size={MAP_CAPSULE_WIDTH - 8} spinning={$queryingLocation} verticalAlignment="middle" />
-            <LocationPulse bind:this={pulse} color={colorPrimary} size={MAP_CAPSULE_WIDTH - 8} />
-        </gridlayout>
-    </gridlayout>
     <!-- grows to the left of the capsule, level with its location half: the button under the thumb never moves -->
     <LocationPill col={1} horizontalAlignment="right" marginBottom={MAP_GAP + (MAP_CAPSULE_WIDTH - 32) / 2} row={2} verticalAlignment="bottom" />
-    <ScaleView col={1} horizontalAlignment={$isNavigating ? 'left' : 'right'} marginBottom={8} marginLeft={8 + leftInset} row={2} verticalAlignment="bottom" />
     <IconButton
         col={1}
         horizontalAlignment="left"
