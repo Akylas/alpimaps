@@ -689,12 +689,12 @@ class PackageService extends Observable {
             const dipFromPeak = highestElevation - currentMinSincePeak;
 
             if (dipFromPeak > ascentsDipTolerance) {
-                const gain = highestElevation - getElevation(startIndex);
-                if (gain >= ascentsMinGain) {
+                const ascentGain = highestElevation - getElevation(startIndex);
+                if (ascentGain >= ascentsMinGain) {
                     ascents.push({
                         startIndex,
                         endIndex: highestPointIndex,
-                        gain,
+                        gain: ascentGain,
                         highestElevation,
                         highestPointIndex
                     });
@@ -709,12 +709,12 @@ class PackageService extends Observable {
             }
 
             const isLast = i === nbPoints - 1;
-            const gain = highestElevation - getElevation(startIndex);
-            if (isLast && gain >= ascentsMinGain) {
+            const ascentGain = highestElevation - getElevation(startIndex);
+            if (isLast && ascentGain >= ascentsMinGain) {
                 ascents.push({
                     startIndex,
                     endIndex: highestPointIndex,
-                    gain,
+                    gain: ascentGain,
                     highestElevation,
                     highestPointIndex
                 });

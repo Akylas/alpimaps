@@ -48,7 +48,7 @@ vi.mock('@nativescript/core/application-settings', () => ({
     getString: (_key: string, fallback: string) => fallback,
     setString: vi.fn()
 }));
-vi.mock('@nativescript/core/utils', () => ({ SDK_VERSION: 18 }));
+vi.mock('@nativescript/core/utils', () => ({ SDK_VERSION: 18, supportsGlass: () => false }));
 vi.mock('@shared/utils/showError', () => ({ showError: vi.fn() }));
 vi.mock('@shared/utils/svelte/ui', () => ({ createGlobalEventListener: vi.fn(), globalObservable: { notify: vi.fn() } }));
 vi.mock('~/helpers/locale', () => ({ lc: (key: string) => key }));
