@@ -55,6 +55,35 @@
     }
 }
 
+// a card floating over the map, as wide as its page: the place of the results pager. Round, the content sits 14 from the edge
+.ui-floating-card {
+    border-radius: 28;
+
+    .ns-android & {
+        border-radius: 28;
+        background-color: var(--colorSurfaceContainerLow);
+        elevation: 3;
+    }
+
+    .ns-eink & {
+        border-radius: 16;
+        elevation: 0;
+    }
+
+    &.glass {
+        background-color: transparent;
+    }
+}
+
+.ui-floating-card-content {
+    padding: 14;
+}
+
+// iOS 26: the system glass button under an interactive floating surface. Its corners are the configuration's, so always fully round
+.ui-glassbutton {
+    border-radius: 999;
+}
+
 // the docked sheet: radius on the free side only, no side or bottom margin
 .ui-sheet {
     background-color: var(--colorBackground);
@@ -73,6 +102,24 @@
         border-top-right-radius: 16;
         border-width: 1.5;
         border-color: black;
+    }
+}
+
+// a panel hanging from the top of the screen: the same sheet, rounded at the bottom
+.ui-sheet.top {
+    border-top-left-radius: 0;
+    border-top-right-radius: 0;
+    border-bottom-left-radius: 38;
+    border-bottom-right-radius: 38;
+
+    .ns-android & {
+        border-bottom-left-radius: 36;
+        border-bottom-right-radius: 36;
+    }
+
+    .ns-eink & {
+        border-bottom-left-radius: 16;
+        border-bottom-right-radius: 16;
     }
 }
 
@@ -185,6 +232,20 @@
     }
 }
 
+// iOS 26: the system's button. Its fill is the css background (the tint of the glass), so outline and text keep none: the system
+// draws the edge of the glass, a stroke would double it
+.ui-btn.glass {
+    &.tonal {
+        color: var(--colorPrimary);
+    }
+
+    &.outline,
+    &.text {
+        background-color: transparent;
+        border-width: 0;
+    }
+}
+
 // a round icon button: 44 on the map, 40 in bars, 32 compact. Icon fonts come from `.mdi`
 .ui-iconbtn {
     width: 44;
@@ -213,6 +274,12 @@
         font-size: 18;
     }
 
+    // the map's own round buttons: 48 on Android, 44 elsewhere
+    .ns-android &.map {
+        width: 48;
+        height: 48;
+    }
+
     // a bigger target on Android and e-ink, as drawn
     &.large {
         width: 48;
@@ -231,6 +298,15 @@
         font-weight: bold;
     }
 
+    // a quiet action beside a filled one: the fill of the platform's tonal controls
+    &.tonal {
+        background-color: var(--colorFill);
+
+        .ns-android & {
+            background-color: var(--colorSurfaceContainerHigh);
+        }
+    }
+
     // the one main action of the surface: locate on the map
     &.prominent {
         background-color: var(--colorPrimary);
@@ -245,6 +321,13 @@
     .ns-eink & {
         color: black;
         border-radius: 10;
+
+        &.tonal {
+            background-color: white;
+            border-width: 1.5;
+            border-color: black;
+            border-radius: 999;
+        }
 
         &.selected,
         &.prominent {
@@ -289,6 +372,163 @@
             background-color: black;
             color: white;
         }
+    }
+}
+
+// the value of a setting (COMPONENTS.md, Slider row): a chip that is never a full pill, 30 high (Android 32)
+%value-chip {
+    @extend .ui-chip;
+    height: 30;
+    padding: 0 10;
+    border-radius: 8;
+    font-size: 15;
+    font-weight: 500;
+
+    .ns-android & {
+        height: 32;
+        border-radius: 8;
+        font-size: 14;
+        background-color: var(--colorSurfaceContainerHighest);
+    }
+
+    .ns-eink & {
+        border-radius: 8;
+        font-weight: bold;
+    }
+}
+
+// a setting of a route (the directions panel): glyph, short name and a meter of how far it is turned. Plain, not glass.
+// Quiet fill on iOS, an outline on Android (radius 12) and e-ink; on is the container fill and a bold label
+.ui-optionchip {
+    height: 38;
+    min-width: 72;
+    margin-right: 8;
+    padding: 0 14;
+    border-radius: 19;
+    background-color: var(--colorFill);
+    ripple-color: var(--colorPrimary);
+
+    .ns-android & {
+        border-radius: 12;
+        background-color: transparent;
+        border-width: 1;
+        border-color: var(--colorOutline);
+    }
+
+    .ns-eink & {
+        border-radius: 10;
+        background-color: white;
+        border-width: 1.5;
+        border-color: black;
+    }
+
+    &.on {
+        background-color: var(--colorPrimaryContainer);
+
+        .ns-android & {
+            border-width: 0;
+        }
+
+        .ns-eink & {
+            background-color: black;
+        }
+    }
+}
+
+.ui-optionchip-label {
+    font-size: 14;
+    font-weight: 500;
+    color: var(--colorOnSurface);
+
+    .ns-eink & {
+        color: black;
+        font-weight: bold;
+    }
+}
+
+.ui-optionchip.on .ui-optionchip-label {
+    font-weight: bold;
+    color: var(--colorPrimary);
+
+    .ns-android & {
+        color: var(--colorOnPrimaryContainer);
+    }
+
+    .ns-eink & {
+        color: white;
+    }
+}
+
+// the meter under the name: the shared `Progress`, 3 high, the share of the setting in the ink of the label
+.ui-optionchip .ui-optionchip-meter {
+    height: 3;
+    margin: 0 0 6 0;
+    border-radius: 2;
+    color: var(--colorOnSurface);
+    background-color: var(--colorOutlineVariant);
+
+    .ns-eink & {
+        color: black;
+        background-color: white;
+        border-width: 1;
+        border-color: black;
+    }
+}
+
+.ui-optionchip.on .ui-optionchip-meter {
+    color: var(--colorPrimary);
+
+    .ns-eink & {
+        color: white;
+        background-color: black;
+        border-color: white;
+    }
+}
+
+// ---------------------------------------------------------------- the decoration of a slider row (`SettingRow`)
+
+// a changed row of a popover has a dot in the padding
+.ui-srow-dot {
+    margin-left: -10;
+    margin-top: 11;
+    width: 6;
+    font-size: 6;
+    color: var(--colorPrimary);
+
+    .ns-eink & {
+        color: black;
+    }
+}
+
+.ui-srow-ticks {
+    height: 6;
+    margin: 0 14;
+}
+
+.ui-srow-tick {
+    width: 2;
+    height: 6;
+    margin-left: -1;
+    border-radius: 1;
+    background-color: var(--colorOutline);
+
+    .ns-eink & {
+        background-color: black;
+    }
+}
+
+.ui-srow-captions {
+    height: 14;
+    margin: 3 14 0 14;
+}
+
+.ui-srow-caption {
+    font-size: 11;
+    color: var(--colorOnSurfaceVariant);
+
+    .ns-eink & {
+        color: black;
+        font-weight: 600;
     }
 }
 
@@ -360,21 +600,50 @@
     }
 }
 
-// a setting of a sheet: the title (and a value chip at the end), what it does, then its control. 16 at the sides, 12 above and below
+// a setting (`SettingRow`): the title (and a value chip at the end), what it does, then its control. 16 at the sides, 12 above and below.
+// `compact` is a popover's: 96 high for a slider (110 on Android, where it is taller), 60 for a switch
 .ui-srow {
     padding: 12 16 12 16;
+
+    &.compact {
+        padding: 6 16 0 16;
+
+        &.slider {
+            min-height: 96;
+
+            .ns-android & {
+                min-height: 110;
+            }
+        }
+
+        &.switch {
+            min-height: 60;
+            padding-bottom: 6;
+        }
+    }
 }
 
 .ui-srow-title {
     text-wrap: true;
+    // a longer title is cut with an ellipsis
+    max-lines: 2;
     font-size: 16;
     color: var(--colorOnSurface);
     vertical-alignment: middle;
+
+    .ns-eink & {
+        color: black;
+        font-weight: bold;
+    }
 }
 
 .ui-srow-info {
     font-size: 17;
     color: var(--colorOutline);
+
+    .ns-eink & {
+        color: black;
+    }
 }
 
 .ui-srow-settings {
@@ -396,12 +665,17 @@
 }
 
 .ui-srow-value {
+    @extend %value-chip;
     margin-left: 8;
     vertical-alignment: middle;
+}
 
-    .ns-android & {
-        background-color: var(--colorSurfaceContainerHigh);
-    }
+// the zoom threshold stepper: the value between its two buttons
+.ui-stepper-value {
+    @extend %value-chip;
+    min-width: 56;
+    margin: 0 8;
+    vertical-alignment: middle;
 }
 
 .ui-srow-reset {
@@ -409,6 +683,10 @@
     font-size: 18;
     color: var(--colorOnSurfaceVariant);
     vertical-alignment: middle;
+
+    .ns-eink & {
+        color: black;
+    }
 }
 
 // one part of a section card (the section runs up to the next section label): iOS the grey fill of the quick switches on the glass with hairline dividers,
@@ -554,6 +832,9 @@
     height: 56;
     margin: 4;
     border-radius: 16;
+    // the title of the system button on iOS 26: the glyph span keeps its own font
+    font-size: 11;
+    padding: 0;
     background-color: var(--colorFill);
     ripple-color: var(--colorPrimary);
 
@@ -570,10 +851,12 @@
     }
 }
 
-// the small tile: 40 high, the icon and the title on one line
+// the small tile: 40 high, the icon and the title on one line, a long title wraps to a second one
 .ui-qtoggles.compact .ui-qtile {
-    height: 40;
+    min-height: 40;
+    height: auto;
     border-radius: 14;
+    font-size: 14;
 
     .ns-android & {
         border-radius: 20;
@@ -586,8 +869,13 @@
     }
 }
 
+// over the tile, which is empty: the same margin, centred on it (iOS does not stretch a grid to its cell)
+.ui-qtile-content {
+    margin: 4;
+}
+
 .ui-qtile-line {
-    font-size: 14;
+    font-size: 13;
     font-weight: 500;
     text-align: center;
     vertical-text-alignment: center;
@@ -750,6 +1038,45 @@
     .ns-eink & {
         color: black;
         font-weight: bold;
+        text-transform: uppercase;
+    }
+}
+
+// the donation banner at the top of the settings: a tonal card with a red heart
+.ui-donate {
+    padding: 12 14;
+    border-radius: 16;
+    background-color: var(--colorAccentContainer);
+    ripple-color: var(--colorPrimary);
+
+    .ns-android & {
+        background-color: var(--colorPrimaryContainer);
+    }
+
+    .ns-eink & {
+        background-color: white;
+        border-width: 1.5;
+        border-color: black;
+        border-radius: 12;
+    }
+}
+
+.ui-donate-heart {
+    margin-right: 12;
+    font-size: 24;
+    color: var(--colorError);
+
+    .ns-eink & {
+        color: black;
+    }
+}
+
+.ui-donate-text {
+    font-size: 14;
+    color: var(--colorOnSurface);
+
+    .ns-eink & {
+        color: black;
     }
 }
 
@@ -857,6 +1184,20 @@
     }
 }
 
+// a row picked in a list: tinted, its tile turned into the check
+.ui-row.selected {
+    background-color: var(--colorAccentContainer);
+
+    .ns-android & {
+        background-color: var(--colorPrimaryContainer);
+    }
+
+    .ns-eink & {
+        border-left-width: 4;
+        border-right-width: 4;
+    }
+}
+
 // inset hairline between the rows of an iOS card
 .ui-row-separator {
     height: 0.5;
@@ -912,6 +1253,7 @@
     font-size: 16;
     color: var(--colorOnSurface);
     text-wrap: true;
+    max-lines: 2;
 }
 
 // says what is inside the page, or what a setting does (UX rule 13)
@@ -927,9 +1269,28 @@
 
 // the current value, at the end of its row (UX rule 18)
 .ui-row-value {
-    @extend .ui-chip;
+    @extend %value-chip;
     margin-left: 12;
     vertical-alignment: middle;
+
+    // a row that opens a page says its value before the chevron, as plain text (UX rule 13)
+    &.plain {
+        height: auto;
+        padding: 0;
+        font-weight: normal;
+        background-color: transparent;
+        color: var(--colorOnSurfaceVariant);
+
+        .ns-android & {
+            background-color: transparent;
+        }
+
+        .ns-eink & {
+            border-width: 0;
+            font-weight: normal;
+            color: black;
+        }
+    }
 }
 
 .ui-row-chevron {
@@ -1035,5 +1396,370 @@
 
     .ns-eink & {
         margin-left: 0;
+    }
+}
+
+// ---------------------------------------------------------------- pages that slide inside a sheet
+
+// the header of a page (`PageHeader`): the 40 round back arrow, the title, one grey line under it, the page's actions at the right
+.ui-page-header {
+    height: 52;
+    padding: 0 12 0 8;
+}
+
+.ui-page-titles {
+    margin-left: 8;
+
+    &.back {
+        margin-left: 10;
+    }
+
+    &.icon {
+        margin-left: 12;
+    }
+}
+
+// the tile before the title of a stop or a station page
+.ui-page-icon {
+    width: 40;
+    height: 40;
+    margin-left: 8;
+    border-radius: 12;
+    font-size: 24;
+    text-align: center;
+    vertical-alignment: middle;
+    vertical-text-alignment: center;
+    color: var(--colorPrimary);
+    background-color: var(--colorAccentContainer);
+
+    .ns-eink & {
+        color: black;
+        border-width: 1.5;
+        border-color: black;
+        border-radius: 10;
+        background-color: white;
+    }
+}
+
+.ui-page-title {
+    font-size: 20;
+    font-weight: 600;
+    color: var(--colorOnSurface);
+
+    .ns-eink & {
+        color: black;
+        font-weight: bold;
+    }
+}
+
+.ui-page-subtitle {
+    font-size: 12;
+    color: var(--colorOnSurfaceVariant);
+
+    .ns-eink & {
+        color: black;
+    }
+}
+
+// ---------------------------------------------------------------- filter chips (`Chip`)
+
+// a glyph and a word, 32 high. On is a fill and a bold label; Android fills it with the primary and rounds it to a pill
+.ui-fchip {
+    height: 32;
+    margin: 0 8 6 0;
+    padding: 0 12;
+    border-radius: 16;
+    font-size: 13;
+    font-weight: 500;
+    text-align: center;
+    vertical-text-alignment: center;
+    color: var(--colorOnSurface);
+    background-color: var(--colorFill);
+    ripple-color: var(--colorPrimary);
+
+    .ns-android & {
+        border-radius: 12;
+        font-weight: 600;
+        background-color: var(--colorSurfaceContainerHigh);
+    }
+
+    &.selected {
+        font-weight: bold;
+        color: var(--colorPrimary);
+        background-color: var(--colorAccentContainer);
+
+        .ns-android & {
+            border-radius: 16;
+            color: var(--colorOnPrimary);
+            background-color: var(--colorPrimary);
+        }
+    }
+
+    &.disabled {
+        opacity: 0.38;
+    }
+
+    .ns-eink & {
+        border-width: 1.5;
+        border-color: black;
+        border-radius: 8;
+        color: black;
+        background-color: white;
+        font-weight: bold;
+
+        &.selected {
+            color: white;
+            background-color: black;
+        }
+    }
+
+    &.compact {
+        height: 24;
+        margin: 0 6 6 0;
+        padding: 0 10;
+        border-radius: 12;
+        font-size: 12.5;
+    }
+}
+
+// ---------------------------------------------------------------- the search field of a sheet or the map (`SearchField`)
+
+.ui-searchfield {
+    height: 48;
+    border-radius: 24;
+
+    .ns-android & {
+        height: 56;
+        border-radius: 28;
+    }
+
+    .ns-eink & {
+        border-radius: 10;
+    }
+
+    // in a sheet: a fill, not the floating surface of the map controls
+    &.filled {
+        background-color: var(--colorFill);
+
+        .ns-android & {
+            background-color: var(--colorSurfaceContainerHigh);
+        }
+
+        .ns-eink & {
+            border-width: 1.5;
+            border-color: black;
+            background-color: white;
+        }
+    }
+}
+
+.ui-searchfield-icon {
+    width: 40;
+    font-size: 20;
+    text-align: center;
+    vertical-text-alignment: center;
+    color: var(--colorOnSurfaceVariant);
+
+    .ns-android & {
+        font-size: 24;
+    }
+
+    .ns-eink & {
+        color: black;
+    }
+}
+
+.ui-searchfield-text {
+    padding: 0;
+    font-size: 17;
+    color: var(--colorOnSurface);
+    background-color: transparent;
+
+    .ns-android & {
+        font-size: 16;
+    }
+
+    .ns-eink & {
+        color: black;
+        font-weight: 600;
+    }
+}
+
+// the glass chip is a `Button`: only the gap between chips of a row
+.ui-fchip-glass {
+    margin: 0 8 6 0;
+}
+
+// ---------------------------------------------------------------- tile over a map (`IconTile`)
+
+// a glyph over one word on the floating fill; iOS 26 draws the glass itself
+.ui-tile {
+    min-width: 48;
+    height: 48;
+    margin: 0 6 0 0;
+    padding: 0 8;
+    border-radius: 12;
+    font-size: 10;
+    text-align: center;
+    background-color: var(--colorMapControl);
+    ripple-color: var(--colorPrimary);
+
+    .ns-android & {
+        elevation: 2;
+        border-radius: 14;
+    }
+
+    .ns-eink & {
+        background-color: white;
+        border-width: 1.5;
+        border-color: black;
+        border-radius: 10;
+        elevation: 0;
+    }
+
+    &.glass {
+        background-color: transparent;
+    }
+}
+
+.ui-tile-icon {
+    margin-top: 6;
+    text-align: center;
+    vertical-text-alignment: center;
+    color: var(--colorOnSurface);
+
+    .ns-eink & {
+        color: black;
+    }
+}
+
+.ui-tile-label {
+    margin-bottom: 4;
+    font-size: 10;
+    text-align: center;
+    color: var(--colorOnSurface);
+
+    .ns-eink & {
+        color: black;
+        font-weight: bold;
+    }
+}
+
+// ---------------------------------------------------------------- field of a form (`Field`)
+
+.ui-field {
+    margin: 6 12 0 12;
+
+    .ns-android & {
+        margin: 10 16 0 16;
+    }
+}
+
+// iOS: the label over the field, as the system's forms put it (the others have it on the border of the field)
+.ui-field-label {
+    margin: 0 4 3 4;
+    font-size: 12;
+    color: var(--colorOnSurfaceVariant);
+    visibility: collapse;
+
+    .ns-ios & {
+        visibility: visible;
+    }
+
+    .ns-eink & {
+        color: black;
+        font-weight: bold;
+    }
+}
+
+.ui-field-input {
+    font-size: 17;
+    color: var(--colorOnSurface);
+    variant: outline;
+    floating: true;
+
+    // iOS: filled, with the primary ring while it is typed in. Android and e-ink keep the native outlined field
+    .ns-ios & {
+        variant: none;
+        floating: false;
+        height: 44;
+        padding: 0 14;
+        border-radius: 12;
+        border-width: 2;
+        border-color: transparent;
+        background-color: var(--colorFill);
+    }
+
+    .ns-ios &.multiline {
+        height: 112;
+        padding: 10 14;
+    }
+
+    .ns-ios &.focused {
+        border-color: var(--colorPrimary);
+    }
+
+    .ns-ios &.readonly {
+        color: var(--colorOnSurface);
+    }
+
+    .ns-android & {
+        font-size: 16;
+    }
+
+    .ns-eink & {
+        color: black;
+        font-weight: 600;
+    }
+}
+
+.ui-field-input.multiline {
+    min-height: 112;
+}
+
+// ---------------------------------------------------------------- the map of a page (ui/PinnedMap)
+
+// the buttons over the pinned map: 8 from its corner, 8 between them
+.ui-pinned-buttons {
+    padding: 8 8 0 0;
+}
+
+.ui-pinned-button {
+    margin-bottom: 8;
+}
+
+// ---------------------------------------------------------------- the two lines of a bar's title
+
+// the title of a page's bar over the thing it is about: centred on iOS, at the start on Android
+.ui-bar-title {
+    font-size: 17;
+    font-weight: 600;
+    color: var(--colorOnSurface);
+    text-align: center;
+
+    .ns-android & {
+        font-size: 18;
+        font-weight: 500;
+        text-align: left;
+    }
+
+    .ns-eink & {
+        color: black;
+        font-weight: bold;
+    }
+}
+
+.ui-bar-subtitle {
+    font-size: 12;
+    color: var(--colorOnSurfaceVariant);
+    text-align: center;
+
+    .ns-android & {
+        font-size: 13;
+        text-align: left;
+    }
+
+    .ns-eink & {
+        color: black;
     }
 }
