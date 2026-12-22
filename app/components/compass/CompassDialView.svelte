@@ -29,8 +29,8 @@
     // all of these are fractions of the dial radius
     const MINOR_TICK = { inner: 0.87, outer: 0.95, width: 0.018 };
     const MAJOR_TICK = { inner: 0.76, outer: 0.96, width: 0.04 };
-    const LETTER_SIZE = 0.2;
-    const LETTER_RADIUS = 0.58;
+    export const LETTER_SIZE = 0.2;
+    export const LETTER_RADIUS = 0.58;
     const NORTH_MARK = { halfWidth: 0.11, top: 1.05, apex: 0.9 };
     const MIN_MINOR_WIDTH = 1;
     const MIN_MAJOR_WIDTH = 2.5;
