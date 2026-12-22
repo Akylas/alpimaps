@@ -1,8 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 
-vi.mock('@nativescript-community/ui-bottomsheet/svelte', () => ({ showBottomSheet: vi.fn() }));
 vi.mock('@shared/utils/showError', () => ({ showError: vi.fn() }));
-vi.mock('~/features/trains/transitSheet', () => ({ TRANSIT_SHEET_DETENTS: [] }));
+vi.mock('~/features/trains/showTransitSheet', () => ({ showTransitSheet: vi.fn() }));
 vi.mock('~/helpers/locale', () => ({ lc: (key: string) => key }));
 vi.mock('~/mapModules/ItemFormatter', () => ({ formatter: {} }));
 vi.mock('~/mapModules/MapModule', () => ({ getMapContext: vi.fn() }));

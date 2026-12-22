@@ -1,8 +1,7 @@
 import type { Page } from '@nativescript/core';
 import type { NativeViewElementNode } from '@nativescript-community/svelte-native/dom';
-import { showBottomSheet } from '@nativescript-community/ui-bottomsheet/svelte';
 import { showError } from '@shared/utils/showError';
-import { TRANSIT_SHEET_DETENTS } from '~/features/trains/transitSheet';
+import { showTransitSheet } from '~/features/trains/showTransitSheet';
 import { lc } from '~/helpers/locale';
 import { formatter } from '~/mapModules/ItemFormatter';
 import { getMapContext } from '~/mapModules/MapModule';
@@ -29,15 +28,7 @@ export function stopIcon(item: IItem) {
 /** The lines of a stop, each with its stops and timesheet; `parent`: the page to show it over, the one on top when missing. */
 export async function showStopLines(name: string, position: MapPos, parent?: NativeViewElementNode<Page>) {
     try {
-        const StopLinesBottomSheet = (await import('~/features/trains/StopLinesBottomSheet.svelte')).default;
-        await showBottomSheet({
-            ...(parent ? { parent } : {}),
-            trackingScrollView: 'scrollView',
-            detents: TRANSIT_SHEET_DETENTS,
-            initialDetentIndex: 0,
-            view: StopLinesBottomSheet,
-            props: { name, position }
-        });
+        await showTransitSheet({ id: 'stop', name, position }, parent);
     } catch (error) {
         showError(error);
     }

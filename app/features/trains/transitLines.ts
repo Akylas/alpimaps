@@ -1,13 +1,13 @@
-import type { MassifLayer, MassifSource } from '@nativescript-community/ui-massifmaps/api';
 import { NoNetworkError } from '@akylas/nativescript-app-utils/error';
 import { createOneTimeWorkerHandler } from '@akylas/nativescript-app-utils/worker/BaseWorkerHandler';
+import { File } from '@nativescript/core';
 import { showError } from '@shared/utils/showError';
-import { navigate } from '@shared/utils/svelte/ui';
 import type { Feature, LineString } from 'geojson';
 import { derived, get, writable } from 'svelte/store';
 import type { StopLine } from '~/features/trains/lines';
 import { transitousService } from '~/features/trains/TransitousService';
-import { DEFAULT_COLOR, type LineArea, ROUTE_TYPES, TRANSIT_MODES, type TransitMode, featuresOfModes } from '~/features/trains/transitLinesData';
+import { createOverlayLayer } from '~/features/trains/overlayLayer';
+import { DEFAULT_COLOR, type LineArea, ROUTE_TYPES, TRANSIT_MODES, type TransitMode, dedupeFeatures, featuresOfModes } from '~/features/trains/transitLinesData';
 import { lc } from '~/helpers/locale';
 import { FeaturePicker, isPickerPending } from '~/mapModules/featurePicker';
 import { type FeatureClickData, getMapContext } from '~/mapModules/MapModule';
@@ -19,49 +19,78 @@ import { settingsStore } from '~/stores/settingsStore';
 import { type MapBounds, type MapPos, fromBounds } from '~/utils/geo';
 import { showSnack } from '~/utils/ui/index.common';
 
-// What is asked from Transitous at once: the view and half of it around, on a grid so that the same place asks the
-// same box, the one already cached
-const GRID_LON = 0.02;
-const GRID_LAT = 0.015;
+// What is asked from Transitous: fixed cells of a grid, so that the same place asks the same request, the one the disk
+// cache has the answer of, whatever the zoom and the position. A cell is 0.1 x 0.08 degrees (about 8 x 9 km): the answer
+// is mostly the long routes that cross it, so it hardly grows with the cell and a small one would ask the same again
+const CELL_LON = 0.1;
+const CELL_LAT = 0.08;
+// the view is covered by the cells it touches; from this zoom a margin of half of it is too, so that a pan finds them
 const VIEW_MARGIN = 0.5;
 const MIN_ZOOM = 12;
-// below this zoom the view is wide: less around it, the answer grows with the box
-const WIDE_VIEW_ZOOM = 13;
-const WIDE_VIEW_MARGIN = 0.15;
-const MAX_KEPT_BOXES = 4;
+const MARGIN_ZOOM = 14;
+const MAX_KEPT_CELLS = 16;
+// the cells asked at once: each answer is megabytes, which the worker reads one after the other
+const CONCURRENT_CELLS = 2;
 // a tap on a line is not on one of its stops
 const TAPPED_LINE_RADIUS = 300;
 const DEGREE_ROUNDING = 1e4;
 
-export interface LineBox extends LineArea {
+export interface LineCell extends LineArea {
     key: string;
 }
 
 const roundDegrees = (degrees: number) => Math.round(degrees * DEGREE_ROUNDING) / DEGREE_ROUNDING;
 
-/** The box to ask for around `bounds`: `margin` of its size more on each side, out to the grid. */
-export function boxAround(bounds: MapBounds, margin = VIEW_MARGIN): LineBox {
+function cellAt(latIndex: number, lonIndex: number): LineCell {
+    const min = { lat: roundDegrees(latIndex * CELL_LAT), lon: roundDegrees(lonIndex * CELL_LON) };
+    return { key: `${min.lat}:${min.lon}`, min, max: { lat: roundDegrees((latIndex + 1) * CELL_LAT), lon: roundDegrees((lonIndex + 1) * CELL_LON) } };
+}
+
+const centerOf = ({ max, min }: LineArea) => ({ lat: (min.lat + max.lat) / 2, lon: (min.lon + max.lon) / 2 });
+
+const squaredDistance = (from: MapPos, to: MapPos) => (from.lat - to.lat) ** 2 + (from.lon - to.lon) ** 2;
+
+/** The cells of the grid that `bounds` touch, `margin` of its size more on each side, the one of its middle first. */
+export function cellsAround(bounds: MapBounds, margin = 0): LineCell[] {
     const { northeast, southwest } = bounds;
     const lonMargin = (northeast.lon - southwest.lon) * margin;
     const latMargin = (northeast.lat - southwest.lat) * margin;
-    const min = { lat: roundDegrees(Math.floor((southwest.lat - latMargin) / GRID_LAT) * GRID_LAT), lon: roundDegrees(Math.floor((southwest.lon - lonMargin) / GRID_LON) * GRID_LON) };
-    const max = { lat: roundDegrees(Math.ceil((northeast.lat + latMargin) / GRID_LAT) * GRID_LAT), lon: roundDegrees(Math.ceil((northeast.lon + lonMargin) / GRID_LON) * GRID_LON) };
-    return { key: `${min.lat}:${min.lon}:${max.lat}:${max.lon}`, min, max };
+    const cells: LineCell[] = [];
+    for (let latIndex = Math.floor((southwest.lat - latMargin) / CELL_LAT); latIndex <= Math.floor((northeast.lat + latMargin) / CELL_LAT); latIndex++) {
+        for (let lonIndex = Math.floor((southwest.lon - lonMargin) / CELL_LON); lonIndex <= Math.floor((northeast.lon + lonMargin) / CELL_LON); lonIndex++) {
+            cells.push(cellAt(latIndex, lonIndex));
+        }
+    }
+    const center = { lat: (southwest.lat + northeast.lat) / 2, lon: (southwest.lon + northeast.lon) / 2 };
+    return cells.sort((first, second) => squaredDistance(centerOf(first), center) - squaredDistance(centerOf(second), center));
 }
 
-function boxContains(box: LineBox, bounds: MapBounds) {
-    return box.min.lat <= bounds.southwest.lat && box.min.lon <= bounds.southwest.lon && box.max.lat >= bounds.northeast.lat && box.max.lon >= bounds.northeast.lon;
+/** The keys of the cells held to let go when there are more than `max`: those the view needs stay, then the nearest to it. */
+export function cellsToDrop(held: LineCell[], wanted: LineCell[], center: MapPos, max: number) {
+    const wantedKeys = new Set(wanted.map((cell) => cell.key));
+    const others = held.filter((cell) => !wantedKeys.has(cell.key)).sort((first, second) => squaredDistance(centerOf(first), center) - squaredDistance(centerOf(second), center));
+    return others
+        .slice(Math.max(0, max - wanted.length))
+        .reverse()
+        .map((cell) => cell.key);
 }
 
 // The answer is megabytes of JSON: it is read, cut down and joined in a worker, which answers the few lines that are left
 const workerHandler = createOneTimeWorkerHandler({ onCreate: () => new Worker('~/features/trains/transitLinesWorker') });
 let workerRequests = 0;
 
-/** The lines running in a box, whatever the time. */
-export async function getBoxFeatures(box: LineBox) {
-    const path = await transitousService.getRouteShapes({ min: box.min, max: box.max });
-    const result = await workerHandler.sendMessageToWorker('getTransitLines', { path, areaKey: box.key, area: { min: box.min, max: box.max } }, ++workerRequests);
-    return (typeof result === 'string' ? JSON.parse(result) : result) as Feature<LineString>[];
+/** The lines running in a cell, whatever the time. */
+export async function getCellFeatures(cell: LineCell) {
+    const path = await transitousService.getRouteShapes({ min: cell.min, max: cell.max });
+    try {
+        const result = await workerHandler.sendMessageToWorker('getTransitLines', { path, areaKey: cell.key, area: { min: cell.min, max: cell.max } }, ++workerRequests);
+        return (typeof result === 'string' ? JSON.parse(result) : result) as Feature<LineString>[];
+    } finally {
+        // the worker deletes it once read: this is for when it never got to
+        if (File.exists(path)) {
+            File.fromPath(path).removeSync();
+        }
+    }
 }
 
 /** What the line page needs of a line the map showed: its id, and no trip yet, the page finds one. */
@@ -91,12 +120,30 @@ export function setTransitModeShown(mode: TransitMode, shown: boolean) {
     hiddenTransitModes.set(TRANSIT_MODES.filter((candidate) => !nowShown.includes(candidate)).join(','));
 }
 
-let dataSource: MassifSource<'massif::GeoJSONVectorTileDataSource'>;
-let transitLayer: MassifLayer<'massif::VectorTileLayer'>;
-let routesLayerIndex: number;
-// The lines of the last boxes asked for stay in the source: a pan back finds them. The one being loaded is `loadingBox`.
-const loadedBoxes = new Map<string, { box: LineBox; features: Feature<LineString>[] }>();
-let loadingBox: LineBox;
+const overlay = createOverlayLayer({
+    id: 'transit',
+    tileLayer: 'routes',
+    slot: 'transit',
+    // the SDK thins the paths itself, in tile pixels
+    source: { minZoom: 0, maxZoom: 24, simplifyTolerance: 2 },
+    layer: () => ({
+        // every zoom: a layer out of its range is not redrawn, a line selected or unselected there would keep its old look
+        visibleZoomRange: [0, 24],
+        layerBlendingSpeed: 3,
+        labelBlendingSpeed: 3,
+        preloading: get(preloading),
+        tileSubstitutionPolicy: 'TILE_SUBSTITUTION_POLICY_VISIBLE',
+        labelRenderOrder: 'VECTOR_TILE_RENDER_ORDER_LAST'
+    }),
+    // not consumed: the map's own tap then reaches the picker's flag, which would else stay and eat the next tap
+    onFeatureClick: (event) => onTransitTileClicked(getMapContext().featureClickData(event))
+});
+// The lines of the cells asked for stay in the source, the nearest to the view: a pan back finds them
+const loadedCells = new Map<string, { cell: LineCell; features: Feature<LineString>[] }>();
+const loadingCells = new Set<string>();
+let wanted = { cells: [] as LineCell[], center: { lat: 0, lon: 0 } };
+// a new map, or the lines hidden, has none of the answers still to come
+let loadGeneration = 0;
 
 const transitPicker = new FeaturePicker({
     id: 'transit',
@@ -117,8 +164,8 @@ async function showLine(item: IItem, view: 'LineDetails' | 'LineTimesheet') {
             showSnack({ message: lc('no_departures_found') });
             return;
         }
-        const component = (view === 'LineDetails' ? await import('~/features/trains/LineDetails.svelte') : await import('~/features/trains/LineTimesheet.svelte')).default;
-        navigate({ page: component, props: { line, directionIndex: 0 } });
+        const { showTransitSheet } = await import('~/features/trains/showTransitSheet');
+        await showTransitSheet({ id: view === 'LineDetails' ? 'line' : 'timetable', line, directionIndex: 0, position: item.properties.clickPosition }, getMapContext().getMainPage());
     } catch (error) {
         showError(error);
     }
@@ -146,103 +193,105 @@ function onTransitTileClicked({ featureData, featureGeometry, featureLayerName, 
         // what the style highlights: the route_id of the lines drawn
         route: { osmid: featureData.route_id },
         geometry: featureGeometry,
-        layer: transitLayer
+        layer: overlay.layer
     } as unknown as IItem);
 }
 
 function applyFeatures() {
     const features = featuresOfModes(
-        [...loadedBoxes.values()].flatMap((loaded) => loaded.features),
+        dedupeFeatures([...loadedCells.values()].flatMap((loaded) => loaded.features)),
         get(shownTransitModes)
     );
-    dataSource.setGeoJSON(routesLayerIndex, { type: 'FeatureCollection', features });
+    overlay.setFeatures(features);
 }
 
 shownTransitModes.subscribe(() => {
-    if (dataSource && loadedBoxes.size) {
+    if (overlay.layer && loadedCells.size) {
         applyFeatures();
     }
 });
 
-async function loadBox(box: LineBox) {
-    loadingBox = box;
-    mapActivity.set({ text: lc('loading_transit_lines'), progress: 0 });
+async function loadCell(cell: LineCell, generation: number) {
+    loadingCells.add(cell.key);
     const start = Date.now();
     try {
-        const features = await getBoxFeatures(box);
-        // the map may be gone, or another box asked for, while the lines came
-        if (dataSource && loadingBox === box) {
+        const features = await getCellFeatures(cell);
+        // the map may be gone, or the lines hidden, while they came
+        if (overlay.layer && generation === loadGeneration) {
             // one layer: the SDK draws only the first of the layers of a name in a tile, and the style reads `routes`
-            loadedBoxes.set(box.key, { box, features });
-            for (const oldKey of [...loadedBoxes.keys()].slice(0, Math.max(0, loadedBoxes.size - MAX_KEPT_BOXES))) {
-                loadedBoxes.delete(oldKey);
+            loadedCells.set(cell.key, { cell, features });
+            for (const key of cellsToDrop([...loadedCells.values()].map((loaded) => loaded.cell), wanted.cells, wanted.center, MAX_KEPT_CELLS)) {
+                loadedCells.delete(key);
             }
             applyFeatures();
         }
-        DEV_LOG && console.log('loadBox', box.key, features.length, 'lines', Date.now() - start, 'ms');
-    } catch (error) {
-        DEV_LOG && console.error('loadBox', box.key, error);
-        if (!(error instanceof NoNetworkError)) {
-            showError(error);
-        }
+        DEV_LOG && console.log('loadCell', cell.key, features.length, 'lines', Date.now() - start, 'ms');
     } finally {
-        if (loadingBox === box) {
-            loadingBox = null;
-            mapActivity.set(null);
+        // a later load may have the cell again by now
+        if (generation === loadGeneration) {
+            loadingCells.delete(cell.key);
         }
     }
 }
 
-function createTransitLayer(add = true) {
-    const mapContext = getMapContext();
-    if (!dataSource) {
-        // the SDK thins the paths itself, in tile pixels
-        dataSource = mapContext.getMap().source('source.transit', { type: 'geojson', minZoom: 0, maxZoom: 24, simplifyTolerance: 2 });
-        routesLayerIndex = dataSource.createLayer('routes');
+/** Asks the cells the map has not got, a few at a time, and shows each as it comes. */
+async function loadCells(cells: LineCell[]) {
+    const generation = loadGeneration;
+    const pending = cells.filter((cell) => !loadedCells.has(cell.key) && !loadingCells.has(cell.key));
+    if (!pending.length) {
+        return;
     }
-    transitLayer = mapContext.getMap().buildLayer('layer.transit', {
-        type: 'vector',
-        source: dataSource.id,
-        style: mapContext.innerDecoder.id,
-        // every zoom: a layer out of its range is not redrawn, a line selected or unselected there would keep its old look
-        visibleZoomRange: [0, 24],
-        layerBlendingSpeed: 3,
-        labelBlendingSpeed: 3,
-        preloading: get(preloading),
-        tileSubstitutionPolicy: 'TILE_SUBSTITUTION_POLICY_VISIBLE',
-        labelRenderOrder: 'VECTOR_TILE_RENDER_ORDER_LAST'
-    });
-    transitLayer.onFeatureClick((event) => {
-        // not consumed: the map's own tap then reaches the picker's flag, which would else stay and eat the next tap
-        onTransitTileClicked(mapContext.featureClickData(event));
-    });
-    mapContext.innerDecoder.call('setStyleParameter', 'default_transit_color', DEFAULT_COLOR);
-    if (add) {
-        mapContext.addLayer(transitLayer, 'transit');
+    mapActivity.set({ text: lc('loading_transit_lines'), progress: 0 });
+    const errors: Error[] = [];
+    await Promise.all(
+        Array.from({ length: Math.min(CONCURRENT_CELLS, pending.length) }, async () => {
+            for (let cell = pending.shift(); cell && generation === loadGeneration; cell = pending.shift()) {
+                try {
+                    await loadCell(cell, generation);
+                } catch (error) {
+                    DEV_LOG && console.error('loadCell', cell.key, error);
+                    errors.push(error);
+                }
+            }
+        })
+    );
+    if (generation !== loadGeneration) {
+        return;
+    }
+    if (!loadingCells.size) {
+        mapActivity.set(null);
+    }
+    // a cell that is not there is missing, that is all: it is only told when there is nothing to show of the view
+    if (errors.length && !cells.some((cell) => loadedCells.has(cell.key))) {
+        const failure = errors.find((error) => !(error instanceof NoNetworkError));
+        if (failure) {
+            showError(failure);
+        } else {
+            showSnack({ message: lc('transit_lines_offline_no_data') });
+        }
     }
 }
+
+const setDefaultTransitColor = () => getMapContext().innerDecoder.call('setStyleParameter', 'default_transit_color', DEFAULT_COLOR);
 
 // from the map's `vectorTileDecoderChanged` hook, not a decoder event: the decoder is destroyed by the change
 function updateTransitLayer() {
-    const oldLayer = transitLayer;
-    if (!oldLayer) {
-        return;
+    if (overlay.layer) {
+        overlay.rebuildLayer();
+        setDefaultTransitColor();
     }
-    createTransitLayer(false);
-    getMapContext().replaceLayer(oldLayer, transitLayer);
-    oldLayer.destroy();
 }
 
-/** Loads the lines around what the map shows, unless the box held or being loaded has them. */
-function loadViewBox() {
+/** Loads the cells the map shows, and the ones around it, unless they are held or being loaded. */
+function loadViewCells() {
     const camera = getMapContext().getMap().camera();
     if (camera.zoom() < MIN_ZOOM) {
         return;
     }
     const bounds = fromBounds(camera.bounds());
-    if (![...loadedBoxes.values()].some((loaded) => boxContains(loaded.box, bounds)) && !(loadingBox && boxContains(loadingBox, bounds))) {
-        loadBox(boxAround(bounds, camera.zoom() < WIDE_VIEW_ZOOM ? WIDE_VIEW_MARGIN : VIEW_MARGIN));
-    }
+    const cells = cellsAround(bounds, camera.zoom() < MARGIN_ZOOM ? 0 : VIEW_MARGIN);
+    wanted = { cells, center: { lat: (bounds.southwest.lat + bounds.northeast.lat) / 2, lon: (bounds.southwest.lon + bounds.northeast.lon) / 2 } };
+    loadCells(cells);
 }
 
 export function showTransitLines() {
@@ -253,32 +302,43 @@ export function showTransitLines() {
             showSnack({ message: lc('transit_lines_zoom_in') });
             return;
         }
-        if (transitLayer) {
-            transitLayer.visible(true);
-        } else {
-            createTransitLayer();
+        if (!overlay.layer) {
+            overlay.build();
+            setDefaultTransitColor();
         }
+        overlay.layer.visible(true);
         showingTransitLines.set(true);
-        loadViewBox();
+        loadViewCells();
     } catch (error) {
         showError(error);
     }
 }
 
+function cancelLoads() {
+    loadGeneration++;
+    loadingCells.clear();
+    mapActivity.set(null);
+}
+
 export function hideTransitLines() {
-    transitLayer?.visible(false);
+    overlay.layer?.visible(false);
     showingTransitLines.set(false);
+    cancelLoads();
 }
 
 registerMapModule('transitLines', {
     onMapDestroyed() {
         // a new map has none of what the old one held
-        transitLayer = null;
-        dataSource = null;
-        loadedBoxes.clear();
-        loadingBox = null;
-        mapActivity.set(null);
+        overlay.forget();
+        loadedCells.clear();
+        cancelLoads();
         showingTransitLines.set(false);
+    },
+    // the view moved: the lines of where it is now
+    onMapStable() {
+        if (get(showingTransitLines)) {
+            loadViewCells();
+        }
     },
     vectorTileDecoderChanged() {
         updateTransitLayer();

@@ -1,4 +1,4 @@
-import type { PageSpec } from '~/components/ui/PageStack.svelte';
+import type { PageSpec } from '~/components/ui/pageSlide';
 import type { StopLine } from '~/features/trains/lines';
 import { getMapContext } from '~/mapModules/MapModule';
 import { setFocusInset } from '~/mapModules/focusInsets';

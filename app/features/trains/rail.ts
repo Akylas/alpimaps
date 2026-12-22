@@ -1,19 +1,24 @@
 import { get } from 'svelte/store';
-import { closeBottomSheet, showBottomSheet } from '@nativescript-community/ui-bottomsheet/svelte';
+import { closeBottomSheet } from '@nativescript-community/ui-bottomsheet/svelte';
 import { showError } from '@shared/utils/showError';
-import { TRANSIT_SHEET_DETENTS } from '~/features/trains/transitSheet';
+import { clearItineraryLayer, showItineraryOnMap } from '~/features/trains/itinerary';
+import { showTransitSheet } from '~/features/trains/showTransitSheet';
 import type { TransitousLeg, TransitousStopTime } from '~/features/trains/TransitousService';
 import { transitousService } from '~/features/trains/TransitousService';
 import { departureItinerary, followIdOf, itineraryFollowId } from '~/features/trains/trainFollow';
+import { trainFollowSupported } from '~/features/trains/trainFollowSupported';
 import { lc } from '~/helpers/locale';
 import { formatter } from '~/mapModules/ItemFormatter';
 import { getMapContext } from '~/mapModules/MapModule';
 import { registerMapFeature } from '~/mapModules/mapFeatures';
+import { registerMapModule } from '~/mapModules/registry';
 import type { IItem } from '~/models/Item';
 import { decompress } from '~/services/NetworkService';
-import { showSnack } from '~/utils/ui';
+import type { MapPos } from '~/utils/geo';
+import { showSnack } from '~/utils/ui/index.common';
 
 const RAIL_STATION_VALUES = ['station', 'halt'];
+const TRIP_LAYER_OWNER = 'railTrip';
 
 /** vector tiles say class/subclass, the geocoders osm_key/osm_value */
 function itemIsRailStation(item: IItem) {
@@ -23,17 +28,9 @@ function itemIsRailStation(item: IItem) {
 
 async function showItemRailStation(item: IItem) {
     try {
-        const RailStationBottomSheet = (await import('~/features/trains/RailStationBottomSheet.svelte')).default;
         if (item.geometry.type === 'Point') {
             const [lon, lat] = item.geometry.coordinates;
-            await showBottomSheet({
-                parent: getMapContext().getMainPage(),
-                trackingScrollView: 'scrollView',
-                detents: TRANSIT_SHEET_DETENTS,
-                initialDetentIndex: 0,
-                view: RailStationBottomSheet,
-                props: { name: formatter.getItemName(item), position: { lat, lon } }
-            });
+            await showTransitSheet({ id: 'station', name: formatter.getItemName(item), position: { lat, lon } }, getMapContext().getMainPage());
         }
     } catch (err) {
         showError(err);
@@ -41,12 +38,12 @@ async function showItemRailStation(item: IItem) {
 }
 
 /** the train selected on the map: what following it needs, as the board it was picked from showed it */
-let shownTrip: { stopTime: TransitousStopTime; trip: TransitousLeg; arrivals: boolean; stationName: string } | null = null;
+let shownTrip: { stopTime: TransitousStopTime; trip: TransitousLeg; arrivals: boolean; stationName: string; position: MapPos } | null = null;
 
 const isRailTrip = (item: IItem) => !!shownTrip && !!item?.properties?.railTrip;
 
-/** a train's whole path, selected on the map: it is not a route to go along, so only following it is offered */
-export async function showRailTrip(stopTime: TransitousStopTime, { arrivals, stationName }: { arrivals: boolean; stationName: string }) {
+/** a train's whole path, drawn and selected on the map: it is not a route to go along, so only coming back to the board and following it are offered */
+export async function showRailTrip(stopTime: TransitousStopTime, { arrivals, stationName, position }: { arrivals: boolean; stationName: string; position: MapPos }) {
     try {
         const leg = await transitousService.getTrip(stopTime.tripId);
         if (!leg?.legGeometry) {
@@ -54,22 +51,36 @@ export async function showRailTrip(stopTime: TransitousStopTime, { arrivals, sta
         }
         const coordinates = decompress(leg.legGeometry.points, leg.legGeometry.precision ?? 6).map(({ lat, lon }) => [lon, lat]);
         closeBottomSheet();
-        shownTrip = { stopTime, trip: leg, arrivals, stationName };
-        await getMapContext().selectItem({
-            item: {
-                geometry: { type: 'LineString', coordinates },
-                properties: {
-                    class: 'railway',
-                    railTrip: true,
-                    name: [leg.displayName, leg.tripTo?.name].filter(Boolean).join(' → '),
-                    subtitle: leg.agencyName,
-                    color: leg.routeColor ? `#${leg.routeColor}` : undefined
-                },
-                route: { osmid: leg.tripId, type: 'rail' }
+        shownTrip = { stopTime, trip: leg, arrivals, stationName, position };
+        // the drawn path keeps the train's colour; the selected item below is what the sheet shows
+        showItineraryOnMap({ startTime: leg.startTime, endTime: leg.endTime, duration: leg.duration, transfers: 0, legs: [leg] }, { fit: false, owner: TRIP_LAYER_OWNER });
+        const item: IItem = {
+            geometry: { type: 'LineString', coordinates },
+            properties: {
+                class: 'railway',
+                railTrip: true,
+                name: [leg.displayName, leg.tripTo?.name].filter(Boolean).join(' → '),
+                subtitle: leg.agencyName,
+                color: leg.routeColor ? `#${leg.routeColor}` : undefined
             },
-            isFeatureInteresting: true,
-            showButtons: true
-        });
+            route: { osmid: leg.tripId, type: 'rail' }
+        };
+        const mapContext = getMapContext();
+        await mapContext.selectItem({ item, isFeatureInteresting: true, showButtons: true });
+        // the sheet is not up yet: the fit follows it
+        mapContext.zoomToItem({ item, followInsets: true });
+    } catch (err) {
+        showError(err);
+    }
+}
+
+/** the board the train was picked from, as it was: same station, same tab */
+async function backToStation() {
+    try {
+        const { arrivals, position, stationName } = shownTrip;
+        const mapContext = getMapContext();
+        mapContext.unselectItem();
+        await showTransitSheet({ id: 'station', name: stationName, position, arrivals }, mapContext.getMainPage());
     } catch (err) {
         showError(err);
     }
@@ -104,12 +115,28 @@ registerMapFeature({
         itemIsRailStation(item) ? [{ id: 'rail', text: 'mdi-train', tooltip: lc('rail_station_infos'), order: 110, leavesSearch: false, onTap: () => showItemRailStation(item) }] : []
 });
 
+// another item, or none: the path drawn for the train goes
+registerMapModule('railTrip', {
+    onSelectedItem: (item) => {
+        if (!isRailTrip(item)) {
+            shownTrip = null;
+            clearItineraryLayer(TRIP_LAYER_OWNER);
+        }
+    }
+});
+
 registerMapFeature({
     id: 'railTrip',
-    // android only: the widget and notifications that follow a train are
-    enabled: () => __ANDROID__,
     claimsItem: isRailTrip,
-    leadingActions: (item) => (isRailTrip(item) ? ['rail_trip_follow'] : []),
+    keepsBuiltInActions: ['share'],
+    leadingActions: (item) => (isRailTrip(item) ? ['rail_trip_back', ...(trainFollowSupported ? ['rail_trip_follow'] : [])] : []),
     itemActions: (item) =>
-        isRailTrip(item) ? [{ id: 'rail_trip_follow', text: 'mdi-bell-plus-outline', tooltip: lc('train_follow'), order: 10, main: true, leavesSearch: false, onTap: toggleFollowShownTrip }] : []
+        isRailTrip(item)
+            ? [
+                  { id: 'rail_trip_back', text: 'mdi-train', tooltip: lc('railway_station'), order: 5, main: true, leavesSearch: false, onTap: backToStation },
+                  ...(trainFollowSupported
+                      ? [{ id: 'rail_trip_follow', text: 'mdi-bell-plus-outline', tooltip: lc('train_follow'), order: 10, leavesSearch: false, onTap: toggleFollowShownTrip }]
+                      : [])
+              ]
+            : []
 });
