@@ -13,6 +13,10 @@
         icon?: string;
         /** iOS: the native image (`res://ph_…`) of an icon-only segment, a template the control tints (no rendering) */
         image?: string;
+        /** the glyph after the title of the chosen one: it says the segment has a hold (UX rule 2) */
+        hint?: string;
+        /** a dot after the title of the chosen one: what the segment stands for is not at its defaults */
+        marked?: boolean;
     }
 
     export let options: Option[];
@@ -41,12 +45,18 @@
     }
 
     // the item is made again when its arguments change: they are the colors and the layout it reads
-    function createItem(option: Option, chosen: boolean, textColor: string, vertical: boolean) {
+    function createItem(option: Option, chosen: boolean, textColor: string, accentColor: string, vertical: boolean) {
         const item = new SegmentedBarItem();
         const spansColor = __IOS__ ? textColor : undefined;
         if (option.icon && option.title && (!titleOnSelected || chosen)) {
             const formatted = new FormattedString();
             formatted.spans.push(span(option.icon, vertical ? 22 : 18, $fonts.ph, spansColor), span((vertical ? '\n' : '  ') + option.title, vertical ? 12 : 14, undefined, spansColor));
+            if (chosen && option.hint) {
+                formatted.spans.push(span('  ' + option.hint, 14, $fonts.ph, spansColor));
+            }
+            if (chosen && option.marked) {
+                formatted.spans.push(span(' phf-circle', 7, $fonts.phf, accentColor));
+            }
             item.formattedText = formatted;
         } else if (option.icon && __IOS__ && option.image) {
             item.src = ImageSource.fromFileOrResourceSync(option.image);
@@ -60,16 +70,22 @@
         return item;
     }
 
+    // What the bar shows. Not `value` alone: a bar in a list template keeps the value it was made with, so a tap back to it would
+    // look like no change. The caller's `value` still wins when it changes.
+    let shown = value;
+    $: shown = value;
+
     // the bar takes its items as a property: its children are added one at a time, which its item list does not support
-    $: items = options.map((option) => createItem(option, titleOnSelected && option.value === value, $colors.colorOnSurface, stacked));
+    $: items = options.map((option) => createItem(option, titleOnSelected && option.value === shown, $colors.colorOnSurface, $colors.colorPrimary, stacked));
     $: selectedIndex = Math.max(
         0,
-        options.findIndex((option) => option.value === value)
+        options.findIndex((option) => option.value === shown)
     );
 
     function handleSelected(event: { value: number }) {
         const option = options[event.value];
-        if (option && option.value !== value) {
+        if (option && option.value !== shown) {
+            shown = option.value;
             onChange?.(option.value);
         }
     }
