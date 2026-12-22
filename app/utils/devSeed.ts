@@ -36,7 +36,7 @@ function markerProperties(i: number, mdi: string, group: string) {
         name: `Seed marker ${i}`,
         seed: true,
         class: 'place',
-        style: { fontFamily: mdi, mapFontFamily: MATERIAL_MAP_FONT_FAMILY, icon: 'mdi-map-marker' },
+        style: { fontFamily: mdi, mapFontFamily: MATERIAL_MAP_FONT_FAMILY, icon: 'mdid-map-marker' },
         address: { city: 'Grenoble', street: `Rue du test ${i}`, country: 'France' },
         categories: [group, 'seed'],
         description: 'x'.repeat(200)
@@ -94,7 +94,7 @@ function buildRoute(points: number, profilePoints: number) {
 
 export async function seedTestData(itemsModule: ItemsModule, options: SeedOptions = {}) {
     const { markers = 1000, groups = 5, routePoints = 200000, profilePoints = 4000 } = options;
-    const { mdi } = get(fonts);
+    const { mdiData: mdi } = get(fonts);
     const db = itemsModule.db.db;
     const timings: Record<string, number> = {};
     const log = (...args) => console.log('[seed]', ...args);
