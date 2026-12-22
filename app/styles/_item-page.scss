@@ -1,0 +1,321 @@
+// v8 item pages: the info page of a place (items/ItemInfo.svelte) and the form of an item (items/ItemEdit.svelte). Shared controls stay in _controls.scss
+//   .ns-ios      plain cards on the page colour, the system's filled fields
+//   .ns-android  tonal cards, outlined fields
+//   .ns-eink     white, outlined, no alpha
+
+// ---------------------------------------------------------------- the info page
+
+// the tiles under the map: one fact each, its glyph and value over its word
+.item-tiles {
+    margin: 10 8 0 8;
+}
+
+.item-tile {
+    margin: 0 4 8 4;
+    padding: 8 6;
+    border-radius: 14;
+    background-color: var(--colorCard);
+
+    .ns-android & {
+        border-radius: 16;
+    }
+
+    .ns-eink & {
+        background-color: white;
+        border-width: 1.5;
+        border-color: black;
+        border-radius: 10;
+    }
+}
+
+.item-tile-value {
+    font-size: 14;
+    font-weight: 600;
+    text-align: center;
+    color: var(--colorOnSurface);
+
+    .ns-eink & {
+        color: black;
+        font-weight: bold;
+    }
+}
+
+.item-tile-label {
+    font-size: 11;
+    text-align: center;
+    color: var(--colorOnSurfaceVariant);
+
+    .ns-eink & {
+        color: black;
+    }
+}
+
+// a block of the page: the card of a kind of detail. Its header grows with its text
+.item-card {
+    margin: 8 12 0 12;
+    border-radius: 20;
+    background-color: var(--colorCard);
+
+    .ns-android & {
+        border-radius: 24;
+    }
+
+    .ns-eink & {
+        background-color: white;
+        border-width: 1.5;
+        border-color: black;
+        border-radius: 12;
+    }
+}
+
+.item-card-head {
+    padding: 10 12 10 16;
+}
+
+.item-card-icon {
+    width: 28;
+    margin-right: 12;
+    font-size: 22;
+    vertical-alignment: middle;
+    color: var(--colorOnSurface);
+
+    .ns-eink & {
+        color: black;
+    }
+}
+
+.item-card-title {
+    font-size: 16;
+    font-weight: 600;
+    text-wrap: true;
+    color: var(--colorOnSurface);
+
+    .ns-eink & {
+        color: black;
+        font-weight: bold;
+    }
+}
+
+.item-card-subtitle {
+    font-size: 12;
+    text-wrap: true;
+    color: var(--colorOnSurfaceVariant);
+
+    .ns-eink & {
+        color: black;
+    }
+}
+
+// the address says where, in the plain weight
+.item-address .item-card-title {
+    font-weight: normal;
+}
+
+// the chips of a card sit one step darker than it
+.item-card .ui-fchip {
+    .ns-android & {
+        background-color: var(--colorSurfaceContainerHighest);
+    }
+
+    .ns-eink & {
+        background-color: white;
+    }
+}
+
+// under the title, in the column of the title; each row of chips brings its own gap, which the card's padding replaces under the last
+.item-card-chips {
+    margin-top: 4;
+    margin-bottom: -6;
+}
+
+.item-card-caret {
+    width: 40;
+    height: 36;
+    margin-right: -8;
+    font-size: 22;
+    text-align: center;
+    vertical-text-alignment: center;
+    vertical-alignment: middle;
+    color: var(--colorOnSurfaceVariant);
+    ripple-color: var(--colorPrimary);
+
+    .ns-eink & {
+        color: black;
+    }
+}
+
+// a value of an open card: a hairline over it, its glyph in the column of the title's
+.item-link {
+    padding: 10 12 10 16;
+    border-top-width: 0.5;
+    border-color: var(--colorOutlineVariant);
+    ripple-color: var(--colorPrimary);
+
+    .ns-eink & {
+        border-top-width: 1.5;
+        border-color: black;
+    }
+}
+
+.item-link-icon {
+    width: 28;
+    margin-right: 12;
+    font-size: 20;
+    vertical-alignment: middle;
+    color: var(--colorOnSurfaceVariant);
+
+    .ns-eink & {
+        color: black;
+    }
+}
+
+.item-link-value {
+    font-size: 15;
+    text-wrap: true;
+    color: var(--colorOnSurface);
+
+    .ns-eink & {
+        color: black;
+    }
+}
+
+.item-link-action {
+    width: 40;
+    height: 40;
+    font-size: 22;
+    text-align: center;
+    vertical-text-alignment: center;
+    vertical-alignment: middle;
+    color: var(--colorOnSurfaceVariant);
+    ripple-color: var(--colorPrimary);
+
+    .ns-eink & {
+        color: black;
+    }
+}
+
+// the notes of a saved place, under its header, in the column of the title
+.item-notes {
+    padding: 10 16 14 56;
+    border-top-width: 0.5;
+    border-color: var(--colorOutlineVariant);
+
+    .ns-eink & {
+        border-top-width: 1.5;
+        border-color: black;
+    }
+}
+
+.item-notes-label {
+    font-size: 12;
+    color: var(--colorOnSurfaceVariant);
+
+    .ns-eink & {
+        color: black;
+    }
+}
+
+.item-notes-text {
+    font-size: 15;
+    text-wrap: true;
+    color: var(--colorOnSurface);
+
+    .ns-eink & {
+        color: black;
+    }
+}
+
+.item-attribution {
+    padding: 16 24 0 24;
+    font-size: 11;
+    text-align: center;
+    text-wrap: true;
+    color: var(--colorOnSurfaceVariant);
+
+    .ns-eink & {
+        color: black;
+    }
+}
+
+// ---------------------------------------------------------------- the form of an item
+
+// the buttons that end the form: the fields scroll above them, a hairline between
+.item-form-footer {
+    padding: 10 16;
+    border-top-width: 0.5;
+    border-color: var(--colorOutlineVariant);
+    background-color: var(--colorCanvas);
+
+    .ns-eink & {
+        border-top-width: 1.5;
+        border-color: black;
+        background-color: white;
+    }
+}
+
+// over the map: the icon choices at its bottom left, the colour at its bottom right
+.item-map-tiles {
+    margin: 0 0 8 8;
+    vertical-alignment: bottom;
+    horizontal-alignment: left;
+}
+
+// the colour: a filled disc with a dark ring, as drawn
+.item-map-color {
+    width: 36;
+    height: 36;
+    margin: 0 12 12 0;
+    border-radius: 18;
+    border-width: 3;
+    border-color: var(--colorOnSurface);
+    vertical-alignment: bottom;
+    horizontal-alignment: right;
+
+    .ns-eink & {
+        border-color: black;
+    }
+}
+
+.item-groups {
+    margin: 10 12 0 12;
+}
+
+// ---------------------------------------------------------------- the icon chooser (a popover)
+
+.item-icon-chooser {
+    border-radius: 20;
+    background-color: var(--colorCard);
+
+    .ns-android & {
+        border-radius: 24;
+        background-color: var(--colorSurfaceContainerHigh);
+    }
+
+    .ns-eink & {
+        background-color: white;
+        border-width: 1.5;
+        border-color: black;
+        border-radius: 12;
+    }
+}
+
+.item-icon-cell {
+    border-radius: 10;
+    font-size: 24;
+    text-align: center;
+    vertical-text-alignment: center;
+    color: var(--colorOnSurface);
+    background-color: var(--colorFill);
+    ripple-color: var(--colorPrimary);
+
+    .ns-android & {
+        background-color: var(--colorSurfaceContainerHighest);
+    }
+
+    .ns-eink & {
+        background-color: white;
+        border-width: 1;
+        border-color: black;
+        color: black;
+    }
+}
