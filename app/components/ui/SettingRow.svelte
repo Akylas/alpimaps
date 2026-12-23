@@ -3,11 +3,11 @@
     // under it, a value chip and the slider, or the system's switch. Nothing gets a column of its own below the title line, so the slider spans
     // the full width. A changed row has an arrow back to its start; a long press on the title or the chip does the same. `compact`: the
     // density of a popover, with a dot on a changed row. The slider takes the range of the setting, not whole steps (`sliderScale`).
-    import { AccessibilityRole } from '@nativescript/core';
     import { lc } from '~/helpers/locale';
     import { fonts } from '~/variables';
     import { classes } from './classes';
     import { fromSliderValue, sliderScale, toSliderValue } from './sliderScale';
+    import TextButton from './TextButton.svelte';
 
     export let title: string;
     export let description: string = null;
@@ -89,32 +89,28 @@
         <span class="ui-srow-info" fontFamily={$fonts.ph} text={onInfo ? ' ph-info' : ''} />
     </label>
     <!-- always there: a row in a list template keeps its structure from one item to the next -->
-    <label
-        class="ui-srow-reset"
+    <TextButton
         accessibilityLabel={lc('reset')}
-        accessibilityRole={AccessibilityRole.Button}
+        class="ui-srow-reset"
         col={2}
         fontFamily={$fonts.ph}
         text="ph-arrow-counter-clockwise"
         visibility={changed && onReset ? 'visible' : 'collapse'}
-        on:tap={() => onReset?.()}
-    />
+        onTap={() => onReset?.()} />
     <stacklayout col={1} colSpan={slider ? 4 : 3} row={1} visibility={caption || description ? 'visible' : 'collapse'} on:longPress={() => onReset?.()}>
         <label class="ui-srow-description" text={caption ?? ''} textWrap={true} visibility={caption ? 'visible' : 'collapse'} />
         <label class="ui-srow-description" text={description ?? ''} textWrap={true} visibility={description ? 'visible' : 'collapse'} />
     </stacklayout>
     {#if slider}
-        <label class="ui-chip ui-srow-value" col={3} text={valueText} on:longPress={() => onReset?.()} on:tap={() => onValueTap?.()} />
-        <label
-            class="ui-srow-settings"
+        <TextButton class="ui-chip ui-srow-value" col={3} filled={true} text={valueText} onLongPress={() => onReset?.()} onTap={() => onValueTap?.()} />
+        <TextButton
             accessibilityLabel={lc('settings')}
-            accessibilityRole={AccessibilityRole.Button}
+            class="ui-srow-settings"
             col={4}
             fontFamily={$fonts.ph}
             text="ph-sliders-horizontal"
             visibility={onSettings ? 'visible' : 'collapse'}
-            on:tap={() => onSettings?.()}
-        />
+            onTap={() => onSettings?.()} />
         <slider
             accessibilityLabel={title}
             colSpan={5}

@@ -12,6 +12,8 @@
     import { buttonInk } from './buttonInk';
     import { type ButtonKind, classes, selectedCheck } from './classes';
 
+    /** the css class that draws it: `ui-btn`, or another control's (a chip) that is the platform's button too */
+    export let base = 'ui-btn';
     export let kind: ButtonKind = 'filled';
     export let size: 'normal' | 'small' = 'normal';
     export let label: string = null;
@@ -55,7 +57,7 @@
         }
     }
     afterUpdate(applyFontSize);
-    $: buttonClass = classes('ui-btn', kind !== 'filled' && kind, size === 'small' && 'small', selected && 'selected', disabled && 'disabled', isGlass && 'glass', className);
+    $: buttonClass = classes(base, kind !== 'filled' && kind, size === 'small' && 'small', selected && 'selected', disabled && 'disabled', isGlass && 'glass', className);
 </script>
 
 <!-- always the same spans: a formatted string whose children come and go breaks the update -->

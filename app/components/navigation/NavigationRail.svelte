@@ -7,6 +7,7 @@
     import { showSettingsSheet } from '~/components/ui/sheetOptions';
     import RoundButton from '~/components/ui/RoundButton.svelte';
     import Surface from '~/components/ui/Surface.svelte';
+    import TextButton from '~/components/ui/TextButton.svelte';
     import type { MenuAction } from '~/components/ui/menuLayout';
     import { isEInk, isGlass } from '~/helpers/theme';
     import { recordingState } from '~/handlers/GeoHandler';
@@ -112,7 +113,11 @@
             shape="capsule"
             verticalAlignment="middle"
             visibility={$userFollowStore ? 'collapse' : 'visible'}>
-            <label class="ui-status-pill-text" isUserInteractionEnabled={!(__IOS__ && isGlass)} text={lc('recenter_navigation')} on:tap={() => !(__IOS__ && isGlass) && followUserAgain()} />
+            {#if __ANDROID__}
+                <TextButton class="ui-status-pill-text" text={lc('recenter_navigation')} onTap={followUserAgain} />
+            {:else}
+                <label class="ui-status-pill-text" isUserInteractionEnabled={!(__IOS__ && isGlass)} text={lc('recenter_navigation')} on:tap={() => !(__IOS__ && isGlass) && followUserAgain()} />
+            {/if}
         </Surface>
         <RoundButton accessibilityLabel={lc('recenter_navigation')} disabled={$userFollowStore} floating={true} icon="ph-crosshair" onTap={followUserAgain} size="map" />
     </stacklayout>

@@ -1,7 +1,9 @@
 <script lang="ts">
     // A setting of a route as a chip (the directions panel): its glyph and short name, and under them a meter of how far it is turned,
     // so the value is never only a colour (UX rules 2 and 4). A chip with no `level` is a plain on/off one. Tap changes it, a hold sets
-    // its exact value: the meter is the permanent cue of the hold. `on` is a fill and a bold label, with a check on Android.
+    // its exact value: the meter is the permanent cue of the hold. `on` is a fill and a bold label, with a check on Android. It is the platform's
+    // button (iOS 26 glass, Android Material): the chip is empty, its label and meter over it, which take no touch.
+    import { isGlass } from '~/helpers/theme';
     import { fonts } from '~/variables';
     import { classes, selectedCheck } from './classes';
     import Progress from './Progress.svelte';
@@ -18,11 +20,28 @@
 
 </script>
 
-<gridlayout class={classes('ui-optionchip', on && 'on', className)} rows="*,auto" {...$$restProps} on:tap={(event) => onTap?.(event)} on:longPress={(event) => onLongPress?.(event)}>
-    <label class="ui-optionchip-label" lineBreak="end" maxLines={1} verticalAlignment="middle">
-        <span fontFamily={$fonts.ph} text={selectedCheck(on)} />
-        <span fontFamily={$fonts.ph} text={icon ? icon + ' ' : ''} />
-        <span text={label} />
-    </label>
-    <Progress class="ui-progress ui-optionchip-meter" row={1} value={Math.round((level ?? 0) * 100)} visibility={level === null ? 'collapse' : 'visible'} wavy={false} />
-</gridlayout>
+{#if __ANDROID__ || (__IOS__ && isGlass)}
+    <!-- the platform's button (iOS 26: the glass one), empty, and over it the label and the meter, which take no touch (as the quick toggles' tiles) -->
+    <gridlayout {...$$restProps}>
+        {#key on}
+            <mdbutton class={classes('ui-optionchip', on && 'on', className)} variant={__IOS__ ? 'glass' : on ? 'flat' : 'outline'} on:tap={(event) => onTap?.(event)} on:longPress={(event) => onLongPress?.(event)} />
+        {/key}
+        <gridlayout class="ui-optionchip-content" isUserInteractionEnabled={false} rows="*,auto">
+            <label class={classes('ui-optionchip-label', on && 'on')} lineBreak="end" maxLines={1} verticalAlignment="middle">
+                <span fontFamily={$fonts.ph} text={selectedCheck(on)} />
+                <span fontFamily={$fonts.ph} text={icon ? icon + ' ' : ''} />
+                <span text={label} />
+            </label>
+            <Progress class={classes('ui-progress ui-optionchip-meter', on && 'on')} row={1} value={Math.round((level ?? 0) * 100)} visibility={level === null ? 'collapse' : 'visible'} wavy={false} />
+        </gridlayout>
+    </gridlayout>
+{:else}
+    <gridlayout class={classes('ui-optionchip', on && 'on', className)} rows="*,auto" {...$$restProps} on:tap={(event) => onTap?.(event)} on:longPress={(event) => onLongPress?.(event)}>
+        <label class="ui-optionchip-label" lineBreak="end" maxLines={1} verticalAlignment="middle">
+            <span fontFamily={$fonts.ph} text={selectedCheck(on)} />
+            <span fontFamily={$fonts.ph} text={icon ? icon + ' ' : ''} />
+            <span text={label} />
+        </label>
+        <Progress class="ui-progress ui-optionchip-meter" row={1} value={Math.round((level ?? 0) * 100)} visibility={level === null ? 'collapse' : 'visible'} wavy={false} />
+    </gridlayout>
+{/if}
