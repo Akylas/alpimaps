@@ -818,7 +818,8 @@
     }
 }
 
-.ui-tab.active .ui-tab-icon {
+.ui-tab.active .ui-tab-icon,
+.ui-tab-icon.active {
     color: var(--colorPrimary);
 
     .ns-android & {
@@ -831,7 +832,8 @@
     }
 }
 
-.ui-tab.active .ui-tab-title {
+.ui-tab.active .ui-tab-title,
+.ui-tab-title.active {
     color: var(--colorPrimary);
     font-weight: bold;
 

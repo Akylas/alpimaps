@@ -20,11 +20,11 @@
             <mdbutton class={classes('ui-tab', tab.id === selected && 'active')} accessibilityLabel={tab.title} col={index} variant="text" on:tap={() => onSelect?.(tab.id)} />
             <gridlayout class="ui-tab-content" col={index} isUserInteractionEnabled={false} rows="auto,auto">
                 <label
-                    class="ui-tab-icon"
+                    class={classes('ui-tab-icon', tab.id === selected && 'active')}
                     fontFamily={tab.id === selected && tab.activeIcon ? $fonts.phf : $fonts.ph}
                     horizontalAlignment="center"
                     text={tab.id === selected && tab.activeIcon ? tab.activeIcon : tab.icon} />
-                <label class="ui-tab-title" horizontalAlignment="center" lineBreak="end" maxLines={1} row={1} text={tab.title} />
+                <label class={classes('ui-tab-title', tab.id === selected && 'active')} horizontalAlignment="center" lineBreak="end" maxLines={1} row={1} text={tab.title} />
             </gridlayout>
         {:else}
             <gridlayout class={classes('ui-tab', tab.id === selected && 'active')} col={index} rows="auto,auto" on:tap={() => onSelect?.(tab.id)}>
