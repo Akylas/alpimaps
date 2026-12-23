@@ -1742,5 +1742,12 @@
     "terrain_celestial_light": "Solen är tiden: ställ in den i Sky & dimma",
     "navigation_stop_record_track": "sluta spela in spåret",
     "train_followed": "följer detta tåg",
-    "train_unfollowed": "följer inte längre detta tåg"
+    "train_unfollowed": "följer inte längre detta tåg",
+    "locating_status": "lokaliserar…",
+    "following_status": "följer",
+    "transit_show_on_map": "visa på karta",
+    "transit_tile_tram": "spårvagn",
+    "transit_tile_bus": "buss",
+    "transit_tile_metro": "tunnelbana",
+    "transit_tile_rer": "RER"
 }
