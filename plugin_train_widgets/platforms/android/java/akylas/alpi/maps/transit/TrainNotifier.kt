@@ -74,6 +74,7 @@ internal object TrainNotifier {
             .setCategory(Notification.CATEGORY_STATUS)
             .setVisibility(Notification.VISIBILITY_PUBLIC)
             .setContentIntent(openTrain)
+            .setDeleteIntent(TrainFollowActionReceiver.dismissIntent(context, row.id))
             .apply { row.ticketLegKey?.let { addAction(action(context, R.drawable.tf_ic_open, R.string.tf_show_ticket, ticketIntent(context, it))) } }
             .addAction(action(context, R.drawable.tf_ic_open, R.string.tf_open, openTrain))
             .addAction(action(context, R.drawable.tf_ic_close, R.string.tf_remove, TrainFollowActionReceiver.removeIntent(context, row.id)))
@@ -90,7 +91,8 @@ internal object TrainNotifier {
     fun update(context: Context) {
         val manager = context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
         val now = System.currentTimeMillis()
-        val rows = TrainFollowStore.readRows(context).filter { now < it.expiresAtMillis }
+        val hidden = TrainFollowStore.hiddenNotifications(context)
+        val rows = TrainFollowStore.readRows(context).filter { now < it.expiresAtMillis && it.id !in hidden }
         channel(context, manager)
         val ids = rows.map { it.id.hashCode() }.toSet()
         manager.activeNotifications.filter { it.tag == TAG && it.id !in ids }.forEach { manager.cancel(TAG, it.id) }

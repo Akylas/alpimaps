@@ -47,6 +47,8 @@ class TrainFollowService {
     readonly followedIds = writable<string[]>([]);
     /** what the Following view draws: the follows and the last model of each */
     readonly followed = writable<{ follows: TrainFollow[]; models: Record<string, TrainModel> }>({ follows: [], models: {} });
+    /** the follows whose notification was swiped away: the Following list offers to show it again */
+    readonly hiddenNotifications = writable<string[]>([]);
     private refreshing: Promise<void>;
 
     constructor() {
@@ -63,7 +65,9 @@ class TrainFollowService {
         return JSON.parse(store().getModelsJson(context()));
     }
 
-    private syncFollowedIds() {
+    /** reads the store again: a notification swiped away changes it with no JS running */
+    syncFollowedIds() {
+        this.hiddenNotifications.set(JSON.parse(store().getHiddenNotificationsJson(context())));
         const follows = this.follows();
         this.followedIds.set(follows.map((follow) => follow.id));
         this.followed.set({ follows, models: this.models() });
@@ -91,12 +95,19 @@ class TrainFollowService {
             return 'full';
         }
         if (result === store().RESULT_EXISTS) {
+            // following it again brings back a notification that was swiped away
+            this.showNotification(follow.id);
             return 'exists';
         }
         // a refresh already running did not see this follow
         await this.refreshing?.catch(() => undefined);
         await this.refreshAll(false);
         return 'added';
+    }
+
+    showNotification(id: string) {
+        store().setNotificationHidden(context(), id, false);
+        this.syncFollowedIds();
     }
 
     unfollow(id: string) {

@@ -21,6 +21,8 @@
     export let seats: { name: string; number?: string; color?: string; textColor?: string; text: string }[] = [];
     /** opens the tickets pager on the train being taken; none without tickets */
     export let onTickets: () => void = null;
+    /** set when the notification of this train was swiped away: the way to bring it back */
+    export let onShowNotification: () => void = null;
 
     $: ({ colorOnSurfaceVariant } = $colors);
     $: pill = statusPill(card);
@@ -77,6 +79,9 @@
     {/each}
     {#if onTickets}
         <Button horizontalAlignment="stretch" icon="ph-qr-code" kind="filled" label={lc('tickets')} margin="12 0 0 0" onTap={onTickets} />
+    {/if}
+    {#if onShowNotification}
+        <Button horizontalAlignment="stretch" icon="ph-bell-ringing" kind="outline" label={lc('followed_show_notification')} margin="12 0 0 0" onTap={onShowNotification} />
     {/if}
     <gridlayout columns="*,*" marginTop={12}>
         <Button icon="ph-caret-right" kind="tonal" label={lc('followed_details')} marginRight={4} onTap={onDetails} />

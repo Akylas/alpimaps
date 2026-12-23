@@ -1753,6 +1753,7 @@
     "followed_minutes_short": "min",
     "followed_details": "détail",
     "followed_stop": "ne plus suivre",
+    "followed_show_notification": "afficher la notification",
     "followed_track": "voie",
     "followed_arrive": "arrivée",
     "followed_leave": "départ",

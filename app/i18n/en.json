@@ -1960,6 +1960,7 @@
     "followed_minutes_short": "min",
     "followed_details": "details",
     "followed_stop": "stop following",
+    "followed_show_notification": "show the notification",
     "followed_track": "track",
     "followed_arrive": "arrive",
     "followed_leave": "leave",

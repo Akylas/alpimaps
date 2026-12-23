@@ -3,7 +3,7 @@
     // The widget and the notifications show the same cards.
     import { showError } from '@shared/utils/showError';
     import dayjs from 'dayjs';
-    import { onDestroy } from 'svelte';
+    import { onDestroy, onMount } from 'svelte';
     import PageHeader from '~/components/ui/PageHeader.svelte';
     import Button from '~/components/ui/Button.svelte';
     import RoundButton from '~/components/ui/RoundButton.svelte';
@@ -30,13 +30,15 @@
     export let onBack: () => void = null;
 
     const REFRESH_TICK = 20 * 1000;
-    const { followed } = trainFollowService;
+    const { followed, hiddenNotifications } = trainFollowService;
 
     $: ({ colorOnSurfaceVariant } = $colors);
     let now = Date.now();
     let refreshing = false;
     const timer = setInterval(() => (now = Date.now()), REFRESH_TICK);
     onDestroy(() => clearInterval(timer));
+    // a notification swiped away changed the store with no JS running
+    onMount(() => trainFollowSupported && trainFollowService.syncFollowedIds());
 
     $: cards = buildFollowedCards($followed.follows, $followed.models, now);
     $: lastFetch = Math.max(0, ...Object.values($followed.models).map((model) => model.fetchedAtMillis ?? 0));
@@ -124,6 +126,7 @@
                             {now}
                             onDetails={() => showTrainPage(item.card.id, { fromList: true }).catch(showError)}
                             onReplan={item.card.legIndex === undefined ? null : () => replan(item.card.id, item.card.legIndex)}
+                            onShowNotification={$hiddenNotifications.includes(item.card.id) ? () => trainFollowService.showNotification(item.card.id) : null}
                             onStop={() => stop(item.card.id)}
                             onTickets={ticketsOf(item.card.id).length ? () => openTickets(item.card) : null}
                             seats={seatsOf(item.card.id)} />

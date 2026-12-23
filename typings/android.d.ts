@@ -23,6 +23,9 @@ declare namespace akylas {
                     static getModelsJson(context: globalAndroid.content.Context): string;
                     static addFollow(context: globalAndroid.content.Context, followJson: string): number;
                     static removeFollow(context: globalAndroid.content.Context, id: string): void;
+                    /** the ids of the follows whose notification the user swiped away */
+                    static getHiddenNotificationsJson(context: globalAndroid.content.Context): string;
+                    static setNotificationHidden(context: globalAndroid.content.Context, id: string, hidden: boolean): void;
                     static saveModel(context: globalAndroid.content.Context, id: string, modelJson: string): void;
                 }
                 class TrainTicketStore {
