@@ -69,7 +69,7 @@
                 on:tap={() => toggle.onToggle()}
                 on:longPress={(event) => toggle.onLongPress?.(event)}
             />
-            <gridlayout class="ui-qtile-content" col={index % columns} height={56} isUserInteractionEnabled={false} row={Math.floor(index / columns)} rows="*,auto" verticalAlignment="top">
+            <gridlayout class="ui-qtile-content" col={index % columns} isUserInteractionEnabled={false} row={Math.floor(index / columns)} rows="*,auto">
                 <label class={classes('ui-qtile-icon', (toggle.on || toggle.prominent) && 'on')} fontFamily={$fonts.ph} horizontalAlignment="center" text={toggle.icon} verticalAlignment="top" />
                 <label class={classes('ui-qtile-title', (toggle.on || toggle.prominent) && 'on')} horizontalAlignment="center" lineBreak="end" maxLines={1} row={1} text={toggle.title} />
             </gridlayout>
