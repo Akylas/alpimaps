@@ -317,7 +317,7 @@
         <!-- a turn arrow in a tinted diamond. The margin is the room of the shadow: a parent clips what is drawn outside its bounds -->
         <gridlayout
             id="directions"
-            accessible={true}
+            accessible={!__ANDROID__}
             accessibilityLabel={lc('directions')}
             accessibilityRole={AccessibilityRole.Button}
             height={MAP_DIRECTIONS_BUTTON + MAP_SHADOW * 2}
@@ -325,11 +325,11 @@
             margin={`0 ${MAP_GAP - MAP_SHADOW} ${MAP_GAP - MAP_SHADOW} ${MAP_GAP - MAP_SHADOW}`}
             visibility={!$isNavigating && selectedItemHasPosition ? 'visible' : 'hidden'}
             width={MAP_DIRECTIONS_BUTTON + MAP_SHADOW * 2}
-            on:tap={() => !(__IOS__ && isGlass) && startDirections()}>
-            {#if __IOS__ && isGlass}
-                <!-- iOS 26: the system's glass button, a square turned by 45 and tinted with the accent (its css background). The arrow is a
-                     label over it that takes no touch: the button is the touched view, so the glass reacts -->
-                <mdbutton class="map-directions-diamond" variant="prominentGlass" on:tap={startDirections} />
+            on:tap={() => !((__IOS__ && isGlass) || __ANDROID__) && startDirections()}>
+            {#if (__IOS__ && isGlass) || __ANDROID__}
+                <!-- the platform's button (iOS 26: the glass one, Android: the Material one), a square turned by 45 and tinted with the accent
+                     (its css background). The arrow is a label over it that takes no touch: the button is the touched view, so it reacts -->
+                <mdbutton class="map-directions-diamond" accessibilityLabel={lc('directions')} variant={__ANDROID__ ? 'flat' : 'prominentGlass'} on:tap={startDirections} />
                 <label class="map-directions-glyph" fontFamily={$fonts.ph} isUserInteractionEnabled={false} text="ph-arrow-bend-up-right" />
             {:else}
                 <gridlayout class="map-directions-diamond">
@@ -365,8 +365,12 @@
             <!-- iOS 26: the surface is a glass button, which reacts to the touch only when it is the view touched: the content takes none, the button tells the halves apart -->
             <Surface interactive={true} kind="floating" margin={MAP_SHADOW} onLongPress={onCapsuleLongPress} onTap={onCapsuleTap} shape="capsule">
                 <gridlayout isUserInteractionEnabled={!(__IOS__ && isGlass)} rows={`*,${MAP_CAPSULE_WIDTH}`}>
-                    <gridlayout bind:this={travelModeView} id="travelMode" accessible={true} accessibilityLabel={lc('travel_mode')} accessibilityRole={AccessibilityRole.Button} on:longPress={showTravelModeHelp} on:tap={onTravelModeTap}>
-                        <gridlayout>
+                    <gridlayout bind:this={travelModeView} id="travelMode" accessible={!__ANDROID__} accessibilityLabel={lc('travel_mode')} accessibilityRole={AccessibilityRole.Button} on:longPress={() => !__ANDROID__ && showTravelModeHelp()} on:tap={(event) => !__ANDROID__ && onTravelModeTap(event)}>
+                        {#if __ANDROID__}
+                            <!-- the half is the Material button, empty, and its content is over it and takes no touch -->
+                            <mdbutton class="ui-textbtn" accessibilityLabel={lc('travel_mode')} variant="text" on:longPress={showTravelModeHelp} on:tap={onTravelModeTap} />
+                        {/if}
+                        <gridlayout isUserInteractionEnabled={!__ANDROID__}>
                             <label
                                 color={colorOnSurface}
                                 fontFamily={Profiles[$activeTravelProfile].fontFamily ? $fonts[Profiles[$activeTravelProfile].fontFamily] : $fonts.mdi}
@@ -394,9 +398,12 @@
                             {/if}
                         </gridlayout>
                     </gridlayout>
-                    <gridlayout accessible={true} accessibilityLabel={lc('user_location')} accessibilityRole={AccessibilityRole.Button} row={1} on:tap={askUserLocation} on:longPress={onWatchLocation}>
+                    <gridlayout accessible={!__ANDROID__} accessibilityLabel={lc('user_location')} accessibilityRole={AccessibilityRole.Button} row={1} on:tap={() => !__ANDROID__ && askUserLocation()} on:longPress={() => !__ANDROID__ && onWatchLocation()}>
+                        {#if __ANDROID__}
+                            <mdbutton class="ui-textbtn" accessibilityLabel={lc('user_location')} variant="text" on:longPress={onWatchLocation} on:tap={askUserLocation} />
+                        {/if}
                         <!-- scaled and faded as one when watching starts; the e-ink ring around the disc is its border -->
-                        <gridlayout bind:this={locationFill} class="map-locate-fill" height={MAP_CAPSULE_WIDTH - 8} opacity={0} width={MAP_CAPSULE_WIDTH - 8}>
+                        <gridlayout bind:this={locationFill} class="map-locate-fill" height={MAP_CAPSULE_WIDTH - 8} isUserInteractionEnabled={!__ANDROID__} opacity={0} width={MAP_CAPSULE_WIDTH - 8}>
                             <gridlayout class={__IOS__ && isGlass ? 'map-locate-disc glass' : 'map-locate-disc'} {...discGlassProps} />
                         </gridlayout>
                         <label
@@ -404,6 +411,7 @@
                             color={watchingLocationActive ? colorOnPrimary : isEInk ? colorOnSurface : colorPrimary}
                             fontFamily={watchingLocationActive ? $fonts.phf : $fonts.ph}
                             fontSize={24 * $fontScaleMaxed}
+                            isUserInteractionEnabled={!__ANDROID__}
                             text={watchingLocationActive ? 'phf-gps-fix' : 'ph-crosshair-simple'}
                             textAlignment="center"
                             verticalAlignment="middle" />
