@@ -445,6 +445,8 @@
 
 // Android: over the button, which is empty, with the same margin
 .ui-optionchip-content {
+    // the height of the chip: left to stretch, it was the height of its label, and the label sat on the top edge
+    height: 38;
     margin-right: 8;
     padding: 0 14;
 }
@@ -488,6 +490,24 @@
         background-color: white;
         border-width: 1;
         border-color: black;
+    }
+}
+
+// Android: the fill of the meter, a plain view over the track
+.ui-optionchip-meter-fill {
+    border-radius: 2;
+    background-color: var(--colorOnSurface);
+
+    &.on {
+        background-color: var(--colorPrimary);
+    }
+
+    .ns-eink & {
+        background-color: black;
+    }
+
+    .ns-eink &.on {
+        background-color: white;
     }
 }
 

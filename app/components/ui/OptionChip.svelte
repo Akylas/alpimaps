@@ -26,13 +26,20 @@
         {#key on}
             <mdbutton class={classes('ui-optionchip', on && 'on', className)} variant={__IOS__ ? 'glass' : on ? 'flat' : 'outline'} on:tap={(event) => onTap?.(event)} on:longPress={(event) => onLongPress?.(event)} />
         {/key}
-        <gridlayout class="ui-optionchip-content" isUserInteractionEnabled={false} rows="*,auto">
-            <label class={classes('ui-optionchip-label', on && 'on')} lineBreak="end" maxLines={1} verticalAlignment="middle">
+        <gridlayout class="ui-optionchip-content" isUserInteractionEnabled={false}>
+            <label class={classes('ui-optionchip-label', on && 'on')} lineBreak="end" maxLines={1} marginBottom={level === null ? 0 : 8} verticalAlignment="middle">
                 <span fontFamily={$fonts.ph} text={selectedCheck(on)} />
                 <span fontFamily={$fonts.ph} text={icon ? icon + ' ' : ''} />
                 <span text={label} />
             </label>
-            <Progress class={classes('ui-progress ui-optionchip-meter', on && 'on')} row={1} value={Math.round((level ?? 0) * 100)} visibility={level === null ? 'collapse' : 'visible'} wavy={false} />
+{#if __ANDROID__}
+                <!-- the native indicator measures taller than the 3 it draws, which pushed the label up: a track and its fill are what the design has -->
+                <gridlayout class="ui-optionchip-meter" columns={`${Math.max(level ?? 0, 0.001)}*,${Math.max(1 - (level ?? 0), 0.001)}*`} verticalAlignment="bottom" visibility={level === null ? 'collapse' : 'visible'}>
+                    <gridlayout class={classes('ui-optionchip-meter-fill', on && 'on')} />
+                </gridlayout>
+            {:else}
+                            <Progress class={classes('ui-progress ui-optionchip-meter', on && 'on')} value={Math.round((level ?? 0) * 100)} verticalAlignment="bottom" visibility={level === null ? 'collapse' : 'visible'} wavy={false} />
+            {/if}
         </gridlayout>
     </gridlayout>
 {:else}
