@@ -9,7 +9,7 @@ import { type MapPos, boundsOfPositions, isLocationOnPath, toPosition } from '~/
 import { type ValhallaProfile, instructionsFromResult } from '~/utils/routing';
 
 export type BicycleType = 'enduro' | 'road' | 'normal' | 'gravel' | 'mountain';
-export type PedestrianType = 'normal' | 'mountainairing' | 'running';
+export type PedestrianType = 'normal' | 'mountainairing' | 'running' | 'trail';
 /** What the user rides or walks as: it changes the speed and the defaults of some settings */
 export interface ActivityTypes {
     pedestrian: PedestrianType;
@@ -117,6 +117,8 @@ function getPedestrianUseHills(pedestrianType: PedestrianType) {
     switch (pedestrianType) {
         case 'mountainairing':
             return 1;
+        case 'trail':
+            return 0.7;
         default:
             return 0.5;
     }
@@ -125,6 +127,9 @@ function getPedestrianStepPenalty(pedestrianType: PedestrianType) {
     switch (pedestrianType) {
         case 'running':
             return 130;
+        case 'trail':
+            // a runner of the trails takes the steps a trail has
+            return 45;
         default:
             return 10;
     }

@@ -142,6 +142,7 @@ export default class ItemFormatter {
                     case 'mountainairing':
                         return 'alpimaps-mountainairing';
                     case 'running':
+                    case 'trail':
                         return 'alpimaps-running';
                     default:
                         return Profiles[type].icon;

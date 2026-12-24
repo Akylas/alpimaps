@@ -2095,5 +2095,6 @@
     "ticket_done_kept_one": "%s kept as a ticket",
     "ticket_done_kept_n": "%s kept as tickets",
     "ticket_follow_starts": "follow starts %s",
-    "ticket_only": "ticket only"
+    "ticket_only": "ticket only",
+    "ps_activity_trail": "Trail"
 }

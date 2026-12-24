@@ -2048,5 +2048,6 @@
     "light_years": "%s années-lumière",
     "planet": "planète",
     "million_km": "%s millions de km",
-    "constellation": "constellation"
+    "constellation": "constellation",
+    "ps_activity_trail": "Trail"
 }

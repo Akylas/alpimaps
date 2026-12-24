@@ -9,7 +9,7 @@ vi.mock('~/helpers/geolib', () => ({ getDistance: () => 0 }));
 vi.mock('~/helpers/locale', () => ({ lc: (key: string) => `lc:${key}` }));
 vi.mock('~/models/Item', () => ({ RoutingAction: {} }));
 
-const { changedSettings, effectiveOptions, optionChips, profileLabel, profileSettingValues } = await import('./profileOptions');
+const { changedSettings, effectiveOptions, optionChips, profileChoices, profileLabel, profileSettingValues } = await import('./profileOptions');
 
 const walker = { pedestrian: 'normal', bicycle: 'normal' } as const;
 
@@ -73,5 +73,23 @@ describe('optionChips', () => {
         expect(highways.level).toBe(0);
         // never changed: it is at what a route starts with
         expect(tolls.on).toBe(true);
+    });
+});
+
+describe('profileChoices', () => {
+    const base = { pedestrian: 'normal', bicycle: 'normal' } as const;
+
+    it('is the profiles, each with its glyph and its name', () => {
+        const choices = profileChoices(base);
+        expect(choices.map((choice) => choice.value)).toEqual(['auto', 'motorcycle', 'pedestrian', 'bicycle']);
+        expect(choices.find((choice) => choice.value === 'bicycle')).toMatchObject({ icon: 'ph-bicycle', title: 'lc:bicycle' });
+    });
+
+    it('shows the type of activity picked for a profile instead of the profile, so the choice is read at a glance', () => {
+        const choices = profileChoices({ pedestrian: 'trail', bicycle: 'gravel' });
+        expect(choices.find((choice) => choice.value === 'pedestrian')).toMatchObject({ icon: 'ph-tree-evergreen', title: 'lc:ps_activity_trail' });
+        expect(choices.find((choice) => choice.value === 'bicycle')).toMatchObject({ icon: 'ph-path', title: 'lc:ps_activity_gravel' });
+        // the others have no type
+        expect(choices.find((choice) => choice.value === 'auto')).toMatchObject({ icon: 'ph-car', title: 'lc:car' });
     });
 });

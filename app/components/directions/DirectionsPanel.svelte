@@ -53,7 +53,7 @@
     import DirectionsWayPointRow from './DirectionsWayPointRow.svelte';
     import { appendHistory, copyWayPoints, createWayPoint, wayPointLines, wayPointPositions, wayPointsFromPlaces } from './wayPoints';
     import { pickJourneyPlace, showProfileSettingsPopover, showRouteOptionsPopover, showSettingSliderPopover } from './directionsPopovers';
-    import { PROFILE_CHOICES, changedSettings, effectiveOptions, optionChips, profileLabel, profileSettingValues } from './profileOptions';
+    import { changedSettings, effectiveOptions, optionChips, profileChoices, profileSettingValues } from './profileOptions';
     import { DirectionsRouteLayer } from './routeLayer';
     import { type ActivityTypes, type BicycleType, type PedestrianType, alternativeRouteOptions, buildCostingOptions, buildRouteItem, computeStepsOnePass, routingResultToJSON } from './routeCosting';
     import { type MapPos, boundsOfPositions, computeDistanceBetween, fromPosition } from '~/utils/geo';
@@ -447,7 +447,7 @@
             }
             const first = ellipsiseString(formatter.getItemTitle(waypoints.getItem(0)), SUMMARY_NAME_LENGTH);
             summary = {
-                icon: activeMode ? activeMode.icon : PROFILE_CHOICES.find((choice) => choice.value === profile).icon,
+                icon: activeMode ? activeMode.icon : profileChoices(activityTypes()).find((choice) => choice.value === profile).icon,
                 // each end is cut on its own: a long start name must not hide the destination
                 text: waypoints.length > 1 ? `${first} → ${ellipsiseString(formatter.getItemTitle(waypoints.getItem(waypoints.length - 1)), SUMMARY_NAME_LENGTH)}` : first
             };
@@ -1202,7 +1202,7 @@
 
     // a feature's mode (public transport) comes after the profiles
     $: choices = [
-        ...PROFILE_CHOICES.map((choice) => ({ ...choice, title: profileLabel(choice.value) })),
+        ...profileChoices({ pedestrian: pedestrian_type, bicycle: bicycle_type }),
         ...modes.map((mode) => ({ value: mode.id, icon: mode.icon, title: mode.title }))
     ];
     function onChoice(value: string | number) {

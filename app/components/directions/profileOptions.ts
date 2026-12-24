@@ -12,7 +12,8 @@ export const ACTIVITIES: { [profileId: string]: { value: string; icon: string }[
     pedestrian: [
         { value: 'normal', icon: 'ph-person-simple-walk' },
         { value: 'mountainairing', icon: 'ph-person-simple-hike' },
-        { value: 'running', icon: 'ph-person-simple-run' }
+        { value: 'running', icon: 'ph-person-simple-run' },
+        { value: 'trail', icon: 'ph-tree-evergreen' }
     ],
     bicycle: [
         { value: 'enduro', icon: 'ph-lightning' },
@@ -50,6 +51,18 @@ export const PROFILE_CHOICES: { value: ValhallaProfile; icon: string; image: str
     { value: 'pedestrian', icon: 'ph-person-simple-walk', image: 'res://ph_person_simple_walk' },
     { value: 'bicycle', icon: 'ph-bicycle', image: 'res://ph_bicycle' }
 ];
+
+/**
+ * The travel mode bar: the profiles. A profile with a type of activity picked (hike, run, trail; gravel, enduro...) shows that type, its glyph and
+ * its name, so what is chosen is read without opening its settings. The default type of a profile is the profile.
+ */
+export function profileChoices(activity: ActivityTypes) {
+    return PROFILE_CHOICES.map((choice) => {
+        const type = choice.value === 'pedestrian' ? activity.pedestrian : choice.value === 'bicycle' ? activity.bicycle : undefined;
+        const picked = type && type !== 'normal' ? ACTIVITIES[choice.value]?.find((candidate) => candidate.value === type) : undefined;
+        return { ...choice, icon: picked?.icon ?? choice.icon, title: picked ? lc(`ps_activity_${picked.value}`) : profileLabel(choice.value) };
+    });
+}
 
 export function profileLabel(id: string) {
     switch (id) {

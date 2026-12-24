@@ -100,6 +100,7 @@ describe('reconcileAnalysis', () => {
 describe('activity', () => {
     it('is derived from a computed route', () => {
         expect(activityFromRoute({ type: 'pedestrian', subtype: 'running' })).toEqual({ kind: 'hike', subtype: 'run', origin: 'route' });
+        expect(activityFromRoute({ type: 'pedestrian', subtype: 'trail' })).toEqual({ kind: 'hike', subtype: 'run', origin: 'route' });
         expect(activityFromRoute({ type: 'pedestrian', subtype: 'mountainairing' })).toEqual({ kind: 'hike', subtype: 'walk', origin: 'route' });
         expect(activityFromRoute({ type: 'bicycle', subtype: 'gravel' })).toEqual({ kind: 'bike', subtype: 'gravel', origin: 'route' });
         expect(activityFromRoute({ type: 'bicycle' })).toEqual({ kind: 'bike', subtype: 'normal', origin: 'route' });
