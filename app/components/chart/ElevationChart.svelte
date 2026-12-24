@@ -28,7 +28,7 @@
     import { lc } from '~/helpers/locale';
     import { SDK_VERSION } from '@akylas/nativescript/utils';
     import { distanceInterval, elevationInterval, elevationSpace } from '~/components/chart/axisMarks';
-    import { DEFAULT_FILL_ALPHA, boostFillAlpha, bubbleLines, clampStretch, colouredFillAlpha, elevationExtent, fillColouring, highlightSpans, markIndexAt } from '~/components/chart/chartLogic';
+    import { DEFAULT_FILL_ALPHA, boostFillAlpha, bubbleLines, clampStretch, colouredFillAlpha, elevationExtent, fillColouring, highlightSpans, markIndexAt, MARK_HEIGHT } from '~/components/chart/chartLogic';
     import { CursorPainter } from '~/components/chart/cursorPainter';
     import { OverlayLimitLine, axisRoom, distanceAxisLabel, drawAxisLimitLine, drawDistanceLabel, setElevationLimitLines } from '~/components/chart/elevationAxis';
     import { OverlayPainter } from '~/components/chart/overlayPainter';
@@ -109,7 +109,7 @@
                 overlayPainter.drawStops(canvas, item.route?.waypoints ?? [], data, plot, { fontScale: $fontScale, ground, ink });
             }
         }
-        overlayPainter.drawMarks(canvas, marks, plot, greys);
+        overlayPainter.drawMarks(canvas, marks, plot, greys, markHeight);
         if (cursor.shown) {
             cursor.draw(canvas, { accent, ground, contentBottom, contentLeft, contentRight, contentTop, fontScale: $fontScale });
         }
@@ -148,6 +148,8 @@
     export let note: (index: number) => string | undefined = null;
     /** what needs attention along the route, drawn under the profile and tapped to focus */
     export let marks: ProfileMark[] = [];
+    /** dip: how thick the marks are under the plot, the room under it grows with them */
+    export let markHeight = MARK_HEIGHT;
     /** the fill's colours when a lens has its own, else the grade's if `showProfileGrades` */
     export let fill: ProfileFillStop[] = null;
     /** the grade fill steps back, for what the lens lays over it */
@@ -577,7 +579,7 @@
                 chartView.minOffset = 0;
                 // the mini chart sits under the widget's own title line, so it needs little headroom, and just the room for the marks under it
                 // with the readout above, the highlight needs no room of its own
-                chartView.setExtraOffsets(0, mini ? 6 : inCard ? OVERLAY_ROOM : 24, mini ? 4 : 10, mini ? MINI_FOOT_ROOM : inCard ? 0 : 10);
+                chartView.setExtraOffsets(0, mini ? 6 : inCard ? OVERLAY_ROOM : 24, mini ? 4 : 10, mini ? Math.max(MINI_FOOT_ROOM, markHeight + 8) : inCard ? 0 : 10);
                 if (mini) {
                     chartView.legend.enabled = false;
                     [leftAxis, xAxis].forEach((axis) => {
