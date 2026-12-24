@@ -16,6 +16,7 @@ import { projectOnRoute } from '~/utils/navigation';
 import { createGainAccumulator } from '~/routeFeatures/profile/gain';
 import { type RawInstruction, type ValhallaProfile, instructionsFromResult } from '~/utils/routing';
 import { type Junction, type LookAhead, parseLookAhead } from '~/routeFeatures/junctions/junctions';
+import { type buildLoopRequest, parseLoopAnswer } from '~/features/loops/loopRequest';
 import { TRACE_JUNCTION_ATTRIBUTES, junctionsFromTrace } from '~/routeFeatures/junctions/traceJunctions';
 import type { TravelProfile } from '~/routeFeatures/junctions/travelMode';
 import { statsProfile } from '~/utils/routeAnalysis/activity';
@@ -851,6 +852,15 @@ class PackageService extends Observable {
             return null;
         }
         return parseLookAhead(await service.callAsync('lookAhead', [lat, lon, bearing, length, profile]));
+    }
+
+    /** The SDK's `roundTrip`: loops of a given length from a place. Offline only, the official Valhalla has no such action. */
+    async roundTrip(request: ReturnType<typeof buildLoopRequest>) {
+        const service = this.offlineRoutingSearchService();
+        if (!service) {
+            return null;
+        }
+        return parseLoopAnswer(await service.callAsync('roundTrip', [JSON.stringify(request)]));
     }
 
     async fetchStats({ item, positions, profile, route }: { positions?: MapPos[]; item?; route?: Route; profile?: ValhallaProfile }) {

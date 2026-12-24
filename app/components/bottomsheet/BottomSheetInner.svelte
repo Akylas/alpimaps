@@ -588,6 +588,7 @@
 
             if (isRoute) {
                 await mapContext.mapModules.directionsPanel.cancel(false);
+                await mapContext.mapModules.loopPanel.cancel(false);
             }
             if (item.route) {
                 itemsModule.takeItemPicture(item);
@@ -689,7 +690,8 @@
             let updateWithUserLocation = true;
             if (itemIsRoute && !item.id) {
                 updateWithUserLocation = false;
-                const points = mapContext.mapModules.directionsPanel.getFeatures().filter((s) => s.geometry.type === 'Point');
+                // a loop is not in the planner: its points are the ones of the route
+                const points = (item.route?.waypoints ?? mapContext.mapModules.directionsPanel.getFeatures()).filter((s) => s.geometry.type === 'Point');
                 location = { lat: (points[0].geometry as Point).coordinates[1], lon: (points[0].geometry as Point).coordinates[0] };
                 aimingItems = points.slice(1);
             }

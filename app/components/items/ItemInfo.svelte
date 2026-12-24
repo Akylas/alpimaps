@@ -2,6 +2,7 @@
     // The page of a place (v8): its map, what it says about itself as tiles and cards, and the way to edit it once it is saved.
     // The cards come from the place's OSM tags (`infoCards.ts`), loaded online the first time and kept with the saved place.
     import { AccessibilityRole } from '@nativescript/core';
+    import { loopPanelOpen } from '~/features/loops/loopStore';
     import { openUrl } from '@akylas/nativescript/utils';
     import { share } from '@akylas/nativescript-app-utils/share';
     import { confirm } from '@nativescript-community/ui-dialogs';
@@ -211,7 +212,7 @@
             mapContext.mapModules.directionsPanel.addStartOrStopPoint({ lat, lon }, item.properties);
         }
     }
-    $: canGetDirections = item.geometry?.type === 'Point';
+    $: canGetDirections = item.geometry?.type === 'Point' && !$loopPanelOpen;
 </script>
 
 <appPage backgroundColor={colorCanvas}>
