@@ -131,13 +131,21 @@ internal fun bindTrainRow(context: Context, views: RemoteViews, row: TrainRow, n
     palette.textColor(views, R.id.tf_chip, textColor)
     palette.tintBackground(views, R.id.tf_chip, backgroundColor)
     bindTrackTile(context, views, row, palette, short = false)
+    // the seats of the train, and one tap to its ticket; never the code itself, which a lock screen would show
+    val ticketKey = row.ticketLegKey
+    views.setViewVisibility(R.id.tf_ticket_row, if (row.seatLine != null || ticketKey != null) View.VISIBLE else View.GONE)
+    views.setTextViewText(R.id.tf_seats, row.seatLine ?: "")
+    views.setViewVisibility(R.id.tf_ticket, if (ticketKey != null) View.VISIBLE else View.GONE)
+    if (ticketKey != null) {
+        views.setOnClickPendingIntent(R.id.tf_ticket, ticketIntent(context, ticketKey))
+    }
 }
 
 /** The small row of the collapsed notification: what to do first, the countdown, the track tile. */
 internal fun bindCollapsedRow(context: Context, views: RemoteViews, row: TrainRow, now: Long, palette: Palette, timeFormat: java.text.DateFormat) {
     views.setTextViewText(R.id.tf_stop, row.notificationTitle(context, now, timeFormat))
     val label = listOfNotNull(row.trainName, row.trainNumber).joinToString(" ")
-    val line = context.getString(R.string.tf_notification_title, label, row.stopName)
+    val line = context.getString(R.string.tf_notification_title, label, row.stopName) + (row.seatLine?.let { " · $it" } ?: "")
     bindCountdown(context, views, R.id.tf_subtitle, row, now, line.replace("%", "%%") + " · " + context.getString(R.string.tf_in_countdown), line)
     bindTrackTile(context, views, row, palette, short = true)
 }

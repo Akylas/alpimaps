@@ -47,4 +47,30 @@
     <string name="tf_on_board_arrive">À bord · vers %1$s</string>
     <string name="tf_replan_here">Recalculer d\'ici</string>
     <string name="tf_detail_leaves">%1$s part à %2$s</string>
+
+    <string name="tf_coach_number">Voiture %1$s</string>
+    <string name="tf_coach_seat">V %1$s · P %2$s</string>
+    <plurals name="tf_seats">
+        <item quantity="one">Place %1$s</item>
+        <item quantity="other">Places %1$s</item>
+    </plurals>
+    <string name="tf_ticket">Billet</string>
+    <string name="tf_show_ticket">Voir le billet</string>
+    <string name="tf_next_seats">Ensuite : %1$s · %2$s</string>
+    <string name="tf_tickets_widget_label">Billets</string>
+    <string name="tf_tickets_widget_description">Le code du train que vous prenez, avec ses places.</string>
+    <string name="tf_tickets_title">Billets · %1$d sur %2$d</string>
+    <string name="tf_tickets_hint">Touchez le code pour l\'ouvrir en plein écran · flèches pour les autres codes</string>
+    <string name="tf_tickets_locked">Touchez pour afficher</string>
+    <string name="tf_tickets_locked_hint">Déverrouillez d\'abord</string>
+    <string name="tf_tickets_empty">Aucun billet. Partagez un .pkpass vers Alpi Maps.</string>
+    <string name="tf_tickets_previous">Code précédent</string>
+    <string name="tf_tickets_next">Code suivant</string>
+    <string name="tf_tickets_now">MAINTENANT</string>
+    <string name="tf_tickets_next_label">ENSUITE</string>
+    <string name="tf_tickets_coach_caption">VOITURE</string>
+    <string name="tf_tickets_seat_caption">PLACE</string>
+    <string name="tf_tickets_travellers">%1$d voyageurs, un code</string>
+    <string name="tf_tickets_who">%1$s · V %2$s P %3$s</string>
+    <string name="tf_tickets_code_of">Code %1$s</string>
 </resources>

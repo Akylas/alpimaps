@@ -1,0 +1,4 @@
+// draws the Aztec, QR, PDF417 and Code 128 codes of the tickets, for the widget and for the app
+dependencies {
+    implementation "com.google.zxing:core:3.5.4"
+}

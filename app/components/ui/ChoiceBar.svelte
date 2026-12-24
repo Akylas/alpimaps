@@ -2,7 +2,7 @@
     // A few modes picked by an icon (travel mode: walk, bike, car...), in a card of a settings sheet. iOS 26: the system segmented
     // control (the chosen mode shows its name), or with `variant="bar"` the system tab bar itself (a capsule of glass, its lens slides
     // to the chosen mode and follows a drag), through `ui-bottomnavigationbar`. Elsewhere (Android: a connected button group of
-    // Material 3 Expressive): the chosen one opens to show its name next to its icon.
+    // Material 3 Expressive, each one the Material button): the chosen one opens to show its name next to its icon.
     // A value and a callback, no store. An option has the glyph `icon` and, for the system bar, the native `image` (`res://ph_…`).
     import { AccessibilityRole, AccessibilityState } from '@nativescript/core';
     import { isEInk, isGlass } from '~/helpers/theme';
@@ -55,14 +55,35 @@
         <!-- the chosen one is wider: it holds its name -->
         <gridlayout columns={options.map((option) => (option.value === value ? '2.6*' : '*')).join(',')}>
             {#each options as option, index}
-                <gridlayout accessibilityLabel={option.title} accessibilityRole={AccessibilityRole.Button} accessibilityState={option.value === value ? AccessibilityState.Selected : AccessibilityState.Unchecked} accessible={true} class={classes('ui-choice', index === 0 && 'first', index === options.length - 1 && 'last', option.value === value && 'selected')} col={index} on:tap={() => option.value !== value && onChange?.(option.value)} on:longPress={(event) => option.value === value && onSettings?.(event)}>
-                    <label class="ui-choice-label" horizontalAlignment="center" lineBreak="end" maxLines={1} verticalAlignment="middle">
-                        <span fontFamily={$fonts.ph} fontSize={20} text={option.icon} />
-                        <span fontSize={15} text={option.value === value ? '  ' + option.title : ''} />
-                        <span fontFamily={$fonts.ph} fontSize={16} text={option.value === value && onSettings ? '  ph-sliders-horizontal' : ''} />
-                        <span color={isEInk ? 'white' : $colors.colorPrimary} fontFamily={$fonts.phf} fontSize={7} text={option.value === value && modified && !__ANDROID__ ? ' phf-circle' : ''} />
-                    </label>
-                </gridlayout>
+                {@const chosen = option.value === value}
+                {#if __ANDROID__}
+                    <!-- the Material button, empty, and over it the label, which takes no touch -->
+                    <mdbutton
+                        accessibilityLabel={option.title}
+                        accessibilityRole={AccessibilityRole.Button}
+                        accessibilityState={chosen ? AccessibilityState.Selected : AccessibilityState.Unchecked}
+                        class={classes('ui-choice', index === 0 && 'first', index === options.length - 1 && 'last', chosen && 'selected')}
+                        col={index}
+                        variant="flat"
+                        on:tap={() => !chosen && onChange?.(option.value)}
+                        on:longPress={(event) => chosen && onSettings?.(event)} />
+                    <gridlayout class="ui-choice-content" col={index} isUserInteractionEnabled={false}>
+                        <label class={classes('ui-choice-label', chosen && 'selected')} horizontalAlignment="center" lineBreak="end" maxLines={1} verticalAlignment="middle">
+                            <span fontFamily={$fonts.ph} fontSize={20} text={option.icon} />
+                            <span fontSize={15} text={chosen ? '  ' + option.title : ''} />
+                            <span fontFamily={$fonts.ph} fontSize={16} text={chosen && onSettings ? '  ph-sliders-horizontal' : ''} />
+                        </label>
+                    </gridlayout>
+                {:else}
+                    <gridlayout accessibilityLabel={option.title} accessibilityRole={AccessibilityRole.Button} accessibilityState={chosen ? AccessibilityState.Selected : AccessibilityState.Unchecked} accessible={true} class={classes('ui-choice', index === 0 && 'first', index === options.length - 1 && 'last', chosen && 'selected')} col={index} on:tap={() => !chosen && onChange?.(option.value)} on:longPress={(event) => chosen && onSettings?.(event)}>
+                        <label class="ui-choice-label" horizontalAlignment="center" lineBreak="end" maxLines={1} verticalAlignment="middle">
+                            <span fontFamily={$fonts.ph} fontSize={20} text={option.icon} />
+                            <span fontSize={15} text={chosen ? '  ' + option.title : ''} />
+                            <span fontFamily={$fonts.ph} fontSize={16} text={chosen && onSettings ? '  ph-sliders-horizontal' : ''} />
+                            <span color={isEInk ? 'white' : $colors.colorPrimary} fontFamily={$fonts.phf} fontSize={7} text={chosen && modified && !__ANDROID__ ? ' phf-circle' : ''} />
+                        </label>
+                    </gridlayout>
+                {/if}
             {/each}
         </gridlayout>
     </Surface>

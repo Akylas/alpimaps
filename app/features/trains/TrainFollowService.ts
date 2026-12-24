@@ -2,6 +2,8 @@ import { request } from '@nativescript-community/perms';
 import { Utils } from '@nativescript/core';
 import { writable } from 'svelte/store';
 import { addSncfRealtime } from '~/features/trains/SncfRealtimeService';
+import type { RealtimeSource } from '~/features/trains/tickets/operators';
+import { realtimeOverlay } from '~/features/trains/tickets/realtime';
 import { type TransitousItinerary, type TransitousLeg, type TransitousPlace, type TransitousStopTime, transitousService } from '~/features/trains/TransitousService';
 import {
     type ArrivalFollow,
@@ -45,6 +47,8 @@ class TrainFollowService {
     readonly followedIds = writable<string[]>([]);
     /** what the Following view draws: the follows and the last model of each */
     readonly followed = writable<{ follows: TrainFollow[]; models: Record<string, TrainModel> }>({ follows: [], models: {} });
+    /** the follows whose notification was swiped away: the Following list offers to show it again */
+    readonly hiddenNotifications = writable<string[]>([]);
     private refreshing: Promise<void>;
 
     constructor() {
@@ -61,7 +65,9 @@ class TrainFollowService {
         return JSON.parse(store().getModelsJson(context()));
     }
 
-    private syncFollowedIds() {
+    /** reads the store again: a notification swiped away changes it with no JS running */
+    syncFollowedIds() {
+        this.hiddenNotifications.set(JSON.parse(store().getHiddenNotificationsJson(context())));
         const follows = this.follows();
         this.followedIds.set(follows.map((follow) => follow.id));
         this.followed.set({ follows, models: this.models() });
@@ -71,8 +77,10 @@ class TrainFollowService {
         return this.add(buildArrivalFollow(stopTime, stopName, Date.now()));
     }
 
-    followItinerary(itinerary: TransitousItinerary, title: string) {
-        return this.add(buildItineraryFollow(itinerary, title, Date.now()));
+    /** `realtime`: where the delays of a train come from, by trip, for those whose operator is known (a ticket says it) */
+    followItinerary(itinerary: TransitousItinerary, title: string, realtime: Record<string, RealtimeSource> = {}) {
+        const follow = buildItineraryFollow(itinerary, title, Date.now());
+        return this.add(follow && { ...follow, legs: follow.legs.map((leg) => (realtime[leg.tripId] ? { ...leg, realtime: realtime[leg.tripId] } : leg)) });
     }
 
     private async add(follow?: TrainFollow): Promise<FollowResult> {
@@ -87,12 +95,19 @@ class TrainFollowService {
             return 'full';
         }
         if (result === store().RESULT_EXISTS) {
+            // following it again brings back a notification that was swiped away
+            this.showNotification(follow.id);
             return 'exists';
         }
         // a refresh already running did not see this follow
         await this.refreshing?.catch(() => undefined);
         await this.refreshAll(false);
         return 'added';
+    }
+
+    showNotification(id: string) {
+        store().setNotificationHidden(context(), id, false);
+        this.syncFollowedIds();
     }
 
     unfollow(id: string) {
@@ -102,7 +117,13 @@ class TrainFollowService {
 
     /** `force`: the user asked, so a fetch happens even when the last one is recent */
     refreshAll(force: boolean) {
-        this.refreshing ??= this.doRefreshAll(force).finally(() => (this.refreshing = null));
+        this.refreshing ??= this.doRefreshAll(force).finally(() => {
+            this.refreshing = null;
+            // a follow asked for far ahead may be due: it starts once this refresh is done (it waits for one itself)
+            if (trainFollowSupported) {
+                import('~/features/trains/tickets/ticketArming').then((arming) => arming.armDueFollows()).catch((error) => DEV_LOG && console.error('armDueFollows', error));
+            }
+        });
         return this.refreshing;
     }
 
@@ -126,7 +147,7 @@ class TrainFollowService {
             if (!place) {
                 return undefined;
             }
-            const [withDelay] = await addSncfRealtime(
+            const [withDelay] = await realtimeOverlay(leg.realtime)(
                 [{ place, mode: trip.mode, realTime: trip.realTime, headsign: trip.headsign ?? '', tripId: trip.tripId, tripShortName: trip.tripShortName, cancelled: trip.cancelled }],
                 arrivals
             );
@@ -183,6 +204,10 @@ class TrainFollowService {
             } else {
                 planNext(nextRefreshAt(now, arrivalMillisOf(follow, model && !('legs' in model) ? model : undefined), expiresAtOf(follow, model)));
             }
+        }
+        if (trainFollowSupported) {
+            // the day a follow asked for far ahead starts is a wake-up too
+            planNext(await import('~/features/trains/tickets/ticketArming').then((arming) => arming.nextArmAt()).catch(() => undefined));
         }
         if (failed) {
             nextAt = Math.min(nextAt ?? now + RETRY_DELAY, now + RETRY_DELAY);

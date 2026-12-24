@@ -23,7 +23,25 @@ declare namespace akylas {
                     static getModelsJson(context: globalAndroid.content.Context): string;
                     static addFollow(context: globalAndroid.content.Context, followJson: string): number;
                     static removeFollow(context: globalAndroid.content.Context, id: string): void;
+                    /** the ids of the follows whose notification the user swiped away */
+                    static getHiddenNotificationsJson(context: globalAndroid.content.Context): string;
+                    static setNotificationHidden(context: globalAndroid.content.Context, id: string, hidden: boolean): void;
                     static saveModel(context: globalAndroid.content.Context, id: string, modelJson: string): void;
+                }
+                class TrainTicketStore {
+                    static getLegsJson(context: globalAndroid.content.Context): string;
+                    static saveLegsJson(context: globalAndroid.content.Context, json: string): void;
+                    static getShowCodes(context: globalAndroid.content.Context): boolean;
+                    static setShowCodes(context: globalAndroid.content.Context, show: boolean): void;
+                }
+                class TicketCodes {
+                    /** black on white; `null` when the code cannot be drawn */
+                    static render(format: string, message: string, encoding: string, size: number): globalAndroid.graphics.Bitmap | null;
+                }
+                class TicketImport {
+                    /** the `pass.json` texts of the passes an intent carries, as a JSON array; `null` when it is not about passes */
+                    static consume(context: globalAndroid.content.Context, intent: globalAndroid.content.Intent): string | null;
+                    static readPasses(context: globalAndroid.content.Context, uris: string[]): string;
                 }
                 class TrainFollowScheduler {
                     static readonly ACTION_ALARM: string;

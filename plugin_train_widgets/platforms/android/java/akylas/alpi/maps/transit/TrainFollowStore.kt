@@ -33,7 +33,10 @@ internal data class TrainRow(
     /** the time on the row, when still to come: the countdown beside it ticks by itself, with no redraw */
     val countdownMillis: Long = 0L,
     /** a small line under the time: where the train comes from */
-    val detailText: String? = null
+    val detailText: String? = null,
+    /** the seats of the train, from its tickets; and the key of its ticket leg, when it has codes to show */
+    val seatLine: String? = null,
+    val ticketLegKey: String? = null
 )
 
 object TrainFollowStore {
@@ -45,6 +48,7 @@ object TrainFollowStore {
     private const val PREFS = "alpimaps_train_follow"
     private const val KEY_FOLLOWS = "follows"
     private const val KEY_MODELS = "models"
+    private const val KEY_HIDDEN = "hidden_notifications"
     private const val KEEP_AFTER_ARRIVAL = 60 * 60 * 1000L
 
     private fun prefs(context: Context) = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
@@ -53,6 +57,10 @@ object TrainFollowStore {
 
     private fun readModels(context: Context) = JSONObject(prefs(context).getString(KEY_MODELS, "{}"))
 
+    private fun readHidden(context: Context) = JSONArray(prefs(context).getString(KEY_HIDDEN, "[]"))
+
+    private fun JSONArray.ids() = (0 until length()).map { getString(it) }
+
     @JvmStatic
     @Synchronized
     fun getFollowsJson(context: Context): String = readFollows(context).toString()
@@ -60,6 +68,21 @@ object TrainFollowStore {
     @JvmStatic
     @Synchronized
     fun getModelsJson(context: Context): String = readModels(context).toString()
+
+    /** the follows whose notification the user swiped away: they stay followed, and come back when the user asks */
+    @JvmStatic
+    @Synchronized
+    fun getHiddenNotificationsJson(context: Context): String = readHidden(context).toString()
+
+    internal fun hiddenNotifications(context: Context): Set<String> = synchronized(this) { readHidden(context).ids().toSet() }
+
+    @JvmStatic
+    @Synchronized
+    fun setNotificationHidden(context: Context, id: String, hidden: Boolean) {
+        val ids = readHidden(context).ids().filter { it != id } + if (hidden) listOf(id) else emptyList<String>()
+        prefs(context).edit().putString(KEY_HIDDEN, JSONArray(ids).toString()).apply()
+        TrainNotifier.update(context)
+    }
 
     @JvmStatic
     @Synchronized
@@ -94,7 +117,8 @@ object TrainFollowStore {
         }
         val models = readModels(context)
         models.remove(id)
-        prefs(context).edit().putString(KEY_FOLLOWS, kept.toString()).putString(KEY_MODELS, models.toString()).apply()
+        val hidden = JSONArray(readHidden(context).ids().filter { it != id })
+        prefs(context).edit().putString(KEY_FOLLOWS, kept.toString()).putString(KEY_MODELS, models.toString()).putString(KEY_HIDDEN, hidden.toString()).apply()
         if (kept.length() == 0) {
             TrainFollowScheduler.cancel(context)
         }
@@ -117,6 +141,7 @@ object TrainFollowStore {
     /** widgets and notifications both follow the store: a notification must work with no widget placed */
     private fun onChanged(context: Context) {
         TrainWidgetProvider.updateAll(context)
+        TicketsWidgetProvider.updateAll(context)
         TrainNotifier.update(context)
     }
 

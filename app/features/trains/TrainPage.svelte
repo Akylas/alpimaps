@@ -25,6 +25,10 @@
     import { timeLeft } from '~/features/trains/followedLabels';
     import { estimatePosition, pathBetweenStops, stopsOfLeg } from '~/features/trains/livePosition';
     import { departureItinerary, followIdOf, itineraryFollowId } from '~/features/trains/trainFollow';
+    import { seatLineOf } from '~/features/trains/tickets/ticketLabels';
+    import { legsForFollow } from '~/features/trains/tickets/ticketPager';
+    import { showTicketsPage } from '~/features/trains/tickets/ticketActions';
+    import { ticketService } from '~/features/trains/tickets/ticketService';
     import { trainFollowSupported } from '~/features/trains/trainFollowSupported';
     import { trainStatusOf } from '~/features/trains/trainStatus';
     import { type MapLeg, stopRowsOf } from '~/features/trains/trainStops';
@@ -221,6 +225,19 @@
           ? { name: current.ref.name, color: current.ref.color, textColor: current.ref.textColor }
           : null;
 
+    // ---- the tickets of the trains: seats under each, and the pager one tap away
+    const { legs: ticketLegs } = ticketService;
+    $: tickets = follow?.kind === 'itinerary' ? legsForFollow(follow, $ticketLegs) : [];
+    $: followLegs = follow?.kind === 'itinerary' ? follow.legs : [];
+    const ticketOf = (tripId: string) => $ticketLegs.find((leg) => leg.tripId === tripId);
+    $: seatsLine = (tripId: string) => {
+        const ticket = ticketOf(tripId);
+        return ticket ? seatLineOf(ticket) : '';
+    };
+    function openTickets(tripId?: string) {
+        showTicketsPage({ followId: follow.id, openOn: ticketOf(tripId ?? refs[currentIndex]?.tripId)?.key }).catch(showError);
+    }
+
     // ---- following
     async function toggleFollow() {
         try {
@@ -298,6 +315,9 @@
                 <label class="ui-bar-subtitle" lineBreak="end" maxLines={1} text={subtitle} visibility={subtitle ? 'visible' : 'collapse'} />
             </stacklayout>
         </stacklayout>
+        {#if trainFollowSupported && tickets.length}
+            <AppBarItem icon="res://ph_qr_code" label={lc('tickets')} onTap={() => openTickets()} />
+        {/if}
         <AppBarItem icon="res://ph_arrows_clockwise" label={lc('refresh')} onTap={() => load(true)} />
         {#if journey && isFollowed}
             <AppBarItem icon="res://phf_bell_ringing" label={lc('train_followed')} onTap={toggleFollow} />
@@ -357,8 +377,18 @@
                     </gridlayout>
                 {/if}
 
+                {#if tickets.length && seatsLine(refs[currentIndex]?.tripId)}
+                    <gridlayout class="followed-card" columns="*,auto" margin="0 16 8 16">
+                        <label class="transit-sub" text={seatsLine(refs[currentIndex]?.tripId)} textWrap={true} verticalAlignment="middle" />
+                        <Button col={1} icon="ph-qr-code" kind="filled" label={lc('tickets')} onTap={() => openTickets()} />
+                    </gridlayout>
+                {/if}
+
                 {#if journey && card?.change}
                     <ChangeCard change={card.change} margin="0 16 8 16" onReplan={() => replan(card.legIndex)} />
+                    {#if seatsLine(followLegs[card.legIndex + 1]?.tripId)}
+                        <label class="transit-sub" margin="0 20 8 20" text={lc('ticket_next_seats', card.change.next.name, card.change.next.number ?? '', seatsLine(followLegs[card.legIndex + 1]?.tripId))} textWrap={true} />
+                    {/if}
                 {/if}
 
                 {#if trainFollowSupported && !journey && (isFollowed || (stopTime && current?.trip))}
@@ -379,6 +409,7 @@
                             <stacklayout col={1}>
                                 <label class="followed-title" fontSize={16} text={`${rows[viewIndex]?.from ?? ''} → ${rows[viewIndex]?.to ?? ''}`} textWrap={true} />
                                 <label class="transit-sub" text={[view.ref.number, view.trip ? lc('train_stops_count', Math.max(0, view.last - view.first - 1)) : ''].filter(Boolean).join(' · ')} />
+                                <label class="transit-sub" text={seatsLine(view.ref.tripId)} textWrap={true} visibility={seatsLine(view.ref.tripId) ? 'visible' : 'collapse'} />
                                 <stacklayout marginTop={6} orientation="horizontal" visibility={view.trip ? 'visible' : 'collapse'}>
                                     <Button icon="ph-caret-down" kind="text" label={lc('train_stops_count', view.trip ? Math.max(0, view.last - view.first - 1) : 0)} onTap={() => (expandedLegs = { ...expandedLegs, [view.ref.tripId]: !expandedLegs[view.ref.tripId] })} size="small" />
                                     <Button icon="ph-map-pin" kind="text" label={lc('transit_show_on_map')} onTap={() => showLeg(view)} size="small" />

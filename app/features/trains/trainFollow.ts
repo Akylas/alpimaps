@@ -1,3 +1,4 @@
+import type { RealtimeSource } from '~/features/trains/tickets/operators';
 import type { TransitousItinerary, TransitousLeg, TransitousPlace, TransitousStopTime } from '~/features/trains/TransitousService';
 
 export const MAX_FOLLOWS = 3;
@@ -202,6 +203,8 @@ export interface ItineraryLegFollow {
     toStopId: string;
     scheduledDepartureMillis: number;
     scheduledArrivalMillis: number;
+    /** where the delays of this train come from when its operator has a feed of its own (`tickets/operators.ts`); none: the SNCF one */
+    realtime?: RealtimeSource;
 }
 
 /** a trip with changes: the trains, in order, and the stops where we get on and off */

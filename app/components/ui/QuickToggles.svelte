@@ -1,7 +1,8 @@
 <script lang="ts">
     // The quick switches of a settings sheet: tiles with the icon above one word, up to four in a row, more wrapping into
     // balanced rows. They act on every tab and apply at once. A value and a callback each: the caller owns the state.
-    // A compact tile with a long press carries the tune glyph (UX rule 3).
+    // A compact tile with a long press carries the tune glyph (UX rule 3). A tile is the platform's button (iOS 26: the glass `mdbutton`,
+    // Android: the Material one, flat: ripple, shape morph, and a tap through the gesture handler like the other buttons).
     import { isGlass } from '~/helpers/theme';
     import { colors, fonts } from '~/variables';
     import { classes } from './classes';
@@ -23,12 +24,12 @@
         {#if compact}
             <!-- the tile (iOS 26: the glass button of the system, which reacts to the touch) and, over it, its content: the glyph and the title
                  centred on the height, the title wrapping on two lines, the tune glyph staying on the first one -->
-            {#if __IOS__ && isGlass}
+            {#if (__IOS__ && isGlass) || __ANDROID__}
                 <mdbutton
                     class={classes('ui-qtile', toggle.on && 'on')}
                     col={index % columns}
                     row={Math.floor(index / columns)}
-                    variant="glass"
+                    variant={__ANDROID__ ? 'flat' : 'glass'}
                     on:tap={() => toggle.onToggle()}
                     on:longPress={(event) => toggle.onLongPress?.(event)}
                 />
@@ -59,6 +60,19 @@
                 <span fontFamily={$fonts.ph} fontSize={24} text={toggle.icon} />
                 <span fontSize={11} fontWeight={toggle.on ? 'bold' : 'normal'} text={'\n' + toggle.title} />
             </mdbutton>
+        {:else if __ANDROID__}
+            <mdbutton
+                class={classes('ui-qtile', toggle.on && 'on', toggle.prominent && 'prominent')}
+                col={index % columns}
+                row={Math.floor(index / columns)}
+                variant="flat"
+                on:tap={() => toggle.onToggle()}
+                on:longPress={(event) => toggle.onLongPress?.(event)}
+            />
+            <gridlayout class="ui-qtile-content" col={index % columns} isUserInteractionEnabled={false} row={Math.floor(index / columns)} rows="*,auto">
+                <label class={classes('ui-qtile-icon', (toggle.on || toggle.prominent) && 'on')} fontFamily={$fonts.ph} horizontalAlignment="center" text={toggle.icon} verticalAlignment="top" />
+                <label class={classes('ui-qtile-title', (toggle.on || toggle.prominent) && 'on')} horizontalAlignment="center" lineBreak="end" maxLines={1} row={1} text={toggle.title} />
+            </gridlayout>
         {:else}
             <gridlayout class={classes('ui-qtile', toggle.on && 'on', toggle.prominent && 'prominent')} col={index % columns} row={Math.floor(index / columns)} rows="*,auto" on:tap={() => toggle.onToggle()} on:longPress={(event) => toggle.onLongPress?.(event)}>
                 <label class={classes('ui-qtile-icon', (toggle.on || toggle.prominent) && 'on')} fontFamily={$fonts.ph} horizontalAlignment="center" text={toggle.icon} verticalAlignment="top" />

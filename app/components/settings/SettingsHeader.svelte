@@ -34,10 +34,19 @@
 
 <gridlayout rows="auto,auto">
     <gridlayout columns="*,auto,auto" margin="10 16 0 16">
-        <stacklayout class="ui-donate" orientation="horizontal" verticalAlignment="center" on:tap={() => onSponsor()}>
-            <label class="ui-donate-heart" fontFamily={$fonts.phf} text="phf-heart" verticalAlignment="center" />
-            <label class="ui-donate-text" text={title} textWrap={true} verticalAlignment="center" />
-        </stacklayout>
+        {#if __ANDROID__}
+            <!-- the Material button, empty, and over it the heart and the words, which take no touch -->
+            <mdbutton class="ui-donate-fill" accessibilityLabel={title} variant="flat" on:tap={() => onSponsor()} />
+            <stacklayout class="ui-donate-content" isUserInteractionEnabled={false} orientation="horizontal" verticalAlignment="center">
+                <label class="ui-donate-heart" fontFamily={$fonts.phf} text="phf-heart" verticalAlignment="center" />
+                <label class="ui-donate-text" text={title} textWrap={true} verticalAlignment="center" />
+            </stacklayout>
+        {:else}
+            <stacklayout class="ui-donate" orientation="horizontal" verticalAlignment="center" on:tap={() => onSponsor()}>
+                <label class="ui-donate-heart" fontFamily={$fonts.phf} text="phf-heart" verticalAlignment="center" />
+                <label class="ui-donate-text" text={title} textWrap={true} verticalAlignment="center" />
+            </stacklayout>
+        {/if}
         {#if __ANDROID__}
             <image
                 accessibilityLabel="Liberapay"

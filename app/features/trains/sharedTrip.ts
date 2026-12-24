@@ -1,3 +1,4 @@
+import { sameStation } from '~/features/trains/stationName';
 import { RAIL_MODES, type TransitousItinerary, type TransitousLeg, type TransitousStopTime, transitousService } from '~/features/trains/TransitousService';
 import { lang } from '~/helpers/locale';
 
@@ -66,20 +67,6 @@ export function pickDepartures(stopTimes: TransitousStopTime[], departureMillis:
         .filter((stopTime) => Math.abs(Date.parse(stopTime.place.scheduledDeparture ?? stopTime.place.departure) - departureMillis) <= DEPARTURE_TOLERANCE)
         .sort((first, second) => rank(first) - rank(second))
         .slice(0, MAX_FIRST_TRAINS);
-}
-
-function normalizeName(name: string) {
-    return name
-        .normalize('NFD')
-        .replace(/[\u0300-\u036f]/g, '')
-        .toLowerCase()
-        .replace(/[^a-z0-9]+/g, ' ')
-        .trim();
-}
-
-function sameStation(first: string, second: string) {
-    const [firstName, secondName] = [normalizeName(first), normalizeName(second)];
-    return !!firstName && !!secondName && (firstName === secondName || firstName.includes(secondName) || secondName.includes(firstName));
 }
 
 function placesOf(trip: TransitousLeg) {

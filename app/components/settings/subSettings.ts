@@ -1,7 +1,7 @@
 import { ApplicationSettings } from '@nativescript/core';
 import type { TextFieldProperties } from '@nativescript-community/ui-textfield';
 import { get } from 'svelte/store';
-import { ROUTE_FEATURE_PAGE, sharedSettingItem, storeSwitch, unitStore } from '~/components/settings/settingsItems';
+import { ROUTE_FEATURE_PAGE, sharedSettingItem, storeSlider, storeSwitch, unitStore } from '~/components/settings/settingsItems';
 import { terrain3dSettingRows } from '~/components/map/terrain3dSettingRows';
 import { peakFinderSettingRows } from '~/components/peaks/peakFinderSettingRows';
 import type { GeoHandler } from '~/handlers/GeoHandler';
@@ -10,6 +10,7 @@ import { clock_24, lc } from '~/helpers/locale';
 import { colorTheme, colorThemeChoices, getColorThemeDisplayName, getThemeDisplayName, theme, themeChoices } from '~/helpers/theme';
 import { DEFAULT_IMPERIAL_UINTS, DEFAULT_METRIC_UINTS, availableUnits, unitFamilies, unitFamily } from '~/helpers/units';
 import { getMapContext } from '~/mapModules/MapModule';
+import { uiContrastBoost } from '~/stores/appearanceStore';
 import { allRouteFeatures } from '~/routeFeatures/registry';
 import { getNetworkCacheMaxAge, getNetworkCacheSize } from '~/services/networkCache';
 import { packageService } from '~/services/PackageService';
@@ -102,7 +103,8 @@ export function getSubSettings(id: string, geoHandler?: GeoHandler): any[] {
                     key: 'clock_24',
                     value: clock_24,
                     title: lc('hours_24_clock')
-                }
+                },
+                storeSlider(uiContrastBoost, lc('ui_contrast_boost'), 1, 3, 0.05, (value: number) => value.toFixed(2), lc('ui_contrast_boost_desc'))
             ];
         case 'units':
             return [

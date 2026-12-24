@@ -1,9 +1,12 @@
 import type { LineString } from 'geojson';
 import type { IItem, RouteInstruction } from '~/models/Item';
 import { packageService } from '~/services/PackageService';
-import type { OffRouteState, RouteProgress } from '~/utils/navigation';
+import type { OffRouteDetector, OffRouteState, RouteProgress } from '~/utils/navigation';
 import { computeRouteProgress, findClosestOnRoute } from '~/utils/navigation';
-import { type MapPos, distanceToEnd, toPosition } from '~/utils/geo';
+import { type MapPos, computeDistanceBetween, distanceToEnd, toPosition } from '~/utils/geo';
+
+/** meters past the gap to the road at which a fix still reads as being where the detour starts: a fix wanders */
+const DETOUR_START_MARGIN = 15;
 
 /**
  * Kept beside the route rather than spliced in: the navigated item is the user's own, often saved,
@@ -16,6 +19,8 @@ export interface NavigationDetour {
     rejoinIndex: number;
     totalDistance: number;
     totalTime: number;
+    /** meters from the user to where the detour starts, routing having snapped them to the nearest road */
+    startGap?: number;
 }
 
 export function positionsToGeoJSONLine(positions: MapPos[]): LineString {
@@ -63,6 +68,17 @@ export class NavigationRoute {
         this.item = item;
         this.positions = positions ?? packageService.getRouteItemPoses(item);
         this.detour = null;
+    }
+
+    /**
+     * Where the user is against the polyline they follow. A detour starts on the nearest road, which
+     * a user off road is `startGap` m from until they reach it: near its start, that is not leaving it.
+     */
+    measure(detector: OffRouteDetector, location: MapPos, now = Date.now()) {
+        const detour = this.detour;
+        const startRadius = detour?.startGap > 0 ? detour.startGap + DETOUR_START_MARGIN : 0;
+        const nearStart = startRadius > 0 && computeDistanceBetween(location, detour.positions[0]) <= startRadius;
+        return detector.update(location, this.activePositions, now, nearStart ? startRadius : 0);
     }
 
     /** meters of base route left from `index` to the end */

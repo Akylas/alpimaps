@@ -339,6 +339,14 @@
 
 // ---------------------------------------------------------------- chips and segments
 
+// a word or a glyph that is the platform's button (`TextButton`): the Material minimums undone, the class beside it draws it
+.ui-textbtn {
+    .ns-android & {
+        min-width: 0;
+        min-height: 0;
+    }
+}
+
 // a small value or filter: plain, not glass
 .ui-chip {
     height: 32;
@@ -435,6 +443,12 @@
     }
 }
 
+// Android: over the button, which is empty, with the same margin
+.ui-optionchip-content {
+    margin-right: 8;
+    padding: 0 14;
+}
+
 .ui-optionchip-label {
     font-size: 14;
     font-weight: 500;
@@ -446,7 +460,8 @@
     }
 }
 
-.ui-optionchip.on .ui-optionchip-label {
+.ui-optionchip.on .ui-optionchip-label,
+.ui-optionchip-label.on {
     font-weight: bold;
     color: var(--colorPrimary);
 
@@ -460,7 +475,8 @@
 }
 
 // the meter under the name: the shared `Progress`, 3 high, the share of the setting in the ink of the label
-.ui-optionchip .ui-optionchip-meter {
+.ui-optionchip .ui-optionchip-meter,
+.ui-optionchip-content .ui-optionchip-meter {
     height: 3;
     margin: 0 0 6 0;
     border-radius: 2;
@@ -475,7 +491,8 @@
     }
 }
 
-.ui-optionchip.on .ui-optionchip-meter {
+.ui-optionchip.on .ui-optionchip-meter,
+.ui-optionchip-meter.on {
     color: var(--colorPrimary);
 
     .ns-eink & {
@@ -753,6 +770,12 @@
     ripple-color: var(--colorPrimary);
 }
 
+// Android: over the button, which is empty, the same margin and height
+.ui-tab-content {
+    height: 54;
+    margin: 0 1;
+}
+
 .ui-tab-icon {
     height: 26;
     margin-top: 7;
@@ -795,7 +818,8 @@
     }
 }
 
-.ui-tab.active .ui-tab-icon {
+.ui-tab.active .ui-tab-icon,
+.ui-tab-icon.active {
     color: var(--colorPrimary);
 
     .ns-android & {
@@ -808,7 +832,8 @@
     }
 }
 
-.ui-tab.active .ui-tab-title {
+.ui-tab.active .ui-tab-title,
+.ui-tab-title.active {
     color: var(--colorPrimary);
     font-weight: bold;
 
@@ -1002,6 +1027,11 @@
     }
 }
 
+// Android: over the button, which is empty, the same margin
+.ui-choice-content {
+    margin: 0 1;
+}
+
 .ui-choice-label {
     text-align: center;
     vertical-text-alignment: center;
@@ -1012,7 +1042,8 @@
     }
 }
 
-.ui-choice.selected .ui-choice-label {
+.ui-choice.selected .ui-choice-label,
+.ui-choice-label.selected {
     font-weight: 600;
     color: var(--colorOnPrimary);
 
@@ -1059,6 +1090,18 @@
         border-color: black;
         border-radius: 12;
     }
+}
+
+// Android: the row is the Material button, empty, with its content over it
+.ui-donate-fill {
+    @extend .ui-donate;
+    min-width: 0;
+    min-height: 0;
+    padding: 0;
+}
+
+.ui-donate-content {
+    padding: 12 14;
 }
 
 .ui-donate-heart {
@@ -1379,6 +1422,13 @@
     padding: 0 12;
 }
 
+// Android: the words are the Material button, which takes the pill's padding for its own, so its touch fills the pill
+.ui-status-pill-text.ui-textbtn {
+    margin: 0 -12;
+    padding: 0 12;
+    height: 32;
+}
+
 .ui-status-pill-text {
     font-size: 13;
     font-weight: 600;
@@ -1478,6 +1528,7 @@
     ripple-color: var(--colorPrimary);
 
     .ns-android & {
+        min-width: 0;
         border-radius: 12;
         font-weight: 600;
         background-color: var(--colorSurfaceContainerHigh);

@@ -164,6 +164,30 @@
                 <data android:mimeType="application/gpx+xml"/>
                 <data android:mimeType="application/vnd.google-earth.kmz+xml"/>
             </intent-filter>
+            <!-- Apple Wallet passes (train tickets): shared, or opened with the app. One or several, or a bundle holding several -->
+            <intent-filter>
+                <action android:name="android.intent.action.SEND"/>
+                <action android:name="android.intent.action.SEND_MULTIPLE"/>
+                <action android:name="android.intent.action.VIEW"/>
+                <category android:name="android.intent.category.DEFAULT"/>
+                <data android:mimeType="application/vnd.apple.pkpass"/>
+                <data android:mimeType="application/vnd.apple.pkpasses"/>
+            </intent-filter>
+            <!-- a file manager or a mail app that does not know the type: the name tells -->
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW"/>
+                <category android:name="android.intent.category.DEFAULT"/>
+                <category android:name="android.intent.category.BROWSABLE"/>
+                <data android:scheme="content"/>
+                <data android:scheme="file"/>
+                <data android:host="*"/>
+                <data android:mimeType="*/*"/>
+                <data android:pathPattern="/.*\\.pkpass"/>
+                <data android:pathPattern="/.*\\..*\\.pkpass"/>
+                <data android:pathPattern="/.*\\..*\\..*\\.pkpass"/>
+                <data android:pathPattern="/.*\\.pkpasses"/>
+                <data android:pathPattern="/.*\\..*\\.pkpasses"/>
+            </intent-filter>
 
         </activity>
         <activity android:name="com.tns.ErrorReportActivity" android:exported="false" />

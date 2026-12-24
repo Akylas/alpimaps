@@ -4,6 +4,7 @@
     // iOS (see `_action-menu.scss`). The values live in the planner: this asks for them and tells it what changed.
     import { l, lc } from '~/helpers/locale';
     import { screenHeightDips, fonts } from '~/variables';
+    import Button from '~/components/ui/Button.svelte';
     import ChoiceBar from '~/components/ui/ChoiceBar.svelte';
     import SettingRow from '~/components/ui/SettingRow.svelte';
     import { MENU_WIDTH_ITEM } from '~/components/ui/menuLayout';
@@ -83,10 +84,7 @@
                 <label class={changedCount ? 'ui-menu-subtitle changed' : 'ui-menu-subtitle'} text={changedCount ? `${changedCount} ${l('ps_changed')}` : l('ps_default_settings')} />
             </stacklayout>
             <!-- only when something changed: there is nothing to reset otherwise -->
-            <label class="ui-pmenu-reset" col={2} verticalAlignment="middle" visibility={changedCount ? 'visible' : 'collapse'} on:tap={resetAll}>
-                <span fontFamily={$fonts.ph} text="ph-arrow-counter-clockwise " />
-                <span text={lc('ps_reset_all')} />
-            </label>
+            <Button col={2} icon="ph-arrow-counter-clockwise" kind="text" label={lc('ps_reset_all')} size="small" verticalAlignment="middle" visibility={changedCount ? 'visible' : 'collapse'} onTap={resetAll} />
         </gridlayout>
         {#if activities}
             <gridlayout class="ui-pmenu-activities">

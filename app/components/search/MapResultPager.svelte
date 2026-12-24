@@ -23,6 +23,7 @@
     import FloatingCard from '~/components/ui/FloatingCard.svelte';
     import RoundButton from '~/components/ui/RoundButton.svelte';
     import Surface from '~/components/ui/Surface.svelte';
+    import TextButton from '~/components/ui/TextButton.svelte';
     import { PLACE_CARD_HEIGHT, RESULT_PAGER_GAP, RESULT_PAGER_PEEK, RESULT_PAGER_PILL, RESULT_PAGER_SPACING, resultPagerBottom, resultPagerRise } from '~/components/ui/metrics';
     import PlaceCard from './PlaceCard.svelte';
     import type { PlaceAction, ResultItem } from './placeCardContent';
@@ -241,9 +242,13 @@
     <gridlayout clipToBounds={false} columns="auto,*,auto" height={RESULT_PAGER_PILL} margin={`0 16 ${RESULT_PAGER_GAP} 16`}>
         <!-- tapping the pill frames every result -->
         <Surface class="ui-status-pill" horizontalAlignment="left" interactive={true} kind="floating" onTap={fitAll} shape="capsule">
-            <gridlayout isUserInteractionEnabled={!(__IOS__ && isGlass)} on:tap={fitAll}>
-                <label class="ui-status-pill-text" text={lc('results_position', capitalize(query), selectedPageIndex + 1, oItems.length)} />
-            </gridlayout>
+            {#if __ANDROID__}
+                <TextButton class="ui-status-pill-text" text={lc('results_position', capitalize(query), selectedPageIndex + 1, oItems.length)} onTap={fitAll} />
+            {:else}
+                <gridlayout isUserInteractionEnabled={!(__IOS__ && isGlass)} on:tap={fitAll}>
+                    <label class="ui-status-pill-text" text={lc('results_position', capitalize(query), selectedPageIndex + 1, oItems.length)} />
+                </gridlayout>
+            {/if}
         </Surface>
         <RoundButton accessibilityLabel={lc('close')} col={2} floating={true} icon="ph-x" onTap={close} size="compact" />
     </gridlayout>

@@ -8,6 +8,13 @@
             </intent-filter>
             <meta-data android:name="android.appwidget.provider" android:resource="@xml/train_follow_widget_info" />
         </receiver>
+        <receiver android:name="akylas.alpi.maps.transit.TicketsWidgetProvider" android:exported="true" android:label="@string/tf_tickets_widget_label">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/tickets_widget_info" />
+        </receiver>
+        <receiver android:name="akylas.alpi.maps.transit.TicketPagerReceiver" android:exported="false" />
         <receiver android:name="akylas.alpi.maps.transit.TrainFollowActionReceiver" android:exported="false" />
         <receiver android:name="akylas.alpi.maps.transit.TrainFollowReceiver" android:exported="false" />
         <receiver android:name="akylas.alpi.maps.transit.TrainFollowBootReceiver" android:exported="false">

@@ -108,8 +108,13 @@ export function fillColouring(chosen: ProfileFillStop[] | null | undefined, prof
  * default would wash them out. Eink keeps that default: there the fill is a grey wedge behind the curve, and darkening it buries the
  * line in it.
  */
-export function colouredFillAlpha(greys: boolean, hasLensFill: boolean, fade: boolean) {
-    return greys ? DEFAULT_FILL_ALPHA : Math.round((hasLensFill ? LENS_FILL_ALPHA : GRADE_FILL_ALPHA) * (fade ? FADED_FILL_SHARE : 1));
+export function colouredFillAlpha(greys: boolean, hasLensFill: boolean, fade: boolean, boost = 1) {
+    return greys ? DEFAULT_FILL_ALPHA : boostFillAlpha(Math.round((hasLensFill ? LENS_FILL_ALPHA : GRADE_FILL_ALPHA) * (fade ? FADED_FILL_SHARE : 1)), boost);
+}
+
+/** A color screen that washes out (e-ink color) loses a faint wash entirely: the color boost of the map deepens the fill too. */
+export function boostFillAlpha(alpha: number, boost: number) {
+    return Math.min(255, Math.round(alpha * Math.max(1, boost)));
 }
 
 /** What the bubble of the cursor says, a line each: the point, then what the lens in use says of it. */
