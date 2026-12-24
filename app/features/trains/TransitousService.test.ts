@@ -1,4 +1,5 @@
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { NoNetworkError, TimeoutError } from '@akylas/nativescript-app-utils/error';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 vi.hoisted(() => {
     vi.stubGlobal('__APP_ID__', 'test');
@@ -7,7 +8,10 @@ vi.hoisted(() => {
 vi.mock('@nativescript/core', () => ({ knownFolders: { temp: () => ({ path: '/temp' }) }, path: { join: (...parts: string[]) => parts.join('/') } }));
 vi.mock('~/utils/massif', () => ({ massifIcon: () => '', massifIconFontFamily: '' }));
 const request = vi.hoisted(() => vi.fn());
-vi.mock('~/services/NetworkService', () => ({ maxAgeMonth: 0, networkService: { request, getCacheControl: () => 'max-age=1' } }));
+const network = vi.hoisted(() => ({ connected: true, forcedOffline: false }));
+vi.mock('@akylas/nativescript-app-utils/error', () => ({ NoNetworkError: class NoNetworkError extends Error {}, TimeoutError: class TimeoutError extends Error {} }));
+vi.mock('~/services/networkCache', () => ({ getNetworkCacheMaxAge: () => 5184000 }));
+vi.mock('~/services/NetworkService', () => ({ networkService: { request, get connected() { return network.connected; }, get forcedOffline() { return network.forcedOffline; } } }));
 vi.mock('~/features/trains/SncfRealtimeService', () => ({ addSncfRealtime: (stopTimes) => Promise.resolve(stopTimes) }));
 
 import { type TransitousStop, type TransitousStopTime, transitousService } from '~/features/trains/TransitousService';
@@ -57,5 +61,76 @@ describe('getRouteShapes', () => {
         const [params] = request.mock.calls[0];
         expect(params.toFile).toMatch(/^\/temp\/transit_lines_/);
         expect(params.headers['Content-Type']).toBe('application/octet-stream');
+    });
+});
+
+describe('getRouteShapes and the network', () => {
+    const cell = { min: { lat: 45.12, lon: 5.7 }, max: { lat: 45.2, lon: 5.8 } };
+
+    beforeEach(() => {
+        request.mockReset();
+        network.connected = true;
+        network.forcedOffline = false;
+    });
+
+    it('asks the same url for the same cell, the one the disk cache has the answer of', async () => {
+        request.mockResolvedValue('/temp/lines.json');
+        await transitousService.getRouteShapes(cell);
+        await transitousService.getRouteShapes({ min: { ...cell.min }, max: { ...cell.max } });
+        const [first, second] = request.mock.calls.map(([params]) => params.queryParams);
+        expect(first).toEqual({ zoom: 15, min: '45.12,5.7', max: '45.2,5.8' });
+        expect(second).toEqual(first);
+    });
+
+    it('asks the network, and the lifetime of the network cache setting that keeps the answer, while online', async () => {
+        request.mockResolvedValue('/temp/lines.json');
+        await transitousService.getRouteShapes(cell);
+        expect(request).toHaveBeenCalledTimes(1);
+        expect(request.mock.calls[0][0].cachePolicy).toBeUndefined();
+        expect(request.mock.calls[0][0].forceCacheMaxAge).toBe(5184000);
+        expect(request.mock.calls[0][0].headers['Cache-Control']).toBeUndefined();
+    });
+
+    it('reads the cache alone when the app is set offline, without trying the network', async () => {
+        network.forcedOffline = true;
+        request.mockResolvedValue('/temp/lines.json');
+        expect(await transitousService.getRouteShapes(cell)).toBe('/temp/lines.json');
+        expect(request).toHaveBeenCalledTimes(1);
+        expect(request.mock.calls[0][0].cachePolicy).toBe('offlineCache');
+    });
+
+    it('asks the network even when the system says there is none: that word is wrong at times', async () => {
+        network.connected = false;
+        request.mockResolvedValue('/temp/lines.json');
+        await transitousService.getRouteShapes(cell);
+        expect(request).toHaveBeenCalledTimes(1);
+        expect(request.mock.calls[0][0].cachePolicy).toBeUndefined();
+    });
+
+    it('says there is no network when iOS fails natively and the cache has nothing', async () => {
+        request.mockRejectedValue(Object.assign(new Error('The Internet connection appears to be offline'), { statusCode: -1 }));
+        await expect(transitousService.getRouteShapes(cell)).rejects.toBeInstanceOf(NoNetworkError);
+    });
+
+    it('falls back to the cache when the network fails', async () => {
+        request.mockRejectedValueOnce(new Error('unknown host')).mockResolvedValueOnce('/temp/cached.json');
+        expect(await transitousService.getRouteShapes(cell)).toBe('/temp/cached.json');
+        expect(request.mock.calls[1][0].cachePolicy).toBe('offlineCache');
+    });
+
+    it('says there is no network when the cache has not the cell either', async () => {
+        network.forcedOffline = true;
+        request.mockRejectedValue(new Error('504 Unsatisfiable Request (only-if-cached)'));
+        await expect(transitousService.getRouteShapes(cell)).rejects.toBeInstanceOf(NoNetworkError);
+    });
+
+    it('says there is no network when the request timed out and the cache has nothing', async () => {
+        request.mockRejectedValue(new TimeoutError({}));
+        await expect(transitousService.getRouteShapes(cell)).rejects.toBeInstanceOf(NoNetworkError);
+    });
+
+    it('lets the error of the server through when the network was there and the cache has nothing', async () => {
+        request.mockRejectedValue(new Error('500'));
+        await expect(transitousService.getRouteShapes(cell)).rejects.toThrow('500');
     });
 });

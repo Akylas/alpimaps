@@ -8,7 +8,7 @@
     import type { Entry } from '@nativescript-community/ui-chart/data/Entry';
     import { Highlight } from '@nativescript-community/ui-chart/highlight/Highlight';
     import { SwipeMenu } from '@nativescript-community/ui-collectionview-swipemenu';
-    import { showBottomSheet } from '@nativescript-community/ui-bottomsheet/svelte';
+    import { showSettingsSheet } from '~/components/ui/sheetOptions';
     import { HorizontalPosition, VerticalPosition } from '@nativescript-community/ui-popover';
     import { Application, ApplicationSettings, Color, Utils, View } from '@nativescript/core';
     import { debounce } from '@nativescript/core/utils';
@@ -16,9 +16,12 @@
     import { onDestroy, onMount, tick } from 'svelte';
     import { NativeViewElementNode } from '@nativescript-community/svelte-native/dom';
     import { Writable, get } from 'svelte/store';
-    import BottomSheetInfoView from '~/components/bottomsheet/BottomSheetInfoView.svelte';
     import { type HeaderCollapse, collapseAt, planCollapse } from '~/components/bottomsheet/bottomSheetCollapse';
+    import ItemSheetHeader from '~/components/bottomsheet/ItemSheetHeader.svelte';
     import RouteStatTiles from '~/components/bottomsheet/RouteStatTiles.svelte';
+    import Button from '~/components/ui/Button.svelte';
+    import RoundButton from '~/components/ui/RoundButton.svelte';
+    import Surface from '~/components/ui/Surface.svelte';
     import { showRoutePage } from '~/routeFeatures/page/index';
     import { beginNavigation } from '~/routeFeatures/ride/start';
     import { navigationService } from '~/services/NavigationService';
@@ -31,14 +34,17 @@
         openItemWeather,
         openItemWeatherAlternate,
         openItemWikipedia,
+        getItemMenuHeader,
+        type ItemMenuAction,
+        getSharePage,
         searchItemOnWeb,
         shareItem,
         shareItemPosition,
         showItemAstronomy,
         showItemInformation
     } from '~/mapModules/itemActions';
-    import { sortItemActions } from '~/mapModules/itemActionOrder';
-    import { type MapItemAction, featureClaimsItem, featureItemActions, featureLeadingActions } from '~/mapModules/mapFeatures';
+    import { itemActionGroup, sortItemActions } from '~/mapModules/itemActionOrder';
+    import { type MapItemAction, featureClaimsItem, featureItemActions, featureKeptBuiltInActions, featureLeadingActions } from '~/mapModules/mapFeatures';
     import type { Item, RouteInstruction } from '~/models/Item';
     import { networkService } from '~/services/NetworkService';
     import { packageService } from '~/services/PackageService';
@@ -47,7 +53,7 @@
     import { navigate } from '@shared/utils/svelte/ui';
     import { showSnack } from '@shared/utils/ui';
     import { surfaceColors } from '~/utils/routing';
-    import { hideLoading, openURL, showActionsGrid, showLoading, showPopoverMenu, showSlidersPopover, showToolTip } from '~/utils/ui/index.common';
+    import { hideLoading, openURL, showActionMenu, showLoading, showPopoverMenu, showSlidersPopover, showToolTip } from '~/utils/ui/index.common';
     import { colors, fontScaleMaxed, fonts } from '~/variables';
     import IconButton from '../common/IconButton.svelte';
     import { compareArrays } from '~/utils/utils';
@@ -69,25 +75,32 @@
     import { type RouteSheetCardLayout, lazyComponents, liveRouteFeatures, routeFeatures, routeSheetCards } from '~/routeFeatures/registry';
     import { screenWidthDips } from '~/variables';
 
-    $: ({ colorAccentContainer, colorBackground, colorError, colorHairline, colorOnPrimary, colorOnSurface, colorOnSurfaceVariant, colorOutlineSoft, colorPanel, colorPrimary } = $colors);
+    $: ({ colorError, colorPrimary } = $colors);
     const WEB_HEIGHT = 400;
-    // the title block over a band for the stats and the open state chip
-    const INFOVIEW_HEIGHT = 90;
-    // the route header's stat tiles, under its title band
-    const ROUTE_TILES_HEIGHT = 48;
-    // a route's title band: the icon tile with its option icons below; the title takes the height beside
-    const ROUTE_TITLE_HEIGHT = 70;
+    // the title block: the grabber, the title and its line (the sheet's top is the grabber's 8 over a 22 padding)
+    const INFOVIEW_HEIGHT = 76;
+    // the route header's stat tiles, under its title block: 4 of air over and under the 44 high tiles
+    const ROUTE_TILES_HEIGHT = 52;
+    const ROUTE_TITLE_HEIGHT = 76;
+    // what is left of the header at the top of the sheet once it has faded: the grabber's room
+    const COLLAPSED_TOP = 20;
+    // the clip of the swipe menu around the header, which draws nothing of its own
     const CARD_RADIUS = 20;
     const CARD_MARGIN = 6;
     /** the space above each card after the first, part of its row so the steps stay exact */
     const CARD_GAP = 4;
     // the actions row: a filled main button and a tonal one with their label, then round icon buttons
-    const ACTION_BUTTON_HEIGHT = 36;
+    const ACTION_BUTTON_HEIGHT = 40;
     const ACTION_BUTTON_GAP = 8;
-    const ACTION_ROW_PADDING = 12;
-    const ACTION_LABEL_PADDING = 14;
-    // the row's 10 over and under the buttons, under the card gap
-    const ACTIONS_HEIGHT = CARD_GAP + ACTION_BUTTON_HEIGHT + 20;
+    const ACTION_ROW_PADDING = 16;
+    const ACTION_LABEL_PADDING = 16;
+    // the glyph of a labelled button and the space after it
+    const ACTION_ICON_WIDTH = 22;
+    const ACTION_ROUND_GAP = 4;
+    // the round buttons of Android are wider than high, as drawn (keep in step with `.info-action`)
+    const ACTION_ROUND_WIDTH = __ANDROID__ ? 48 : 40;
+    // the buttons' 6 over and under
+    const ACTIONS_HEIGHT = ACTION_BUTTON_HEIGHT + 12;
     const OVERFLOW_ID = '__overflow';
     // the words of the labelled buttons; the others fall back on their own label, then their tooltip
     const ACTION_LABELS: Record<string, () => string> = {
@@ -101,33 +114,42 @@
     function actionLabel(action: { id: string; label?: string; tooltip?: string }) {
         return action.label ?? ACTION_LABELS[action.id]?.() ?? action.tooltip;
     }
-    // an estimate of the button's width: its icon, 6 of room and the label's text
+    // the label as the buttons draw it (16, semibold), measured: the words are not as wide as a letter count says
+    const labelPaint = new Paint();
+    labelPaint.setTextSize(16);
+    labelPaint.setFontWeight('600');
+    // the button's width: its padding, its icon and the space after it, and the label's text
     function labelledWidth(action: { id: string; label?: string; tooltip?: string }, scale: number) {
-        return ACTION_LABEL_PADDING * 2 + 18 + 6 + Math.ceil(actionLabel(action).length * 8 * scale);
+        return ACTION_LABEL_PADDING * 2 + ACTION_ICON_WIDTH + Math.ceil(labelPaint.measureText(actionLabel(action)) * scale);
     }
     function layoutActions(actions: typeof itemActions, mainId: string, width: number, scale: number) {
         const main = actions.find((action) => action.id === mainId);
         // a route's is its page, a place's its address or information
         let tonal = actions.find((action) => action.id === 'plan') ?? actions.find((action) => action.id === 'address') ?? actions.find((action) => action.id === 'information');
-        // every button takes its gap, so the row is one gap wider than its room
-        const room = width - CARD_MARGIN * 2 - ACTION_ROW_PADDING * 2 + ACTION_BUTTON_GAP;
-        const slot = ACTION_BUTTON_HEIGHT + ACTION_BUTTON_GAP;
+        // the last button's gap hangs over the padding
+        const room = width - ACTION_ROW_PADDING * 2;
+        const slot = ACTION_ROUND_WIDTH + ACTION_ROUND_GAP;
+        const labelledTotal = (candidates: typeof actions) => candidates.reduce((total, action) => total + labelledWidth(action, scale) + ACTION_BUTTON_GAP, 0);
         // too narrow for both words and the "…": the tonal one goes round
-        if (tonal && (main ? labelledWidth(main, scale) + ACTION_BUTTON_GAP : 0) + labelledWidth(tonal, scale) + ACTION_BUTTON_GAP + slot > room) {
+        if (tonal && labelledTotal([main, tonal].filter((action) => !!action)) + slot - ACTION_ROUND_GAP > room) {
             tonal = undefined;
         }
         const labelled = [main, tonal].filter((action) => !!action);
-        const used = labelled.reduce((total, action) => total + labelledWidth(action, scale) + ACTION_BUTTON_GAP, 0);
+        const used = labelledTotal(labelled);
         const rest = actions.filter((action) => !labelled.includes(action));
-        if (used + rest.length * slot <= room) {
+        if (used + rest.length * slot - ACTION_ROUND_GAP <= room) {
             return { labelled, round: rest, overflow: [] };
         }
         // the last slot is the "…"
-        const count = Math.max(0, Math.floor((room - used) / slot) - 1);
+        const count = Math.max(0, Math.floor((room - used + ACTION_ROUND_GAP) / slot) - 1);
         return { labelled, round: rest.slice(0, count), overflow: rest.slice(count) };
     }
-    function headerHeight(it: Item) {
-        return it?.route ? ROUTE_TITLE_HEIGHT + ROUTE_TILES_HEIGHT : INFOVIEW_HEIGHT;
+    // the title row grows with the lines of a long title, the title block reports what it takes
+    function titleRowHeight(it: Item, reported: number) {
+        return Math.max(it?.route ? ROUTE_TITLE_HEIGHT : INFOVIEW_HEIGHT, reported);
+    }
+    function headerHeight(it: Item, reported: number) {
+        return titleRowHeight(it, reported) + (it?.route ? ROUTE_TILES_HEIGHT : 0);
     }
 
     const mapContext = getMapContext();
@@ -149,7 +171,7 @@
     // the components load the first time a card has a height
     const cardComponents = lazyComponents();
     let chartLoadHighlightData = null;
-    let infoView: BottomSheetInfoView;
+    let infoView: ItemSheetHeader;
     let swipemenu: NativeViewElementNode<SwipeMenu>;
     let content: NativeViewElementNode<View>;
     let collapse: HeaderCollapse = null;
@@ -157,6 +179,7 @@
     // let showListView = false;
     // $: showListView = listViewAvailable && listViewVisible;
     let itemIsRoute = false;
+    let itemIsTileRoute = false;
     let itemIsEditingItem = false;
     let itemCanBeEdited = false;
     let itemCanBeAdded = false;
@@ -173,7 +196,7 @@
         mapContext.mapModule('userLocation').on('location', onNewLocation);
     });
     onDestroy(() => {
-        mapContext.mapModule('userLocation').on('location', onNewLocation);
+        mapContext.mapModule('userLocation').off('location', onNewLocation);
     });
 
     let dataToUpdateOnItemSelect = null;
@@ -255,6 +278,8 @@
             if (item) {
                 swipemenu?.nativeView?.close('right', 0);
                 itemIsRoute = !!item?.route;
+                // a waymarked route of the routes tiles: there is nothing to plan until it is saved
+                itemIsTileRoute = itemIsRoute && !item.id && (!!item.route.osmid || item.properties?.layer === 'route' || item.properties?.layer === 'routes');
                 itemIsEditingItem = !!item?.properties.editingId && item?.properties.editingId === mapContext.getEditingItem()?.id;
                 itemCanBeEdited = !!item && !!item.id && !itemIsEditingItem;
                 itemCanBeAdded = !!item && ((!item.id && !item.route?.osmid) || !!itemIsEditingItem);
@@ -321,7 +346,7 @@
     let builtInActions: SheetAction[];
     $: builtInActions = [
         { id: 'information', when: !!item && !itemIsRoute, text: 'mdi-information-outline', tooltip: lc('information') },
-        { id: 'plan', when: itemIsRoute, text: 'mdi-calendar-clock', tooltip: lc('plan') },
+        { id: 'plan', when: itemIsRoute && !itemIsTileRoute, text: 'mdi-calendar-clock', tooltip: lc('plan') },
         {
             id: 'save',
             when: itemCanBeAdded,
@@ -335,17 +360,17 @@
         { id: 'stats', when: itemIsRoute && itemCanQueryStats, text: 'mdi-chart-bar-stacked', tooltip: lc('road_stats') },
         { id: 'hide', when: !!item?.id && itemIsRoute, text: 'mdi-eye-off', tooltip: lc('hide') },
         { id: 'edit', when: itemCanBeEdited, text: 'mdi-pencil', tooltip: lc('edit') },
-        { id: 'web', when: !!item && (!itemIsRoute || (!!item.properties?.name && item.properties.hasRealName !== false)), text: 'mdi-web', tooltip: lc('search_web') },
-        { id: 'wikipedia', when: !itemIsRoute && !!item?.properties?.name, text: 'mdi-wikipedia', tooltip: lc('wikipedia') },
+        { id: 'web', when: !!item && (!itemIsRoute || (!!item.properties?.name && item.properties.hasRealName !== false)), text: 'ph-globe-hemisphere-west', tooltip: lc('search_web') },
+        { id: 'wikipedia', when: !itemIsRoute && !!item?.properties?.name, text: 'ph-book-open-text', tooltip: lc('wikipedia') },
         { id: 'weather', when: networkService.canCheckWeather && !itemIsRoute, text: 'mdi-weather-partly-cloudy', tooltip: lc('weather') },
         { id: 'astronomy', when: !itemIsRoute, text: 'mdi-weather-night', tooltip: lc('astronomy') },
-        { id: 'compass', when: (itemIsRoute && !item?.id) || !!currentLocation, text: 'mdi-compass-outline', tooltip: lc('compass') },
+        { id: 'compass', when: !itemIsRoute || !item?.id || !!currentLocation, text: 'ph-compass', tooltip: lc('compass') },
         { id: 'address', when: !!item && !itemIsRoute && !item.properties?.address, text: 'mdi-home-search-outline', label: lc('address'), tooltip: lc('get_address') },
         { id: 'share', when: true, text: 'mdi-share-variant', tooltip: lc('share') }
     ];
-    // an item a feature claims (a journey drawn from the itineraries sheet is not a place): only the feature's actions apply
+    // an item a feature claims (a journey drawn from the itineraries sheet is not a place): only the feature's actions apply, and the built-in ones it keeps
     $: itemActions = sortItemActions(
-        [...builtInActions.filter((action) => action.when && !featureClaimsItem(item)), ...featureActions.map((action) => ({ ...action, when: true }))],
+        [...builtInActions.filter((action) => action.when && (!featureClaimsItem(item) || featureKeptBuiltInActions(item).includes(action.id))), ...featureActions.map((action) => ({ ...action, when: true }))],
         // the order is in itemActionOrder.ts
         featureLeadingActions(item)
     );
@@ -384,33 +409,37 @@
         const handler = action['onLongPress'] ?? actionHandlers[action.id]?.long;
         return handler ? handler(event) : showToolTip(action.tooltip);
     }
-    async function showActionsPopover(actions: typeof itemActions, event, position?: { vertPos: VerticalPosition; horizPos: HorizontalPosition }) {
+    async function showActionsPopover(actions: typeof itemActions, event, bigActions: number, position?: { vertPos: VerticalPosition; horizPos: HorizontalPosition }) {
         try {
-            await showActionsGrid(
-                actions.map((action) => ({ id: action.id, name: action.tooltip, icon: action.text })),
+            // the share action opens its own formats in place, which run themselves
+            const picked = await showActionMenu(
                 {
-                    anchor: event.object,
-                    ...position,
-                    onPick: (picked) => {
-                        const action = actions.find((candidate) => candidate.id === picked.id);
-                        if (action) {
-                            runAction(action, event);
-                        }
-                    }
-                }
+                    ...getItemMenuHeader(item),
+                    bigActions,
+                    actions: actions.map<ItemMenuAction>((action) => ({
+                        id: action.id,
+                        name: action.tooltip,
+                        icon: action.text,
+                        order: action.order,
+                        group: itemActionGroup(action),
+                        ...(action.id === 'share' ? { page: getSharePage(item) } : { run: () => runAction(action, event) })
+                    }))
+                },
+                { anchor: event.object, ...position }
             );
+            await picked?.run?.();
         } catch (error) {
             showError(error);
         }
     }
     function showOverflowActions(event) {
-        return showActionsPopover(overflowActions, event, { vertPos: VerticalPosition.ABOVE, horizPos: HorizontalPosition.ALIGN_RIGHT });
+        return showActionsPopover(overflowActions, event, 0, { vertPos: VerticalPosition.ABOVE, horizPos: HorizontalPosition.ALIGN_RIGHT });
     }
     // the Mac right-click menu on the map: every action of the item it just selected
     export async function showActionsMenu(anchor: View) {
         await tick();
         if (itemActions.length) {
-            return showActionsPopover(itemActions, { object: anchor });
+            return showActionsPopover(itemActions, { object: anchor }, 3);
         }
     }
     // while navigating the elevation chart follows the service instead of walking the polyline a second time per fix
@@ -498,6 +527,8 @@
     export let innerWidth = null;
     export let innerHorizontalAlignment = null;
     export let steps;
+    /** the room under the last card for the home indicator or the gesture bar: the sheet reaches the screen edge and its steps include it */
+    export let bottomInset = 0;
     /** the sheet's current step */
     export let stepIndex = 0;
     export let navigationInstructions: {
@@ -537,6 +568,20 @@
         }
     }
 
+    // what the title block takes, 0 until it is laid out
+    let titleBlockHeight = 0;
+    let plannedTitleBlock = 0;
+    $: if (titleBlockHeight !== plannedTitleBlock) {
+        plannedTitleBlock = titleBlockHeight;
+        updateSteps();
+    }
+
+    let plannedInset = bottomInset;
+    $: if (bottomInset !== plannedInset) {
+        plannedInset = bottomInset;
+        updateSteps();
+    }
+
     function updateSteps() {
         if (!item) {
             cards = [];
@@ -551,14 +596,14 @@
         // 0 always stays the first step: the sheet treats `steps[0] === 0` as its closed state and
         // gets stuck if it is missing
         const result = [0];
-        let total = headerHeight(item);
-        result.push(total);
+        let total = headerHeight(item, titleBlockHeight);
+        result.push(total + bottomInset);
         total += ACTIONS_HEIGHT;
-        result.push(total);
+        result.push(total + bottomInset);
         cards.forEach((layout) => {
             if (layout.height > 0) {
                 total += layout.height;
-                result.push(total);
+                result.push(total + bottomInset);
             }
         });
         // if (listViewAvailable) {
@@ -570,7 +615,7 @@
         //     result.push(total);
         // }
         // the header fades on the way to the profile: the steps from there leave its room to the map
-        const planned = planCollapse(result, cardStepIndex('profile'), headerHeight(item));
+        const planned = planCollapse(result, cardStepIndex('profile'), headerHeight(item, titleBlockHeight) - COLLAPSED_TOP);
         collapse = planned.collapse;
         if (compareArrays(steps, planned.steps) === false) {
             steps = planned.steps;
@@ -782,11 +827,12 @@
                 aimingItems = points.slice(1);
             }
             const CompassView = (await import('~/components/compass/CompassView.svelte')).default;
-            await showBottomSheet({
+            await showSettingsSheet({
                 parent: mapContext.getMainPage(),
                 view: CompassView,
-                transparent: true,
+                disableDimBackground: true,
                 props: {
+                    standalone: true,
                     location,
                     updateWithUserLocation,
                     aimingItems
@@ -992,48 +1038,38 @@
     }
 </script>
 
-<!-- one card per section, each with the sky panel's hairline: a half open sheet ends on a card edge -->
+<!-- one docked sheet: the title block, the actions and the cards sit plain on it. It stays put while the content moves up into the header's room -->
 <gridlayout {...$$restProps} id="bottomSheetInner" isPassThroughParentEnabled={true} width="100%">
+    <Surface class="info-sheet" horizontalAlignment={innerHorizontalAlignment} kind="sheet" visibility={item ? 'visible' : 'collapse'} width={innerWidth}>
+        <absolutelayout class="ui-grabber" marginTop={8} verticalAlignment="top" />
+    </Surface>
     <gridlayout
         bind:this={content}
         horizontalAlignment={innerHorizontalAlignment}
-        rows={[headerHeight(item), ACTIONS_HEIGHT, ...cards.map((layout) => layout.height)].join(',')}
+        rows={[headerHeight(item, titleBlockHeight), ACTIONS_HEIGHT, ...cards.map((layout) => layout.height), bottomInset].join(',')}
         width={innerWidth}
         on:tap={() => {}}>
         {#if loaded}
+            <!-- draws nothing: it only clips the drawers it slides in -->
             <swipemenu
                 bind:this={swipemenu}
-                backgroundColor={colorPanel}
-                borderColor={colorHairline}
                 borderRadius={CARD_RADIUS}
-                borderWidth={1}
                 closeAnimationDuration={100}
-                height={headerHeight(item)}
+                height={headerHeight(item, titleBlockHeight)}
                 leftSwipeDistance={0}
-                margin={`0 ${CARD_MARGIN}`}
                 openAnimationDuration={100}
                 rightSwipeDistance={0}
                 translationFunction={drawerTranslationFunction}
             >
-                <gridlayout prop:mainContent backgroundColor={colorPanel} borderRadius={CARD_RADIUS} rows={`${itemIsRoute ? ROUTE_TITLE_HEIGHT : INFOVIEW_HEIGHT},*`}>
-                    <BottomSheetInfoView
-                        bind:this={infoView}
-                        hoursChip={!itemIsRoute}
-                        iconLeft={30}
-                        iconTile={true}
-                        {item}
-                        marginBottom={itemIsRoute ? 2 : 36}
-                        marginLeft={62}
-                        propsBottom={30}
-                        showStats={!itemIsRoute}
-                        on:fetch={fetchHours}
-                        on:tap={() => itemIsRoute && zoomToItem()}
-                    >
-                        <activityindicator slot="above" busy={true} height={20} horizontalAlignment="right" verticalAlignment="top" visibility={updatingItem ? 'visible' : 'hidden'} width={20} />
-                    </BottomSheetInfoView>
+                <gridlayout prop:mainContent rows={`${titleRowHeight(item, titleBlockHeight)},*`}>
+                    <ItemSheetHeader bind:this={infoView} bind:blockHeight={titleBlockHeight} hoursChip={!itemIsRoute} {item} on:fetch={fetchHours} on:tap={() => itemIsRoute && zoomToItem()}>
+                        <activityindicator slot="above" busy={true} height={20} horizontalAlignment="right" marginRight={16} marginTop={12} verticalAlignment="top" visibility={updatingItem ? 'visible' : 'hidden'} width={20} />
+                    </ItemSheetHeader>
                     {#if itemIsRoute}
                         <RouteStatTiles
+                            docked={true}
                             {item}
+                            marginTop={4}
                             omit={collapse ? ['ascent'] : []}
                             row={1}
                             {sheetWidth}
@@ -1078,54 +1114,28 @@
                 </stacklayout>
             </swipemenu>
 
-            <gridlayout class="panel" borderRadius={CARD_RADIUS} colSpan={2} margin={`${CARD_GAP} ${CARD_MARGIN} 0 ${CARD_MARGIN}`} row={1}>
-                <stacklayout id="bottomsheetbuttons" orientation="horizontal" padding={`10 ${ACTION_ROW_PADDING}`} verticalAlignment="middle">
+            <gridlayout class="info-actions" row={1}>
+                <stacklayout id="bottomsheetbuttons" orientation="horizontal" verticalAlignment="middle">
                     {#each labelledActions as action (action.id)}
-                        {@const filled = action.id === mainActionId}
-                        {@const contentColor = filled ? (isEInk ? 'white' : colorOnPrimary) : isEInk ? colorOnSurface : colorPrimary}
-                        <gridlayout
+                        <Button
                             id={action.id}
-                            backgroundColor={filled ? (isEInk ? 'black' : colorPrimary) : isEInk ? null : colorAccentContainer}
-                            borderColor={colorOnSurface}
-                            borderRadius={ACTION_BUTTON_HEIGHT / 2}
-                            borderWidth={isEInk && !filled ? 1 : 0}
-                            height={ACTION_BUTTON_HEIGHT}
-                            horizontalAlignment="left"
-                            marginRight={ACTION_BUTTON_GAP}
-                            rippleColor={filled ? colorOnPrimary : colorPrimary}
-                            verticalAlignment="middle"
-                            on:tap={(event) => runAction(action, event)}
-                            on:longPress={(event) => longPressAction(action, event)}
-                        >
-                            <stacklayout horizontalAlignment="center" orientation="horizontal" padding={`0 ${ACTION_LABEL_PADDING}`} verticalAlignment="middle">
-                                <label color={contentColor} fontFamily={$fonts.mdi} fontSize={18} text={action.text} verticalAlignment="middle" />
-                                <label color={contentColor} fontSize={14 * labelScale} fontWeight="500" maxLines={1} paddingLeft={6} text={actionLabel(action)} verticalAlignment="middle" />
-                            </stacklayout>
-                        </gridlayout>
+                            class="info-action-label"
+                            icon={action.text}
+                            iconFontFamily={$fonts.mdi}
+                            kind={action.id === mainActionId ? 'filled' : 'tonal'}
+                            label={actionLabel(action)}
+                            onLongPress={(event) => longPressAction(action, event)}
+                            onTap={(event) => runAction(action, event)} />
                     {/each}
                     {#each roundButtons as action (action.id)}
-                        <gridlayout
+                        <RoundButton
                             id={action.id}
-                            borderColor={colorOutlineSoft}
-                            borderRadius={ACTION_BUTTON_HEIGHT / 2}
-                            borderWidth={1}
-                            height={ACTION_BUTTON_HEIGHT}
-                            marginRight={ACTION_BUTTON_GAP}
-                            rippleColor={colorPrimary}
-                            verticalAlignment="middle"
-                            width={ACTION_BUTTON_HEIGHT}
-                            on:tap={(event) => runAction(action, event)}
-                            on:longPress={(event) => longPressAction(action, event)}
-                        >
-                            <label
-                                color={isEInk ? colorOnSurface : colorOnSurfaceVariant}
-                                fontFamily={$fonts.mdi}
-                                fontSize={20}
-                                horizontalAlignment="center"
-                                text={action.text}
-                                verticalAlignment="middle"
-                            />
-                        </gridlayout>
+                            class="info-action"
+                            icon={action.text}
+                            iconFontFamily={$fonts.mdi}
+                            size="bar"
+                            onLongPress={(event) => longPressAction(action, event)}
+                            onTap={(event) => runAction(action, event)} />
                     {/each}
                 </stacklayout>
             </gridlayout>
@@ -1134,8 +1144,7 @@
                     <svelte:component
                         this={$cardComponents[layout.id]}
                         bind:this={cardRefs[layout.id]}
-                        class="panel"
-                        borderRadius={CARD_RADIUS}
+                        class="info-card"
                         colSpan={2}
                         height={layout.height > 0 ? layout.height - CARD_GAP : 0}
                         {item}

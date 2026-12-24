@@ -98,6 +98,30 @@ describe('tabItems', () => {
     });
 });
 
+describe('the card of a group', () => {
+    it('gives the rows of a group their place in it, the tiles and headers none', () => {
+        const resolve = available(
+            switchOption('contours'),
+            { key: 'contoursOpacity', kind: 'slider' },
+            switchOption('lighting'),
+            switchOption('models_3d', { description: 'trees' }),
+            switchOption('label_occlusion', { description: 'hidden' })
+        );
+        const layers = tabItems('layers', resolve, (key) => key === 'contours', false);
+        expect(layers.map((item) => item['position'])).toEqual([undefined, undefined, 'only']);
+        const relief = tabItems('3d', resolve, nobodyOn, false);
+        expect(relief.map((item) => item['position'])).toEqual([undefined, undefined, 'first', 'last']);
+    });
+    it('draws the zoom accordion and its thresholds as one card', () => {
+        const zooms: Option[] = [
+            { key: 'city_min_zoom', kind: 'zoom' },
+            { key: 'path_min_zoom', kind: 'zoom' }
+        ];
+        expect(tabItems('display', available(...zooms), nobodyOn, false).map((item) => item['position'])).toEqual([undefined, 'only']);
+        expect(tabItems('display', available(...zooms), nobodyOn, true).map((item) => item['position'])).toEqual([undefined, 'first', 'middle', 'last']);
+    });
+});
+
 describe('itemsChange', () => {
     const header = (title: string): MapOptionItem<Option> => ({ type: 'sectionheader', title });
     const tiles = (...keys: string[]): MapOptionItem<Option> => ({ type: 'tiles', options: keys.map((key) => switchOption(key)) });
@@ -117,6 +141,12 @@ describe('itemsChange', () => {
         const previous = [header('a'), row('contours'), row('contoursOpacity'), header('b')];
         const next = [header('a'), row('contours'), header('b')];
         expect(itemsChange(previous, next)).toEqual({ start: 2, deleteCount: 1, insert: [] });
+    });
+    it('replaces a row whose place in its card changed', () => {
+        const alone: MapOptionItem<Option> = { type: 'row', option: switchOption('contours'), position: 'only' };
+        const first: MapOptionItem<Option> = { ...alone, position: 'first' };
+        const child: MapOptionItem<Option> = { type: 'row', option: switchOption('contoursOpacity'), position: 'last' };
+        expect(itemsChange([header('a'), alone], [header('a'), first, child])).toEqual({ start: 1, deleteCount: 1, insert: [first, child] });
     });
     it('replaces a row whose description opened', () => {
         const previous = [header('a'), row('x'), row('y')];

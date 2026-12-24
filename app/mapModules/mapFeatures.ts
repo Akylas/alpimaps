@@ -35,6 +35,8 @@ export interface MapMenuItem {
     section?: 'map' | 'tools' | 'data' | 'app';
     /** Lower sorts earlier; the built-in entries sit at 0. */
     order?: number;
+    /** A switch at the end of the row, on when true. A tap still runs the item. */
+    checked?: boolean;
     run: () => void | Promise<void>;
     onLongPress?: () => void | Promise<void>;
 }
@@ -65,8 +67,10 @@ export interface DirectionsPlace {
  */
 export interface DirectionsMode {
     id: string;
-    /** The icon of the mode's pill. */
+    /** The icon of the mode in the panel's travel mode bar. */
     icon: string;
+    /** Its name, shown on the bar while the mode is the chosen one. */
+    title: string;
     /** Lower sorts earlier. */
     order?: number;
     /** The pills of the options row while the mode is on, loaded the first time. They keep their own state. */
@@ -109,6 +113,8 @@ export interface MapFeature {
     leadingActions?: (item: IItem) => string[];
     /** The feature owns this item: the sheet's built-in actions do not apply to it, only the feature's own. */
     claimsItem?: (item: IItem) => boolean;
+    /** Built-in actions (by id) that still apply to an item the feature claims. */
+    keepsBuiltInActions?: string[];
     /** A tap on a map feature that becomes this item opens the sheet with its buttons. */
     showsItemButtons?: (item: IItem) => boolean;
     directionsModes?: DirectionsMode[];
@@ -173,6 +179,10 @@ export function featureLeadingActions(item: IItem): string[] {
 
 export function featureClaimsItem(item: IItem): boolean {
     return !!item && features.some((feature) => feature.claimsItem?.(item));
+}
+
+export function featureKeptBuiltInActions(item: IItem): string[] {
+    return item ? features.filter((feature) => feature.claimsItem?.(item)).flatMap((feature) => feature.keepsBuiltInActions ?? []) : [];
 }
 
 export function featureShowsItemButtons(item: IItem): boolean {

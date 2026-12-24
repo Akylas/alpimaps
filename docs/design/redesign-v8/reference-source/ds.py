@@ -55,7 +55,7 @@ def iconbtn(t,icon,kind='glass',size=44,active=False,isz=22,op=1):
         elif kind=='outline': st=f"border:1px solid {t['hair']};border-radius:{size/2}px;"
         else: st="background:transparent;border-radius:999px;"
         if active: st=f"background:{t['tintbg']};border-radius:{size/2}px;"; col=t['ontintbg']
-    return f'<button style="width:{size}px;height:{size}px;display:flex;align-items:center;justify-content:center;flex:none;{st}opacity:{op}">{ic(t,icon,isz,col,fill=active)}</button>'
+    return f'<button style="width:{size}px;height:{size}px;display:flex;align-items:center;justify-content:center;flex:none;{st}opacity:{op}">{ic(t,icon,isz,col,fill=active and not icon.startswith('dotsthree'))}</button>'
 # ---------- segmented ----------
 def seg(t,items,sel=0,w=300,h=None,icons=False):
     p=t['plat']; n=len(items)
@@ -546,11 +546,22 @@ def vrow(t,title,desc=None,value='',menu=True,icon=None):
     return lrow(t,title,desc,vchip(t,value,menu),icon=icon)
 def _tf(t):
     p=t['plat']; return f'font:{400 if p!="eink" else 600} {17 if p=="ios" else 16 if p=="and" else 15}px/1.2 {t["font"]}'
-def srow(t,title,desc,value,v,w):
-    """slider row: title and line, the value as a chip on the right, the slider under them"""
-    p=t['plat']; vp=11 if p=='ios' else 12
+def srow(t,title,desc,value,v,w,icon=None,info=False,action=None):
+    """slider row: title and line, the value as a chip on the right, the slider under them.
+    Everything extra lives on the title line, never in a column of its own, so the slider keeps the full card width:
+    icon = leading tile, info = a small glyph right after the title, action = ghost icon button after the chip (gear, sliders)."""
+    p=t['plat']; e=p=='eink'; vp=11 if p=='ios' else 12
     s=f'<div style="font:400 {13 if p!="and" else 14}px/1.2 {t["font"]};color:{t["ink2"]};margin-top:2px">{desc}</div>' if desc else ''
-    top=f'<div style="display:flex;align-items:flex-start;gap:12px"><div style="flex:1;min-width:0;padding-top:{4 if p=="ios" else 5}px"><div style="{_tf(t)}">{title}</div>{s}</div>{vchip(t,value)}</div>'
+    ink2='#000' if e else t['ink2']
+    inf=f'<span style="display:inline-block;vertical-align:-3px;margin-left:6px;line-height:0">{ic(t,"info",17,ink2 if e else t["ink3"])}</span>' if info else ''
+    lead=''
+    if icon:
+        if p=='ios': lead=f'<span style="width:32px;height:32px;border-radius:9px;background:{t["tint"]};display:flex;align-items:center;justify-content:center;flex:none;margin-top:1px">{ic(t,icon,18,t["ontint"],fill=True)}</span>'
+        elif p=='and': lead=f'<span style="width:40px;height:40px;border-radius:14px;background:{t["tintbg"]};display:flex;align-items:center;justify-content:center;flex:none">{ic(t,icon,22,t["ontintbg"])}</span>'
+        else: lead=f'<span style="width:34px;height:34px;border:1.5px solid #000;border-radius:9px;display:flex;align-items:center;justify-content:center;flex:none">{ic(t,icon,20,"#000")}</span>'
+    act=f'<span style="width:30px;height:{30 if p=="ios" else 32}px;display:flex;align-items:center;justify-content:center;flex:none;margin-left:-4px">{ic(t,action,21,ink2)}</span>' if action else ''
+    head,_,last=title.rpartition(' '); head=head+' ' if head else ''
+    top=f'<div style="display:flex;align-items:{"center" if icon else "flex-start"};gap:12px">{lead}<div style="flex:1;min-width:0;padding-top:{0 if icon else 4 if p=="ios" else 5}px"><div style="{_tf(t)}">{head}<span style="white-space:nowrap">{last}{inf}</span></div>{s}</div>{vchip(t,value)}{act}</div>'
     return f'<div style="box-sizing:border-box;padding:{vp}px 16px {vp+2}px;color:{t["ink"]}">{top}<div style="margin:12px 14px 0">{slider(t,v,w-32-28)}</div></div>'
 def segrow(t,title,desc,items,sel,w):
     p=t['plat']; vp=11 if p=='ios' else 12
@@ -634,11 +645,12 @@ def iconbtn(t,icon,kind='glass',size=44,active=False,isz=22,op=1):
         if active: st=tglass(t)+f"border-radius:{size/2}px;"; col=t['ontint']
     else:
         if kind in('glass','map'): st=f"background:{t['c_high']};box-shadow:{t['shadow']};border-radius:{size*.36:.0f}px;"
+        elif kind=='mapround': st=f"background:{t['c_high']};box-shadow:{t['shadow']};border-radius:{size/2}px;"
         elif kind=='tonal': st=f"background:{t['tintbg']};border-radius:{size/2}px;"; col=t['ontintbg']
         elif kind=='outline': st=f"border:2px solid {t['tint']};border-radius:{size/2}px;"
         else: st="background:transparent;border-radius:999px;"
-        if active: st=f"background:{t['tint']};border-radius:{size*.34:.0f}px;"; col=t['ontint']
-    return f'<button style="width:{size}px;height:{size}px;display:flex;align-items:center;justify-content:center;flex:none;{st}opacity:{op}">{ic(t,icon,isz,col,fill=active)}</button>'
+        if active: st=f"background:{t['tint']};border-radius:{size/2 if kind=='mapround' else size*.34:.0f}px;"; col=t['ontint']
+    return f'<button style="width:{size}px;height:{size}px;display:flex;align-items:center;justify-content:center;flex:none;{st}opacity:{op}">{ic(t,icon,isz,col,fill=active and not icon.startswith('dotsthree'))}</button>'
 _seg7=seg
 def seg(t,items,sel=0,w=300,h=None,icons=False):
     p=t['plat']; n=len(items)

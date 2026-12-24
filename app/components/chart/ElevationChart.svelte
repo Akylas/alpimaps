@@ -1,7 +1,7 @@
 <script lang="ts">
     import { packageService } from '~/services/PackageService';
     import { createNativeAttributedString } from '@nativescript-community/text';
-    import { Align, Canvas, DashPathEffect, LayoutAlignment, Paint, Path, StaticLayout, Style } from '@nativescript-community/ui-canvas';
+    import { Align, Canvas, Cap, DashPathEffect, LayoutAlignment, Paint, Path, StaticLayout, Style } from '@nativescript-community/ui-canvas';
     import { LineChart } from '@nativescript-community/ui-chart/charts';
     import type { HighlightEventData } from '@nativescript-community/ui-chart/charts/Chart';
     import { XAxisPosition } from '@nativescript-community/ui-chart/components/XAxis';
@@ -21,20 +21,25 @@
     import { isEInk, onThemeChanged } from '~/helpers/theme';
     import { lensInGreys } from '~/stores/mapStore';
     import { getMapContext } from '~/mapModules/MapModule';
-    import type { AscentSegment, IItem as Item } from '~/models/Item';
+    import type { IItem as Item } from '~/models/Item';
     import type { ProfileBracket, ProfileFillStop, ProfileMark, ProfileOverlay } from '~/routeFeatures/registry';
     import { showError } from '@shared/utils/showError';
     import { gradeBucketIndex, gradeColor, gradeShades } from '~/utils/grade';
     import { colors, fontScale, fonts } from '~/variables';
     import { lc } from '~/helpers/locale';
     import { SDK_VERSION } from '@akylas/nativescript/utils';
-    let { colorBackground, colorOnPrimary, colorOnSurface, colorOnSurfaceVariant, colorOutline, colorOutlineVariant, colorPrimary } = $colors;
-    $: ({ colorBackground, colorOnPrimary, colorOnSurface, colorOnSurfaceVariant, colorOutline, colorOutlineVariant, colorPrimary } = $colors);
+    import { axisElevations, elevationSpace } from '~/components/chart/axisMarks';
+    let { colorBackground, colorOnSurface, colorOnSurfaceVariant, colorOnSurfaceVariant2, colorOutline, colorOutlineVariant, colorPrimary } = $colors;
+    $: ({ colorBackground, colorOnSurface, colorOnSurfaceVariant, colorOnSurfaceVariant2, colorOutline, colorOutlineVariant, colorPrimary } = $colors);
+    // the axis labels are the secondary ink, black on e-ink
+    $: axisTextColor = isEInk ? colorOnSurface : colorOnSurfaceVariant;
 
     /** what ui-chart fills a line set with by default, out of 255 */
     const DEFAULT_FILL_ALPHA = 85;
-    /** grade sections are read by colour, so their fill has to actually carry one */
-    const GRADE_FILL_ALPHA = 225;
+    /** the line carries the colour of a section at full strength, its fill is the wash under it */
+    const GRADE_FILL_ALPHA = 95;
+    /** a lens that has its own colours (a surface, a road) is read from its fill as much as from the line */
+    const LENS_FILL_ALPHA = 150;
     /** a lens that lays its own drawing over the profile leaves the grades this much of their fill */
     const FADED_FILL_SHARE = 0.38;
 
@@ -71,36 +76,11 @@
     highlightPaint.setStrokeWidth(1);
     highlightPaint.setTextSize(10);
 
-    const waypointsBackPaint = new Paint();
-    waypointsBackPaint.setColor(colorPrimary);
-
-    const waypointsPaint = new Paint();
-    waypointsPaint.fontFamily = 'osm';
-    waypointsPaint.setColor(colorOnPrimary);
-    waypointsPaint.setTextSize(8);
-    waypointsPaint.setTextAlign(Align.CENTER);
-
     const nstringPaint = new Paint();
     nstringPaint.setColor('#aaa');
     nstringPaint.setStrokeWidth(1);
     nstringPaint.setTextSize(12);
 
-    // chart labels sit on a semi opaque rounded plate, so they read over the grade fill and gridlines
-    const plateLabelPaint = new Paint();
-    const plateBackPaint = new Paint();
-    // TODO(cleanup): the older drawing helpers of this file (this one, the limit line renderers) still name the canvas `c`
-    function drawPlatedLabel(c: Canvas, lines: string[], x: number, top: number, paint: Paint, alignRight: boolean) {
-        const metrics = paint.getFontMetrics();
-        const lineHeight = metrics.descent - metrics.ascent;
-        const width = Math.max(...lines.map((line) => paint.measureText(line)));
-        const left = alignRight ? x - width : x;
-        plateBackPaint.color = new Color(isEInk ? '#ffffff' : colorBackground).setAlpha(210).hex;
-        c.drawRoundRect(left - 3, top - 1, left + width + 3, top + lines.length * lineHeight + 1, 4, 4, plateBackPaint);
-        const align = paint.getTextAlign();
-        paint.setTextAlign(Align.LEFT);
-        lines.forEach((line, index) => c.drawText(line, left, top - metrics.ascent + index * lineHeight, paint));
-        paint.setTextAlign(align);
-    }
     // what the lens lays over the profile: climb brackets over the curve, attention marks in a band under the plot
     const overlayPaint = new Paint();
     overlayPaint.setStyle(Style.STROKE);
@@ -110,11 +90,11 @@
     const overlayTextPaint = new Paint();
     overlayTextPaint.setFontWeight('bold');
     overlayTextPaint.setTextAlign(Align.LEFT);
-    /** how far over the summit a bracket stands, and how tall its ends are */
-    const BRACKET_LIFT = 8;
-    const BRACKET_END = 5;
-    const BRACKET_PLATE_GAP = 3;
+    /** how high over the plot the climb brackets stand, and how tall their ends are */
+    const BRACKET_ROW = 33;
+    const BRACKET_END = 4;
     const PLATE_PADDING = 4;
+    const PLATE_RADIUS = 3;
     // the marks lie in the room the axis labels leave under the plot
     const MARK_GAP = 0;
     const MARK_HEIGHT = 3;
@@ -132,8 +112,9 @@
         return kinds;
     }
     const laneTop = (lane: number) => MARK_GAP + lane * (MARK_HEIGHT + MARK_LANE_GAP);
-    /** the room over the plot for the plate of the highest bracket */
-    const BRACKET_ROOM = 24;
+    /** the room over the plot for the brackets, the bubble of the cursor and the summits' figures: without brackets, the last two */
+    const OVERLAY_ROOM = 45;
+    const OVERLAY_ROOM_NO_BRACKETS = 28;
     /** of the plot's height, the bottom part of it, and what is under it, a tap counts as on the marks */
     const MARK_HIT_HEIGHT = 0.1;
     /**
@@ -145,6 +126,19 @@
             super(limit, '');
         }
     }
+    // the markers of the profile: a ring on a summit, a numbered disc on a stop of the route
+    const RING_RADIUS = 5;
+    const RING_WIDTH = 2;
+    const SUMMIT_GAP = 4;
+    const STOP_RADIUS = 7;
+    const markerPaint = new Paint();
+    markerPaint.setStyle(Style.FILL);
+    const markerRingPaint = new Paint();
+    markerRingPaint.setStyle(Style.STROKE);
+    const markerTextPaint = new Paint();
+    markerTextPaint.setFontWeight('bold');
+    markerTextPaint.setTextAlign(Align.CENTER);
+
     function drawOverlay(canvas: Canvas) {
         const chartView = chart?.nativeView;
         // the widget draws the marks and what the lens lays over the plot, and nothing else of the overlay
@@ -162,30 +156,80 @@
         const pixelX = (distance: number) => contentLeft + ((distance - min) / (max - min)) * (contentRight - contentLeft);
         const pixelY = (elevation: number) => contentBottom - ((elevation - axisMinimum) / (axisMaximum - axisMinimum)) * (contentBottom - contentTop);
         const ink = isEInk ? '#000000' : colorOnSurface;
+        const ground = isEInk ? '#ffffff' : colorBackground;
+        const accent = isEInk ? colorOnSurface : colorPrimary;
         overlayPaint.color = ink;
-        overlayTextPaint.color = isEInk ? '#ffffff' : colorBackground;
+        overlayTextPaint.color = ink;
         overlayTextPaint.setTextSize(9 * $fontScale);
         const metrics = overlayTextPaint.getFontMetrics();
         const textHeight = metrics.descent - metrics.ascent;
-        overlay?.draw(canvas, { contentBottom, contentLeft, contentRight, contentTop, pixelX, pixelY, xTicks: chartView.xAxis.mEntries.slice(0, chartView.xAxis.mEntryCount), fontScale: $fontScale, isEInk: greys, ink: colorOnSurface, background: colorBackground, accent: isEInk ? colorOnSurface : colorPrimary, iconFontFamily: $fonts.mdi });
-        for (const { from, label, to, top } of brackets) {
+        overlay?.draw(canvas, { contentBottom, contentLeft, contentRight, contentTop, pixelX, pixelY, xTicks: chartView.xAxis.mEntries.slice(0, chartView.xAxis.mEntryCount), fontScale: $fontScale, isEInk: greys, ink: colorOnSurface, background: colorBackground, accent, iconFontFamily: $fonts.mdi });
+        // a climb is a bracket over the plot, its category on a plate that sits on the bracket's line
+        const bracketY = contentTop - BRACKET_ROW;
+        for (const { from, label, to } of brackets) {
             const start = Math.max(contentLeft, pixelX(from));
             const end = Math.min(contentRight, pixelX(to));
             if (end <= start) {
                 continue;
             }
-            const y = pixelY(top) - BRACKET_LIFT;
-            canvas.drawLine(start, y, end, y, overlayPaint);
-            canvas.drawLine(start, y, start, y + BRACKET_END, overlayPaint);
-            canvas.drawLine(end, y, end, y + BRACKET_END, overlayPaint);
+            canvas.drawLine(start, bracketY, end, bracketY, overlayPaint);
+            canvas.drawLine(start, bracketY, start, bracketY + BRACKET_END, overlayPaint);
+            canvas.drawLine(end, bracketY, end, bracketY + BRACKET_END, overlayPaint);
             if (label) {
-                // over the bracket, never on it: its width stays readable, a short climb at the edge keeps its label whole
                 const width = overlayTextPaint.measureText(label) + PLATE_PADDING * 2;
                 const left = Math.min(Math.max((start + end - width) / 2, contentLeft), contentRight - width);
-                const bottom = y - BRACKET_PLATE_GAP;
-                overlayFillPaint.color = ink;
-                canvas.drawRoundRect(left, bottom - textHeight - 2, left + width, bottom, 4, 4, overlayFillPaint);
-                canvas.drawText(label, left + PLATE_PADDING, bottom - 1 - metrics.descent, overlayTextPaint);
+                const top = bracketY - textHeight / 2 - 1;
+                overlayFillPaint.color = ground;
+                canvas.drawRoundRect(left, top, left + width, top + textHeight + 2, PLATE_RADIUS, PLATE_RADIUS, overlayFillPaint);
+                canvas.drawRoundRect(left, top, left + width, top + textHeight + 2, PLATE_RADIUS, PLATE_RADIUS, overlayPaint);
+                canvas.drawText(label, left + PLATE_PADDING, top + 1 - metrics.ascent, overlayTextPaint);
+            }
+        }
+        const data = item?.profile?.data;
+        if (!mini && data?.length) {
+            // the top of each ascent: a ring on the curve and its elevation over it
+            if (showAscents) {
+                markerRingPaint.color = accent;
+                markerRingPaint.setStrokeWidth(RING_WIDTH);
+                markerPaint.color = ground;
+                for (const { highestElevation, highestPointIndex } of item.profile.ascents ?? []) {
+                    const summit = data[highestPointIndex];
+                    const x = summit && pixelX(summit.d);
+                    if (!summit || x < contentLeft || x > contentRight) {
+                        continue;
+                    }
+                    const y = pixelY(summit.a);
+                    canvas.drawCircle(x, y, RING_RADIUS, markerPaint);
+                    canvas.drawCircle(x, y, RING_RADIUS, markerRingPaint);
+                    const text = convertElevation(highestElevation);
+                    const left = Math.min(x - overlayTextPaint.measureText(text) / 2, canvas.getWidth() - overlayTextPaint.measureText(text) - 2);
+                    canvas.drawText(text, Math.max(left, contentLeft), y - RING_RADIUS - SUMMIT_GAP - metrics.descent, overlayTextPaint);
+                }
+            }
+            // the stops of the route, numbered along it
+            if (showWaypoints) {
+                markerTextPaint.setTextSize(9 * $fontScale);
+                const textMetrics = markerTextPaint.getFontMetrics();
+                markerRingPaint.color = ground;
+                markerRingPaint.setStrokeWidth(1.5);
+                let stop = 0;
+                for (const { properties } of item.route?.waypoints ?? []) {
+                    const point = properties.showOnMap && properties.index > 0 ? data[properties.index] : null;
+                    if (!point) {
+                        continue;
+                    }
+                    stop++;
+                    const x = pixelX(point.d);
+                    if (x < contentLeft || x > contentRight) {
+                        continue;
+                    }
+                    const y = pixelY(point.a);
+                    markerPaint.color = ink;
+                    canvas.drawCircle(x, y, STOP_RADIUS, markerPaint);
+                    canvas.drawCircle(x, y, STOP_RADIUS, markerRingPaint);
+                    markerTextPaint.color = ground;
+                    canvas.drawText(String(stop), x, y - (textMetrics.ascent + textMetrics.descent) / 2, markerTextPaint);
+                }
             }
         }
         const lanes = markLanes();
@@ -199,8 +243,8 @@
             const top = contentBottom + laneTop(lanes.indexOf(kind));
             canvas.drawRoundRect(start, top, Math.max(end, start + MARK_MIN_WIDTH), top + MARK_HEIGHT, MARK_HEIGHT / 2, MARK_HEIGHT / 2, overlayFillPaint);
         }
-        if (popover && cursorShown) {
-            drawPopover(canvas);
+        if (cursorShown) {
+            drawCursor(canvas, { accent, ground, contentBottom, contentLeft, contentTop });
         }
         cursorShown = false;
     }
@@ -231,163 +275,82 @@
         return found;
     }
 
-    // the cursor's card, laid out once when the cursor moves. Blocks apart by a
-    // hairline: what is here, what is left of the ascent it is on, what is left of the route
-    const POPOVER_WIDTH = 132;
-    const POPOVER_PADDING = 7;
-    const POPOVER_BLOCK_GAP = 5;
-    /** how far from the middle the cursor has to go for the card to change side */
-    const POPOVER_SIDE_MARGIN = 12;
-    const POPOVER_EDGE = 4;
-    const popoverPaint = new Paint();
-    const popoverBackPaint = new Paint();
-    popoverBackPaint.setStyle(Style.FILL);
-    const popoverBorderPaint = new Paint();
-    popoverBorderPaint.setStyle(Style.STROKE);
-    popoverBorderPaint.setStrokeWidth(1);
-    // the hairline between the blocks stays well under the card's own border
-    const popoverCrossPaint = new Paint();
-    popoverCrossPaint.setStyle(Style.STROKE);
-    popoverCrossPaint.setStrokeWidth(1);
-    const popoverLinePaint = new Paint();
-    popoverLinePaint.setStyle(Style.STROKE);
-    popoverLinePaint.setStrokeWidth(0.5);
-    let popover: StaticLayout[] = null;
-    /** where the last draw put the cursor, which the card is beside */
+    // the cursor: the way done as a line along the plot's foot up to it, a line up from there to a dark bubble that says where the
+    // point is, and a ringed handle on the curve
+    const BUBBLE_GAP = 4;
+    const BUBBLE_PADDING = 7;
+    const BUBBLE_RADIUS = 5;
+    const BUBBLE_INK = '#14181B';
+    const PROGRESS_WIDTH = 3;
+    const START_DOT_RADIUS = 4.5;
+    const HANDLE_RADIUS = 6;
+    const HANDLE_WIDTH = 2.5;
+    const bubblePaint = new Paint();
+    bubblePaint.setStyle(Style.FILL);
+    const bubbleTextPaint = new Paint();
+    bubbleTextPaint.setFontWeight('bold');
+    bubbleTextPaint.setTextAlign(Align.LEFT);
+    const progressPaint = new Paint();
+    progressPaint.setStyle(Style.STROKE);
+    progressPaint.setStrokeWidth(PROGRESS_WIDTH);
+    progressPaint.setStrokeCap(Cap.ROUND);
+    const handlePaint = new Paint();
+    handlePaint.setStyle(Style.FILL);
+    const handleRingPaint = new Paint();
+    handleRingPaint.setStyle(Style.STROKE);
+    handleRingPaint.setStrokeWidth(HANDLE_WIDTH);
+    /** what the bubble says, a line each: none while the cursor is shown without it */
+    let bubble: string[] = null;
+    /** where the last draw put the cursor */
     let cursorX = 0;
-    /** the cursor was drawn in this frame: its card is only drawn with it */
+    let cursorY = 0;
+    /** the cursor was drawn in this frame: what goes with it is only drawn with it */
     let cursorShown = false;
-    let popoverBounds: { left: number; top: number; right: number; bottom: number } = null;
-    /** the card is on the side the cursor is not, so a finger on the cursor never lands on it */
-    let popoverSide: 'left' | 'right' = 'right';
-    interface PopoverSpan {
-        text: string;
-        fontFamily?: string;
-        fontSize?: number;
-        fontWeight?: string;
-        color?: string;
-    }
-    /** A row of figures side by side, an icon in front of each. */
-    function figuresRow(figures: { icon: string; color?: string; text: string }[], accent: string): PopoverSpan[] {
-        return figures.flatMap(({ color, icon, text }, position) => [
-            { text: position ? '   ' : '', fontSize: 11 },
-            { text: icon, fontFamily: $fonts.mdi, fontSize: 12, color: color ?? accent },
-            { text: '  ' + text, fontSize: 11, fontWeight: 'bold', color: colorOnSurface }
-        ]);
-    }
-    function buildPopover(
-        index: number,
-        entry: { d: number; a: number; g?: number; dp?: number; dm?: number },
-        params: { remainingDistance: number; remainingTime: number; dplus?: number; dmin?: number }
-    ) {
-        const accent = isEInk ? colorOnSurface : colorPrimary;
-        const caption = (text: string): PopoverSpan[] => [{ text: text + '\n', fontSize: 9, color: colorOnSurfaceVariant }];
-        const blocks: PopoverSpan[][] = [];
-        // the point: where it is, and what the lens says of it
+    let bubbleBounds: { left: number; top: number; right: number; bottom: number } = null;
+    function buildBubble(index: number, entry: { d: number; a: number; g?: number }) {
         const lensNote = note?.(index);
-        blocks.push([{ text: formatDistance(entry.d), fontSize: 13, fontWeight: 'bold', color: colorOnSurface }, ...(lensNote ? [{ text: '\n' + lensNote, fontSize: 10, color: accent }] : [])]);
-        // what the ground is like right here
-        const grade = entry.g || 0;
-        blocks.push(
-            figuresRow(
-                [
-                    { icon: 'mdi-triangle-outline', text: convertElevation(entry.a || 0) },
-                    { icon: 'mdi-angle-acute', color: gradeColor(grade), text: grade.toFixed(1) + ' %' }
-                ],
-                accent
-            )
-        );
-        // what is left of the ascent the point is on, up to its top
-        const ascent = item.profile?.ascents?.find((candidate) => index >= candidate.startIndex && index <= candidate.highestPointIndex);
-        const summit = ascent && item.profile.data[ascent.highestPointIndex];
-        if (summit && summit.d > entry.d) {
-            blocks.push([
-                ...caption(lc('cursor_ascent_left')),
-                ...figuresRow(
-                    [
-                        { icon: 'mdi-arrow-top-right', text: convertElevation(ascent.highestElevation - (entry.a || 0)) },
-                        { icon: 'mdi-arrow-expand-right', text: formatDistance(summit.d - entry.d) }
-                    ],
-                    accent
-                )
-            ]);
-        }
-        // what is left of the whole route
-        const total: { icon: string; text: string }[][] = [];
-        if (!isNaN(params.remainingDistance)) {
-            total.push([{ icon: 'mdi-flag-checkered', text: formatDistance(params.remainingDistance) + (!isNaN(params.remainingTime) ? ' · ' + convertDurationSeconds(params.remainingTime) : '') }]);
-        }
-        const climbed: { icon: string; text: string }[] = [];
-        if (!isNaN(entry.dp) && params.dplus - entry.dp > 0) {
-            climbed.push({ icon: 'mdi-arrow-top-right', text: convertElevation(params.dplus - entry.dp) });
-        }
-        if (!isNaN(entry.dm) && Math.abs(params.dmin - entry.dm) > 0) {
-            climbed.push({ icon: 'mdi-arrow-bottom-right', text: convertElevation(-(params.dmin - entry.dm)) });
-        }
-        if (climbed.length) {
-            total.push(climbed);
-        }
-        if (total.length) {
-            blocks.push([...caption(lc('cursor_route_left')), ...total.flatMap((row, position) => [...(position ? [{ text: '\n', fontSize: 11 }] : []), ...figuresRow(row, accent)])]);
-        }
-        popoverBackPaint.color = new Color(isEInk ? '#ffffff' : colorBackground).setAlpha(240).hex;
-        popoverBorderPaint.color = isEInk ? colorOnSurface : colorOutline;
-        popoverLinePaint.color = new Color(isEInk ? colorOnSurface : colorOutlineVariant).setAlpha(isEInk ? 120 : 70).hex;
-        popoverCrossPaint.color = isEInk ? colorOnSurface : colorOnSurfaceVariant;
-        popoverPaint.setTextSize(11 * $fontScale);
-        popover = blocks.map((spans) => new StaticLayout(createNativeAttributedString({ spans }), popoverPaint, POPOVER_WIDTH - POPOVER_PADDING * 2, LayoutAlignment.ALIGN_NORMAL, 1, 0, true));
+        bubble = [[formatDistance(entry.d), convertElevation(entry.a || 0), (entry.g || 0).toFixed(0) + ' %'].join(' · '), ...(lensNote ? [lensNote] : [])];
     }
-    /** The card goes when what it is beside moves: the chart is zoomed or panned, the sheet it is in dragged. */
-    function hideCard() {
-        if (popover) {
-            popover = null;
-            popoverBounds = null;
-            chart?.nativeView?.invalidate();
+    function drawCursor(canvas: Canvas, { accent, contentBottom, contentLeft, contentTop, ground }: { accent: string; ground: string; contentBottom: number; contentLeft: number; contentTop: number }) {
+        const x = Math.min(Math.max(cursorX, contentLeft), chart.nativeView.viewPortHandler.contentRight);
+        progressPaint.color = accent;
+        canvas.drawLine(contentLeft, contentBottom, x, contentBottom, progressPaint);
+        handlePaint.color = accent;
+        canvas.drawCircle(contentLeft, contentBottom, START_DOT_RADIUS, handlePaint);
+        let lineTop = contentTop;
+        bubbleBounds = null;
+        if (bubble) {
+            bubbleTextPaint.setTextSize(11 * $fontScale);
+            const metrics = bubbleTextPaint.getFontMetrics();
+            const lineHeight = metrics.descent - metrics.ascent;
+            const width = Math.max(...bubble.map((line) => bubbleTextPaint.measureText(line))) + BUBBLE_PADDING * 2;
+            const height = lineHeight * bubble.length + 6;
+            const left = Math.min(Math.max(x - width / 2, 2), canvas.getWidth() - width - 2);
+            const top = contentTop - BUBBLE_GAP - height;
+            bubblePaint.color = isEInk ? '#000000' : BUBBLE_INK;
+            canvas.drawRoundRect(left, top, left + width, top + height, BUBBLE_RADIUS, BUBBLE_RADIUS, bubblePaint);
+            bubbleTextPaint.color = '#ffffff';
+            bubble.forEach((line, position) => canvas.drawText(line, left + BUBBLE_PADDING, top + 3 - metrics.ascent + position * lineHeight, bubbleTextPaint));
+            bubbleBounds = { left, top, right: left + width, bottom: top + height };
+            lineTop = top + height;
         }
-    }
-    function drawPopover(canvas: Canvas) {
-        const { contentLeft, contentRight } = chart.nativeView.viewPortHandler;
-        const middle = (contentLeft + contentRight) / 2;
-        // a card that followed the cursor would flip under a finger crossing the middle: it stays on one side until the cursor is well on the other
-        if (cursorX > middle + POPOVER_SIDE_MARGIN) {
-            popoverSide = 'left';
-        } else if (cursorX < middle - POPOVER_SIDE_MARGIN) {
-            popoverSide = 'right';
-        }
-        const height = popover.reduce((total, layout) => total + layout.getHeight(), 0) + POPOVER_BLOCK_GAP * (popover.length - 1) + POPOVER_PADDING * 2;
-        const left = popoverSide === 'left' ? contentLeft + POPOVER_EDGE : contentRight - POPOVER_WIDTH - POPOVER_EDGE;
-        // at the very top of the chart's canvas, over the brackets: not in the plot, where the data's layers would lie over it
-        const top = 2;
-        canvas.drawRoundRect(left, top, left + POPOVER_WIDTH, top + height, 8, 8, popoverBackPaint);
-        canvas.drawRoundRect(left, top, left + POPOVER_WIDTH, top + height, 8, 8, popoverBorderPaint);
-        let y = top + POPOVER_PADDING;
-        popover.forEach((layout, position) => {
-            if (position > 0) {
-                // the hairline between two blocks
-                const line = y - POPOVER_BLOCK_GAP / 2;
-                canvas.drawLine(left + POPOVER_PADDING, line, left + POPOVER_WIDTH - POPOVER_PADDING, line, popoverLinePaint);
-            }
-            canvas.save();
-            canvas.translate(left + POPOVER_PADDING, y);
-            layout.draw(canvas);
-            canvas.restore();
-            y += layout.getHeight() + POPOVER_BLOCK_GAP;
-        });
-        // a cross in its corner says the card can be put away
-        const crossX = left + POPOVER_WIDTH - POPOVER_PADDING - 3;
-        const crossY = top + POPOVER_PADDING + 5;
-        canvas.drawLine(crossX - 3, crossY - 3, crossX + 3, crossY + 3, popoverCrossPaint);
-        canvas.drawLine(crossX - 3, crossY + 3, crossX + 3, crossY - 3, popoverCrossPaint);
-        popoverBounds = { left, top, right: left + POPOVER_WIDTH, bottom: top + height };
+        cursorPaint.color = accent;
+        canvas.drawLine(x, lineTop, x, contentBottom, cursorPaint);
+        handlePaint.color = ground;
+        canvas.drawCircle(x, cursorY, HANDLE_RADIUS, handlePaint);
+        handleRingPaint.color = accent;
+        canvas.drawCircle(x, cursorY, HANDLE_RADIUS, handleRingPaint);
     }
     /** An elevation the way the axis writes it: no unit. */
     const axisNumber = (meters: number) => Math.round(meters).toLocaleString();
-    /** An elevation line whose label the axis custom renderer draws on a plate, above or below it. */
-    class PlateLimitLine extends LimitLine {
+    const AXIS_TEXT_SIZE = 10;
+    const axisLabelPaint = new Paint();
+    axisLabelPaint.setTextAlign(Align.RIGHT);
+    /** An elevation line, dotted over the plot, whose label the axis custom renderer writes in the room left of it. */
+    class ElevationLimitLine extends LimitLine {
         constructor(
             limit: number,
-            public plateLabel: string,
-            public plateBelow: boolean
+            public elevationLabel: string
         ) {
             super(limit, '');
         }
@@ -420,16 +383,13 @@
     export let overlay: ProfileOverlay = null;
     /** the clock time the ride is at a distance from the start, meters: said under the distance on the axis. None when the route has no time */
     export let clockAt: ((meters: number) => string) | null = null;
-    /** the chart is beside the main map: a picked point is shown on it, and the card goes when its sheet moves */
+    /** the chart is beside the main map: a picked point is shown on it */
     export let besideMap = true;
-    if (inCard && besideMap) {
-        mapContext.onItemSheetMoved(hideCard);
-    }
 
     export function clearHighlight() {
         chart?.nativeView?.highlightValues(null);
-        popover = null;
-        popoverBounds = null;
+        bubble = null;
+        bubbleBounds = null;
         dispatch('cursor', null);
         // the tiles show what is left from the point: no point, nothing left to show
         !mini && mapContext.mapModule('items').notify({ eventName: 'user_onroute_data', item });
@@ -440,13 +400,14 @@
         (mini ? applyRange : zoomToRange)(range);
     }
 
-    /** The two elevations the axis marks with a plate, and the overlay over them. */
+    /** The elevations the axis marks, a dotted line and its figure each, and the overlay over them. */
     function setElevationLimitLines(leftAxis: LineChart['leftAxis'], min: number, max: number) {
         leftAxis.removeAllLimitLines();
-        [new PlateLimitLine(min, axisNumber(min), true), new PlateLimitLine(max, axisNumber(max), false)].forEach((limitLine) => {
+        axisElevations(min, max).forEach((elevation) => {
+            const limitLine = new ElevationLimitLine(elevation, axisNumber(elevation));
             limitLine.lineColor = colorOutline;
-            limitLine.enableDashedLine(4, 3, 0);
-            limitLine.lineWidth = 0.5;
+            limitLine.enableDashedLine(1.5, 3.5, 0);
+            limitLine.lineWidth = 1;
             leftAxis.addLimitLine(limitLine);
         });
         leftAxis.addLimitLine(new OverlayLimitLine(max));
@@ -507,6 +468,7 @@
         leftAxis.axisMinimum = min - padding;
         leftAxis.axisMaximum = max + padding;
         leftAxis.forcedInterval = Math.max(10, Math.round((max - min) / leftAxis.labelCount / 10) * 10);
+        setElevationLimitLines(leftAxis, min, max);
         // the labels are made again, which the next draw may not do (it skips it after a highlight is set or cleared), then the
         // mapping of the elevations to the screen, which is made from the axis' range, and only when the offsets are
         chartView.leftAxisRenderer.computeAxis(leftAxis.axisMinimum, leftAxis.axisMaximum, leftAxis.inverted);
@@ -520,6 +482,7 @@
             leftAxis.resetAxisMinimum();
             leftAxis.resetAxisMaximum();
             leftAxis.forcedInterval = wholeInterval;
+            item?.profile && setElevationLimitLines(leftAxis, item.profile.min[1], item.profile.max[1]);
             // releasing the limits leaves the stretch's values in the axis until it is calculated again, which this does
             chart.nativeView.notifyDataSetChanged();
             chart.nativeView.invalidate();
@@ -612,8 +575,22 @@
     }
     // the room under the axis for the clock times, which are drawn with the overlay
     const CLOCK_ROOM = 13;
-    $: if (chart?.nativeView && inCard && !mini) {
-        chart.nativeView.setExtraOffsets(0, BRACKET_ROOM, 10, clockAt ? CLOCK_ROOM * $fontScale : 0);
+    /** the room under the widget's plot for the marks and the "now" under the rider */
+    const MINI_FOOT_ROOM = 16;
+    /** the room left of the plot for the elevations of the axis, which the lines of the plot write: the widest of the route's */
+    const AXIS_LABEL_GAP = 6;
+    function axisRoom() {
+        const profile = item?.profile;
+        if (!profile?.min) {
+            return 0;
+        }
+        axisLabelPaint.textSize = AXIS_TEXT_SIZE * $fontScale;
+        return Math.max(...axisElevations(profile.min[1], profile.max[1]).map((elevation) => axisLabelPaint.measureText(axisNumber(elevation)))) + AXIS_LABEL_GAP;
+    }
+    // a number, so that a new array of the same brackets does not lay the chart out again
+    $: overlayRoom = brackets.length ? OVERLAY_ROOM : OVERLAY_ROOM_NO_BRACKETS;
+    $: if (chart?.nativeView && inCard && !mini && item) {
+        chart.nativeView.setExtraOffsets(axisRoom(), overlayRoom, 10, clockAt ? CLOCK_ROOM * $fontScale : 0);
         // the labels are worded when the axis is computed: a new clock needs them again
         chart.nativeView.notifyDataSetChanged();
         chart.nativeView.calculateOffsets(true);
@@ -627,7 +604,6 @@
 
     let highlightNString;
     function onChartPanOrZoom(event) {
-        hideCard();
         try {
             const chart = event.object as LineChart;
             const xAxisRender = chart.xAxisRenderer;
@@ -669,7 +645,7 @@
     // a highlight that follows another this closely is a finger being dragged along the chart, not a tap
     const SCRUB_GAP = 150;
     let lastHighlightAt = 0;
-    // the route whose card was put away: its position updates do not bring the card back
+    // the route whose bubble was put away: its position updates do not bring the bubble back
     let dismissedFor: Item = null;
     async function onChartHighlight(event: HighlightEventData) {
         // DEV_LOG && console.log('onChartHighlight', event.highlight);
@@ -680,13 +656,13 @@
         const scrubbing = now - lastHighlightAt < SCRUB_GAP;
         lastHighlightAt = now;
         const { xTouchPx, yTouchPx } = event.highlight;
-        if (!scrubbing && popoverBounds && xTouchPx >= popoverBounds.left && xTouchPx <= popoverBounds.right && yTouchPx >= popoverBounds.top && yTouchPx <= popoverBounds.bottom) {
-            // a tap on the card puts it away, the cursor with it: it sits on the side the cursor is not on
+        if (!scrubbing && bubbleBounds && xTouchPx >= bubbleBounds.left && xTouchPx <= bubbleBounds.right && yTouchPx >= bubbleBounds.top && yTouchPx <= bubbleBounds.bottom) {
+            // a tap on the bubble puts it away, the cursor with it
             dismissedFor = item;
             clearHighlight();
             return;
         }
-        // a tap, or a finger, on the chart is the user's own: the card is theirs to open again
+        // a tap, or a finger, on the chart is the user's own: the bubble is theirs to open again
         dismissedFor = null;
         const markIndex = scrubbing ? -1 : markAt(event.highlight);
         if (markIndex >= 0) {
@@ -752,10 +728,10 @@
         const chartView = chart.nativeView;
 
         const leftAxis = chartView.leftAxis;
-        leftAxis.textColor = colorOnSurface;
+        leftAxis.textColor = axisTextColor;
         leftAxis.gridColor = colorOutlineVariant;
         const xAxis = chartView.xAxis;
-        xAxis.textColor = colorOnSurface;
+        xAxis.textColor = axisTextColor;
         xAxis.gridColor = colorOutlineVariant;
         const dataSet = chartView.data?.getDataSetByIndex(0);
         if (dataSet) {
@@ -782,8 +758,8 @@
         // DEV_LOG && console.log('hilghlightPathIndex', !!item, JSON.stringify(params), JSON.stringify(highlight), nChart);
         const onPathIndex = params.onPathIndex;
         if (onPathIndex === -1) {
-            popover = null;
-            popoverBounds = null;
+            bubble = null;
+            bubbleBounds = null;
             dispatch('cursor', null);
             if (nChart) {
                 nChart.highlight(null);
@@ -867,9 +843,9 @@
                     spans
                 });
                 if (inCard && card && dismissedFor !== item) {
-                    buildPopover(onPathIndex, { d: itemData.d, a: itemData.a, g: itemData.g, dp: itemData.dp, dm: itemData.dm }, params);
+                    buildBubble(onPathIndex, { d: itemData.d, a: itemData.a, g: itemData.g });
                 } else {
-                    popover = null;
+                    bubble = null;
                 }
                 dispatch('cursor', { index: onPathIndex, entry: { d: itemData.d, a: itemData.a, g: itemData.g }, ...params });
                 !mini &&
@@ -958,7 +934,7 @@
                 chartView.minOffset = 0;
                 // the mini chart sits under the widget's own title line, so it needs little headroom, and just the room for the marks under it
                 // with the readout above, the highlight needs no room of its own
-                chartView.setExtraOffsets(0, mini ? 6 : inCard ? BRACKET_ROOM : 24, mini ? 4 : 10, mini ? 6 : inCard ? 0 : 10);
+                chartView.setExtraOffsets(0, mini ? 6 : inCard ? OVERLAY_ROOM : 24, mini ? 4 : 10, mini ? MINI_FOOT_ROOM : inCard ? 0 : 10);
                 if (mini) {
                     chartView.legend.enabled = false;
                     [leftAxis, xAxis].forEach((axis) => {
@@ -967,13 +943,15 @@
                         axis.drawAxisLine = false;
                     });
                 }
-                leftAxis.textColor = colorOnSurface;
+                leftAxis.textColor = axisTextColor;
                 leftAxis.drawZeroLine = true;
-                leftAxis.gridColor = new Color(colorOutlineVariant).setAlpha(inCard ? 140 : 70).hex;
+                leftAxis.gridColor = new Color(colorOutlineVariant).setAlpha(70).hex;
+                leftAxis.gridDashPathEffect = new DashPathEffect([6, 3], 0);
                 if (inCard) {
-                    leftAxis.gridLineWidth = 0.5;
-                } else {
-                    leftAxis.gridDashPathEffect = new DashPathEffect([6, 3], 0);
+                    // the elevations of the axis are limit lines, dotted and written by the renderer below: see `setElevationLimitLines`
+                    leftAxis.drawLabels = false;
+                    leftAxis.drawGridLines = false;
+                    leftAxis.drawAxisLine = false;
                 }
                 leftAxis.ensureLastLabel = true;
                 leftAxis.drawLimitLinesBehindData = false;
@@ -987,20 +965,16 @@
                             drawOverlay(c);
                             return;
                         }
-                        // a zoomed chart shows a stretch of the route: its extremes may be out of view, where the plates would hang
-                        if (limitLine instanceof PlateLimitLine && (y < rect.top - 1 || y > rect.bottom + 1)) {
+                        // a zoomed chart shows a stretch of the route: its extremes may be out of view
+                        if (limitLine instanceof ElevationLimitLine && (y < rect.top - 1 || y > rect.bottom + 1)) {
                             return;
                         }
                         c.drawLine(rect.left, y, rect.right, y, paint);
-                        if (limitLine instanceof PlateLimitLine) {
-                            plateLabelPaint.textSize = 9 * $fontScale;
-                            plateLabelPaint.color = colorOnSurface;
-                            const metrics = plateLabelPaint.getFontMetrics();
-                            const height = metrics.descent - metrics.ascent;
-                            // over the axis labels, on the line: its value matters more than a round number of the axis, and
-                            // nothing of the data's is here to lie under
-                            const top = y - height / 2;
-                            drawPlatedLabel(c, [limitLine.plateLabel], rect.left - 2, top, plateLabelPaint, true);
+                        if (limitLine instanceof ElevationLimitLine) {
+                            axisLabelPaint.textSize = AXIS_TEXT_SIZE * $fontScale;
+                            axisLabelPaint.color = axisTextColor;
+                            const metrics = axisLabelPaint.getFontMetrics();
+                            c.drawText(limitLine.elevationLabel, rect.left - AXIS_LABEL_GAP, y - (metrics.ascent + metrics.descent) / 2, axisLabelPaint);
                         }
                     }
                 };
@@ -1008,7 +982,7 @@
                 xAxis.position = XAxisPosition.BOTTOM;
                 xAxis.labelTextAlign = Align.CENTER;
                 xAxis.ensureLastLabel = true;
-                xAxis.textColor = colorOnSurface;
+                xAxis.textColor = axisTextColor;
                 xAxis.drawGridLines = false;
                 xAxis.drawMarkTicks = true;
                 xAxis.drawLimitLinesBehindData = false;
@@ -1018,7 +992,7 @@
                     getAxisLabel: (value) => (clockAt ? `${formatDistance(value)}\n${clockAt(value)}` : formatDistance(value))
                 };
                 xAxis.customRenderer = {
-                    // the first line as the axis draws it, the second, bold, under it
+                    // the first line as the axis draws it, the clock time under it in a lighter ink
                     drawLabel(c: Canvas, _axis: unknown, label: string, labelX: number, labelY: number, paint: Paint) {
                         const [distanceLine, clockLine] = label.split('\n');
                         const metrics = paint.getFontMetrics();
@@ -1028,9 +1002,8 @@
                         c.drawText(distanceLine, labelX, baseline, paint);
                         if (clockLine) {
                             const color = paint.getColor();
-                            paint.setFontWeight('bold');
+                            paint.setColor(isEInk ? color : colorOnSurfaceVariant2);
                             c.drawText(clockLine, labelX, baseline + lineHeight, paint);
-                            paint.setFontWeight('normal');
                             paint.setColor(color);
                         }
                     }
@@ -1053,16 +1026,10 @@
                             c.restore();
                         }
                         if (inCard) {
-                            // a line down to the plot's foot and a ringed dot on the curve, the card beside it says the rest
+                            // drawn with the overlay, over the brackets and the markers: see `drawCursor`
                             cursorX = x;
+                            cursorY = h.drawY;
                             cursorShown = true;
-                            const bottom = chartView.viewPortHandler.contentBottom;
-                            cursorPaint.color = isEInk ? colorOnSurface : colorPrimary;
-                            c.drawLine(x, 0, x, bottom, cursorPaint);
-                            cursorPaint.color = isEInk ? 'white' : colorBackground;
-                            c.drawCircle(x, h.drawY, 7, cursorPaint);
-                            cursorPaint.color = isEInk ? colorOnSurface : colorPrimary;
-                            c.drawCircle(x, h.drawY, 5, cursorPaint);
                             return;
                         }
                         c.drawLine(x, 20, x, c.getHeight(), highlightPaint);
@@ -1083,14 +1050,9 @@
                 dispatch('cursor', null);
             }
             const deltaA = profile.max[1] - profile.min[1];
-            const spaceMin = 100;
-            let spaceMax = 0;
+            // the card's plot runs from the route's lowest point to its highest, as the design draws it
             const chartElevationMinRange = ApplicationSettings.getNumber('chart_elevation_min_range', 250);
-            if (deltaA < chartElevationMinRange) {
-                //   const space = (chartElevationMinRange - deltaA) / 2;
-                //    spaceMin += space;
-                spaceMax += chartElevationMinRange - deltaA;
-            }
+            const { spaceMin, spaceMax } = elevationSpace(deltaA, chartElevationMinRange, inCard);
             const labelCount = inCard ? 3 : 5;
             const step = Math.max(chartElevationMinRange, deltaA) / labelCount < 100 ? 50 : 100;
             const interval = Math.round(Math.max(chartElevationMinRange, deltaA) / labelCount / step) * step;
@@ -1099,20 +1061,20 @@
             leftAxis.labelCount = labelCount;
             leftAxis.spaceMin = spaceMin;
             leftAxis.spaceMax = spaceMax;
-            leftAxis.textSize = 9 * $fontScale;
+            leftAxis.textSize = (inCard ? 10 : 9) * $fontScale;
 
             const totalDistance = it.route.totalDistance;
             const xLabelCount = inCard ? X_LABEL_COUNT : 6;
             xinterval = closestUpper(xintervals, totalDistance / xLabelCount / 1000) * 1000;
             xAxis.forcedInterval = xinterval;
             xAxis.labelCount = xLabelCount;
-            xAxis.textSize = 9 * $fontScale;
+            xAxis.textSize = (inCard ? 10 : 9) * $fontScale;
             xAxis.clipLimitLinesToContent = false;
             const chartData = chartView.data;
             let set: LineDataSet;
-            // thicker in the widget: the same hairline that reads fine on a full chart nearly disappears
+            // thicker in the card and the widget: the same hairline that reads fine on a full chart nearly disappears
             // at a glance on a card the height of a line of text
-            const lineWidth = mini ? 2 : 1;
+            const lineWidth = mini || inCard ? 2 : 1;
             // the curve is the ink of an e-ink screen: the light blue is a colour there
             const lineColor = greys ? colorOnSurface : '#60B3FC';
             function updateSetColors() {
@@ -1138,7 +1100,7 @@
                     // the grade buckets only mean something if they can be told apart, and the chart's
                     // default fill alpha washes them out. Eink keeps that default: there the fill is a
                     // grey wedge behind the curve, and darkening it buries the line in it
-                    set.fillAlpha = greys ? DEFAULT_FILL_ALPHA : Math.round(GRADE_FILL_ALPHA * (fade ? FADED_FILL_SHARE : 1));
+                    set.fillAlpha = greys ? DEFAULT_FILL_ALPHA : Math.round((fill ? LENS_FILL_ALPHA : GRADE_FILL_ALPHA) * (fade ? FADED_FILL_SHARE : 1));
                 } else {
                     set.lineWidth = lineWidth;
                     set.resetColors();
@@ -1150,6 +1112,8 @@
                 set = new LineDataSet(profileData, 'a', 'd', 'a');
                 set.maxFilterNumber = ApplicationSettings.getNumber('chart_max_filter', 50);
                 set.useColorsForFill = true;
+                // the line takes the colour of its section as the fill does, but on e-ink, where it is the ink
+                set.useColorsForLine = !greys;
                 set.fillFormatter = {
                     getFillLinePosition(dataSet: LineDataSet, dataProvider) {
                         return dataProvider.yChartMin;
@@ -1194,47 +1158,8 @@
             }
 
             setElevationLimitLines(leftAxis, profile.min[1], profile.max[1]);
-            let limitLine: LimitLine;
-
+            // the summits and the stops of the route are drawn with the overlay
             xAxis.removeAllLimitLines();
-            if (showAscents && profile.ascents) {
-                profile.ascents.forEach((ascent: AscentSegment) => {
-                    const text = convertElevation(ascent.highestElevation);
-                    limitLine = new LimitLine(profileData[ascent.highestPointIndex].d, text);
-                    limitLine.lineColor = colorOutline;
-                    limitLine.enableDashedLine(6, 3, 0);
-                    limitLine.lineWidth = 0.5;
-                    limitLine.textSize = 7 * $fontScale;
-                    limitLine.xOffset = 0;
-                    limitLine.textColor = colorOnSurface;
-                    limitLine.ensureVisible = true;
-                    limitLine.drawLabel = (c: Canvas, label: string, x: number, y: number, paint: Paint) => {
-                        c.drawCircle(x, y - 6, 6, waypointsBackPaint);
-                        waypointsPaint.textSize = 7 * $fontScale;
-                        c.drawText('', x, y - 5 + 1, waypointsPaint);
-                        // right aligned when the renderer flipped the label to stay inside the chart
-                        drawPlatedLabel(c, label.split('\n'), x + 2, y + 3, paint, paint.getTextAlign() === Align.RIGHT);
-                    };
-                    xAxis.addLimitLine(limitLine);
-                });
-            }
-            if (showWaypoints && it.route.waypoints) {
-                it.route.waypoints.forEach((p) => {
-                    if (p.properties.showOnMap && p.properties.index > 0) {
-                        limitLine = new LimitLine(profileData[p.properties.index].d, ' ');
-                        limitLine.lineColor = colorOutline;
-                        limitLine.enableDashedLine(6, 3, 0);
-                        limitLine.lineWidth = 0.5;
-                        limitLine.ensureVisible = true;
-                        limitLine.drawLabel = (c: Canvas, label: string, x: number, y: number, paint: Paint) => {
-                            c.drawCircle(x - 5, y + 0, 6, waypointsBackPaint);
-                            waypointsPaint.textSize = 8 * $fontScale;
-                            c.drawText('', x - 5, y + 4 - 1, waypointsPaint);
-                        };
-                        xAxis.addLimitLine(limitLine);
-                    }
-                });
-            }
 
             // a rebuilt chart is the whole route again: its stretch is zoomed to over it
             if (range) {

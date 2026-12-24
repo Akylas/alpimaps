@@ -1,5 +1,23 @@
 @import './animations';
 @import './styles/controls';
+@import './styles/map-widgets';
+@import './styles/main-menu';
+@import './styles/info-view';
+@import './styles/profile';
+@import './styles/route-page';
+@import './styles/search';
+@import './styles/directions';
+@import './styles/results';
+@import './styles/action-menu';
+@import './styles/layers';
+@import './styles/journeys';
+@import './styles/item-page';
+@import './styles/items-list';
+@import './styles/navigation';
+@import './styles/astronomy';
+@import './styles/peakfinder';
+@import './styles/transit';
+@import './styles/transit-line';
 
 .ns-root {
     --fontScale: 1;
@@ -101,19 +119,6 @@ textview[variant=outline] {
     placeholder-color: var(--colorOutline);
     floating-color: var(--colorOutline);
     floating-inactive-color: var(--colorOutline);
-}
-
-.directionsPanel {
-    background-color: var(--colorBackground);
-    border-bottom-width: 1;
-    border-bottom-color: var(--colorHairline);
-    border-bottom-left-radius: 24;
-    border-bottom-right-radius: 24;
-
-    .ns-eink & {
-        background-color: white;
-        border-bottom-color: black;
-    }
 }
 
 checkbox {

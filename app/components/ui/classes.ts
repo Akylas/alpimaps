@@ -13,3 +13,8 @@ export function rowPosition(index: number, count: number): RowPosition {
     }
     return index === 0 ? 'first' : index === count - 1 ? 'last' : 'middle';
 }
+
+/** The check before the label of a selected control: on Android, where on is never the fill alone (UX rule 4); the others have their own cue. */
+export function selectedCheck(selected: boolean): string {
+    return selected && __ANDROID__ ? 'ph-check ' : '';
+}

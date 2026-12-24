@@ -1,5 +1,9 @@
 # Alpi Maps design chart
 
+> **Current redesign: [`redesign-v8/`](redesign-v8/README.md)** (Liquid Glass on iOS, Material 3 Expressive on Android,
+> per-screen images, specs, tokens). Start there for any UI work. The chart below is the older design: where v8
+> covers a screen or control, v8 wins; this chart still holds for what v8 does not draw.
+
 The app-wide look taken from the peak finder celestial panels. Open [`mockups.html`](mockups.html) in a
 browser for the reference screens (light and dark). Keep both files up to date when a decision changes.
 

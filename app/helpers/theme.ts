@@ -9,8 +9,8 @@ import { createGlobalEventListener, globalObservable } from '@shared/utils/svelt
 import { get, writable } from 'svelte/store';
 import { lc } from '~/helpers/locale';
 import { prefs } from '~/services/preferences';
-import { ALERT_OPTION_MAX_HEIGHT, DEFAULT_COLOR_THEME, SETTINGS_COLOR_THEME } from '~/utils/constants';
-import { confirmRestartApp, showAlertOptionSelect } from '~/utils/ui';
+import { DEFAULT_COLOR_THEME, SETTINGS_COLOR_THEME } from '~/utils/constants';
+import { confirmRestartApp } from '~/utils/ui';
 import { setCustomCssRootClass } from '~/utils/utils';
 import { updateThemeColors } from '~/variables';
 
@@ -93,66 +93,16 @@ export function toggleTheme(autoDark = false) {
     const newTheme = theme === 'dark' ? (autoDark ? 'auto' : 'light') : 'dark';
     setString('theme', newTheme);
 }
-export async function selectTheme() {
-    try {
-        const actions: Themes[] = ['auto', 'light', 'dark', 'black'];
-        const result = await showAlertOptionSelect(
-            {
-                height: Math.min(actions.length * 56, ALERT_OPTION_MAX_HEIGHT),
-                rowHeight: 56,
-                titleIcon: 'mdi-theme-light-dark',
-                options: actions
-                    .map((k) => ({ name: getThemeDisplayName(k), data: k }))
-                    .map((d) => ({
-                        ...d,
-                        boxType: 'circle',
-                        type: 'checkbox',
-                        value: theme === d.data
-                    }))
-            },
-            {
-                title: lc('select_theme')
-            }
-        );
-        if (result && actions.indexOf(result.data) !== -1) {
-            setString('theme', result.data);
-        }
-    } catch (err) {
-        showError(err);
-    }
+export function themeChoices(): Themes[] {
+    return ['auto', 'light', 'dark', 'black'];
 }
-export async function selectColorTheme() {
-    try {
-        const actions: ColorThemes[] = ['default', 'eink'];
-        if (__ANDROID__ && SDK_VERSION >= 31) {
-            actions.push('dynamic');
-        }
-        const result = await showAlertOptionSelect(
-            {
-                height: Math.min(actions.length * 56, ALERT_OPTION_MAX_HEIGHT),
-                rowHeight: 56,
-                titleIcon: 'mdi-palette-outline',
-                options: actions
-                    .map((k) => ({ name: getColorThemeDisplayName(k), data: k }))
-                    .map((d) => ({
-                        ...d,
-                        boxType: 'circle',
-                        type: 'checkbox',
-                        value: colorTheme === d.data
-                    }))
-            },
-            {
-                title: lc('select_color_theme')
-            }
-        );
-        if (result && actions.indexOf(result.data) !== -1) {
-            setString('color_theme', result.data);
-        }
-    } catch (err) {
-        showError(err);
+export function colorThemeChoices(): ColorThemes[] {
+    const choices: ColorThemes[] = ['default', 'eink'];
+    if (__ANDROID__ && SDK_VERSION >= 31) {
+        choices.push('dynamic');
     }
+    return choices;
 }
-
 const AppCompatDelegate = __ANDROID__ ? androidx.appcompat.app.AppCompatDelegate : undefined;
 export function applyTheme(theme: Themes) {
     try {

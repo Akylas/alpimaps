@@ -20,7 +20,7 @@ export function layerTitle(item: SourceItem) {
     return item.local ? lc(item.terrain ? 'offline_terrain' : 'offline_map') : item.name;
 }
 
-export type LayerAction = 'delete' | 'cache_only_mode' | 'clear_cache' | 'download_area' | 'tile_filter_mode' | 'change_source';
+export type LayerAction = 'delete' | 'cache_only_mode' | 'clear_cache' | 'download_area' | 'tile_filter_mode';
 
 export function layerSource(item: SourceItem) {
     // a reference: destroying it leaves the layer's own source intact
@@ -157,13 +157,6 @@ export async function runLayerAction(item: SourceItem, layerAction: LayerAction)
         case 'tile_filter_mode':
             if (layerCapabilities(item).filterable) {
                 await pickTileFilterMode(item);
-            }
-            break;
-        case 'change_source':
-            if (item.panorama) {
-                await customLayers.pickPanoramaSource();
-            } else if (item.imagery) {
-                await customLayers.pickImagerySource();
             }
             break;
     }

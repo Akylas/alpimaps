@@ -15,23 +15,25 @@
     import { showError } from '@shared/utils/showError';
     import dayjs from 'dayjs';
     import { GeoHandler } from '~/handlers/GeoHandler';
-    import { formatDistance } from '~/helpers/formatter';
+    import { formatDistance, formatSize } from '~/helpers/formatter';
     import { get } from 'svelte/store';
     import type { SettingsStore } from '~/stores/settingsStore';
     import { terrain3dSettingRows } from '~/components/map/terrain3dSettingRows';
     import { type PeakFinderSettingRow, peakFinderSettingRows } from '~/components/peaks/peakFinderSettingRows';
     import { peakFinderEnabled, routeSunLight, terrain3dEnabled } from '~/stores/terrainStore';
     import { clock_24, getLocaleDisplayName, l, lc, onMapLanguageChanged, selectLanguage, selectMapLanguage, slc } from '~/helpers/locale';
-    import { getColorThemeDisplayName, getThemeDisplayName, selectColorTheme, selectTheme } from '~/helpers/theme';
+    import { colorTheme, colorThemeChoices, getColorThemeDisplayName, getThemeDisplayName, theme, themeChoices } from '~/helpers/theme';
     import { DEFAULT_IMPERIAL_UINTS, DEFAULT_METRIC_UINTS, UNITS, UNIT_FAMILIES, availableUnits, unitFamilies, unitFamily } from '~/helpers/units';
     import { showGesturesTutorial } from '~/mapModules/features/gestures';
     import { allRouteFeatures, routeFeatures } from '~/routeFeatures/registry';
     import { getMapContext } from '~/mapModules/MapModule';
     import { onServiceLoaded } from '~/services/BgService.common';
     import { packageService } from '~/services/PackageService';
+    import { clearNetworkCache, getNetworkCacheMaxAge, getNetworkCacheSize } from '~/services/networkCache';
     import { getNavigationSettingsOptions } from '~/stores/navigationStore';
     import { clickHandlerLayerFilter, immersive, layerProps, osmItemDetails, useSystemGeocodeAddress } from '~/stores/mapStore';
     import {
+        DEFAULT_NETWORK_CACHE_MAX_AGE,
         DEFAULT_TILE_SERVER_AUTO_START,
         DEFAULT_TILE_SERVER_PORT,
         DEFAULT_VALHALLA_MAX_DISTANCE_AUTO,
@@ -40,6 +42,7 @@
         DEFAULT_VALHALLA_ONLINE_URL,
         SETTINGS_ENABLE_CRASH_REPORT,
         SETTINGS_IMPERIAL,
+        SETTINGS_NETWORK_CACHE_MAX_AGE,
         SETTINGS_TILE_SERVER_AUTO_START,
         SETTINGS_TILE_SERVER_PORT,
         SETTINGS_UNITS,
@@ -50,8 +53,11 @@
         SETTINGS_VALHALLA_ONLINE_URL
     } from '~/utils/constants';
     import SettingsRow from '~/components/settings/SettingsRow.svelte';
+    import SettingsSegment from '~/components/settings/SettingsSegment.svelte';
+    import SettingsSlider from '~/components/settings/SettingsSlider.svelte';
+    import AppBar from '~/components/ui/AppBar.svelte';
+    import AppBarItem from '~/components/ui/AppBarItem.svelte';
     import AppPage from '~/components/ui/AppPage.svelte';
-    import { goBack } from '@shared/utils/svelte/ui';
     import { DEFAULT_HIBREAK_REFRESH_DELAY, isHibreakAvailable } from '~/utils/screen';
     import { panelPopoverStyle, showSettings, showSnack } from '~/utils/ui';
     import { confirmRestartApp, createView, hideLoading, openLink, showLoading } from '~/utils/ui/index.common';
@@ -96,6 +102,17 @@
     }
 
     let refresh: (force?: boolean, filter?: string) => void;
+
+    // the shared page opens a popover for a slider and a prompt: here a slider is its own row, with the slider in it
+    function itemTemplateSelector(item: { type?: string; icon?: string }) {
+        if (item.type === 'slider') {
+            return 'slider';
+        }
+        if (item.type) {
+            return item.type === 'prompt' ? 'default' : item.type;
+        }
+        return item.icon ? 'leftIcon' : 'default';
+    }
     // search only makes sense on the root page: a sub page is a handful of rows already
     $: searchEnabled = searchable ?? (!subSettingsOptions && !options);
 
@@ -152,6 +169,8 @@
         [SETTINGS_IMPERIAL]: 'ph-ruler',
         [UNIT_FAMILIES.Distance]: 'ph-arrows-left-right',
         [UNIT_FAMILIES.Speed]: 'ph-gauge',
+        temperature: 'ph-thermometer',
+        precipitation: 'ph-cloud-rain',
         url_use_inapp_browser: 'ph-globe',
         list_longpress_camera: 'ph-camera',
         immersive: 'ph-arrows-out-simple',
@@ -170,6 +189,8 @@
         elevation_profile_filter_step: 'ph-stairs',
         data_path: 'ph-folder',
         items_data_path: 'ph-folder-simple',
+        [SETTINGS_NETWORK_CACHE_MAX_AGE]: 'ph-clock-countdown',
+        clear_network_cache: 'ph-trash',
         [SETTINGS_TILE_SERVER_AUTO_START]: 'ph-hard-drives',
         [SETTINGS_TILE_SERVER_PORT]: 'ph-plugs',
         route_image_capture: 'ph-image',
@@ -200,6 +221,13 @@
             return icon ? { ...row, icon } : row;
         });
     }
+    const DAY_SECONDS = 24 * 60 * 60;
+    const networkCacheDurations = () => [
+        { value: 7 * DAY_SECONDS, title: lc('network_cache_week') },
+        { value: 30 * DAY_SECONDS, title: lc('network_cache_month') },
+        { value: DEFAULT_NETWORK_CACHE_MAX_AGE, title: lc('network_cache_months_2') },
+        { value: 180 * DAY_SECONDS, title: lc('network_cache_months_6') }
+    ];
     const ROUTE_FEATURE_PAGE = 'route_feature:';
     function storeSwitch(store: SettingsStore<boolean>, title: string, description?: string) {
         return { type: 'switch', key: title, title, description, store, value: get(store) };
@@ -237,16 +265,24 @@
         switch (id) {
             case 'appearance':
                 return [
+                    { type: 'sectionheader', title: lc('theme.title') },
                     {
-                        id: 'theme',
-                        description: () => getThemeDisplayName(),
-                        title: lc('theme.title')
+                        type: 'segment',
+                        key: 'theme',
+                        options: themeChoices().map((value) => ({ value, title: getThemeDisplayName(value) })),
+                        currentValue: () => theme,
+                        onSelect: (value: string) => ApplicationSettings.setString('theme', value)
                     },
+                    { type: 'sectionheader', title: lc('color_theme.title') },
                     {
-                        id: 'color_theme',
-                        description: () => getColorThemeDisplayName(),
-                        title: lc('color_theme.title')
+                        type: 'segment',
+                        key: 'color_theme',
+                        options: colorThemeChoices().map((value) => ({ value, title: getColorThemeDisplayName(value) })),
+                        currentValue: () => colorTheme,
+                        onSelect: (value: string) => ApplicationSettings.setString('color_theme', value)
                     },
+                    // the switches are a group of their own, without a label
+                    { type: 'sectionheader', title: ' ' },
                     {
                         type: 'switch',
                         key: 'auto_black',
@@ -494,6 +530,22 @@
                         ...layerProps.getSettingsOptions('clickRadius'),
                         // the carto style parameters are not plain settings: they go through the props proxy
                         store: { set: (value) => (layerProps['clickRadius'] = value) }
+                    },
+                    { type: 'sectionheader', title: lc('network_cache') },
+                    {
+                        id: 'setting',
+                        key: SETTINGS_NETWORK_CACHE_MAX_AGE,
+                        title: lc('network_cache_duration'),
+                        description: lc('network_cache_duration_desc'),
+                        default: DEFAULT_NETWORK_CACHE_MAX_AGE,
+                        values: networkCacheDurations(),
+                        currentValue: getNetworkCacheMaxAge,
+                        rightValue: () => networkCacheDurations().find((duration) => duration.value === getNetworkCacheMaxAge())?.title
+                    },
+                    {
+                        id: 'clear_network_cache',
+                        title: lc('clear_network_cache'),
+                        description: () => lc('network_cache_size', formatSize(getNetworkCacheSize()))
                     }
                 ] as any[]);
             case 'geolocation': {
@@ -1025,6 +1077,11 @@
                     }
                     break;
                 }
+                case 'clear_network_cache':
+                    clearNetworkCache();
+                    updateItem(item, 'id');
+                    showSnack({ message: lc('network_cache_cleared') });
+                    break;
                 case 'share':
                     await share({
                         message: GIT_URL
@@ -1060,12 +1117,6 @@
                     break;
                 case 'map_language':
                     await selectMapLanguage();
-                    break;
-                case 'theme':
-                    await selectTheme();
-                    break;
-                case 'color_theme':
-                    await selectColorTheme();
                     break;
                 case 'feedback': {
                     if (SENTRY_ENABLED) {
@@ -1241,6 +1292,7 @@
 <BaseSettingsPage
     bind:this={settingsPage}
     {id}
+    {itemTemplateSelector}
     collectionViewProps={{ backgroundColor: $colors.colorCanvas }}
     {getDescription}
     {getTitle}
@@ -1257,29 +1309,32 @@
     sliderPopoverStyle={panelPopoverStyle($colors)}
     title={title || $slc('settings')}
     bind:refresh>
-    <appBar
+    <AppBar
         slot="appBar"
-        bottomItems={__IOS__ && searchEnabled ? [{ search: true }] : null}
         scrollBehavior="lift"
         scrollTargetId="settingsCollectionView"
-        searchPlacement="integrated"
         searchable={searchEnabled}
         title={title || $slc('settings')}
-        translucent={__IOS__}
-        on:searchChange={(event) => settingsPage.refresh(true, event.text)}
-        on:searchCancel={() => settingsPage.refresh(true, null)}>
-        {#if __ANDROID__}
-            <navigationButton icon="res://ph_arrow_left" on:tap={() => goBack()} />
-        {/if}
+        translucent={true}
+        onSearch={(text) => settingsPage.refresh(true, text)}
+        onSearchCancel={() => settingsPage.refresh(true, null)}>
         {#each actionBarButtons as button (button.id)}
-            <appBarItem android.position="actionBar" icon={button.icon} ios.position="right" on:tap={(event) => onTap({ id: button.id }, event)} />
+            <AppBarItem icon={button.icon} onTap={(event) => onTap({ id: button.id }, event)} />
         {/each}
-    </appBar>
+    </AppBar>
+
+    <Template key="slider" let:item>
+        <SettingsSlider {item} />
+    </Template>
+
+    <Template key="segment" let:item>
+        <SettingsSegment {item} />
+    </Template>
 
     <Template key="featureswitch" let:item>
         <SettingsRow chevron="ph-caret-right" {item} on:tap={() => showSettings({ title: item.title, id: `settings[${item.page}]`, subSettingsOptions: item.page })}>
             <stacklayout orientation="horizontal" verticalAlignment="center">
-                <checkbox checked={item.value} verticalAlignment="center" on:checkedChange={(event) => onFeatureSwitch(item, event.value)} />
+                <switch checked={item.value} verticalAlignment="center" on:checkedChange={(event) => onFeatureSwitch(item, event.value)} />
                 <absolutelayout backgroundColor={$colors.colorOutlineVariant} height={26} marginLeft={12} marginRight={4} verticalAlignment="center" width={1} />
             </stacklayout>
         </SettingsRow>
@@ -1288,16 +1343,9 @@
     <Template key="header" let:item>
         <gridlayout rows="auto,auto">
             <gridlayout columns="*,auto,auto" margin="10 16 0 16">
-                <stacklayout
-                    backgroundColor="#ea4bae"
-                    borderRadius={10}
-                    orientation="horizontal"
-                    padding={10}
-                    rippleColor="white"
-                    verticalAlignment="center"
-                    on:tap={(event) => onTap({ id: 'sponsor' }, event)}>
-                    <label color="white" fontFamily={$fonts.phf} fontSize={26} marginRight={10} text="phf-heart" verticalAlignment="center" />
-                    <label color="white" fontSize={12} text={item.title} textWrap={true} verticalAlignment="center" />
+                <stacklayout class="ui-donate" orientation="horizontal" verticalAlignment="center" on:tap={(event) => onTap({ id: 'sponsor' }, event)}>
+                    <label class="ui-donate-heart" fontFamily={$fonts.phf} text="phf-heart" verticalAlignment="center" />
+                    <label class="ui-donate-text" text={item.title} textWrap={true} verticalAlignment="center" />
                 </stacklayout>
                 {#if __ANDROID__}
                     <image

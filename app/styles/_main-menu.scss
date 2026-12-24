@@ -1,0 +1,157 @@
+// v8 main-menu: styles of this screen only (shared controls stay in _controls.scss)
+
+// the popover behind the `⋯` button (components/map/MainMenu.svelte): 292 wide, 12 of padding, 14 between the parts.
+// Everything is under `.main-menu` so these win over the shared classes they adjust.
+.main-menu {
+    padding: 12;
+
+    // the label over the quick switches and over the tools
+    .main-menu-label {
+        margin: 2 4 8 4;
+        font-size: 11;
+        font-weight: bold;
+        letter-spacing: 0.05;
+        text-transform: uppercase;
+        color: var(--colorOnSurfaceVariant);
+
+        .ns-eink & {
+            color: black;
+        }
+
+        &.next {
+            margin-top: 14;
+        }
+    }
+
+    // the tiles are 4 inside, 8 apart: pulled out by 4 so the first and last sit on the padding
+    .main-menu-switches,
+    .main-menu-tools {
+        margin: 0 -4;
+    }
+
+    .main-menu-switches .ui-qtile {
+        height: 60;
+    }
+
+    // a tool is a plain tile that never turns on: one step quieter than a switch that is off
+    .main-menu-tools .ui-qtile {
+        height: 64;
+
+        .ns-android & {
+            border-radius: 20;
+            background-color: var(--colorSurfaceContainerLow);
+        }
+    }
+
+    .main-menu-tools .ui-qtile-icon {
+        .ns-ios & {
+            color: var(--colorOnSurfaceVariant);
+        }
+    }
+
+    .main-menu-tools .ui-qtile-title {
+        font-weight: 500;
+    }
+
+    // one grouped card of plain rows: a bare glyph, no tinted square
+    .main-menu-list {
+        margin-top: 14;
+    }
+
+    .main-menu-list .ui-group {
+        margin: 0;
+        background-color: var(--colorFill);
+        border-radius: 18;
+
+        .ns-android & {
+            background-color: var(--colorSurfaceContainerLow);
+            border-radius: 20;
+        }
+
+        .ns-eink & {
+            background-color: white;
+            border-radius: 10;
+        }
+    }
+
+    .main-menu-list .ui-row {
+        height: 44;
+        min-height: 44;
+        padding: 0 16;
+
+        .ns-android & {
+            height: 48;
+            min-height: 48;
+            margin-top: 0;
+            border-radius: 0;
+            background-color: transparent;
+        }
+    }
+
+    .main-menu-list .ui-row-icon {
+        width: 22;
+        height: 22;
+        margin-right: 14;
+        border-radius: 0;
+        border-width: 0;
+        font-size: 22;
+        vertical-alignment: middle;
+        background-color: transparent;
+        color: var(--colorOnSurfaceVariant);
+
+        .ns-android & {
+            width: 22;
+            height: 22;
+            border-radius: 0;
+            font-size: 22;
+            background-color: transparent;
+            color: var(--colorOnSurfaceVariant);
+        }
+
+        .ns-eink & {
+            border-width: 0;
+            background-color: white;
+            color: black;
+        }
+    }
+
+    .main-menu-list .ui-row-title {
+        font-size: 17;
+        vertical-alignment: middle;
+
+        .ns-android & {
+            font-size: 15;
+            font-weight: 500;
+        }
+    }
+
+    // the line under a row runs across the card (the padding of the row is gone, so it sits on the bottom edge)
+    .main-menu-list .ui-row .ui-row-separator {
+        margin-bottom: 0;
+        margin-left: 0;
+
+        .ns-eink & {
+            margin-bottom: 0;
+        }
+    }
+
+    // Settings and Gestures: two 44 high buttons, quiet on the glass, tonal on Android, outlined on e-ink
+    .main-menu-footer {
+        margin-top: 14;
+    }
+
+    .main-menu-footer-btn {
+        height: 44;
+        border-radius: 22;
+        font-size: 15;
+
+        .ns-ios & {
+            background-color: var(--colorFill);
+            color: var(--colorOnSurface);
+        }
+
+        .ns-eink & {
+            border-radius: 10;
+        }
+    }
+}

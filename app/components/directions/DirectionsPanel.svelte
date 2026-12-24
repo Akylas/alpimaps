@@ -14,7 +14,6 @@
         ContentView,
         GridLayout,
         ObservableArray,
-        StackLayout,
         SwipeDirection,
         type SwipeGestureEventData,
         TextField,
@@ -28,12 +27,15 @@
     import type { Feature, Point } from 'geojson';
     import { type ComponentType, onDestroy } from 'svelte';
     import type { Readable } from 'svelte/store';
-    import IconButton from '~/components/common/IconButton.svelte';
-    import Pill from '~/components/common/Pill.svelte';
+    import Button from '~/components/ui/Button.svelte';
+    import ChoiceBar from '~/components/ui/ChoiceBar.svelte';
+    import OptionChip from '~/components/ui/OptionChip.svelte';
+    import RoundButton from '~/components/ui/RoundButton.svelte';
+    import Surface from '~/components/ui/Surface.svelte';
     import { GeoLocation } from '~/handlers/GeoHandler';
     import { formatDistance } from '~/helpers/formatter';
     import { getDistance } from '~/helpers/geolib';
-    import { fullLangStore, lc } from '~/helpers/locale';
+    import { lc } from '~/helpers/locale';
     import { Themes, isEInk, onThemeChanged } from '~/helpers/theme';
     import { type DirectionsMode, type DirectionsPlace, featureDirectionsModes } from '~/mapModules/mapFeatures';
     import { formatter } from '~/mapModules/ItemFormatter';
@@ -50,17 +52,20 @@
         instructionsFromResult,
         removeSavedProfile,
         savedProfile,
-        valhallaSettingColor,
-        valhallaSettingIcon
+        valhallaSettingIcon,
+        valhallaSettingIsOn,
+        valhallaSettingLevel,
+        valhallaSettingToggled
     } from '~/utils/routing';
     import { activityFromRoute } from '~/utils/routeAnalysis/activity';
     import { flatSpeedKmh } from '~/utils/routeAnalysis/speeds';
     import type { ValhallaProfile } from '~/utils/routing';
+    import { formatSettingValue, settingCaptions, settingScale } from './profileSettings';
     import { type MapPos, boundsOfPositions, computeDistanceBetween, fromPosition, isLocationOnPath, toPosition } from '~/utils/geo';
     import { computeInsertionIndex } from '~/mapModules/features/routeWaypoint';
     import { ClickType, type ElementClickData, type FeatureClickData, type MapClickData } from '~/mapModules/MapModule';
     import { SETTINGS_DEFAULT_DIRECTION_PROFILE } from '~/utils/constants';
-    import { showSliderPopover, showSnack } from '~/utils/ui';
+    import { showSliderPopover, showSnack, showToolTip } from '~/utils/ui';
     import { ellipsiseString, promiseSeq } from '~/utils/utils';
     import { colors, fontScaleMaxed, fonts, windowInset } from '~/variables';
 
@@ -126,20 +131,27 @@
         return { route, instructions };
     }
 
-    const COLLECTIONVIEW_HEIGHT = 100;
+    /** A row of the points: the pill and the air above and below it */
+    const ROW_HEIGHT = 52;
+    const DIR_POINT_HEIGHT = 44;
+    /** The points the list shows when compact, and when expanded: past that it scrolls */
+    const COMPACT_ROWS = 2;
+    const EXPANDED_ROWS = 6;
     /** m: a point this close to a waypoint is that waypoint */
     const MIN_WAYPOINT_DISTANCE = 10;
     // what stays of the panel under the status bar once a route is computed
     const STRIP_HEIGHT = 36;
-    /** The grabber of the expanded panel: the handle alone */
-    const GRABBER_HEIGHT = 20;
+    /** The grabber of the expanded panel: the handle, with room to take hold of it */
+    const GRABBER_HEIGHT = 28;
+    /** Set once the tip about computing online has been shown */
+    const SETTING_ONLINE_ROUTE_TIP = 'tip_online_route_seen';
     /** Characters of each end of the collapsed summary */
     const SUMMARY_NAME_LENGTH = 18;
 </script>
 
 <script lang="ts">
-    let { colorAccentContainer, colorBackground, colorError, colorHairline, colorOnPrimary, colorOnSurface, colorOnSurfaceVariant, colorOutline, colorPrimary, colorSurfaceFill } = $colors;
-    $: ({ colorAccentContainer, colorBackground, colorError, colorHairline, colorOnPrimary, colorOnSurface, colorOnSurfaceVariant, colorOutline, colorPrimary, colorSurfaceFill } = $colors);
+    let { colorError, colorOnPrimary, colorOnSurface, colorOnSurfaceVariant, colorPrimary } = $colors;
+    $: ({ colorError, colorOnPrimary, colorOnSurface, colorOnSurfaceVariant, colorPrimary } = $colors);
     const mapContext = getMapContext();
     const dispatch = createEventDispatcher();
     let _routeDataSource: MassifSource<'massif::GeoJSONVectorTileDataSource'>;
@@ -172,11 +184,11 @@
     $: loadModeOptions(activeMode);
     let bicycle_type: 'enduro' | 'road' | 'normal' | 'gravel' | 'mountain' = ApplicationSettings.getString('bicycle_type', 'normal') as any;
     let pedestrian_type: 'normal' | 'mountainairing' | 'running' = ApplicationSettings.getString('pedestrian_type', 'normal') as any;
-    const showOptions = true;
     let loading = false;
     let loaded = false;
     let gridLayout: NativeViewElementNode<GridLayout>;
-    let topLayout: NativeViewElementNode<StackLayout>;
+    let panelSurface: Surface;
+    const topView = () => panelSurface.getView();
     const loadedListeners = [];
     let currentTranslationY = -440;
     let computeMultiple = false;
@@ -304,11 +316,7 @@
                 const index = settings.indexOf(options[key]);
                 options[key] = settings[(index + 1) % settings.length];
             } else {
-                if (options[key] === settings.max) {
-                    options[key] = settings.min;
-                } else {
-                    options[key] = settings.max;
-                }
+                options[key] = valhallaSettingToggled(key, profile, effectiveOptions(options, key));
             }
             profileCostingOptions = profileCostingOptions; // for svelte to see the update
             saveProfileSettings(profile);
@@ -576,7 +584,7 @@
             // an edit makes the computed route stale
             routeComputed = false;
             setPanelState('expanded');
-            const nView = topLayout.nativeView;
+            const nView = topView();
             const height = nView.getMeasuredHeight();
             const superParams = {
                 target: nView,
@@ -587,25 +595,44 @@
                 duration: 200
             };
             const params = translationFunction ? translationFunction(height, 0, 1, superParams) : superParams;
-            await nView.animate(params);
-            currentTranslationY = 0;
+            await slideTo(0, params);
         } catch (error) {
             showError(error);
+        }
+    }
+    // The panel slides one way at a time: a slide that another one cut short must not set the resting position after it
+    let slideId = 0;
+    async function slideTo(translateY: number, params: Parameters<View['animate']>[0]) {
+        const id = ++slideId;
+        const view = topView();
+        view.cancelAllAnimations();
+        try {
+            await view.animate(params);
+        } catch (error) {
+            // the cancelled animation of the slide this one replaced
+            if (id !== slideId) {
+                return;
+            }
+            throw error;
+        }
+        if (id === slideId) {
+            view.translateY = translateY;
+            currentTranslationY = translateY;
         }
     }
     type PanelState = 'hidden' | 'expanded' | 'collapsed';
     let panelState: PanelState = 'hidden';
     // a computed route is what makes the panel collapsible
     let routeComputed = false;
-    let summary = { icon: '', fontFamily: '', text: '' };
+    let summary = { icon: '', text: '' };
     $: stripHeight = STRIP_HEIGHT * $fontScaleMaxed;
     // iOS lays the panel out under the safe area by itself, Android gets the status bar as its padding
     function statusInset() {
         return __IOS__ ? (Application.ios.window?.safeAreaInsets?.top ?? 0) : $windowInset.top;
     }
-    // the screen position of the panel's bottom, which the measured height only has on Android
+    // where the panel ends, from the top of the page: iOS leaves the safe area out of the measured height, Android has it as padding
     function panelBottom() {
-        return Utils.layout.toDeviceIndependentPixels(topLayout.nativeView.getMeasuredHeight()) + (__IOS__ ? statusInset() : 0);
+        return Utils.layout.toDeviceIndependentPixels(topView().getMeasuredHeight());
     }
     // the panel's target resting state is what the map has to make room for, not where it is mid-animation
     function setPanelState(state: PanelState) {
@@ -615,15 +642,17 @@
         syncPanelInsets();
     }
     function syncPanelInsets() {
-        translationY = panelState === 'hidden' ? 0 : panelState === 'expanded' ? panelBottom() + 10 : statusInset() + stripHeight + 10;
-        mapContext.setFocusInset('directions', panelState === 'hidden' ? null : { top: translationY });
+        // the map buttons are placed from the top of the page, the map's focus from the top of the screen
+        const safeArea = __IOS__ ? statusInset() : 0;
+        translationY = panelState === 'hidden' ? 0 : (panelState === 'expanded' ? panelBottom() : statusInset() + stripHeight - safeArea) + 10;
+        mapContext.setFocusInset('directions', panelState === 'hidden' ? null : { top: translationY + safeArea });
     }
     let stripCap = 0;
     // the whole panel stays laid out and slides up until only its bottom strip remains in view: what is above
     // the strip is slid away. Not the strip's own height: right after a compute shows it again, it still has
     // the one of its last layout (with the cap of a previous collapse), not counted in the panel's height
     function collapsedOffset() {
-        const panel = topLayout.nativeView;
+        const panel = topView();
         return (__IOS__ ? statusInset() : 0) + Utils.layout.toDeviceIndependentPixels(panel.effectiveBorderTopWidth + panel.effectivePaddingTop + gridLayout.nativeView.getMeasuredHeight());
     }
     async function collapsePanel() {
@@ -631,29 +660,26 @@
             if (panelState !== 'expanded') {
                 return;
             }
-            const { fontFamily, icon } = activeMode ? { icon: activeMode.icon, fontFamily: undefined } : profiles.find((profileBtn) => profileBtn.id === profile);
+            const first = ellipsiseString(formatter.getItemTitle(waypoints.getItem(0)), SUMMARY_NAME_LENGTH);
             summary = {
-                icon,
-                fontFamily,
+                icon: activeMode ? activeMode.icon : PROFILE_CHOICES.find((choice) => choice.value === profile).icon,
                 // each end is cut on its own: a long start name must not hide the destination
-                text: `${ellipsiseString(formatter.getItemTitle(waypoints.getItem(0)), SUMMARY_NAME_LENGTH)} → ${ellipsiseString(formatter.getItemTitle(waypoints.getItem(waypoints.length - 1)), SUMMARY_NAME_LENGTH)}`
+                text: waypoints.length > 1 ? `${first} → ${ellipsiseString(formatter.getItemTitle(waypoints.getItem(waypoints.length - 1)), SUMMARY_NAME_LENGTH)}` : first
             };
             setPanelState('collapsed');
             const offset = collapsedOffset();
-            if (!isEInk) {
-                const nView = topLayout.nativeView;
-                await nView.animate({ target: nView, translate: { x: 0, y: -offset }, duration: 200 });
-            }
-            currentTranslationY = -offset;
+            await slideTo(-offset, { target: topView(), translate: { x: 0, y: -offset }, duration: isEInk ? 0 : 200 });
         } catch (error) {
             showError(error);
         }
     }
+    /** For what draws its own result on the map (a train route): nothing when the panel is hidden or already collapsed. */
+    export function collapse() {
+        return collapsePanel();
+    }
     function onStripSwipe(event: SwipeGestureEventData) {
         if (event.direction === SwipeDirection.up) {
-            if (routeComputed) {
-                collapsePanel();
-            }
+            collapsePanel();
         } else if (event.direction === SwipeDirection.down && panelState === 'collapsed') {
             expandPanel();
         }
@@ -661,7 +687,7 @@
     function onStripTap() {
         if (panelState === 'collapsed') {
             expandPanel();
-        } else if (routeComputed) {
+        } else {
             collapsePanel();
         }
     }
@@ -678,9 +704,7 @@
             if (routeComputed) {
                 fitRoutes();
             }
-            const nView = topLayout.nativeView;
-            await nView.animate({ target: nView, translate: { x: 0, y: 0 }, duration: isEInk ? 0 : 200 });
-            currentTranslationY = 0;
+            await slideTo(0, { target: topView(), translate: { x: 0, y: 0 }, duration: isEInk ? 0 : 200 });
         } catch (error) {
             showError(error);
         }
@@ -695,55 +719,19 @@
             currentTranslationY = -collapsedOffset();
         }
     }
-    let expanded = false;
-    async function expand() {
-        try {
-            if (expanded) {
-                return;
-            }
-            expanded = true;
-            const nView = collectionView.nativeView;
-            const params = {
-                target: nView,
-                height: COLLECTIONVIEW_HEIGHT * 2,
-                duration: 100
-            };
-            await nView.animate(params);
-        } catch (error) {
-            expanded = false;
-            showError(error);
-        }
-    }
-    async function collapse() {
-        try {
-            if (!expanded) {
-                return;
-            }
-            expanded = false;
-            const nView = collectionView.nativeView;
-            const params = {
-                target: nView,
-                height: COLLECTIONVIEW_HEIGHT,
-                duration: 100
-            };
-            await nView.animate(params);
-        } catch (error) {
-            expanded = true;
-            showError(error);
-        }
-    }
-    async function onExpandedChevron() {
-        if (expanded) {
-            collapse();
-        } else {
-            expand();
-        }
+    // the caret makes the list of points taller (more of them at once) or back to its compact size; with one point the second row is the search for the other end
+    let listExpanded = false;
+    $: listRows = Math.min(Math.max(nbWayPoints, COMPACT_ROWS), listExpanded ? EXPANDED_ROWS : COMPACT_ROWS);
+    // nothing more to show: the caret is dimmed, but a list left expanded can still be folded back
+    $: canExpandList = listExpanded || nbWayPoints > COMPACT_ROWS;
+    function toggleListExpanded() {
+        listExpanded = !listExpanded;
     }
     async function hide() {
         if (!loaded) {
             return;
         }
-        const nView = topLayout.nativeView;
+        const nView = topView();
         const height = nView.getMeasuredHeight();
         const superParams = {
             target: nView,
@@ -754,10 +742,9 @@
             duration: 200
         };
         const params = translationFunction ? translationFunction(height, -height, 0, superParams) : superParams;
-        currentTranslationY = -height;
         routeComputed = false;
         setPanelState('hidden');
-        return nView.animate(params);
+        return slideTo(-height, params);
     }
     export let visible = false;
     $: visible = panelState !== 'hidden';
@@ -874,6 +861,7 @@
     export function cancel(unselect = true) {
         waypoints = new ObservableArray([]);
         nbWayPoints = 0;
+        listExpanded = false;
         history = [];
         historyIndex = -1;
         clearRouteDatasource();
@@ -1284,6 +1272,11 @@
                     showCard: itemToFocus.profile ? 'profile' : undefined
                 });
                 fitRoutes();
+                // the hold of the button is the way to compute online: said once, the first time a route is computed offline
+                if (!usingOnline && !ApplicationSettings.getBoolean(SETTING_ONLINE_ROUTE_TIP, false)) {
+                    ApplicationSettings.setBoolean(SETTING_ONLINE_ROUTE_TIP, true);
+                    showSnack({ message: lc('route_computed_offline_tip') });
+                }
             }
         } catch (error) {
             // cancel();
@@ -1327,6 +1320,22 @@
         if (shouldUpdateGeoJSONLayer) {
             setLayerGeoJSONString();
         }
+    }
+
+    // on Android a tap the panel does not use goes through to the map under it. Not on iOS: a tap listener on the panel there takes
+    // the touch from the native controls in it (the travel mode bar would not change)
+    function swallowTaps(element: { addEventListener(name: string, handler: () => void): void; removeEventListener(name: string, handler: () => void): void }) {
+        const swallow = () => {};
+        if (__ANDROID__) {
+            element.addEventListener('tap', swallow);
+        }
+        return {
+            destroy() {
+                if (__ANDROID__) {
+                    element.removeEventListener('tap', swallow);
+                }
+            }
+        };
     }
 
     function unfocus(textField: TextField) {
@@ -1393,73 +1402,62 @@
         }
     }
 
-    async function showProfileSettings(profile: ValhallaProfile, event) {
-        try {
-            const profile_used_settings = used_settings[profile].concat(used_settings.common);
+    // what a setting is at, and where it starts (what a route uses when it was never changed)
+    function profileSettingValues(profileId: ValhallaProfile, key: string) {
+        const options = profileCostingOptions[profileId];
+        const defaultValue = defaultProfileCostingOptions[profileId]?.[key] ?? valhallaSettingsDefaultValue(profileId, key, options);
+        return { value: options[key] ?? defaultValue, defaultValue };
+    }
+    const ACTIVITIES: { [profileId: string]: { value: string; icon: string }[] } = {
+        pedestrian: [
+            { value: 'normal', icon: 'ph-person-simple-walk' },
+            { value: 'mountainairing', icon: 'ph-person-simple-hike' },
+            { value: 'running', icon: 'ph-person-simple-run' }
+        ],
+        bicycle: [
+            { value: 'enduro', icon: 'ph-lightning' },
+            { value: 'road', icon: 'ph-road-horizon' },
+            { value: 'normal', icon: 'ph-bicycle' },
+            { value: 'gravel', icon: 'ph-path' },
+            { value: 'mountain', icon: 'ph-mountains' }
+        ]
+    };
 
-            function generateSettings() {
-                return profile_used_settings.map((key) => ({
-                    title: lc(key),
-                    defaultValue: defaultProfileCostingOptions[profile][key] ?? valhallaSettingsDefaultValue(profile, key),
-                    value: profileCostingOptions[profile][key],
-                    ...getValhallaSettings(key, profileCostingOptions[profile][key]),
-                    onChange(value) {
-                        if (value !== null) {
-                            profileCostingOptions[profile][key] = value;
+    async function showProfileSettings(profileId: ValhallaProfile, event) {
+        try {
+            const SettingsPopover = (await import('~/components/directions/DirectionsSettingsPopover.svelte')).default;
+            await showPopover({
+                view: SettingsPopover,
+                anchor: event.object,
+                vertPos: VerticalPosition.BELOW,
+                props: {
+                    profile: profileId,
+                    title: profileLabel(profileId),
+                    icon: PROFILE_CHOICES.find((choice) => choice.value === profileId).icon,
+                    activities: ACTIVITIES[profileId]?.map((activityChoice) => ({ ...activityChoice, title: lc(`ps_activity_${activityChoice.value}`) })) ?? null,
+                    activity: profileId === 'bicycle' ? bicycle_type : pedestrian_type,
+                    onActivity: (value: string) => {
+                        // in valhalla the type of bicycle only changes the speed, the surfaces it rides and the defaults of some settings
+                        if (profileId === 'bicycle') {
+                            bicycle_type = value as typeof bicycle_type;
+                            ApplicationSettings.setString('bicycle_type', bicycle_type);
                         } else {
-                            delete profileCostingOptions[profile][key];
+                            pedestrian_type = value as typeof pedestrian_type;
+                            ApplicationSettings.setString('pedestrian_type', pedestrian_type);
+                        }
+                    },
+                    getValues: (key: string) => profileSettingValues(profileId, key),
+                    setValue: (key: string, value: number | boolean | null) => {
+                        if (value === null) {
+                            delete profileCostingOptions[profileId][key];
+                        } else {
+                            profileCostingOptions[profileId][key] = value;
                         }
                         profileCostingOptions = profileCostingOptions; // for svelte to see the update
-                        saveProfileSettings(profile);
-                    }
-                }));
-            }
-            const SliderPopover = (await import('~/components/directions/DirectionsSettingsPopover.svelte')).default;
-
-            const options = (profile === 'bicycle' ? ['enduro', 'road', 'normal', 'gravel', 'mountain'] : profile === 'pedestrian' ? ['normal', 'mountainairing', 'running'] : ['normal']).map(
-                (key) => ({
-                    value: key,
-                    fontFamily: Profiles[profile].fontFamily ? $fonts[Profiles[profile].fontFamily] : undefined,
-                    text: formatter.getRouteIcon(profile, key)
-                })
-            );
-            const settings = generateSettings();
-            await showPopover({
-                view: SliderPopover,
-                anchor: event.object,
-                vertPos: VerticalPosition.ALIGN_TOP,
-                props: {
-                    elevation: __ANDROID__ ? 3 : 0,
-                    margin: 4,
-                    title: profileLabel(profile),
-                    titleIcon: Profiles[profile].icon,
-                    titleIconFontFamily: Profiles[profile].fontFamily ? $fonts[Profiles[profile].fontFamily] : undefined,
-                    currentOption: profile === 'bicycle' ? bicycle_type : pedestrian_type,
-                    onCheckBox: (item, value) => {
-                        item.onChange(value);
+                        saveProfileSettings(profileId);
                     },
-                    onOptionChange: (value) => {
-                        if (profile === 'bicycle') {
-                            bicycle_type = value;
-                            ApplicationSettings.setString('bicycle_type', bicycle_type);
-                            // in valhalla bicycle_type only changes speed, surface speed and worse quality surface allowed
-
-                            // we reapply default we want to change per activity
-                            // ['cycling_speed', 'use_hills', 'avoid_bad_surfaces'].forEach((k) => (profileCostingOptions[profile][k] = valhallaSettingsDefaultValue(profile, k)));
-                        } else {
-                            pedestrian_type = value;
-                            ApplicationSettings.setString('pedestrian_type', pedestrian_type);
-                            // we reapply default we want to change per activity
-                            // ['walking_speed', 'use_hills', 'step_penalty', 'max_hiking_difficulty'].forEach((k) => (profileCostingOptions[profile][k] = valhallaSettingsDefaultValue(profile, k)));
-                        }
-                        return generateSettings();
-                    },
-                    onReset: () => {
-                        resetProfileSettings(profile);
-                        return generateSettings();
-                    },
-                    settings,
-                    options
+                    onResetAll: () => resetProfileSettings(profileId),
+                    onInfo: (key: string) => showToolTip(lc(key))
                 }
             });
         } catch (error) {
@@ -1472,25 +1470,31 @@
             if (options === profileCostingOptions) {
                 options = profileCostingOptions[profile];
             }
-            const settings = getValhallaSettings(key, options[key]);
+            // the same slider as the profile settings: the right end is the more wanted one, a factor or a penalty is drawn reversed
+            const scale = settingScale(key);
+            const { min, max } = scale;
+            const flip = (current: number) => (scale.reversed ? Math.round((min + max - current) * 1e6) / 1e6 : current);
+            const captions = settingCaptions(key);
+            const caption = (end: string) => (captions.literal ? end : lc(`ps_${end}`));
+            const { value, defaultValue } = profileSettingValues(profile, key);
             await showSliderPopover({
                 debounceDuration: 0,
                 anchor: event.object,
                 vertPos: VerticalPosition.BELOW,
-                ...settings,
-                value: options[key],
-                onChange(value) {
-                    if (value !== null) {
-                        options[key] = value;
-                    } else {
-                        delete options[key];
-                    }
+                min,
+                max,
+                step: scale.step,
+                value: flip(Number(value)),
+                defaultValue: flip(Number(defaultValue)),
+                formatter: (end) => caption(end === min ? captions.left : captions.right),
+                valueFormatter: (current) => formatSettingValue(key, flip(current)),
+                onChange(sliderValue) {
+                    options[key] = flip(sliderValue);
                     profileCostingOptions = profileCostingOptions; // for svelte to see the update
                     saveProfileSettings(profile);
                 },
-                step: null,
-                title: lc(key),
-                icon: event.object.text
+                title: lc(`ps_title_${key}`),
+                icon: valhallaSettingIcon[key]
             });
             // const SliderPopover = (await import('~/components/common/SliderPopover.svelte')).default;
             // await showPopover({
@@ -1529,38 +1533,24 @@
 
     async function showMoreOptions(event) {
         try {
-            const SliderPopover = (await import('~/components/directions/DirectionsSettingsPopover.svelte')).default;
-            const settings = [
-                {
-                    type: 'switch',
-                    id: 'auto_fetch_profile',
-                    title: lc('auto_fetch_profile'),
-                    subtitle: lc('auto_fetch_profile_desc'),
-                    value: requestProfile
-                },
-                {
-                    type: 'switch',
-                    id: 'auto_fetch_stats',
-                    title: lc('auto_fetch_stats'),
-                    subtitle: lc('auto_fetch_stats_desc'),
-                    value: requestStats
-                },
-                {
-                    type: 'switch',
-                    id: 'route_compute_steps',
-                    title: lc('route_compute_steps'),
-                    subtitle: lc('route_compute_steps_desc'),
-                    value: ApplicationSettings.getBoolean('route_compute_steps', false)
-                }
+            const SwitchMenu = (await import('~/components/ui/SwitchMenu.svelte')).default;
+            const switches = [
+                { id: 'auto_fetch_profile', title: lc('auto_fetch_profile'), subtitle: lc('auto_fetch_profile_desc'), value: requestProfile },
+                { id: 'auto_fetch_stats', title: lc('auto_fetch_stats'), subtitle: lc('auto_fetch_stats_desc'), value: requestStats },
+                { id: 'route_compute_steps', title: lc('route_compute_steps'), subtitle: lc('route_compute_steps_desc'), value: ApplicationSettings.getBoolean('route_compute_steps', false) }
             ];
             await showPopover({
-                view: SliderPopover,
+                view: SwitchMenu,
                 anchor: event.object,
-                vertPos: VerticalPosition.ALIGN_TOP,
+                horizPos: HorizontalPosition.ALIGN_RIGHT,
+                vertPos: VerticalPosition.BELOW,
                 props: {
-                    onCheckBox(item, value) {
-                        ApplicationSettings.setBoolean(item.id, value);
-                        switch (item.id) {
+                    title: lc('route_options'),
+                    icon: 'ph-sliders-horizontal',
+                    switches,
+                    onToggle(id: string, value: boolean) {
+                        ApplicationSettings.setBoolean(id, value);
+                        switch (id) {
                             case 'auto_fetch_profile':
                                 requestProfile = value;
                                 break;
@@ -1568,8 +1558,7 @@
                                 requestStats = value;
                                 break;
                         }
-                    },
-                    settings
+                    }
                 }
             });
         } catch (error) {
@@ -1662,7 +1651,7 @@
         }
     }
 
-    // the short names the option pills carry
+    // the short names the option chips carry
     const OPTION_LABELS = {
         use_highways: 'highways',
         use_tolls: 'tolls',
@@ -1674,290 +1663,247 @@
         driveway_factor: 'driveways',
         step_penalty: 'steps'
     };
+    // the chips of each profile: the settings a tap turns and a hold sets exactly
+    const PROFILE_OPTIONS: { [profile in ValhallaProfile]?: string[] } = {
+        auto: ['use_highways', 'use_tolls'],
+        motorcycle: ['use_highways', 'use_tolls'],
+        bicycle: ['use_roads', 'use_hills', 'non_network_penalty', 'weight', 'avoid_bad_surfaces'],
+        pedestrian: ['driveway_factor', 'use_hills', 'weight', 'step_penalty']
+    };
 
-    const profiles = Object.keys(Profiles).map((k) => ({
-        ...Profiles[k],
-        fontFamily: Profiles[k].fontFamily ? $fonts[Profiles[k].fontFamily] : undefined,
-        id: k
-    }));
+    // `image` is what the system's segmented control draws for an icon-only segment (iOS)
+    const PROFILE_CHOICES: { value: ValhallaProfile; icon: string; image: string }[] = [
+        { value: 'auto', icon: 'ph-car', image: 'res://ph_car' },
+        { value: 'motorcycle', icon: 'ph-motorcycle', image: 'res://ph_motorcycle' },
+        { value: 'pedestrian', icon: 'ph-person-simple-walk', image: 'res://ph_person_simple_walk' },
+        { value: 'bicycle', icon: 'ph-bicycle', image: 'res://ph_bicycle' }
+    ];
+    // a feature's mode (public transport) comes after the profiles
+    $: choices = [
+        ...PROFILE_CHOICES.map((choice) => ({ ...choice, title: profileLabel(choice.value) })),
+        ...modes.map((mode) => ({ value: mode.id, icon: mode.icon, title: mode.title }))
+    ];
+    function onChoice(value: string | number) {
+        const mode = modes.find((candidate) => candidate.id === value);
+        if (mode) {
+            activeMode = mode;
+        } else {
+            activeMode = null;
+            setProfile(value as ValhallaProfile);
+        }
+    }
+
+    // a setting nobody changed is not in the profile's options: it is at the value a route starts with
+    // (the profile's options are an argument: a reactive statement only follows what it names itself)
+    // eslint-disable-next-line @typescript-eslint/no-unused-vars
+    function effectiveOptions(options: { [key: string]: unknown }, key: string, ..._activityTypes: string[]) {
+        return { [key]: options[key] ?? valhallaSettingsDefaultValue(profile, key, options) };
+    }
+    // a setting is changed when it is not what the profile starts with
+    function isSettingChanged(profileId: ValhallaProfile, options: { [key: string]: unknown }, key: string) {
+        const startValue = defaultProfileCostingOptions[profileId]?.[key] ?? valhallaSettingsDefaultValue(profileId, key, options);
+        return options[key] !== undefined && options[key] !== startValue;
+    }
+    // the arguments after the options only make svelte run it again when the type of activity (which changes the defaults) does
+    // eslint-disable-next-line @typescript-eslint/no-unused-vars
+    function changedSettings(profileId: ValhallaProfile, options: { [key: string]: unknown }, ..._activityTypes: string[]) {
+        return used_settings[profileId].concat(used_settings.common).filter((key) => isSettingChanged(profileId, options, key));
+    }
+    $: profileChanged = !activeMode && changedSettings(profile, profileCostingOptions[profile], pedestrian_type, bicycle_type).length > 0;
+    $: optionChips = activeMode
+        ? []
+        : (PROFILE_OPTIONS[profile] ?? []).map((key) => {
+              const options = effectiveOptions(profileCostingOptions[profile], key, pedestrian_type, bicycle_type);
+              // on: turned up at all within its range, what a tap toggles; the meter is where it is in that range
+              return { key, icon: valhallaSettingIcon[key], label: lc(OPTION_LABELS[key]), level: valhallaSettingLevel(key, profile, options), on: valhallaSettingIsOn(key, profile, options) };
+          });
 </script>
 
-<stacklayout bind:this={topLayout} {...$$restProps} style="z-index:1000;" class="directionsPanel" translateY={currentTranslationY} ios:iosIgnoreSafeArea={false} on:layoutChanged={onLayoutChanged}>
-    {#if loaded}
-        <gridlayout
-            bind:this={gridLayout}
-            accessibilityHidden={panelState !== 'expanded'}
-            columns={`*,${48 * $fontScaleMaxed}`}
-            isUserInteractionEnabled={panelState === 'expanded'}
-            padding="0 4 8 4"
-            rows="56,auto,auto,auto"
-            on:tap={() => {}}>
-            <IconButton color={buttonsColor} horizontalAlignment="left" text="mdi-arrow-left" verticalAlignment="middle" on:tap={() => cancel()} />
-            <!-- the selected profile names itself; the others stay icons to fit one row -->
-            <stacklayout colSpan={2} horizontalAlignment="center" orientation="horizontal" verticalAlignment="middle">
-                {#each profiles as profileBtn}
-                    <Pill
-                        icon={profileBtn.icon}
-                        iconFontFamily={profileBtn.fontFamily}
-                        selected={!activeMode && profile === profileBtn.id}
-                        on:tap={() => {
-                            activeMode = null;
-                            setProfile(profileBtn.id);
-                        }}
-                        on:longPress={(event) => showProfileSettings(profileBtn.id, event)} />
-                {/each}
-                {#each modes as mode (mode.id)}
-                    <Pill icon={mode.icon} selected={activeMode === mode} on:tap={() => (activeMode = mode)} />
-                {/each}
-            </stacklayout>
-            <gridlayout colSpan={2} columns="*,auto,auto,auto,auto" margin="4 5 0 8" row={3}>
-                {#if !activeMode}
-                    <Pill col={1} icon="mdi-undo" isEnabled={canUndo && !loading} marginLeft={6} opacity={canUndo ? 1 : 0.4} on:tap={undoRoute} />
-                    <Pill col={2} icon="mdi-redo" isEnabled={canRedo && !loading} marginLeft={6} opacity={canRedo ? 1 : 0.4} on:tap={redoRoute} />
-                {/if}
-                {#if !activeMode}
-                    <Pill col={3} icon="mdi-dots-vertical" marginLeft={6} on:tap={showMoreOptions} />
-                {:else if $modeHistoryItems?.length > 0}
-                    <Pill col={3} icon="mdi-history" marginLeft={6} on:tap={() => activeMode.history.show()} />
-                {/if}
-                <Pill col={4} icon={expanded ? 'mdi-chevron-up' : 'mdi-chevron-down'} on:tap={onExpandedChevron} />
-                <Pill
-                    horizontalAlignment="stretch"
-                    isEnabled={nbWayPoints > 1 && !loading}
-                    label={loading ? null : lc('get_route')}
-                    margin={0}
-                    opacity={nbWayPoints > 1 ? 1 : 0.4}
-                    primary={true}
-                    on:tap={() => (activeMode ? computeMode() : computeRoutes())}
-                    on:longPress={() => !activeMode && computeRoutes(true)} />
-                <activityindicator busy={true} color={isEInk ? 'white' : colorOnPrimary} height={28} visibility={loading ? 'visible' : 'hidden'} width={28} />
-            </gridlayout>
-            <collectionview
-                bind:this={collectionView}
-                animateItemUpdate={true}
-                colSpan={2}
-                height={COLLECTIONVIEW_HEIGHT * $fontScaleMaxed}
-                itemIdGenerator={(item, i) => item.properties.id}
-                items={waypoints}
-                paddingRight={40}
-                reorderEnabled={true}
-                reorderLongPressEnabled={true}
-                row={1}
-                rowHeight={50 * $fontScaleMaxed}
-                on:itemReorderStarting={onItemReorderStarting}
-                on:itemReordered={onItemReordered}>
-                <Template let:item>
-                    <canvaslabel color={buttonsColor} paddingLeft={10}>
-                        <cspan
-                            fontFamily={$fonts.mdi}
-                            fontSize={14 * $fontScaleMaxed}
-                            paddingTop={-2}
-                            text="mdi-dots-vertical"
-                            verticalAlignment="top"
-                            visibility={item.properties.isStart ? 'hidden' : 'visible'} />
-                        <cspan
-                            fontFamily={$fonts.mdi}
-                            fontSize={14 * $fontScaleMaxed}
-                            paddingBottom={-2}
-                            text="mdi-dots-vertical"
-                            verticalAlignment="bottom"
-                            visibility={item.properties.isStop ? 'hidden' : 'visible'} />
-                        <cspan
-                            color={isEInk ? buttonsColor : item.properties.isStop ? colorError : item.properties.isStart ? colorPrimary : colorOnSurfaceVariant}
-                            fontFamily={$fonts.mdi}
-                            fontSize={18 * $fontScaleMaxed}
-                            text={item.properties.isStop ? 'mdi-map-marker' : item.properties.isStart ? 'mdi-circle-slice-8' : 'mdi-circle-small'}
-                            verticalAlignment="middle" />
-
-                        <gridlayout
-                            backgroundColor={isEInk ? 'white' : colorSurfaceFill}
-                            borderColor={isEInk ? 'black' : colorHairline}
-                            borderRadius={21 * $fontScaleMaxed}
-                            borderWidth={1}
-                            columns=" *,auto,auto"
-                            height={42 * $fontScaleMaxed}
-                            margin="0 0 0 30"
-                            on:tap={(event) => openSearchFromItem(event, item)}>
-                            <label
-                                class="ignoreA11yFontScale"
-                                color={buttonsColor}
-                                fontSize={15 * $fontScaleMaxed}
-                                lineBreak="end"
-                                marginLeft={15}
-                                maxLines={1}
-                                text={formatter.getItemTitle(item)}
-                                verticalTextAlignment="center" />
-                            <IconButton col={1} color={buttonsColor} isSelected={item.properties.showOnMap} small={true} text="mdi-map" on:tap={() => toggleWayPointShowOnMap(item)} />
-                            <IconButton col={2} color={buttonsColor} small={true} text="mdi-delete" on:tap={() => clearWayPoint(item)} />
-                        </gridlayout>
-                    </canvaslabel>
-                </Template>
-            </collectionview>
-            <canvaslabel
-                colSpan={2}
-                color={buttonsColor}
-                height={50 * $fontScaleMaxed}
-                marginTop={50 * $fontScaleMaxed}
-                paddingLeft={10}
-                row={1}
-                verticalAlignment="top"
-                visibility={nbWayPoints === 1 ? 'visible' : 'collapse'}>
-                <cspan fontFamily={$fonts.mdi} fontSize={14 * $fontScaleMaxed} paddingTop={-2} text="mdi-dots-vertical" verticalAlignment="top" />
-                <cspan color={isEInk ? buttonsColor : colorError} fontFamily={$fonts.mdi} fontSize={18 * $fontScaleMaxed} text="mdi-map-marker" verticalAlignment="middle" />
-                <gridlayout
-                    backgroundColor={isEInk ? 'white' : colorSurfaceFill}
-                    borderColor={isEInk ? 'black' : colorHairline}
-                    borderRadius={21 * $fontScaleMaxed}
-                    borderWidth={1}
-                    height={42 * $fontScaleMaxed}
-                    margin="0 40 0 30"
-                    on:tap={searchSecondPoint}>
-                    <label
-                        class="ignoreA11yFontScale"
-                        color={colorOnSurfaceVariant}
-                        fontSize={15 * $fontScaleMaxed}
-                        lineBreak="end"
-                        marginLeft={15}
-                        maxLines={1}
-                        text={lc('search_destination')}
-                        verticalTextAlignment="center" />
+<!-- the panel hangs from the top of the screen, docked: rounded at the bottom only (UX rule 1) -->
+<!-- built once the panel is first used: an empty glass surface has no size of its own and fills the screen -->
+{#if loaded}
+<Surface
+    bind:this={panelSurface}
+    {...$$restProps}
+    class="dir-panel"
+    edge="top"
+    kind="sheet"
+    translateY={currentTranslationY}
+    ios:iosIgnoreSafeArea={false}
+    {onLayoutChanged}>
+        <stacklayout>
+            <gridlayout
+                bind:this={gridLayout}
+                accessibilityHidden={panelState !== 'expanded'}
+                columns={`*,${48 * $fontScaleMaxed}`}
+                isUserInteractionEnabled={panelState === 'expanded'}
+                padding="0 8 4 8"
+                rows="56,auto,auto,auto"
+                use:swallowTaps>
+                <!-- the travel mode: the chosen one names itself and says it has settings under a hold -->
+                <gridlayout colSpan={2} columns="auto,*">
+                    <RoundButton class="dir-back" icon="ph-arrow-left" plain={true} size="bar" verticalAlignment="middle" onTap={() => cancel()} />
+                    <gridlayout col={1} marginLeft={8} verticalAlignment="middle">
+                        <ChoiceBar
+                            card={false}
+                            modified={profileChanged}
+                            onChange={onChoice}
+                            onSettings={activeMode ? null : (event) => showProfileSettings(profile, event)}
+                            options={choices}
+                            value={activeMode ? activeMode.id : profile} />
+                    </gridlayout>
                 </gridlayout>
-            </canvaslabel>
-            <IconButton
-                col={1}
-                color={buttonsColor}
-                height={40}
-                horizontalAlignment="right"
-                isEnabled={nbWayPoints > 1}
-                maxFontScale={1}
-                row={1}
-                text="mdi-swap-vertical"
-                on:tap={() => reversePoints()} />
-            <gridlayout colSpan={2} columns="*,auto" row={2} visibility={showOptions ? 'visible' : 'collapse'}>
-                <scrollview orientation="horizontal" scrollBarIndicatorVisible={false}>
-                    <stacklayout id="directionsbuttons" orientation="horizontal" paddingLeft={4}>
+                <collectionview
+                    bind:this={collectionView}
+                    animateItemUpdate={true}
+                    colSpan={2}
+                    height={listRows * ROW_HEIGHT * $fontScaleMaxed}
+                    itemIdGenerator={(item, i) => item.properties.id}
+                    items={waypoints}
+                    paddingRight={48}
+                    reorderEnabled={true}
+                    reorderLongPressEnabled={true}
+                    row={1}
+                    rowHeight={ROW_HEIGHT * $fontScaleMaxed}
+                    on:itemReorderStarting={onItemReorderStarting}
+                    on:itemReordered={onItemReordered}>
+                    <Template let:item>
+                        <gridlayout columns="30,*">
+                            <!-- the line of the route: where it starts, the stops, where it ends -->
+                            <canvaslabel color={buttonsColor}>
+                                <cspan
+                                    fontFamily={$fonts.ph}
+                                    fontSize={12 * $fontScaleMaxed}
+                                    horizontalAlignment="center"
+                                    text="ph-dots-three-vertical"
+                                    verticalAlignment="top"
+                                    visibility={item.properties.isStart ? 'hidden' : 'visible'} />
+                                <cspan
+                                    fontFamily={$fonts.ph}
+                                    fontSize={12 * $fontScaleMaxed}
+                                    horizontalAlignment="center"
+                                    text="ph-dots-three-vertical"
+                                    verticalAlignment="bottom"
+                                    visibility={item.properties.isStop ? 'hidden' : 'visible'} />
+                                <cspan
+                                    color={isEInk ? buttonsColor : item.properties.isStop ? colorError : item.properties.isStart ? colorPrimary : colorOnSurfaceVariant}
+                                    fontFamily={item.properties.isStart ? $fonts.ph : $fonts.phf}
+                                    fontSize={(item.properties.isStop ? 22 : item.properties.isStart ? 20 : 10) * $fontScaleMaxed}
+                                    horizontalAlignment="center"
+                                    text={item.properties.isStop ? 'phf-map-pin' : item.properties.isStart ? 'ph-target' : 'phf-circle'}
+                                    verticalAlignment="middle" />
+                            </canvaslabel>
+                            <gridlayout class="dir-point" col={1} columns="auto,*,auto,auto" height={DIR_POINT_HEIGHT * $fontScaleMaxed} on:tap={(event) => openSearchFromItem(event, item)}>
+                                <label class="dir-point-grip" fontFamily={$fonts.ph} text="ph-dots-six-vertical" />
+                                <label class="dir-point-title ignoreA11yFontScale" col={1} fontSize={15 * $fontScaleMaxed} lineBreak="end" maxLines={1} text={formatter.getItemTitle(item)} />
+                                <RoundButton col={2} icon="ph-eye" plain={true} selected={item.properties.showOnMap} size="compact" onTap={() => toggleWayPointShowOnMap(item)} />
+                                <RoundButton col={3} icon="ph-trash" plain={true} size="compact" onTap={() => clearWayPoint(item)} />
+                            </gridlayout>
+                        </gridlayout>
+                    </Template>
+                </collectionview>
+                <!-- the second row after a lone first point: search the other end, no need to tap the map -->
+                <gridlayout
+                    colSpan={2}
+                    columns="30,*"
+                    height={ROW_HEIGHT * $fontScaleMaxed}
+                    marginRight={48}
+                    marginTop={ROW_HEIGHT * $fontScaleMaxed}
+                    row={1}
+                    verticalAlignment="top"
+                    visibility={nbWayPoints === 1 ? 'visible' : 'collapse'}>
+                    <canvaslabel color={buttonsColor}>
+                        <cspan fontFamily={$fonts.ph} fontSize={12 * $fontScaleMaxed} horizontalAlignment="center" text="ph-dots-three-vertical" verticalAlignment="top" />
+                        <cspan color={isEInk ? buttonsColor : colorError} fontFamily={$fonts.phf} fontSize={22 * $fontScaleMaxed} horizontalAlignment="center" text="phf-map-pin" verticalAlignment="middle" />
+                    </canvaslabel>
+                    <gridlayout class="dir-point empty" col={1} height={DIR_POINT_HEIGHT * $fontScaleMaxed} on:tap={searchSecondPoint}>
+                        <label class="dir-point-title ignoreA11yFontScale" color={colorOnSurfaceVariant} fontSize={15 * $fontScaleMaxed} lineBreak="end" marginLeft={16} maxLines={1} text={lc('search_destination')} />
+                    </gridlayout>
+                </gridlayout>
+                <RoundButton
+                    col={1}
+                    disabled={nbWayPoints < 2}
+                    horizontalAlignment="right"
+                    icon="ph-arrows-down-up"
+                    marginTop={(listRows * ROW_HEIGHT * $fontScaleMaxed - 40) / 2}
+                    plain={true}
+                    row={1}
+                    size="bar"
+                    verticalAlignment="top"
+                    onTap={() => reversePoints()} />
+                <!-- what the route may use: a tap turns it, a hold sets it exactly (the meter says how far it is turned) -->
+                <scrollview colSpan={2} margin="4 0 0 0" orientation="horizontal" row={2} scrollBarIndicatorVisible={false}>
+                    <stacklayout id="directionsbuttons" orientation="horizontal">
                         {#if activeMode}
                             {#if modeOptions}
                                 <svelte:component this={modeOptions} />
                             {/if}
-                        {:else if profile === 'auto' || profile === 'motorcycle'}
-                            <Pill
-                                color={valhallaSettingColor('use_highways', profile, profileCostingOptions, buttonsColor)}
-                                icon={valhallaSettingIcon['use_highways']}
-                                label={lc(OPTION_LABELS['use_highways'])}
-                                on:tap={() => switchValhallaSetting('use_highways')}
-                                on:longPress={(event) => setSliderCostingOptions('use_highways', event)} />
-
-                            <Pill
-                                color={valhallaSettingColor('use_tolls', profile, profileCostingOptions, buttonsColor)}
-                                icon={valhallaSettingIcon['use_tolls']}
-                                label={lc(OPTION_LABELS['use_tolls'])}
-                                on:tap={() => switchValhallaSetting('use_tolls')}
-                                on:longPress={(event) => setSliderCostingOptions('use_tolls', event)} />
-                        {/if}
-                        {#if profile === 'bicycle'}
-                            <Pill
-                                color={valhallaSettingColor('use_roads', profile, profileCostingOptions, buttonsColor)}
-                                icon={valhallaSettingIcon['use_roads']}
-                                label={lc(OPTION_LABELS['use_roads'])}
-                                on:tap={() => switchValhallaSetting('use_roads')}
-                                on:longPress={(event) => setSliderCostingOptions('use_roads', event)} />
-                            <Pill
-                                color={valhallaSettingColor('use_hills', profile, profileCostingOptions, buttonsColor)}
-                                icon={valhallaSettingIcon['use_hills']}
-                                label={lc(OPTION_LABELS['use_hills'])}
-                                on:tap={() => switchValhallaSetting('use_hills')}
-                                on:longPress={(event) => setSliderCostingOptions('use_hills', event)} />
-                            <Pill
-                                color={valhallaSettingColor('non_network_penalty', profile, profileCostingOptions, buttonsColor)}
-                                icon={valhallaSettingIcon['non_network_penalty']}
-                                label={lc(OPTION_LABELS['non_network_penalty'])}
-                                on:tap={() => switchValhallaSetting('non_network_penalty')}
-                                on:longPress={(event) => setSliderCostingOptions('non_network_penalty', event)} />
-                            <Pill
-                                color={valhallaSettingColor('weight', profile, profileCostingOptions, buttonsColor)}
-                                icon={valhallaSettingIcon['weight']}
-                                label={lc(OPTION_LABELS['weight'])}
-                                on:tap={() => switchValhallaSetting('weight')}
-                                on:longPress={(event) => setSliderCostingOptions('weight', event)} />
-                            <Pill
-                                color={valhallaSettingColor('avoid_bad_surfaces', profile, profileCostingOptions, buttonsColor)}
-                                icon={valhallaSettingIcon['avoid_bad_surfaces']}
-                                label={lc(OPTION_LABELS['avoid_bad_surfaces'])}
-                                on:tap={() => switchValhallaSetting('avoid_bad_surfaces')}
-                                on:longPress={(event) => setSliderCostingOptions('avoid_bad_surfaces', event)} />
-                            <!-- <IconButton col={5} text={bicycleTypeIcon(bicycle_type)} isVisible={profile === 'bicycle'} color="white" on:tap={() => switchValhallaSetting('bicycle_type')} /> -->
-                        {/if}
-                        {#if profile === 'pedestrian'}
-                            <Pill
-                                color={valhallaSettingColor('driveway_factor', profile, profileCostingOptions, buttonsColor)}
-                                icon={valhallaSettingIcon['driveway_factor']}
-                                label={lc(OPTION_LABELS['driveway_factor'])}
-                                on:tap={() => switchValhallaSetting('driveway_factor')}
-                                on:longPress={(event) => setSliderCostingOptions('driveway_factor', event)} />
-                            <Pill
-                                color={valhallaSettingColor('use_hills', profile, profileCostingOptions, buttonsColor)}
-                                icon={valhallaSettingIcon['use_hills']}
-                                label={lc(OPTION_LABELS['use_hills'])}
-                                on:tap={() => switchValhallaSetting('use_hills')}
-                                on:longPress={(event) => setSliderCostingOptions('use_hills', event)} />
-                            <Pill
-                                color={valhallaSettingColor('weight', profile, profileCostingOptions, buttonsColor)}
-                                icon={valhallaSettingIcon['weight']}
-                                label={lc(OPTION_LABELS['weight'])}
-                                on:tap={() => switchValhallaSetting('weight')}
-                                on:longPress={(event) => setSliderCostingOptions('weight', event)} />
-                            <Pill
-                                color={valhallaSettingColor('step_penalty', profile, profileCostingOptions, buttonsColor)}
-                                icon={valhallaSettingIcon['step_penalty']}
-                                label={lc(OPTION_LABELS['step_penalty'])}
-                                on:tap={() => switchValhallaSetting('step_penalty')}
-                                on:longPress={(event) => setSliderCostingOptions('step_penalty', event)} />
-                        {/if}
-                        {#if !activeMode}
-                            <Pill icon="mdi-timer-outline" label={lc('shortest')} selected={costingOptions.shortest} on:tap={() => (costingOptions.shortest = !costingOptions.shortest)} />
-                            <Pill icon="mdi-arrow-decision" label={lc('alternatives')} selected={computeMultiple} on:tap={() => (computeMultiple = !computeMultiple)} />
+                        {:else}
+                            {#each optionChips as chip (chip.key)}
+                                <OptionChip icon={chip.icon} label={chip.label} level={chip.level} on={chip.on} onLongPress={(event) => setSliderCostingOptions(chip.key, event)} onTap={() => switchValhallaSetting(chip.key)} />
+                            {/each}
+                            <OptionChip icon="ph-timer" label={lc('shortest')} on={costingOptions.shortest} onTap={() => (costingOptions.shortest = !costingOptions.shortest)} />
+                            <OptionChip icon="ph-git-fork" label={lc('alternatives')} on={computeMultiple} onTap={() => (computeMultiple = !computeMultiple)} />
                         {/if}
                     </stacklayout>
                 </scrollview>
+                <!-- one filled button: Get route. Unavailable is dimmed, never hidden (UX rule 9) -->
+                <gridlayout colSpan={2} columns="*,auto,auto,auto,auto" margin="8 0 0 0" row={3}>
+                    <Button
+                        disabled={nbWayPoints < 2 || loading}
+                        horizontalAlignment="stretch"
+                        kind="filled"
+                        label={loading ? null : lc('get_route')}
+                        onLongPress={() => !activeMode && computeRoutes(true)}
+                        onTap={() => (activeMode ? computeMode() : computeRoutes())} />
+                    <activityindicator busy={true} color={isEInk ? 'white' : colorOnPrimary} height={28} horizontalAlignment="center" verticalAlignment="middle" visibility={loading ? 'visible' : 'hidden'} width={28} />
+                    {#if !activeMode}
+                        <RoundButton col={1} disabled={!canUndo || loading} icon="ph-arrow-counter-clockwise" marginLeft={8} size="bar" tonal={true} onTap={undoRoute} />
+                        <RoundButton col={2} disabled={!canRedo || loading} icon="ph-arrow-clockwise" marginLeft={8} size="bar" tonal={true} onTap={redoRoute} />
+                        <RoundButton col={3} icon="ph-dots-three-vertical" marginLeft={8} size="bar" tonal={true} onTap={showMoreOptions} />
+                    {:else if $modeHistoryItems?.length > 0}
+                        <RoundButton col={3} icon="ph-clock-counter-clockwise" marginLeft={8} size="bar" tonal={true} onTap={() => activeMode.history.show()} />
+                    {/if}
+                    <RoundButton col={4} disabled={!canExpandList} icon={listExpanded ? 'ph-caret-up' : 'ph-caret-down'} marginLeft={8} size="bar" tonal={true} onTap={toggleListExpanded} />
+                </gridlayout>
             </gridlayout>
-        </gridlayout>
-        <!-- the grabber of the expanded panel, and all that remains of it once collapsed -->
-        <gridlayout
-            accessibilityLabel={lc('directions_expand')}
-            accessibilityRole={AccessibilityRole.Button}
-            columns="*,auto"
-            height={panelState === 'collapsed' ? stripHeight + stripCap : GRABBER_HEIGHT}
-            ios:iosIgnoreSafeArea={true}
-            isEnabled={!loading}
-            rows="auto,*"
-            on:tap={onStripTap}
-            on:swipe={onStripSwipe}>
-            <absolutelayout backgroundColor={isEInk ? 'black' : colorOutline} borderRadius={2} colSpan={2} height={4} horizontalAlignment="center" marginTop={panelState === 'collapsed' ? stripCap + 1 : 6} opacity={0.6} width={32} />
-            <label
-                class="ignoreA11yFontScale"
-                color={buttonsColor}
-                fontSize={15 * $fontScaleMaxed}
-                lineBreak="end"
-                marginLeft={16}
-                maxLines={1}
-                row={1}
-                verticalTextAlignment="center"
-                visibility={panelState === 'collapsed' ? 'visible' : 'hidden'}>
-                <span fontFamily={summary.fontFamily ?? $fonts.mdi} fontSize={18 * $fontScaleMaxed} text={summary.icon + '  '} />
-                <span text={summary.text} />
-            </label>
-            <label
-                class="ignoreA11yFontScale"
-                col={1}
-                color={buttonsColor}
-                fontFamily={$fonts.mdi}
-                fontSize={20 * $fontScaleMaxed}
-                marginRight={16}
-                row={1}
-                text="mdi-chevron-down"
-                verticalTextAlignment="center"
-                visibility={panelState === 'collapsed' ? 'visible' : 'hidden'} />
-        </gridlayout>
-    {/if}
-</stacklayout>
+            <!-- the grabber of the expanded panel, and all that remains of it once collapsed -->
+            <gridlayout
+                accessibilityLabel={lc('directions_expand')}
+                accessibilityRole={AccessibilityRole.Button}
+                columns="*,auto"
+                height={panelState === 'collapsed' ? stripHeight + stripCap : GRABBER_HEIGHT}
+                ios:iosIgnoreSafeArea={true}
+                isEnabled={!loading}
+                rows="auto,*"
+                on:tap={onStripTap}
+                on:swipe={onStripSwipe}>
+                <absolutelayout class="ui-grabber" colSpan={2} marginTop={panelState === 'collapsed' ? stripCap + 1 : 6} verticalAlignment="top" />
+                <label
+                    class="ignoreA11yFontScale"
+                    color={buttonsColor}
+                    fontSize={15 * $fontScaleMaxed}
+                    lineBreak="end"
+                    marginLeft={16}
+                    maxLines={1}
+                    row={1}
+                    verticalTextAlignment="center"
+                    visibility={panelState === 'collapsed' ? 'visible' : 'hidden'}>
+                    <span fontFamily={$fonts.ph} fontSize={18 * $fontScaleMaxed} text={summary.icon + '  '} />
+                    <span text={summary.text} />
+                </label>
+                <label
+                    class="ignoreA11yFontScale"
+                    col={1}
+                    color={buttonsColor}
+                    fontFamily={$fonts.ph}
+                    fontSize={20 * $fontScaleMaxed}
+                    marginRight={16}
+                    row={1}
+                    text="ph-caret-down"
+                    verticalTextAlignment="center"
+                    visibility={panelState === 'collapsed' ? 'visible' : 'hidden'} />
+            </gridlayout>
+        </stacklayout>
+</Surface>
+{/if}

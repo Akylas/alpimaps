@@ -2,12 +2,13 @@
     // the route page's own small map: the main map's base, the route in the inner style and a cursor, nothing else
     import * as api from '@nativescript-community/ui-massifmaps/api';
     import type { MassifMap, MassifObject, MassifSource } from '@nativescript-community/ui-massifmaps/api';
-    import { Color, type TouchGestureEventData, Utils } from '@nativescript/core';
+    import { Color, Utils } from '@nativescript/core';
     import { showError } from '@shared/utils/showError';
     import { NativeViewElementNode } from '@nativescript-community/svelte-native/dom';
     import type { MassifMap as MassifMapView } from '@nativescript-community/ui-massifmaps/ui';
     import { onDestroy } from 'svelte';
     import { get } from 'svelte/store';
+    import { refitOnceDrawn } from '~/components/ui/mapRefit';
     import { isEInk } from '~/helpers/theme';
     import { cloneLayerSpec, getMapContext } from '~/mapModules/MapModule';
     import { getUserBitmapUrl } from '~/mapModules/UserLocationModule';
@@ -77,7 +78,7 @@
             showError(error);
         }
         if (massifMap.size().width) {
-            frame();
+            refit.onLayout();
         }
     }
 
@@ -174,14 +175,7 @@
     }
 
     let mapView: NativeViewElementNode<MassifMapView>;
-
-    // the map sits over the page's list: a drag that starts on it moves the map, not the page
-    function claimTouch(args: TouchGestureEventData) {
-        if (__ANDROID__ && args.action === 'down') {
-            const view: android.view.View = args.view?.nativeViewProtected;
-            view?.getParent()?.requestDisallowInterceptTouchEvent(true);
-        }
-    }
+    const refit = refitOnceDrawn(() => frame());
 
     function release(what: string, run: () => void) {
         try {
@@ -213,6 +207,5 @@
 </script>
 
 <gridlayout {...$$restProps}>
-    <!-- a TextureView: a surface view does not follow a view that moves cleanly -->
-    <massifmap bind:this={mapView} useTextureView={true} zoom={12} on:mapReady={onMapReady} on:touch={claimTouch} on:layoutChanged={() => frame()} />
+    <massifmap bind:this={mapView} useTextureView={true} zoom={12} on:mapReady={onMapReady} on:layoutChanged={refit.onLayout} on:mapIdle={refit.onIdle} />
 </gridlayout>

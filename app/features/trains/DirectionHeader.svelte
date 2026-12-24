@@ -1,20 +1,26 @@
 <script lang="ts">
-    // where a line goes: the first and last stops of the way shown, and a tap to go the other way
-    import { colors, fonts } from '~/variables';
+    // The header of a page of the transit sheet that is about a line (COMPONENTS.md, "Sheet with pages"): the back arrow, the line's chip,
+    // a title and the line under it (where it goes, where it comes from), and a button to go the other way, dimmed when the line only runs one way.
+    import { SHEET_HANDLE_SPACE } from '~/components/ui/metrics';
+    import RoundButton from '~/components/ui/RoundButton.svelte';
+    import LineChip from '~/features/trains/LineChip.svelte';
+    import type { StopLine } from '~/features/trains/lines';
 
-    export let from: string = null;
-    export let to: string = null;
+    export let line: StopLine;
+    export let title: string = null;
+    export let subtitle: string = null;
+    export let onBack: () => void = null;
     /** the line runs both ways */
     export let swappable = false;
-
-    let { colorOnBackground, colorOnSurfaceVariant, colorPrimary } = $colors;
-    $: ({ colorOnBackground, colorOnSurfaceVariant, colorPrimary } = $colors);
+    export let onSwap: () => void = null;
 </script>
 
-<stacklayout horizontalAlignment="center" orientation="horizontal" padding="8 16" rippleColor={colorPrimary} {...$$restProps} on:tap>
-    <label color={colorPrimary} fontFamily={$fonts.mdi} fontSize={26} text="mdi-swap-vertical" verticalAlignment="middle" visibility={swappable ? 'visible' : 'collapse'} />
-    <stacklayout paddingLeft={swappable ? 12 : 0} verticalAlignment="middle">
-        <label color={colorOnSurfaceVariant} fontSize={14} lineBreak="end" maxLines={1} text={from} />
-        <label color={colorOnBackground} fontSize={17} fontWeight="bold" lineBreak="end" maxLines={1} text={to} />
+<gridlayout class="ui-page-header" columns="auto,auto,*,auto" marginTop={SHEET_HANDLE_SPACE} {...$$restProps}>
+    <RoundButton class="ui-page-back" icon="ph-arrow-left" size="bar" visibility={onBack ? 'visible' : 'collapse'} onTap={() => onBack?.()} />
+    <LineChip name={line.shortName || line.longName} col={1} color={line.color} fontSize={14} height={26} marginLeft={onBack ? 8 : 0} mode={line.mode} textColor={line.textColor} />
+    <stacklayout class="ui-page-titles line" col={2} verticalAlignment="middle">
+        <label class="ui-page-title" lineBreak="end" maxLines={1} text={title ?? ''} />
+        <label class="ui-page-subtitle" lineBreak="end" maxLines={1} text={subtitle ?? ''} visibility={subtitle ? 'visible' : 'collapse'} />
     </stacklayout>
-</stacklayout>
+    <RoundButton col={3} disabled={!swappable} icon="ph-arrows-down-up" plain={true} size="bar" onTap={() => swappable && onSwap?.()} />
+</gridlayout>

@@ -70,7 +70,8 @@ const layersParams = {
         icon: 'mdi-signal',
         visible: (capabilities) => !!capabilities?.hasTerrain,
         onLongPress: tryCatchFunction(async (event, button) => {
-            if (layerProps['showSlopePercentages']) {
+            // a map option chip has no button to take a tooltip from: it shows the legend
+            if (layerProps['showSlopePercentages'] || !button) {
                 const component = (await import('~/components/map/SlopesInfoPopover.svelte')).default;
                 await showPopover({
                     view: component,
@@ -122,12 +123,14 @@ const nutiParams = {
         // hasTerrain, not hasLocalData: the lines are traced from the DEM
         visible: (capabilities) => !!capabilities?.hasTerrain,
         onLongPress: tryCatchFunction(async (event) => {
+            const options = nutiProps.getSettingsOptions('contoursOpacity');
             await showSliderPopover({
                 debounceDuration: 100,
                 anchor: event.object,
-                ...nutiProps.getSettingsOptions('contoursOpacity'),
+                ...options,
                 vertPos: VerticalPosition.ABOVE,
-                value: nutiProps['contoursOpacity'],
+                // null until the user moves the slider
+                value: nutiProps['contoursOpacity'] ?? options.defaultValue,
                 onChange(value) {
                     nutiProps['contoursOpacity'] = value;
                 }

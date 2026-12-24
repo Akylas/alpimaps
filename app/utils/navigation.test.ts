@@ -7,7 +7,7 @@ vi.mock('~/helpers/formatter', () => ({ UNITS: {}, convertDurationSeconds: () =>
 vi.mock('~/helpers/geolib', () => ({ getRhumbLineBearing: (from: { lat: number; lon: number }, to: { lat: number; lon: number }) => (Math.atan2(to.lon - from.lon, to.lat - from.lat) * 180) / Math.PI }));
 vi.mock('~/models/Item', () => ({ RoutingAction: {} }));
 
-import { DOCK_SUMMARY_HEIGHT, OffRouteDetector, RECORDING_STRIP_HEIGHT, dockFigures, findClosestOnRoute, recordingBarHeight } from './navigation';
+import { DOCK_DOTS_HEIGHT, DOCK_HEAD_HEIGHT, DOCK_PAGE_HEIGHT, DOCK_SUMMARY_HEIGHT, OffRouteDetector, RECORDING_STRIP_HEIGHT, dockFigures, findClosestOnRoute, navigationSheetSteps, recordingBarHeight } from './navigation';
 
 const TEN_METERS = 0.00009;
 const SECOND_MS = 1000;
@@ -118,5 +118,17 @@ describe('recordingBarHeight', () => {
     it('follows the navigation scale, as the dock does', () => {
         // the dock card margin stays a fixed 8, only the card scales
         expect(recordingBarHeight(1.5)).toBe(Math.round((DOCK_SUMMARY_HEIGHT + RECORDING_STRIP_HEIGHT) * 1.5) + 8);
+    });
+});
+
+describe('navigationSheetSteps', () => {
+    it('is closed, or the dock with its pages and the room under it for the home indicator', () => {
+        expect(navigationSheetSteps(1, true, 34)).toEqual([0, DOCK_HEAD_HEIGHT + DOCK_PAGE_HEIGHT + DOCK_DOTS_HEIGHT + 34]);
+    });
+    it('is the head alone when there is no page', () => {
+        expect(navigationSheetSteps(1, false, 34)).toEqual([0, DOCK_HEAD_HEIGHT + 34]);
+    });
+    it('scales the dock, not the inset under it', () => {
+        expect(navigationSheetSteps(1.5, true, 34)).toEqual([0, Math.round((DOCK_HEAD_HEIGHT + DOCK_PAGE_HEIGHT + DOCK_DOTS_HEIGHT) * 1.5) + 34]);
     });
 });

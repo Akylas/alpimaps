@@ -1,17 +1,20 @@
 <script lang="ts">
     // The docked sheet for the settings that belong to a view (COMPONENTS.md "Tabbed settings sheet"): peak finder, map options,
-    // 3D terrain. Top to bottom: an optional header, icon tabs, optional quick switches, then the default slot, which holds the
+    // 3D terrain. Top to bottom: an optional header (a close button, or what the `headerEnd` slot puts at its end), icon tabs, optional
+    // quick switches, then the default slot, which holds the
     // sections (a collectionview, so the rows are not all built while the sheet opens). The tabs and switches lie over the list, which
     // keeps room for them: they slide away while it scrolls down and back as soon as it scrolls up (the list takes `use:scrollBar`).
     import type { NativeViewElementNode } from '@nativescript-community/svelte-native/dom';
     import type { CollectionView } from '@nativescript-community/ui-collectionview';
-    import { AccessibilityRole, Color, type GridLayout } from '@nativescript/core';
+    import { AccessibilityRole, Color, type EventData, type GridLayout } from '@nativescript/core';
+    import { onMount } from 'svelte';
     import { quickReturn } from '~/components/common/quickReturn';
     import { isEInk, isGlass } from '~/helpers/theme';
     import { colors, fonts, screenHeightDips, windowInset } from '~/variables';
     import { SHEET_HANDLE_SPACE, bottomSafeInset } from './metrics';
     import { classes } from './classes';
     import QuickToggles from './QuickToggles.svelte';
+    import RoundButton from './RoundButton.svelte';
     import TabStrip from './TabStrip.svelte';
 
     export let title: string = null;
@@ -26,6 +29,8 @@
     export let toggles: { id: string; icon: string; title: string; on: boolean; onToggle: () => void; onLongPress?: () => void }[] = null;
     /** a part of the screen height */
     export let heightRatio = 0.4;
+    /** the system back (Android) goes here first: true when it went back inside the sheet, which then stays open */
+    export let onBack: () => boolean = null;
 
     // the tone of the sheet: solid on Android, just the blur on iOS
     $: sheetTone = new Color($colors.colorSurfaceContainerLow);
@@ -57,6 +62,19 @@
         }
     }
 
+    // Android: the bottom sheet raises the system back on its view
+    let sheet: NativeViewElementNode<GridLayout>;
+    function handleBackPressed(event: EventData & { cancel?: boolean }) {
+        if (onBack?.()) {
+            event.cancel = true;
+        }
+    }
+    onMount(() => {
+        const view = sheet.nativeView;
+        view.on('activityBackPressed', handleBackPressed);
+        return () => view.off('activityBackPressed', handleBackPressed);
+    });
+
     function scrollBar(node: NativeViewElementNode<CollectionView>) {
         lists.add(node);
         node.nativeView.paddingTop = listPadding;
@@ -71,7 +89,13 @@
 </script>
 
 <!-- the gesturerootview lets a slider drag reach the slider instead of the sheet's pan gesture -->
-<gesturerootview class={classes('bottomsheet', 'ui-settings-sheet', !title && 'no-header', isGlass && 'glass')} height={Math.round(screenHeightDips * heightRatio)} rows="auto,*" {...$$restProps}>
+<gesturerootview
+    class={classes('bottomsheet', 'ui-settings-sheet', !title && 'no-header', isGlass && 'glass')}
+    height={Math.round(screenHeightDips * heightRatio)}
+    rows="auto,*"
+    bind:this={sheet}
+    {...$$restProps}
+>
     {#if title}
         <gridlayout class="ui-sheet-header" columns="auto,*,auto">
             <label class="ui-sheet-header-icon" fontFamily={$fonts.ph} text={icon ?? ''} visibility={icon ? 'visible' : 'collapse'} />
@@ -80,7 +104,11 @@
                 <span color={$colors.colorOnSurface} fontSize={18} fontWeight={__ANDROID__ ? 500 : 600} text={title} />
                 <span color={isEInk ? 'black' : $colors.colorOnSurfaceVariant} fontSize={13} text={subtitle ? '\n' + subtitle : ''} />
             </label>
-            <label class="ui-iconbtn" col={2} fontFamily={$fonts.ph} text="ph-x" visibility={onClose ? 'visible' : 'collapse'} on:tap={() => onClose?.()} />
+            <stacklayout col={2} orientation="horizontal" verticalAlignment="middle">
+                <slot name="headerEnd">
+                    <RoundButton icon="ph-x" onTap={() => onClose?.()} visibility={onClose ? 'visible' : 'collapse'} />
+                </slot>
+            </stacklayout>
         </gridlayout>
     {/if}
     <!-- the list reaches under the home indicator and the gesture bar; the tabs lie over it and slide away on a scroll down -->

@@ -25,13 +25,11 @@ import {
     nextRefreshAt,
     shouldFetch
 } from '~/features/trains/trainFollow';
+import { trainFollowSupported } from '~/features/trains/trainFollowSupported';
 
 export type FollowResult = 'added' | 'exists' | 'full' | 'unavailable';
 
 const RETRY_DELAY = 5 * 60 * 1000;
-
-/** The home screen widget and the notifications of the trains being followed. Android only: the rows are drawn by the `alpimaps-train-widgets` plugin. */
-export const trainFollowSupported = __ANDROID__;
 
 function store() {
     return akylas.alpi.maps.transit.TrainFollowStore;

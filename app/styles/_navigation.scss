@@ -1,0 +1,61 @@
+// v8 navigation: the maneuver banner, the rail and the dock (docs/design/redesign-v8/MAP-AND-NAVIGATION.md, "Navigation").
+// iOS: glass on the banner and the dock, Android: tonal containers, e-ink: outlined. The buttons are the shared ones (`ui/RoundButton`, `ui/Button`).
+
+// ---------------------------------------------------------------- the banner
+
+// the cards over the map while navigating: a little less round than the pager's
+.ui-floating-card.nav-card {
+    border-radius: 24;
+
+    .ns-eink & {
+        border-radius: 16;
+    }
+}
+
+// speed and altitude, after a hairline
+.nav-banner-speed {
+    margin-left: 12;
+    padding-left: 12;
+    border-left-width: 1;
+    border-left-color: var(--colorOutlineVariant);
+
+    .ns-eink & {
+        border-left-color: black;
+    }
+}
+
+// the line under the main one: the next maneuver, or what to do when off the route
+.nav-banner-action {
+    border-top-width: 1;
+    border-top-color: var(--colorOutlineVariant);
+
+    .ns-eink & {
+        border-top-color: black;
+    }
+}
+
+// ---------------------------------------------------------------- the dock
+
+// iOS 26: the system draws the material, the surface paints nothing
+.ui-sheet.nav-dock.glass {
+    background-color: transparent;
+}
+
+// the pause button: a rounded square on Android, as the other 40 buttons are not (0.36 of its size, like the map's)
+.ui-iconbtn.nav-primary {
+    .ns-android & {
+        border-radius: 14;
+    }
+}
+
+// the hairline over the page of data, inset like the figures above it
+.nav-dock-hairline {
+    height: 1;
+    margin: 0 16;
+    vertical-alignment: top;
+    background-color: var(--colorOutlineVariant);
+
+    .ns-eink & {
+        background-color: black;
+    }
+}

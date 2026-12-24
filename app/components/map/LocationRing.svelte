@@ -5,6 +5,7 @@
     import { Color } from '@nativescript/core';
     import type { NativeViewElementNode } from '@nativescript-community/svelte-native/dom';
     import { reducedMotion } from '~/components/ui/motion';
+    import { isEInk } from '~/helpers/theme';
 
     export let size: number;
     export let color: string;
@@ -23,8 +24,8 @@
     arc.strokeCap = parseCap('round');
 
     function onDraw({ canvas }: { canvas: Canvas }) {
-        track.color = new Color(color).setAlpha(56);
-        arc.color = color;
+        track.color = isEInk ? new Color('#cccccc') : new Color(color).setAlpha(56);
+        arc.color = isEInk ? 'black' : color;
         const inset = STROKE / 2;
         const bounds = new RectF(inset, inset, size - inset, size - inset);
         canvas.drawOval(bounds, track);

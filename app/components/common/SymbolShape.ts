@@ -16,6 +16,8 @@ textpaint.setTextAlign(Align.CENTER);
 // a capital or a digit of the medium weight, in em
 const AVERAGE_GLYPH_WIDTH = 0.62;
 const MIN_REF_FONT_SIZE = 8;
+// the size the osm icon font glyphs and their offsets are drawn for: a smaller symbol (the sheet header's) scales them down
+const DESIGN_SIZE = 34;
 
 const path = new Path();
 
@@ -47,6 +49,8 @@ export default class SymbolShape extends Shape {
         const left = Utils.layout.toDeviceIndependentPixels(Length.toDevicePixels(args.left));
         const top = Utils.layout.toDeviceIndependentPixels(Length.toDevicePixels(args.top));
         const symbol = args.symbol || `blue:white:${args.color || 'blue'}_bar`;
+        const unit = height / DESIGN_SIZE;
+        shapepaint.setTextSize(height);
         path.reset();
         path.addRoundRect(left, top, left + width, height + top, 3, 3, Direction.CW);
 
@@ -98,12 +102,16 @@ export default class SymbolShape extends Shape {
                         // a shape the icon font has no glyph for: nothing to draw, rather than a null text
                         const glyph = osmicon('symbol-' + shape);
                         if (glyph) {
-                            canvas.drawText(glyph, left, height + top - 2, shapepaint);
+                            // the glyphs fill a square: a wider box stretches them to its width
+                            canvas.save();
+                            canvas.scale(width / height, 1, left, top);
+                            canvas.drawText(glyph, left, height + top - 2 * unit, shapepaint);
+                            canvas.restore();
                         } else {
                             DEV_LOG && console.log('SymbolShape: no glyph for', shape);
                         }
                     } else {
-                        canvas.drawText(shape, left + 9, height / 2 + top + 9, shapepaint);
+                        canvas.drawText(shape, left + 9 * unit, height / 2 + top + 9 * unit, shapepaint);
                     }
                 }
                 if (others[textIndex]?.length) {
@@ -117,8 +125,10 @@ export default class SymbolShape extends Shape {
                     const text = others[textIndex];
                     const textLength = text.length;
                     if (textLength <= 3) {
-                        textpaint.setTextSize(18);
-                        canvas.drawText(text, left + width / 2, height / 2 + top + 7, textpaint);
+                        // 18 in a box that is big enough, less in a small one (the sheet header's 22 x 16)
+                        const fontSize = Math.max(Math.min(18, (width - 2) / (textLength * AVERAGE_GLYPH_WIDTH), height * 0.75), MIN_REF_FONT_SIZE);
+                        textpaint.setTextSize(fontSize);
+                        canvas.drawText(text, left + width / 2, height / 2 + top + fontSize * 0.4, textpaint);
                     } else if (!/\s/.test(text)) {
                         // a line ref (VIL03) is one word: smaller on one line, wrapped it is cut in the middle
                         const fontSize = Math.max(Math.min(18, (width - 4) / (textLength * AVERAGE_GLYPH_WIDTH)), MIN_REF_FONT_SIZE);

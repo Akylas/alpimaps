@@ -35,7 +35,7 @@ const USER_BITMAP_SIZE = 96;
 const ARROW_MARKER_SIZE = 30;
 const DOT_MARKER_SIZE = 20;
 
-type UserMarkerKind = 'arrow' | 'dot';
+type UserMarkerKind = 'arrow' | 'dot' | 'ring';
 
 const userBitmapUrls: { [key: string]: string } = {};
 /**
@@ -64,6 +64,17 @@ export function getUserBitmapUrl(kind: UserMarkerKind, color: string, outlineCol
             paint.setStrokeWidth(size * 0.06);
             paint.setColor(outlineColor);
             canvas.drawPath(path, paint);
+        } else if (kind === 'ring') {
+            // `outlineColor` is the inside fill: it stops at the stroke so no alpha is drawn twice
+            const strokeWidth = size * 0.07;
+            const radius = size * 0.45 - strokeWidth / 2;
+            paint.setStyle(Style.FILL);
+            paint.setColor(outlineColor);
+            canvas.drawCircle(size / 2, size / 2, radius - strokeWidth / 2, paint);
+            paint.setStyle(Style.STROKE);
+            paint.setStrokeWidth(strokeWidth);
+            paint.setColor(color);
+            canvas.drawCircle(size / 2, size / 2, radius, paint);
         } else {
             paint.setStyle(Style.FILL);
             paint.setColor(outlineColor);

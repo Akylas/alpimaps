@@ -1,9 +1,9 @@
 <script lang="ts">
     import { lc } from '@nativescript-community/l';
-    import { confirm } from '@nativescript-community/ui-dialogs';
     import { showError } from '@shared/utils/showError';
-    import Pill from '~/components/common/Pill.svelte';
     import NavigationCard from '~/components/navigation/NavigationCard.svelte';
+    import { confirmStopNavigation } from '~/components/navigation/stopNavigation';
+    import Button from '~/components/ui/Button.svelte';
     import { getRhumbLineBearing } from '~/helpers/geolib';
     import { navigationService } from '~/services/NavigationService';
     import {
@@ -23,7 +23,7 @@
     import { MANEUVER_VIEW_HEIGHT, getManeuverIcon, splitDistance, splitElevation, splitSpeed } from '~/utils/navigation';
     import { colors, fonts } from '~/variables';
 
-    $: ({ colorError, colorHairline, colorOnPrimary, colorOnSurface, colorOnSurfaceVariant, colorPrimary, colorSurfaceContainer } = $colors);
+    $: ({ colorError, colorOnPrimary, colorOnSurface, colorOnSurfaceVariant, colorPrimary, colorSurfaceContainer } = $colors);
 
     $: paused = $navigationState === NavigationState.PAUSED;
     $: offRoute = !paused && !!$navigationProgress?.offRoute;
@@ -92,17 +92,9 @@
             showError(error);
         }
     }
-    function endNavigation() {
-        run(async () => {
-            const result = await confirm({ title: lc('stop_navigation'), okButtonText: lc('stop_navigation'), cancelButtonText: lc('cancel') });
-            if (result) {
-                await navigationService.stop();
-            }
-        });
-    }
 </script>
 
-<NavigationCard height={cardHeight} padding="0 10" rows={`*,${actionLineHeight}`} visibility={$isNavigating ? 'visible' : 'collapse'} {...$$restProps}>
+<NavigationCard height={cardHeight} padding="0 12" rows={`*,${actionLineHeight}`} visibility={$isNavigating ? 'visible' : 'collapse'} {...$$restProps}>
     <gridlayout columns="auto,*,auto">
         <gridlayout backgroundColor={blockColor} borderRadius={14} height={blockSize} verticalAlignment="center" width={blockSize}>
             <label color={blockIconColor} fontFamily={main.font} fontSize={36 * $navigationScale} rotate={main.rotate} text={main.icon} textAlignment="center" verticalAlignment="middle" />
@@ -114,37 +106,42 @@
             </label>
             <label color={colorOnSurfaceVariant} fontSize={15 * $navigationScale} lineBreak="end" maxLines={1} text={main.text} visibility={main.text ? 'visible' : 'collapse'} />
         </stacklayout>
-        <stacklayout col={2} paddingLeft={8} verticalAlignment="center">
-            <!-- `+ ''` on purpose: a span whose text is the number 0 draws nothing -->
-            <label color={colorOnSurface} fontSize={26 * $navigationScale} fontWeight="bold" text={speedParts ? speedParts[0] + '' : '-'} textAlignment="center" />
-            <label color={colorOnSurfaceVariant} fontSize={11 * $navigationScale} text={speedParts?.[1] ?? 'km/h'} textAlignment="center" />
+        <!-- speed, and under it the altitude, after a hairline: `+ ''` on purpose, a span whose text is the number 0 draws nothing -->
+        <stacklayout class="nav-banner-speed" col={2} verticalAlignment="center">
+            <label horizontalAlignment="right">
+                <cspan color={colorOnSurface} fontSize={22 * $navigationScale} fontWeight="bold" text={speedParts ? speedParts[0] + '' : '-'} />
+                <cspan color={colorOnSurfaceVariant} fontSize={12 * $navigationScale} text={' ' + (speedParts?.[1] ?? 'km/h')} />
+            </label>
             <label
                 color={colorOnSurfaceVariant}
-                fontSize={11 * $navigationScale}
+                fontSize={12 * $navigationScale}
+                horizontalAlignment="right"
                 text={altitudeParts ? altitudeParts.join(' ') : ''}
-                textAlignment="center"
                 visibility={altitudeParts ? 'visible' : 'collapse'} />
         </stacklayout>
     </gridlayout>
 
     <!-- the action line: always there, its content follows the state -->
-    <gridlayout borderColor={colorHairline} borderTopWidth={1} columns="auto,*" row={1}>
+    <gridlayout class="nav-banner-action" columns="auto,*" row={1}>
         {#if offRoute}
             <stacklayout colSpan={2} orientation="horizontal" verticalAlignment="center">
-                <Pill
-                    height={actionLineHeight - 6}
-                    isEnabled={!$navigationRerouting}
+                <Button
+                    disabled={$navigationRerouting}
+                    height={actionLineHeight - 4}
                     label={lc('navigation_back_to_route')}
                     marginRight={8}
-                    on:tap={() => run(() => navigationService.backToRoute())} />
-                <Pill
-                    height={actionLineHeight - 6}
-                    isEnabled={!$navigationRerouting}
+                    size="small"
+                    onTap={() => run(() => navigationService.backToRoute())} />
+                <Button
+                    disabled={$navigationRerouting}
+                    height={actionLineHeight - 4}
+                    kind="tonal"
                     label={lc('navigation_reroute_to_destination')}
-                    on:tap={() => run(() => navigationService.rerouteToDestination())} />
+                    size="small"
+                    onTap={() => run(() => navigationService.rerouteToDestination())} />
             </stacklayout>
         {:else if paused}
-            <Pill colSpan={2} danger={true} height={actionLineHeight - 6} icon="mdi-stop" label={lc('stop_navigation')} verticalAlignment="center" on:tap={endNavigation} />
+            <Button colSpan={2} height={actionLineHeight - 4} icon="ph-stop" kind="danger" label={lc('stop_navigation')} size="small" verticalAlignment="center" onTap={confirmStopNavigation} />
         {:else if following}
             <label color={colorOnSurfaceVariant} fontSize={12 * $navigationScale} text={lc('navigation_then')} verticalAlignment="center" />
             <label col={1} lineBreak="end" marginLeft={6} maxLines={1} verticalAlignment="center">

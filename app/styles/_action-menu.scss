@@ -1,0 +1,286 @@
+// v8 popover menus (components/ui/ActionMenu.svelte): the menu of an item, its sub menu and a choice menu.
+// iOS: the system popover draws the glass, the arrow and the shadow, so nothing here paints the panel. Android: tonal
+// panel, radius 24, a shadow. E-ink: white, a 1.5 outline, radius 16. Heights are fixed on purpose (keep in step with
+// `menuLayout.ts`): the popover is sized before it is drawn.
+
+.ui-menu {
+    padding: 6 0 8 0;
+
+    .ns-android & {
+        margin: 4;
+        elevation: 3;
+        border-radius: 24;
+        background-color: var(--colorSurfaceContainerLow);
+    }
+
+    .ns-eink & {
+        elevation: 0;
+        border-width: 1.5;
+        border-radius: 16;
+        border-color: black;
+        background-color: white;
+    }
+}
+
+// the header: what the actions are for. A back arrow replaces the tile in a sub menu
+.ui-menu-header {
+    height: 52;
+    padding: 0 18;
+}
+
+.ui-menu-tile {
+    width: 36;
+    height: 36;
+    margin-right: 10;
+    border-radius: 11;
+    font-size: 20;
+    text-align: center;
+    vertical-text-alignment: center;
+    color: var(--colorPrimary);
+    background-color: var(--colorAccentContainer);
+
+    .ns-android & {
+        background-color: var(--colorPrimaryContainer);
+        color: var(--colorOnPrimaryContainer);
+    }
+
+    .ns-eink & {
+        border-width: 1.5;
+        border-color: black;
+        background-color: white;
+        color: black;
+    }
+}
+
+.ui-menu-back {
+    width: 32;
+    height: 32;
+    margin-right: 10;
+    font-size: 20;
+    text-align: center;
+    vertical-text-alignment: center;
+    color: var(--colorOnSurface);
+
+    .ns-eink & {
+        color: black;
+    }
+}
+
+.ui-menu-title {
+    font-size: 16;
+    font-weight: 600;
+    color: var(--colorOnSurface);
+
+    .ns-eink & {
+        color: black;
+    }
+}
+
+.ui-menu-subtitle {
+    font-size: 12;
+    color: var(--colorOnSurfaceVariant);
+
+    .ns-eink & {
+        color: black;
+    }
+}
+
+.ui-menu-hairline {
+    height: 1;
+    margin: 4 12;
+    background-color: var(--colorOutlineVariant);
+
+    .ns-eink & {
+        height: 1.5;
+        margin: 3.75 12;
+        background-color: black;
+    }
+}
+
+// the big actions: three tiles of the quick switches' kind, 68 high, in a row 76 high with their air
+.ui-menu-big {
+    height: 76;
+    margin: 0 8;
+
+    .ui-qtile {
+        height: 68;
+        border-radius: 16;
+        font-size: 12;
+        font-weight: 600;
+
+        .ns-android & {
+            border-radius: 16;
+            background-color: var(--colorSurfaceContainerHigh);
+        }
+
+        .ns-eink & {
+            border-radius: 14;
+        }
+    }
+
+    .ui-qtile-icon {
+        margin-top: 13;
+        color: var(--colorPrimary);
+
+        .ns-eink & {
+            color: black;
+        }
+    }
+
+    .ui-qtile-title {
+        margin-bottom: 11;
+        font-size: 12;
+        font-weight: 600;
+    }
+}
+
+// a row of the list: 44 high, the glyph, one line, a tick or an arrow at the end
+.ui-menu-row {
+    height: 44;
+    margin: 0 12;
+    padding: 0 10;
+    ripple-color: var(--colorPrimary);
+}
+
+// the profile settings popover (`DirectionsSettingsPopover`): the fixed header with reset, the activity row, the sections
+.ui-pmenu-header {
+    height: 60;
+    padding: 4 8 0 18;
+}
+
+.ui-menu-subtitle.changed {
+    color: var(--colorPrimary);
+
+    .ns-eink & {
+        color: black;
+        font-weight: bold;
+    }
+}
+
+.ui-pmenu-reset {
+    padding: 8;
+    font-size: 14;
+    font-weight: 600;
+    color: var(--colorPrimary);
+
+    .ns-eink & {
+        color: black;
+        font-weight: bold;
+    }
+}
+
+.ui-pmenu-activities {
+    height: 52;
+    padding: 6 16 8 16;
+}
+
+.ui-pmenu-section {
+    height: 48;
+    padding: 0 16;
+
+    &.open {
+        .ns-android & {
+            background-color: var(--colorSurfaceContainerHigh);
+        }
+    }
+}
+
+.ui-pmenu-section-icon {
+    width: 22;
+    margin-right: 12;
+    font-size: 22;
+    color: var(--colorOnSurfaceVariant);
+
+    .open & {
+        color: var(--colorPrimary);
+    }
+
+    .ns-eink & {
+        color: black;
+    }
+}
+
+.ui-pmenu-section-title {
+    font-size: 15;
+    font-weight: 600;
+    color: var(--colorOnSurface);
+
+    .ns-eink & {
+        color: black;
+        font-weight: bold;
+    }
+}
+
+.ui-pmenu-section-count {
+    margin-right: 8;
+    font-size: 12;
+    color: var(--colorOutline);
+
+    &.changed {
+        font-weight: 600;
+        color: var(--colorPrimary);
+    }
+
+    .ns-eink & {
+        color: black;
+    }
+}
+
+.ui-pmenu-section-caret {
+    font-size: 16;
+    color: var(--colorOnSurfaceVariant);
+
+    .ns-eink & {
+        color: black;
+    }
+}
+
+.ui-menu-row-icon {
+    width: 22;
+    height: 22;
+    margin-right: 14;
+    font-size: 22;
+    text-align: center;
+    vertical-alignment: middle;
+    color: var(--colorOnSurfaceVariant);
+
+    .danger & {
+        color: var(--colorError);
+    }
+
+    .ns-eink & {
+        color: black;
+    }
+}
+
+.ui-menu-row-title {
+    font-size: 15;
+    vertical-alignment: middle;
+    color: var(--colorOnSurface);
+
+    .ns-android & {
+        font-weight: 500;
+    }
+
+    .danger & {
+        color: var(--colorError);
+    }
+
+    .ns-eink & {
+        color: black;
+    }
+}
+
+.ui-menu-row-trail {
+    font-size: 18;
+    vertical-alignment: middle;
+    color: var(--colorOnSurfaceVariant);
+
+    &.check {
+        color: var(--colorPrimary);
+    }
+
+    .ns-eink & {
+        color: black;
+    }
+}

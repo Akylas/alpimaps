@@ -23,6 +23,13 @@ describe('toggleLayout', () => {
         expect(toggleLayout(7, 3)).toEqual({ rows: 3, columns: 3 });
     });
 
+    it('a fixed number of columns keeps the tile width when the last row is short', () => {
+        expect(toggleLayout(3, 4, 4)).toEqual({ rows: 1, columns: 4 });
+        expect(toggleLayout(4, 4, 4)).toEqual({ rows: 1, columns: 4 });
+        expect(toggleLayout(5, 4, 4)).toEqual({ rows: 2, columns: 4 });
+        expect(toggleLayout(0, 4, 4)).toEqual({ rows: 0, columns: 0 });
+    });
+
     it('has no row for no tile', () => {
         expect(toggleLayout(0)).toEqual({ rows: 0, columns: 0 });
     });

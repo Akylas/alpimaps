@@ -4,16 +4,16 @@
     import { DismissReasons } from '@nativescript-community/ui-snackbar';
     import type { EventData } from '@nativescript/core';
     import { onDestroy } from 'svelte';
-    import NavigationCard from '~/components/navigation/NavigationCard.svelte';
     import NavigationControls from '~/components/navigation/NavigationControls.svelte';
     import NavigationInfo from '~/components/navigation/NavigationInfo.svelte';
+    import Surface from '~/components/ui/Surface.svelte';
     import { formatTime } from '~/helpers/locale';
     import { isEInk } from '~/helpers/theme';
     import { lazyComponents } from '~/routeFeatures/registry';
     import { SessionState, recordingState } from '~/handlers/GeoHandler';
     import { NavigationReroutedEvent, navigationService } from '~/services/NavigationService';
     import { NavigationState, navigationDockPages, navigationItem, navigationPage, navigationPageShown, navigationProgress, navigationScale, navigationState, navigationStats, navigationSummaryDone } from '~/stores/navigationStore';
-    import { DOCK_DOTS_HEIGHT, DOCK_PAGE_HEIGHT, DOCK_SUMMARY_HEIGHT, RECORDING_STRIP_HEIGHT, dockFigures, formatNavigationDuration, splitDistance, splitElevation, splitSpeed } from '~/utils/navigation';
+    import { DOCK_DOTS_HEIGHT, DOCK_HEAD_HEIGHT, DOCK_PAGE_HEIGHT, DOCK_SUMMARY_HEIGHT, RECORDING_STRIP_HEIGHT, dockFigures, formatNavigationDuration, splitDistance, splitElevation, splitSpeed } from '~/utils/navigation';
     import { showSnack } from '~/utils/ui';
     import { colors } from '~/variables';
 
@@ -72,7 +72,7 @@
     $: ascentParts = figures.ascent === null ? null : splitElevation(figures.ascent);
     // the third figure: off the route says how far, paused (or done) says how long it moved, else the arrival
     $: third = figures.third;
-    $: thirdLabel = third?.kind === 'moving' ? lc('navigation_moving') : third?.kind === 'arrival' ? lc('navigation_arrival') : '';
+    $: thirdLabel = (third?.kind === 'moving' ? lc('navigation_moving') : third?.kind === 'arrival' ? lc('navigation_arrival') : '').toUpperCase();
     $: thirdValue = !third ? '' : third.kind === 'off_route' ? lc('navigation_off_route_by', splitDistance(third.distance).join(' ')) : third.kind === 'moving' ? formatNavigationDuration(third.seconds) : formatTime(third.at);
 
     $: speedParts = $navigationStats ? splitSpeed($navigationStats.currentSpeed || 0) : null;
@@ -84,8 +84,14 @@
     $: stripHeight = recording ? Math.round(RECORDING_STRIP_HEIGHT * scale) : 0;
 </script>
 
-<!-- the dock: the main figures and the primary button, then one page of data to swipe through -->
-<NavigationCard margin="0 8 8 8" rows={[Math.round(DOCK_SUMMARY_HEIGHT * scale) + stripHeight, pages.length ? pageHeight : 0, pages.length ? Math.round(DOCK_DOTS_HEIGHT * scale) : 0].join(',')} {...$$restProps}>
+<!-- the dock: docked to the screen edge (the sheet's steps include the home indicator), the main figures and the primary button, then one
+     page of data to swipe through. A recording is not a navigation: the same figures on a card floating over the map -->
+<Surface
+    class={recording ? 'ui-floating-card nav-card' : 'nav-dock'}
+    kind={recording ? 'floating' : 'sheet'}
+    margin={recording ? '0 8 8 8' : 0}
+    rows={[recording ? Math.round(DOCK_SUMMARY_HEIGHT * scale) + stripHeight : Math.round(DOCK_HEAD_HEIGHT * scale), pages.length ? pageHeight : 0, pages.length ? Math.round(DOCK_DOTS_HEIGHT * scale) : 0, '*'].join(',')}
+    {...$$restProps}>
     <!-- the sheet drags from anywhere on the dock; the handle says it does -->
     {#if recording}
         <!-- not a navigation: no route, the map stays free. The dot is the colour of a recording light -->
@@ -94,13 +100,13 @@
             <cspan text={recordingLabel.toUpperCase()} />
         </label>
     {:else}
-        <absolutelayout backgroundColor={colorOutline} borderRadius={2} height={4} horizontalAlignment="center" marginTop={1} opacity={0.6} verticalAlignment="top" width={32} />
+        <absolutelayout class="ui-grabber" marginTop={8} verticalAlignment="top" />
     {/if}
     <!-- a tap on the figures says what is done instead of what is left -->
     <gridlayout
         columns={recording ? '*,*,*,*,auto' : '*,*,1.5*,auto'}
-        marginTop={recording ? stripHeight : Math.round(4 * scale)}
-        padding="0 8 0 14"
+        marginTop={recording ? stripHeight : Math.round(14 * scale)}
+        padding="0 16"
         on:tap={() => !recording && navigationSummaryDone.update((value) => !value)}>
         <NavigationInfo
             label={done ? lc('navigation_done') : lc('remaining_distance')}
@@ -127,8 +133,6 @@
 
     {#if pages.length}
         <pager
-            borderColor={colorOutline}
-            borderTopWidth={1}
             disableAnimation={isEInk}
             height={pageHeight}
             items={pages}
@@ -138,11 +142,13 @@
             <Template let:item>
                 <gridlayout>
                     {#if $pageComponents[item.id]}
-                        <svelte:component this={$pageComponents[item.id]} height={pageHeight} padding="0 14" />
+                        <svelte:component this={$pageComponents[item.id]} height={pageHeight} padding="0 16" />
                     {/if}
                 </gridlayout>
             </Template>
         </pager>
+        <!-- inset like the figures above it: the pager's own margin is not honoured on Android -->
+        <absolutelayout class="nav-dock-hairline" row={1} />
         <stacklayout horizontalAlignment="center" orientation="horizontal" row={2} verticalAlignment="center">
             {#each pages as page, index (page.id)}
                 <!-- a dot, the page's own is a pill; outlined and filled squares on e-ink, where there is no colour to tell them by -->
@@ -158,4 +164,4 @@
             {/each}
         </stacklayout>
     {/if}
-</NavigationCard>
+</Surface>

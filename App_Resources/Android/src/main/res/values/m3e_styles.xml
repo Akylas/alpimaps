@@ -76,6 +76,33 @@
         <item name="android:insetBottom">0dp</item>
     </style>
 
+    <!-- Segmented controls are M3 Expressive connected button groups (design COMPONENTS.md). The segmentedbar plugin builds a
+         MaterialButtonToggleGroup and its buttons from the theme's materialButtonToggleGroupStyle / materialButtonOutlinedStyle.
+         Chosen = primary pill, the others primary container with a small inner corner, 2dp apart -->
+    <style name="ThemeOverlay.App.ConnectedButton" parent="ThemeOverlay.Material3Expressive.Button.Tonal">
+        <item name="colorContainerChecked">?attr/colorPrimary</item>
+        <item name="colorContainerUnchecked">?attr/colorPrimaryContainer</item>
+        <item name="colorOnContainerChecked">?attr/colorOnPrimary</item>
+        <item name="colorOnContainerUnchecked">?attr/colorOnPrimaryContainer</item>
+    </style>
+    <style name="Widget.App.ConnectedButton" parent="@style/Widget.Material3Expressive.Button.TonalButton">
+        <item name="materialThemeOverlay">@style/ThemeOverlay.App.ConnectedButton</item>
+        <item name="android:insetTop">0dp</item>
+        <item name="android:insetBottom">0dp</item>
+    </style>
+    <!-- e-ink: black on white, outlined -->
+    <style name="ThemeOverlay.App.ConnectedButton.EInk" parent="ThemeOverlay.App.ConnectedButton">
+        <item name="colorContainerChecked">?attr/colorOnSurface</item>
+        <item name="colorContainerUnchecked">?attr/colorSurface</item>
+        <item name="colorOnContainerChecked">?attr/colorSurface</item>
+        <item name="colorOnContainerUnchecked">?attr/colorOnSurface</item>
+    </style>
+    <style name="Widget.App.ConnectedButton.EInk" parent="Widget.App.ConnectedButton">
+        <item name="materialThemeOverlay">@style/ThemeOverlay.App.ConnectedButton.EInk</item>
+        <item name="strokeColor">?attr/colorOnSurface</item>
+        <item name="strokeWidth">1.5dp</item>
+    </style>
+
     <!-- the toast: inverse colours (the material default), round, with a margin around it -->
     <style name="ShapeAppearance.App.Toast" parent="ShapeAppearance.Material3.Corner.Medium">
         <item name="cornerSize">18dp</item>

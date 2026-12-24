@@ -24,7 +24,7 @@ A list shows its items. Its settings are one gear button in the action bar, not 
 
 ## 6. Search is a button
 
-A round search button at the top left of the map, the main menu `⋯` round at the top right, and no field between them so the map keeps its space. Tapping search opens the full-screen search on every platform. List screens (items, settings) keep their own search field in the bar.
+A round search button at the top left of the map, the main menu `⋮` round at the top right, and no field between them so the map keeps its space. Tapping search opens the full-screen search on every platform. List screens (items, settings) keep their own search field in the bar.
 
 ## 7. One primary action per surface
 
@@ -72,8 +72,14 @@ Every block is a 13 px section label over one group: 6 between them, 14 of air a
 
 ## 18. A value is a chip on the right
 
-The current value of a setting is a chip at the end of its row. A caret on the chip means it opens a menu (four or more choices, or long names); a slider row has a plain chip over its track. Two or three short choices are a segmented control under the row instead. A switch never has a chip.
+The current value of a setting is a chip at the end of its row. A caret on the chip means it opens a menu (four or more choices, or long names); a slider row has a plain chip over its track. Two or three short choices are a segmented control under the row instead. A switch never has a chip. A slider row keeps its info glyph on the title line and its settings button after the chip, so the slider keeps the full card width (see COMPONENTS.md, Slider row).
 
 ## 19. Gestures are taught on the screen they live on
 
 Gestures are not taught on a screen of their own. Main menu → Gestures on this screen dims the screen and puts a badge with the gesture glyph on every control that hides a gesture; tap a badge to read it. The list comes from one registry (the gesture strings), so a new gesture shows up as soon as it is registered and nothing is drawn twice.
+
+## 20. A title that acts is a button; on and off are tiles or switches
+
+A line that starts something ("Lines here") is a button, not a heading and not a list row. Check boxes are not used: a choice that is on or off is a
+switch in a settings row, or a toggle tile (icon over one word, filled when on) when there are three to eight of them in a popover or a sheet.
+

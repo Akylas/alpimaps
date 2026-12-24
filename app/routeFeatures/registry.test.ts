@@ -1,10 +1,12 @@
+import { SvelteComponent } from 'svelte';
 import { get, writable } from 'svelte/store';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import {
     type LensId,
     type RouteFeature,
     type RouteLens,
     endVisit,
+    lazyComponents,
     migrateNavPages,
     nextLens,
     parseNavPages,
@@ -224,5 +226,34 @@ describe('visitStore', () => {
         endVisit();
         expect(get(folded)).toBe(false);
         expect(get(level)).toBe(2);
+    });
+});
+
+describe('lazyComponents', () => {
+    it('resolves a load once the component is in the store, for every caller', async () => {
+        const components = lazyComponents();
+        const view = class extends SvelteComponent {};
+        let release: () => void;
+        const loader = () => new Promise<{ default: typeof SvelteComponent }>((resolve) => (release = () => resolve({ default: view })));
+        const first = components.load('weather', loader);
+        // asked again while it loads: it is not told before the component is there
+        let secondTold = false;
+        const second = components.load('weather', loader).then(() => (secondTold = true));
+        await Promise.resolve();
+        expect(secondTold).toBe(false);
+        release();
+        await second;
+        expect(get(components).weather).toBe(view);
+        await first;
+    });
+
+    it('asks again after a loader that failed', async () => {
+        const components = lazyComponents();
+        const view = class extends SvelteComponent {};
+        const quiet = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+        await components.load('climbs', () => Promise.reject(new Error('offline')));
+        quiet.mockRestore();
+        await components.load('climbs', () => Promise.resolve({ default: view }));
+        expect(get(components).climbs).toBe(view);
     });
 });

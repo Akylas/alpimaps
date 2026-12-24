@@ -395,7 +395,8 @@ export class NetworkService extends Observable {
         DEV_LOG && console.log('setCache', diskLocation);
         https.setCache({
             diskLocation,
-            diskSize: 40 * 1024 * 1024,
+            // an answer of the lines of a map cell is 2 to 7 MB, and iOS does not cache one over 5% of this
+            diskSize: 200 * 1024 * 1024,
             memorySize: 10 * 1024 * 1024
         });
         if (__ANDROID__) {

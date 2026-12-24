@@ -17,12 +17,17 @@
     import { lc } from '~/helpers/locale';
     import { showToolTip } from '~/utils/ui';
     import { colors, fonts } from '~/variables';
+    import { classes } from '../ui/classes';
+
+    const DOCKED_TILE_HEIGHT = 44;
 
     export let item: Item;
     /** the sheet's width: a narrow one has no room for the icon of the first tiles */
     export let sheetWidth: number;
     /** the tiles, by key, shown elsewhere */
     export let omit: string[] = [];
+    /** the tiles of the docked item sheet (v8): drawn by `.info-tile`, 44 high; the route page keeps its own look */
+    export let docked = false;
 
     // no payload: the listener gets `undefined`
     interface $$Events {
@@ -95,35 +100,40 @@
     }
 </script>
 
-<gridlayout columns={tiles.map((tile) => (tile.weight ?? 1) + '*').join(',') || '*'} height={40} padding="0 7" {...$$restProps}>
+<gridlayout columns={tiles.map((tile) => (tile.weight ?? 1) + '*').join(',') || '*'} height={docked ? DOCKED_TILE_HEIGHT : 40} padding={docked ? '0 12' : '0 7'} {...$$restProps}>
     {#each tiles as tile, index}
         <!-- the second line: what is left to the end for the selected point, else the tile's own -->
         {@const hideIcon = narrow && (tile.key === 'distance' || tile.key === 'time')}
         {@const second = remaining?.[tile.key] ? { icon: 'mdi-flag-checkered', text: remaining[tile.key], remaining: true } : tile.sub && { ...tile.sub, remaining: false }}
         {@const color = second?.remaining ? (isEInk ? colorOnSurface : colorPrimary) : colorOnSurfaceVariant}
+        {@const box = docked
+            ? { class: classes('info-tile', tile.alert && 'alert') }
+            : {
+                  backgroundColor: colorSurfaceFill,
+                  borderColor: tile.alert ? (isEInk ? colorOnSurface : colorError) : colorHairline,
+                  borderRadius: 10,
+                  borderWidth: tile.alert ? (isEInk ? 2.5 : 1.5) : isEInk ? 1 : 0,
+                  height: 40,
+                  margin: '0 3',
+                  padding: '0 6'
+              }}
         <gridlayout
-            backgroundColor={colorSurfaceFill}
-            borderColor={tile.alert ? (isEInk ? colorOnSurface : colorError) : colorHairline}
-            borderRadius={10}
-            borderWidth={tile.alert ? (isEInk ? 2.5 : 1.5) : isEInk ? 1 : 0}
+            {...box}
             col={index}
-            height={40}
-            margin="0 3"
-            padding="0 6"
             rippleColor={tile.lens || tile.opensWhen ? colorPrimary : null}
             rows="*,auto,auto,*"
             on:tap={() => onTileTap(tile)}
             on:longPress={(event) => (tile.stale ? dispatch('when') : event.object instanceof View && showToolTip(tile.label, event.object))}>
             <!-- the value and the line under it, centred together -->
-            <canvaslabel fontSize={14} height={18} row={1}>
-                <cspan color={colorOnSurfaceVariant} fontFamily={$fonts.mdi} fontSize={14} text={hideIcon ? '' : tile.icon} verticalAlignment="middle" />
-                <cspan color={colorOnSurface} fontWeight="bold" paddingLeft={hideIcon ? 0 : 17} text={tile.value} verticalAlignment="middle" />
-            </canvaslabel>
+            <label fontSize={14} height={18} row={1} textAlignment="center" verticalAlignment="middle">
+                <span color={colorOnSurfaceVariant} fontFamily={$fonts.mdi} text={hideIcon ? '' : tile.icon} />
+                <span color={colorOnSurface} fontWeight="bold" text={(hideIcon ? '' : ' ') + tile.value} />
+            </label>
             <!-- always there, so a cursor showing or leaving does not change what the tile holds -->
-            <canvaslabel fontSize={11} height={15} row={2} visibility={second ? 'visible' : 'collapse'}>
-                <cspan {color} fontFamily={$fonts.mdi} fontSize={11} text={second?.icon ?? ''} verticalAlignment="middle" />
-                <cspan {color} fontWeight={second?.remaining ? 'bold' : 'normal'} paddingLeft={14} text={second?.text ?? ''} verticalAlignment="middle" />
-            </canvaslabel>
+            <label fontSize={11} height={15} row={2} textAlignment="center" verticalAlignment="middle" visibility={second ? 'visible' : 'collapse'}>
+                <span {color} fontFamily={$fonts.mdi} text={second?.icon ?? ''} />
+                <span {color} fontWeight={second?.remaining ? 'bold' : 'normal'} text={' ' + (second?.text ?? '')} />
+            </label>
         </gridlayout>
     {/each}
 </gridlayout>

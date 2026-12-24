@@ -4,7 +4,11 @@
     import dayjs from 'dayjs';
     import { lc } from '~/helpers/locale';
     import { journeyArriveBy, journeyTime } from '~/features/trains/itinerary';
-    import Pill from '~/components/common/Pill.svelte';
+    import Chip from '~/components/ui/Chip.svelte';
+    import OptionChip from '~/components/ui/OptionChip.svelte';
+
+    /** the chips of the results sheet, under its title: plain filter chips instead of the directions panel's option chips */
+    export let sheet = false;
 
     async function pickDepartureTime() {
         try {
@@ -16,7 +20,15 @@
             showError(error);
         }
     }
+    $: timeLabel = $journeyTime ? dayjs($journeyTime).format('ddd D MMM HH:mm') : lc('now');
+    $: modeLabel = lc($journeyArriveBy ? 'arrive_by' : 'depart_at');
+    $: modeIcon = $journeyArriveBy ? 'ph-clock-clockwise' : 'ph-clock-countdown';
 </script>
 
-<Pill icon="mdi-clock-outline" label={$journeyTime ? dayjs($journeyTime).format('ddd D MMM HH:mm') : lc('now')} on:tap={pickDepartureTime} on:longPress={() => ($journeyTime = null)} />
-<Pill icon={$journeyArriveBy ? 'mdi-clock-end' : 'mdi-clock-start'} label={lc($journeyArriveBy ? 'arrive_by' : 'depart_at')} on:tap={() => ($journeyArriveBy = !$journeyArriveBy)} />
+{#if sheet}
+    <Chip icon="ph-clock" label={timeLabel} onLongPress={() => ($journeyTime = null)} onTap={pickDepartureTime} />
+    <Chip icon={modeIcon} label={modeLabel} onTap={() => ($journeyArriveBy = !$journeyArriveBy)} />
+{:else}
+    <OptionChip icon="ph-clock" label={timeLabel} onLongPress={() => ($journeyTime = null)} onTap={pickDepartureTime} />
+    <OptionChip icon={modeIcon} label={modeLabel} onTap={() => ($journeyArriveBy = !$journeyArriveBy)} />
+{/if}

@@ -4,15 +4,16 @@ import { MDCAlertControlerOptions, alert, confirm } from '@nativescript-communit
 import { HorizontalPosition, PopoverOptions, VerticalPosition } from '@nativescript-community/ui-popover';
 import { closePopover, showPopover } from '@nativescript-community/ui-popover/svelte';
 import { AlertOptions, Application, ApplicationSettings, GridLayout, Utils, View } from '@nativescript/core';
-import { SDK_VERSION, copyToClipboard } from '@nativescript/core/utils';
+import { SDK_VERSION, copyToClipboard, debounce } from '@nativescript/core/utils';
 import { tryCatchFunction } from '@shared/utils/ui';
 import { showError } from '@shared/utils/showError';
 import { navigate } from '@shared/utils/svelte/ui';
-import { hideLoading, openLink, showSliderPopover as showSharedSliderPopover, showSlidersPopover as showSharedSlidersPopover, showSnack, showToast } from '@shared/utils/ui';
+import { hideLoading, openLink, showSlidersPopover as showSharedSlidersPopover, showSnack, showToast } from '@shared/utils/ui';
 import { ComponentProps } from 'svelte';
 import { ComponentInstanceInfo, resolveComponentElement } from '@nativescript-community/svelte-native/dom';
 import { get } from 'svelte/store';
 import type OptionSelect__SvelteComponent_ from '~/components/common/OptionSelect.svelte';
+import { MENU_BACK, type MenuAction, type MenuPage, menuWidth } from '~/components/ui/menuLayout';
 import { Group } from '~/models/Item';
 import { colors, fontScale, screenHeightDips, screenWidthDips } from '~/variables';
 
@@ -86,8 +87,46 @@ export function panelPopoverStyle(currentColors = get(colors)) {
     // null on iOS: keep the native popover background
     return { backgroundColor: __IOS__ ? null : colorPanel, props: { backgroundColor: colorPanel, borderColor: colorHairline, borderRadius: 20, borderWidth: 1 } };
 }
-export function showSliderPopover(options: Parameters<typeof showSharedSliderPopover>[0]) {
-    return showSharedSliderPopover({ ...panelPopoverStyle(), ...options });
+/** The popover with one slider of the design (`ui/SliderMenu.svelte`), for a long press on a control that has a value. */
+export async function showSliderPopover({
+    anchor,
+    debounceDuration = 100,
+    defaultValue,
+    formatter,
+    horizPos = HorizontalPosition.ALIGN_LEFT,
+    icon,
+    max = 100,
+    min = 0,
+    onChange,
+    step,
+    title,
+    value,
+    valueFormatter,
+    vertPos = VerticalPosition.CENTER
+}: {
+    anchor: View;
+    debounceDuration?: number;
+    defaultValue?: number;
+    formatter?: (value: number) => string;
+    horizPos?: HorizontalPosition;
+    icon?: string;
+    max?: number;
+    min?: number;
+    onChange?: (value: number) => void;
+    step?: number;
+    title?: string;
+    value?: number;
+    valueFormatter?: (value: number) => string;
+    vertPos?: VerticalPosition;
+}) {
+    const SliderMenu = (await import('~/components/ui/SliderMenu.svelte')).default;
+    return showPopover({
+        view: SliderMenu,
+        anchor,
+        horizPos,
+        vertPos,
+        props: { title, icon, min, max, step, value, defaultValue, formatter, valueFormatter, onChange: debounceDuration ? debounce(onChange, debounceDuration) : onChange }
+    });
 }
 export function showSlidersPopover(options: Parameters<typeof showSharedSlidersPopover>[0]) {
     return showSharedSlidersPopover({ ...panelPopoverStyle(), ...options });
@@ -178,26 +217,47 @@ export async function showPopoverMenu<T = any>({
     return result;
 }
 
-const ACTION_GRID_COLUMNS = 3;
-
-/** The actions as the app menu's icon-over-label tiles, all in view: no list to scroll. */
-export function showActionsGrid<T extends { id: string; icon: string; name: string }>(
-    actions: T[],
-    { anchor, onPick, ...position }: { anchor: View; onPick: (action: T) => void } & Pick<Partial<PopoverOptions>, 'horizPos' | 'vertPos'>
-) {
-    const scale = Math.sqrt(get(fontScale));
-    return showPopoverMenu({
-        options: [{ type: 'tiles', id: 'actions', columns: ACTION_GRID_COLUMNS, tiles: actions.map(({ icon, id, name }) => ({ id, icon, title: name })) }],
-        anchor,
-        ...position,
-        props: { width: Math.min(ACTION_GRID_COLUMNS * 100 * scale, screenWidthDips * 0.9), maxHeight: screenHeightDips * 0.7 },
-        onClose: (tile) => {
-            const action = actions.find((candidate) => candidate.id === tile?.id);
-            if (action) {
-                onPick(action);
-            }
+/**
+ * The popover menu of the design (`ui/ActionMenu.svelte`): the menu of an item or a choice menu. Resolves with the action picked,
+ * once the popover is gone, or with nothing when it is dismissed. An action with a `page` is a sub menu: it opens at the same
+ * anchor, with a back arrow to the page it came from. `onShown` hands over `update`, to change the page (its subtitle, say) when
+ * what it tells arrives after the menu is open.
+ */
+export async function showActionMenu<T extends MenuAction>(
+    page: MenuPage<T>,
+    { anchor, horizPos, onShown, vertPos }: { anchor: View; onShown?: (update: (patch: Partial<MenuPage<T>>) => void) => void } & Pick<Partial<PopoverOptions>, 'horizPos' | 'vertPos'>
+): Promise<T | undefined> {
+    const ActionMenu = (await import('~/components/ui/ActionMenu.svelte')).default;
+    const trail: MenuPage<T>[] = [];
+    let current = page;
+    // a sub menu replaces the popover: the same anchor, a back arrow to the page before
+    for (;;) {
+        const shown = current;
+        const picked: T | undefined = await showPopover(
+            {
+                view: ActionMenu,
+                anchor,
+                horizPos: horizPos ?? HorizontalPosition.ALIGN_RIGHT,
+                vertPos: vertPos ?? VerticalPosition.BELOW,
+                props: { page: shown, width: menuWidth(page), back: trail.length > 0, onPick: (action) => closePopover(action), maxHeight: screenHeightDips * 0.7 },
+                onDismiss: () => {
+                    if (__ANDROID__) {
+                        setTimeout(() => Application.android.startActivity?.getCurrentFocus()?.clearFocus(), 0);
+                    }
+                }
+            },
+            // only for the page it was asked for
+            trail.length || !onShown ? undefined : ({ viewInstance }) => onShown((patch) => viewInstance.$set({ page: { ...shown, ...patch } }))
+        );
+        if (picked === MENU_BACK) {
+            current = trail.pop();
+        } else if (picked?.page) {
+            trail.push(current);
+            current = picked.page;
+        } else {
+            return picked;
         }
-    });
+    }
 }
 
 export function createView<T extends View>(claz: new () => T, props: Partial<Pick<T, keyof T>> = {}, events?) {

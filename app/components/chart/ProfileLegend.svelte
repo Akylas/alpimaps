@@ -19,8 +19,8 @@
         <absolutelayout
             backgroundColor={greys ? (entry.eink ?? entry.color) : entry.color}
             borderColor={colorOnSurface}
-            borderRadius={5}
-            borderWidth={isEInk ? 0.5 : 0}
+            borderRadius={3}
+            borderWidth={isEInk ? 1 : 0}
             height={10}
             marginRight={5}
             verticalAlignment="middle"

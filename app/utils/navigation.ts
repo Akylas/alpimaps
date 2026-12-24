@@ -27,13 +27,13 @@ export const DEFAULT_PROJECTION_WINDOW = 200;
 export const MANEUVER_VIEW_HEIGHT = 104;
 /** the primary button, in the dock's summary row */
 export const NAVPRIMARY_SIZE = 40;
-/** the buttons on the right of the map */
-export const NAVRAIL_BUTTON_SIZE = 44;
 
 /** the lens card, in the sheet and on the route page: lens bar 44, insight 40, the chart with its grade legend */
 export const ROUTE_LENS_CARD_HEIGHT = 242;
 /** the dock: the summary row (with the handle over it), one data page, the dots; before the navigation scale */
 export const DOCK_SUMMARY_HEIGHT = 44;
+/** the docked dock's head: the grabber, then the summary row with the 40 round pause button */
+export const DOCK_HEAD_HEIGHT = 64;
 export const DOCK_PAGE_HEIGHT = 92;
 export const DOCK_DOTS_HEIGHT = 12;
 /** the strip over the dock's summary row that says a ride is being recorded */
@@ -45,13 +45,12 @@ export function recordingBarHeight(scale: number) {
 }
 
 /**
- * The sheet: closed, or the dock, with its pages when there is one. Lives here so the map can size
- * the sheet without bundling the navigation ui. No 0 step to land on by a drag: the dock is the only
- * way out of navigation, so it can never be dismissed.
+ * The sheet: closed, or the dock, with its pages when there is one. The dock is docked to the screen edge, so its step
+ * reaches under the home indicator (`bottomInset`). Lives here so the map can size the sheet without bundling the navigation
+ * ui. No 0 step to land on by a drag: the dock is the only way out of navigation, so it can never be dismissed.
  */
-export function navigationSheetSteps(scale: number, hasPages: boolean) {
-    // the 8 is the gap under the card
-    return [0, Math.round((DOCK_SUMMARY_HEIGHT + (hasPages ? DOCK_PAGE_HEIGHT + DOCK_DOTS_HEIGHT : 0) + 8) * scale)];
+export function navigationSheetSteps(scale: number, hasPages: boolean, bottomInset = 0) {
+    return [0, Math.round((DOCK_HEAD_HEIGHT + (hasPages ? DOCK_PAGE_HEIGHT + DOCK_DOTS_HEIGHT : 0)) * scale) + bottomInset];
 }
 
 /** Value and unit kept apart so the UI can draw the unit smaller. */

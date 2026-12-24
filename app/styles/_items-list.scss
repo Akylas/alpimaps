@@ -1,0 +1,65 @@
+// v8 saved items and lists (components/items/ItemsList.svelte): the tabs, a label over each group, rows are `ui/Row`. Shared controls stay in _controls.scss
+
+.items-tabs {
+    // the board leaves about 18 between the tabs and the first card
+    margin: 8 12 18 12;
+}
+
+// the name of a group over its card, with its totals under it and its actions at the right
+.items-group {
+    margin: 10 12 0 12;
+    padding: 6 4 4 16;
+    border-radius: 16;
+
+    &.selected {
+        background-color: var(--colorAccentContainer);
+
+        .ns-android & {
+            background-color: var(--colorPrimaryContainer);
+        }
+
+        .ns-eink & {
+            border-width: 3;
+            border-color: black;
+            background-color: white;
+        }
+    }
+}
+
+.items-group-name {
+    font-size: 13;
+    font-weight: 600;
+    color: var(--colorOnSurfaceVariant);
+
+    .ns-android & {
+        color: var(--colorPrimary);
+    }
+
+    .ns-eink & {
+        color: black;
+        font-weight: bold;
+    }
+}
+
+.items-group-summary {
+    font-size: 12;
+    color: var(--colorOnSurfaceVariant);
+
+    .ns-eink & {
+        color: black;
+    }
+}
+
+// nothing saved here yet
+.items-empty {
+    padding: 0 32;
+    margin-top: 40;
+    font-size: 15;
+    text-align: center;
+    vertical-alignment: middle;
+    color: var(--colorOnSurfaceVariant);
+
+    .ns-eink & {
+        color: black;
+    }
+}

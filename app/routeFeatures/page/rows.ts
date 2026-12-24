@@ -48,8 +48,22 @@ export function pageRows({ ctx, hasProfile, sections, stored }: { sections: Rout
     return rows;
 }
 
-/** What the page's list holds: the page rows and the page's own, around them. */
-export type ListRow =
-    | PageRow
-    | { type: 'hero' | 'passed'; key: string }
-    | { type: 'when'; key: string; /** counts the openings of the panel */ opened?: number };
+/** Whether a row shows what it showed: the header by what it says, the body by its data and by rounding the card, the others as their type says. */
+export function sameRow(shown: PageRow, next: PageRow): boolean {
+    if (shown.type === 'section' && next.type === 'section') {
+        return shown.open === next.open && shown.summary === next.summary && shown.icon === next.icon && JSON.stringify(shown.facts) === JSON.stringify(next.facts);
+    }
+    if (shown.type === 'body' && next.type === 'body') {
+        return shown.last === next.last && JSON.stringify(shown.row.data) === JSON.stringify(next.row.data);
+    }
+    return shown.type === next.type;
+}
+
+/** The rows, with the object a row had where it did not change: a keyed list tells a row's component only when its object is another. */
+export function keepRows(shown: PageRow[], next: PageRow[]): PageRow[] {
+    const before = new Map(shown.map((row) => [row.key, row]));
+    return next.map((row) => {
+        const kept = before.get(row.key);
+        return kept && sameRow(kept, row) ? kept : row;
+    });
+}
