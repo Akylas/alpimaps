@@ -143,7 +143,7 @@ export class OverlayPainter {
     }
 
     /** What needs attention, a row of each kind under the plot. */
-    drawMarks(canvas: Canvas, marks: ProfileMark[], { contentBottom, contentLeft, contentRight, pixelX }: PlotView, greys: boolean) {
+    drawMarks(canvas: Canvas, marks: ProfileMark[], { contentBottom, contentLeft, contentRight, pixelX }: PlotView, greys: boolean, markHeight = MARK_HEIGHT) {
         const { overlayFillPaint } = this;
         const lanes = markLanes(marks);
         for (const { color, from, kind, to } of marks) {
@@ -154,7 +154,7 @@ export class OverlayPainter {
             }
             overlayFillPaint.color = greys ? '#000000' : color;
             const top = contentBottom + laneTop(lanes.indexOf(kind));
-            canvas.drawRoundRect(start, top, Math.max(end, start + MARK_MIN_WIDTH), top + MARK_HEIGHT, MARK_HEIGHT / 2, MARK_HEIGHT / 2, overlayFillPaint);
+            canvas.drawRoundRect(start, top, Math.max(end, start + MARK_MIN_WIDTH), top + markHeight, markHeight / 2, markHeight / 2, overlayFillPaint);
         }
     }
 

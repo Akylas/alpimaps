@@ -35,6 +35,12 @@ describe('settingDefaultValue', () => {
         expect(settingDefaultValue('pedestrian', 'alley_factor', walker)).toBe(2);
         expect(settingDefaultValue('bicycle', 'bicycle_type', { ...walker, bicycle: 'gravel' })).toBe('Cross');
     });
+    it('has a trail type: hills as a hiker likes them, a runner\'s pace, the steps a trail has cost little', () => {
+        const trail = { ...walker, pedestrian: 'trail' } as const;
+        expect(settingDefaultValue('pedestrian', 'use_hills', trail)).toBeGreaterThan(settingDefaultValue('pedestrian', 'use_hills', walker) as number);
+        expect(settingDefaultValue('pedestrian', 'step_penalty', trail)).toBeLessThan(settingDefaultValue('pedestrian', 'step_penalty', { ...walker, pedestrian: 'running' }) as number);
+        expect(settingDefaultValue('pedestrian', 'walking_speed', trail)).toBeGreaterThan(settingDefaultValue('pedestrian', 'walking_speed', walker) as number);
+    });
     it('slows the speed down with the weight carried', () => {
         const light = Number(settingDefaultValue('pedestrian', 'walking_speed', walker));
         expect(settingDefaultValue('pedestrian', 'walking_speed', walker, { weight: 0.5 })).toBeCloseTo(light * 0.8);

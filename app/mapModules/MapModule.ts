@@ -13,6 +13,7 @@ import type { Point as GeoJSONPoint } from 'geojson';
 import { NativeViewElementNode } from '@nativescript-community/svelte-native/dom';
 import { get } from 'svelte/store';
 import type DirectionsPanel from '~/components/directions/DirectionsPanel.svelte';
+import type LoopPanel from '~/components/loops/LoopPanel.svelte';
 import type MapScrollingWidgets from '~/components/map/MapScrollingWidgets.svelte';
 import type MapResultPager from '~/components/search/MapResultPager.svelte';
 import { showSettingsSheet } from '~/components/ui/sheetOptions';
@@ -277,6 +278,7 @@ declare module '~/mapModules/registry' {
     interface MapModules {
         customLayers: CustomLayersModule;
         directionsPanel: DirectionsPanel;
+        loopPanel: LoopPanel;
         /** Registers only its hooks, not the component: nothing reads it back out of the registry. */
         mapResultsPager: Pick<MapResultPager, 'onVectorTileClicked' | 'onVectorElementClicked'>;
         mapScrollingWidgets: MapScrollingWidgets;

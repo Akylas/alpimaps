@@ -73,5 +73,5 @@ export function activityIcon(type: string, subtype: string): string {
     if (type === 'bicycle') {
         return subtype === 'mountain' || subtype === 'enduro' ? 'ph-mountains' : 'ph-person-simple-bike';
     }
-    return subtype === 'running' ? 'ph-person-simple-run' : subtype === 'mountainairing' ? 'ph-mountains' : 'ph-person-simple-hike';
+    return subtype === 'running' ? 'ph-person-simple-run' : subtype === 'trail' ? 'ph-tree-evergreen' : subtype === 'mountainairing' ? 'ph-mountains' : 'ph-person-simple-hike';
 }

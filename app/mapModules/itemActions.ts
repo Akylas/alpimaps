@@ -12,6 +12,7 @@ import { navigate } from '@shared/utils/svelte/ui';
 import { formatter } from '~/mapModules/ItemFormatter';
 import { getMapContext, handleMapAction } from '~/mapModules/MapModule';
 import type { MenuAction, MenuPage } from '~/components/ui/menuLayout';
+import { loopPanelOpen } from '~/features/loops/loopStore';
 import { itemActionGroup, sortItemActions } from '~/mapModules/itemActionOrder';
 import { featureItemActions, featureLeadingActions } from '~/mapModules/mapFeatures';
 import type { IItem, Item } from '~/models/Item';
@@ -279,7 +280,8 @@ export function getItemMenuActions(item: Item): ItemMenuAction[] {
         return [];
     }
     const actions: ItemMenuAction[] = [{ id: 'information', icon: 'ph-info', name: lc('information'), run: () => showItemInformation(item) }];
-    if (item.geometry?.type === 'Point') {
+    // the loops and the route planner do not run together
+    if (item.geometry?.type === 'Point' && !get(loopPanelOpen)) {
         const [lon, lat] = item.geometry.coordinates;
         actions.push(directionsAction(item, { lat, lon }));
     }

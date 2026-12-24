@@ -8,22 +8,26 @@ import type { MapContext } from '~/mapModules/MapModule';
 /** While a point of the route is dragged, the route steps back behind the preview that replaces a part of it */
 const DRAG_DIMMED_OPACITY = 0.3;
 
+export interface DirectionsRouteLayerHooks {
+    onFeatureClick: (event: MassifEventData<'massif::VectorTileLayer', 'vectortile.clicked'>) => void;
+    /** the layer was built and added to the map */
+    onLayerBuilt: () => void;
+}
+
 export class DirectionsRouteLayer {
     private dataSource: MassifSource<'massif::GeoJSONVectorTileDataSource'>;
     private layer: MassifLayer<'massif::VectorTileLayer'>;
 
     constructor(
         private readonly mapContext: MapContext,
-        private readonly hooks: {
-            onFeatureClick: (event: MassifEventData<'massif::VectorTileLayer', 'vectortile.clicked'>) => void;
-            /** the layer was built and added to the map */
-            onLayerBuilt: () => void;
-        }
+        private readonly hooks: DirectionsRouteLayerHooks,
+        /** names the source and the map layer: another panel that draws routes (the loops) has its own. The vector layer of the style stays `directions`. */
+        private readonly name = 'directions'
     ) {}
 
     private getDataSource() {
         if (!this.dataSource) {
-            this.dataSource = this.mapContext.getMap().source('source.directions', { type: 'geojson', defaultLayerBuffer: 0, simplifyTolerance: 2, minZoom: 0, maxZoom: 24 });
+            this.dataSource = this.mapContext.getMap().source(`source.${this.name}`, { type: 'geojson', defaultLayerBuffer: 0, simplifyTolerance: 2, minZoom: 0, maxZoom: 24 });
             this.dataSource.createLayer('directions');
         }
         return this.dataSource;
@@ -32,7 +36,7 @@ export class DirectionsRouteLayer {
     private ensureLayer() {
         if (!this.layer) {
             const { mapContext } = this;
-            this.layer = mapContext.getMap().buildLayer(`layer.directions.${mapContext.innerDecoder.handle}`, {
+            this.layer = mapContext.getMap().buildLayer(`layer.${this.name}.${mapContext.innerDecoder.handle}`, {
                 type: 'vector',
                 source: this.getDataSource().id,
                 style: mapContext.innerDecoder.id,

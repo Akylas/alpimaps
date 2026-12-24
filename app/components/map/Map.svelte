@@ -21,6 +21,9 @@
     import { MAP_BAR_WIDTH, MAP_BUTTON, MAP_GAP, MAP_TOP_ROW, bottomInset, resultPagerRise } from '~/components/ui/metrics';
     import Surface from '~/components/ui/Surface.svelte';
     import DirectionsPanel from '~/components/directions/DirectionsPanel.svelte';
+    import LoopPanel from '~/components/loops/LoopPanel.svelte';
+    import LoopResultPager from '~/components/loops/LoopResultPager.svelte';
+    import { loopResults } from '~/features/loops/loopStore';
     import RouteDragOverlay from '~/components/directions/RouteDragOverlay.svelte';
     import LocationInfoPanel from '~/components/map/LocationInfoPanel.svelte';
     import MapScrollingWidgets from '~/components/map/MapScrollingWidgets.svelte';
@@ -103,6 +106,13 @@
     let uninstallMacMouse: () => void;
     let directionsPanel: DirectionsPanel;
     let directionsPanelVisible: boolean;
+    let loopPanel: LoopPanel;
+    let loopPanelVisible: boolean;
+    let directionsTranslationY = 0;
+    let loopTranslationY = 0;
+    // the chrome and the status bar answer to whichever of the two panels hangs from the top
+    $: panelVisible = directionsPanelVisible || loopPanelVisible;
+    $: topTranslationY = Math.max(directionsTranslationY, loopTranslationY);
     let mapResultsPager: MapResultPager;
     let bottomSheetInner: BottomSheetInner;
     let mapScrollingWidgets: MapScrollingWidgets;
@@ -222,7 +232,6 @@
         // the mode owns the whole screen: an open item sheet would sit on top of the panorama
         // bottomSheetStepIndex = 0;
     }
-    let topTranslationY;
     let networkConnected = false;
     const itemLoading = false;
 
@@ -333,6 +342,8 @@
         });
 
         // registration order is dispatch order: the first module to handle a click wins
+        // first: while its panel is on, a tap is not for the places of the map
+        registerMapModule('loopPanel', loopPanel);
         registerMapModule('items', itemModule);
         registerMapModule('userLocation', new UserLocationModule());
         registerMapModule('customLayers', customLayersModule);
@@ -409,6 +420,8 @@
                     exitPeakFinder();
                 } else if (searchView && searchView.hasFocus()) {
                     searchView.unfocus();
+                } else if (loopPanelVisible) {
+                    loopPanel.cancel();
                 } else if (directionsPanelVisible) {
                     directionsPanel.cancel();
                 } else if (bottomSheetStepIndex !== 0) {
@@ -755,6 +768,7 @@
         item = await itemsModule.saveItem(item);
         if (item.route) {
             await mapContext.mapModules.directionsPanel.cancel(false);
+            await mapContext.mapModules.loopPanel.cancel(false);
             await itemsModule.takeItemPicture(item);
         }
         mapContext.selectItem({ item, isFeatureInteresting: true, peek, preventZoom: false });
@@ -860,9 +874,9 @@
     ios:iosIgnoreSafeArea={false}
     keepScreenAwake={$keepScreenAwake}
     screenBrightness={$keepScreenAwake && $keepScreenAwakeFullBrightness ? 1 : -1}
-    statusBarStyle={directionsPanelVisible && isDarkTheme($currentRealTheme) ? 'dark' : 'light'}
+    statusBarStyle={panelVisible && isDarkTheme($currentRealTheme) ? 'dark' : 'light'}
     ios:statusBarColor="transparent"
-    android:statusBarColor={directionsPanelVisible ? (isEInk ? colorBackground : colorSurfaceContainerLow) : 'transparent'}
+    android:statusBarColor={panelVisible ? (isEInk ? colorBackground : colorSurfaceContainerLow) : 'transparent'}
     on:navigatingTo={onNavigatingTo}
     on:navigatingFrom={onNavigatingFrom}
 >
@@ -940,7 +954,7 @@
 
                 <LocationInfoPanel
                     bind:this={locationInfoPanel}
-                    hidden={$isNavigating || $peakFinderActive || directionsPanelVisible}
+                    hidden={$isNavigating || $peakFinderActive || panelVisible}
                     horizontalAlignment="center"
                     isUserInteractionEnabled={scrollingWidgetsOpacity > 0.3}
                     marginLeft={MAP_GAP * 2 + MAP_BUTTON}
@@ -1073,6 +1087,7 @@
                     bind:this={mapScrollingWidgets}
                     isUserInteractionEnabled={widgetsClearOfSheet || scrollingWidgetsOpacity > 0.3}
                     leftInset={landscapeNavigation ? navigationColumnLeft + navigationColumnWidth : 0}
+                    hideBottom={!!$loopResults}
                     marginBottom={mapResultItems.length ? resultPagerRise() : 0}
                     opacity={widgetsClearOfSheet ? 1 : scrollingWidgetsOpacity}
                     visibility={$peakFinderActive ? 'collapse' : 'visible'}
@@ -1084,9 +1099,11 @@
                     verticalAlignment="top"
                     width="100%"
                     bind:visible={directionsPanelVisible}
-                    bind:translationY={topTranslationY}
+                    bind:translationY={directionsTranslationY}
                     on:cancel={onDirectionsCancel}
                 />
+                <LoopPanel bind:this={loopPanel} paddingTop={windowInsetTop} verticalAlignment="top" width="100%" bind:visible={loopPanelVisible} bind:translationY={loopTranslationY} />
+                <LoopResultPager onClose={() => loopPanel.cancel()} onFocus={(index) => loopPanel.focusLoop(index)} onAdd={(loop) => loopPanel.addLoop(loop)} onShare={(loop, anchor) => loopPanel.shareLoop(loop, anchor)} style="z-index:9000;" verticalAlignment="bottom" width="100%" />
                 {#if mapResultPagerLoaded}
                     <MapResultPager bind:this={mapResultsPager} style="z-index:9000;" items={mapResultItems} query={mapResultQuery} translateY={mapTranslation} verticalAlignment="bottom" width="100%" />
                 {/if}
@@ -1135,7 +1152,7 @@
             item={$selectedItem}
             margin={MAP_GAP}
             verticalAlignment="top"
-            visibility={hideChromeForNavigation || hideChromeForPeakFinder || directionsPanelVisible ? 'collapse' : 'visible'}
+            visibility={hideChromeForNavigation || hideChromeForPeakFinder || panelVisible ? 'collapse' : 'visible'}
             android:marginLeft={windowInsetLeft + MAP_GAP}
             android:marginRight={windowInsetRight + MAP_GAP}
             android:marginTop={windowInsetTop + MAP_GAP}

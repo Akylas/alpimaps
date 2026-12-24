@@ -47,6 +47,8 @@
     export let isUserInteractionEnabled: boolean = true;
     /** what covers the map on the left, the landscape navigation column */
     export let leftInset = 0;
+    /** the buttons at the bottom of the map, while something else sits over that part of it */
+    export let hideBottom = false;
 
     // let scaleView: ScaleView;
     let userLocationModule: UserLocationModule = null;
@@ -313,7 +315,7 @@
 </script>
 
 <gridlayout bind:this={gridLayout} id="scrollingWidgets" {...$$restProps} clipToBounds={false} columns="auto,*,auto" isPassThroughParentEnabled={true} {isUserInteractionEnabled} rows="auto,*,auto,auto">
-    <stacklayout id="stack1" clipToBounds={false} col={2} row={2} verticalAlignment="bottom">
+    <stacklayout id="stack1" clipToBounds={false} col={2} row={2} verticalAlignment="bottom" visibility={hideBottom ? 'collapse' : 'visible'}>
         <!-- a turn arrow in a tinted diamond. The margin is the room of the shadow: a parent clips what is drawn outside its bounds -->
         <gridlayout
             id="directions"
@@ -434,7 +436,7 @@
             </gridlayout>
         </gridlayout>
     </stacklayout>
-    <stacklayout id="stack2" horizontalAlignment="left" marginTop={80} row={2} verticalAlignment="bottom" visibility={$isNavigating ? 'collapse' : 'visible'}>
+    <stacklayout id="stack2" horizontalAlignment="left" marginTop={80} row={2} verticalAlignment="bottom" visibility={$isNavigating || hideBottom ? 'collapse' : 'visible'}>
         <!-- <mdbutton on:tap={open3DMap} class="small-floating-btn" color={colorPrimary} text="mdi-video-3d" /> -->
         <RoundButton
             id="list"

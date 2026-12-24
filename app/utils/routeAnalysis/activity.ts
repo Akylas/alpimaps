@@ -7,7 +7,7 @@ const BIKE_SUBTYPES: Activity['subtype'][] = ['road', 'gravel', 'normal', 'mount
 export function activityFromRoute(route: { type?: string; subtype?: string } | undefined): Activity | undefined {
     switch (route?.type) {
         case 'pedestrian':
-            return { kind: 'hike', subtype: route.subtype === 'running' ? 'run' : 'walk', origin: 'route' };
+            return { kind: 'hike', subtype: route.subtype === 'running' || route.subtype === 'trail' ? 'run' : 'walk', origin: 'route' };
         case 'bicycle':
             return { kind: 'bike', subtype: BIKE_SUBTYPES.find((subtype) => subtype === route.subtype) ?? 'normal', origin: 'route' };
         case 'car':

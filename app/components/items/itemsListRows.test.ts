@@ -50,6 +50,7 @@ describe('activityIcon', () => {
         expect(activityIcon('pedestrian', 'normal')).toBe('ph-person-simple-hike');
         expect(activityIcon('pedestrian', 'running')).toBe('ph-person-simple-run');
         expect(activityIcon('pedestrian', 'mountainairing')).toBe('ph-mountains');
+        expect(activityIcon('pedestrian', 'trail')).toBe('ph-tree-evergreen');
         expect(activityIcon('bicycle', 'road')).toBe('ph-person-simple-bike');
         expect(activityIcon('bicycle', 'enduro')).toBe('ph-mountains');
     });
