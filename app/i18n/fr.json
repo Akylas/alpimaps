@@ -508,6 +508,8 @@
     "dark_map_desc": "La carte passe en nuit quand l'application est sombre. En 3D avec le soleil et le ciel de l'heure, c'est l'heure qui décide",
     "color_boost_contrast": "boost des couleurs : contraste",
     "color_boost_contrast_desc": "contraste des couleurs de la carte. 1 laisse le style inchangé",
+    "ui_contrast_boost": "boost du contraste des couleurs",
+    "ui_contrast_boost_desc": "renforce les remplissages pâles de l'app (profil d'altitude), pour compenser les écrans délavés comme l'e-ink couleur. Indépendant du boost des couleurs de la carte. 1 les laisse inchangés",
     "map_language": "langue de la carte",
     "map_mode": "mode carte",
     "map_outline": "contour de la carte",

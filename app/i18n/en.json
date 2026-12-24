@@ -677,6 +677,8 @@
     "dark_map_desc": "The map goes night when the app is dark. In 3D with the sun and sky of the time on, that time decides instead",
     "color_boost_contrast": "color boost: contrast",
     "color_boost_contrast_desc": "contrast of the map colors. 1 leaves the style as is",
+    "ui_contrast_boost": "color contrast boost",
+    "ui_contrast_boost_desc": "deepens the faint fills of the app (elevation profile), to counter washed out screens such as e-ink color. Separate from the map color boost. 1 leaves them as is",
     "map_language": "map language",
     "map_mode": "map mode",
     "map_outline": "map outline",

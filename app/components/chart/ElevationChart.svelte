@@ -18,6 +18,7 @@
     import { formatDistance } from '~/helpers/formatter';
     import { getBounds } from '~/helpers/geolib';
     import { isEInk, onThemeChanged } from '~/helpers/theme';
+    import { uiContrastBoost } from '~/stores/appearanceStore';
     import { lensInGreys } from '~/stores/mapStore';
     import { getMapContext } from '~/mapModules/MapModule';
     import type { IItem as Item } from '~/models/Item';
@@ -27,7 +28,7 @@
     import { lc } from '~/helpers/locale';
     import { SDK_VERSION } from '@akylas/nativescript/utils';
     import { distanceInterval, elevationInterval, elevationSpace } from '~/components/chart/axisMarks';
-    import { DEFAULT_FILL_ALPHA, bubbleLines, clampStretch, colouredFillAlpha, elevationExtent, fillColouring, highlightSpans, markIndexAt } from '~/components/chart/chartLogic';
+    import { DEFAULT_FILL_ALPHA, boostFillAlpha, bubbleLines, clampStretch, colouredFillAlpha, elevationExtent, fillColouring, highlightSpans, markIndexAt } from '~/components/chart/chartLogic';
     import { CursorPainter } from '~/components/chart/cursorPainter';
     import { OverlayLimitLine, axisRoom, distanceAxisLabel, drawAxisLimitLine, drawDistanceLabel, setElevationLimitLines } from '~/components/chart/elevationAxis';
     import { OverlayPainter } from '~/components/chart/overlayPainter';
@@ -274,8 +275,10 @@
     let builtGrades = showProfileGrades;
     let builtAscents = showAscents;
     let builtFade = fade;
-    $: if (chart?.nativeView?.data && (fill !== builtFill || showProfileGrades !== builtGrades || showAscents !== builtAscents || fade !== builtFade)) {
+    let builtBoost = $uiContrastBoost;
+    $: if (chart?.nativeView?.data && (fill !== builtFill || showProfileGrades !== builtGrades || showAscents !== builtAscents || fade !== builtFade || $uiContrastBoost !== builtBoost)) {
         builtFade = fade;
+        builtBoost = $uiContrastBoost;
         builtFill = fill;
         builtGrades = showProfileGrades;
         builtAscents = showAscents;
@@ -704,12 +707,12 @@
                     set.lineWidth = lineWidth;
                     // TODO(cleanup): the cast is carried over; type the stops for the colors setter instead
                     set.colors = stops as any;
-                    set.fillAlpha = colouredFillAlpha(greys, !!fill, fade);
+                    set.fillAlpha = colouredFillAlpha(greys, !!fill, fade, $uiContrastBoost);
                 } else {
                     set.lineWidth = lineWidth;
                     set.resetColors();
                     set.color = lineColor;
-                    set.fillAlpha = DEFAULT_FILL_ALPHA;
+                    set.fillAlpha = greys ? DEFAULT_FILL_ALPHA : boostFillAlpha(DEFAULT_FILL_ALPHA, $uiContrastBoost);
                 }
             }
             if (!chartData) {

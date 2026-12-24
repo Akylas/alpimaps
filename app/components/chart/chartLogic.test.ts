@@ -19,7 +19,7 @@ vi.mock('~/helpers/formatter', () => ({
     formatDistance: (meters: number) => `${meters}d`
 }));
 
-const { bubbleLines, clampStretch, colouredFillAlpha, elevationExtent, fillColouring, highlightSpans, laneTop, markIndexAt, markLanes } = await import('./chartLogic');
+const { boostFillAlpha, bubbleLines, clampStretch, colouredFillAlpha, elevationExtent, fillColouring, highlightSpans, laneTop, markIndexAt, markLanes } = await import('./chartLogic');
 
 describe('clampStretch', () => {
     it('keeps a stretch inside the data', () => {
@@ -122,6 +122,21 @@ describe('colouredFillAlpha', () => {
     });
     it('steps back for what a lens lays over it', () => {
         expect(colouredFillAlpha(false, false, true)).toBe(36);
+    });
+    it('follows the color boost', () => {
+        expect(colouredFillAlpha(false, false, false, 2)).toBe(190);
+        expect(colouredFillAlpha(true, false, false, 2)).toBe(85);
+    });
+});
+
+describe('boostFillAlpha', () => {
+    it('leaves the fill alone when the boost does not ask for more', () => {
+        expect(boostFillAlpha(85, 1)).toBe(85);
+        expect(boostFillAlpha(85, 0.5)).toBe(85);
+    });
+    it('deepens the fill for a washed out screen, up to opaque', () => {
+        expect(boostFillAlpha(85, 2)).toBe(170);
+        expect(boostFillAlpha(150, 3)).toBe(255);
     });
 });
 

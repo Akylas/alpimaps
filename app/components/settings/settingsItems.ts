@@ -37,12 +37,13 @@ export function unitStore(key: string) {
 
 // map modules read these values through their stores: writing the raw key would persist without
 // notifying them. `BaseSettingsPage` writes `item.store` when there is one
-export function storeSlider(store: SettingsStore<number>, title: string, min: number, max: number, step: number, formatter?: (value: number) => string) {
+export function storeSlider(store: SettingsStore<number>, title: string, min: number, max: number, step: number, formatter?: (value: number) => string, description?: string) {
     return {
         id: 'setting',
         type: 'slider',
         key: title,
         title,
+        description,
         store,
         default: store.defaultValue,
         min,
