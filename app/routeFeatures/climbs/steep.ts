@@ -1,4 +1,5 @@
 /** Steep sections and climbs, read off a route profile. Pure: nothing here may import NativeScript. */
+import { COROS_DIP_RATIO, COROS_MIN_LENGTH_M, PROFILE_SMOOTH_M, PROFILE_TURN_M, detectClimbSpans } from '~/routeFeatures/climbs/detector';
 import type { LensSymbol, NavAlert } from '~/routeFeatures/registry';
 import type { Activity } from '~/utils/routeAnalysis/types';
 
@@ -49,10 +50,12 @@ export type ClimbCategory = 4 | 3 | 2 | 1 | 'hc';
 export interface ClimbOptions {
     /** meters of elevation a climb has to gain */
     minGain: number;
-    /** meters a climb may lose and still go on */
+    /** maximum metres a climb may lose and still go on (also capped at 40 % of the smaller neighbouring move) */
     dipTolerance: number;
     /** % */
     minAvgGrade: number;
+    /** meters; shorter climbs are noise (default 200) */
+    minLength?: number;
 }
 
 export interface Climb {
@@ -129,7 +132,7 @@ const CLIMB_CATEGORY_SCORES: [number, ClimbCategory][] = [
     [8000, 4]
 ];
 
-export const DEFAULT_CLIMB_OPTIONS: ClimbOptions = { minGain: 40, dipTolerance: 15, minAvgGrade: 3 };
+export const DEFAULT_CLIMB_OPTIONS: ClimbOptions = { minGain: 40, dipTolerance: 15, minAvgGrade: 3, minLength: COROS_MIN_LENGTH_M };
 
 export function presetForActivity(activity: Activity | undefined): SteepPreset {
     switch (activity?.kind) {
@@ -240,37 +243,32 @@ export function climbCategory(length: number, avgGrade: number): ClimbCategory |
     return CLIMB_CATEGORY_SCORES.find(([minimum]) => score >= minimum)?.[1];
 }
 
-/** Valley to summit, going on through dips of up to `dipTolerance` m. */
-export function findClimbs(data: ProfilePoint[], { dipTolerance, minAvgGrade, minGain }: ClimbOptions = DEFAULT_CLIMB_OPTIONS): Climb[] {
+/** Valley to summit, going on through dips smaller than 40 % of the smaller neighbouring climb and no larger than `dipTolerance` m. */
+export function findClimbs(
+    data: ProfilePoint[],
+    { dipTolerance, minAvgGrade, minGain, minLength = COROS_MIN_LENGTH_M }: ClimbOptions = DEFAULT_CLIMB_OPTIONS
+): Climb[] {
+    const spans = detectClimbSpans(data, { turnM: PROFILE_TURN_M, smoothM: PROFILE_SMOOTH_M, plateauM: 0, dipRatio: COROS_DIP_RATIO, dipTolerance, minLength });
     const climbs: Climb[] = [];
-    const close = (start: number, peak: number) => {
-        const length = data[peak].d - data[start].d;
-        const gain = data[peak].a - data[start].a;
-        const avgGrade = (gain / length) * 100;
-        if (length > 0 && gain >= minGain && avgGrade >= minAvgGrade) {
-            let maxGrade = 0;
-            for (let index = start; index <= peak; index++) {
-                maxGrade = Math.max(maxGrade, data[index].g ?? 0);
-            }
-            climbs.push({ startIndex: start, endIndex: peak, startDistance: data[start].d, endDistance: data[peak].d, length, gain, avgGrade, maxGrade, category: climbCategory(length, avgGrade) });
+    for (const span of spans) {
+        if (span.direction !== 1 || span.elevationChange < minGain || span.avgGrade < minAvgGrade) {
+            continue;
         }
-    };
-    let start = 0;
-    let peak = 0;
-    for (let index = 1; index < data.length; index++) {
-        if (data[index].a > data[peak].a) {
-            peak = index;
-        } else if (data[peak].a - data[index].a > dipTolerance) {
-            close(start, peak);
-            start = peak = index;
+        let maxGrade = 0;
+        for (let index = span.startIndex; index <= span.endIndex; index++) {
+            maxGrade = Math.max(maxGrade, data[index].g ?? 0);
         }
-        // still on the way down to the foot of the climb
-        if (peak === start && data[index].a <= data[start].a) {
-            start = peak = index;
-        }
-    }
-    if (data.length > 0) {
-        close(start, peak);
+        climbs.push({
+            startIndex: span.startIndex,
+            endIndex: span.endIndex,
+            startDistance: span.startDistance,
+            endDistance: span.endDistance,
+            length: span.length,
+            gain: span.elevationChange,
+            avgGrade: span.avgGrade,
+            maxGrade,
+            category: climbCategory(span.length, span.avgGrade)
+        });
     }
     return climbs;
 }
