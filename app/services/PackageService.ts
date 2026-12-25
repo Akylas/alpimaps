@@ -13,6 +13,7 @@ import { EARTH_RADIUS, type MapPos, TO_RAD, computeDistanceBetween, fromPosition
 const toLngLat = (positions: MapPos[]): [number, number][] => positions.map((p) => [p.lon, p.lat]);
 import { type GradeOptions, buildGradeSections, computeGrades } from '~/utils/grade';
 import { projectOnRoute } from '~/utils/navigation';
+import { detectAscents } from '~/routeFeatures/climbs/detector';
 import { createGainAccumulator } from '~/routeFeatures/profile/gain';
 import { type RawInstruction, type ValhallaProfile, instructionsFromResult } from '~/utils/routing';
 import { type Junction, type LookAhead, parseLookAhead } from '~/routeFeatures/junctions/junctions';
@@ -625,13 +626,6 @@ class PackageService extends Observable {
         /** smoothed altitudes, kept unrounded: the grade is differentiated from these */
         const smoothedElevations: number[] = [];
 
-        const ascents: AscentSegment[] = [];
-        let startIndex: number | null = null;
-        let highestElevation = -Infinity;
-        let highestPointIndex = -1;
-        let currentMinSincePeak = Infinity;
-        let inBetweenAscent = false;
-
         for (let i = 0; i < nbPoints; i++) {
             const sample = profile[i];
 
@@ -641,10 +635,6 @@ class PackageService extends Observable {
             ({ ascent, descent } = gain.add(sample.tmpElevation));
             currentHeight = Math.round(sample.altitude);
 
-            function getElevation(index) {
-                return Math.round(profile[index].altitude);
-            }
-            const elevation = getElevation(i);
             smoothedElevations.push(sample.tmpElevation);
             result.data.push({
                 d: Math.round(currentDistance * 100) / 100,
@@ -660,66 +650,8 @@ class PackageService extends Observable {
             }
             last = sample;
             delete sample.tmpElevation;
-
-            if (startIndex === null) {
-                startIndex = i;
-                highestElevation = elevation;
-                highestPointIndex = i;
-                currentMinSincePeak = elevation;
-                continue;
-            }
-
-            if (elevation > highestElevation) {
-                highestElevation = elevation;
-                highestPointIndex = i;
-                currentMinSincePeak = elevation;
-                inBetweenAscent = false;
-            } else if (inBetweenAscent) {
-                startIndex = i;
-                highestElevation = elevation;
-                highestPointIndex = i;
-                currentMinSincePeak = elevation;
-                continue;
-            }
-
-            if (i > highestPointIndex) {
-                currentMinSincePeak = Math.min(currentMinSincePeak, elevation);
-            }
-
-            const dipFromPeak = highestElevation - currentMinSincePeak;
-
-            if (dipFromPeak > ascentsDipTolerance) {
-                const ascentGain = highestElevation - getElevation(startIndex);
-                if (ascentGain >= ascentsMinGain) {
-                    ascents.push({
-                        startIndex,
-                        endIndex: highestPointIndex,
-                        gain: ascentGain,
-                        highestElevation,
-                        highestPointIndex
-                    });
-                }
-
-                startIndex = i;
-                highestElevation = elevation;
-                highestPointIndex = i;
-                currentMinSincePeak = elevation;
-                inBetweenAscent = true;
-                continue;
-            }
-
-            const isLast = i === nbPoints - 1;
-            const ascentGain = highestElevation - getElevation(startIndex);
-            if (isLast && ascentGain >= ascentsMinGain) {
-                ascents.push({
-                    startIndex,
-                    endIndex: highestPointIndex,
-                    gain: ascentGain,
-                    highestElevation,
-                    highestPointIndex
-                });
-            }
         }
+        const ascents: AscentSegment[] = detectAscents(result.data, { minGain: ascentsMinGain, dipTolerance: ascentsDipTolerance });
         const gradeOptions: GradeOptions = {
             step: ApplicationSettings.getNumber(SETTINGS_ELEVATION_PROFILE_GRADE_STEP, DEFAULT_ELEVATION_PROFILE_GRADE_STEP),
             smoothDistance: ApplicationSettings.getNumber(SETTINGS_ELEVATION_PROFILE_GRADE_SMOOTH, DEFAULT_ELEVATION_PROFILE_GRADE_SMOOTH),
